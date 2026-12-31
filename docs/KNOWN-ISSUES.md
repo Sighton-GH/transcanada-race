@@ -72,6 +72,7 @@ The list is `tools/audit/known-faults.json`; the check fails only on what is not
 
 - `?try=sharp:a` (WebGPU, desktop) waits for a comparison on a real graphics card: speed, and trails behind what moves.
 - Auto dropping a level during a drive still builds one to five shaders late (blended wires, road scenes, bridge concrete, barrier).
+  Now: it builds none in the drive (30 December, `docs/STATUS.md`).
 - On screens 320 px wide the place card touches the race position, and with text at 130% a few cards touch at 320, 360 and 568 px.
 - The phone layout was checked in a layout tool, not on a phone.
 
@@ -214,9 +215,11 @@ Known limits:
 - on a processor about four times slower than a present-day one, autodrive through the towns of the Lower Mainland
   runs at 30 to 35 frames a second at Minimum. The traffic is what costs it most. Fewer cars would raise it and were not
   taken out: a fifth of the traffic gives about 50;
-- after Automatic has stepped down in a drive, the player's own car keeps its full shape until the next drive;
-- when Automatic changes its level in a drive, the new level's shaders are built there and then, which can hold the picture up. It remembers
-  the level it settled on, so this is mostly the first drive on a computer. Every level chosen by hand builds all of them before the start;
+- after Automatic has changed its level in a drive, edges, shadows, materials and the cars' shapes keep the old level until the next stop
+  (menu, checkpoint, new drive): changing them needs new shaders;
+- on a computer too slow for the level it started with, Automatic stops the game for a few seconds, with a message, to set a lighter one up;
+- a crash can still build one pipeline beside the drive (coolant on the ground); why it differs from the rehearsed one isn't known;
+- on a graphics card nobody has yet confirmed that the big memory clean-ups are gone: record a drive on High with Record diagnostics and compare;
 - on a 144 Hz screen Automatic gives a lighter picture for the chosen frame rate only where the graphics card holds it
   back, or where the processor misses it by less than a quarter; a level set by hand is never changed;
 - `npm run test:browser` could not be run for this pass.
@@ -373,6 +376,7 @@ come from 500 m elevation grids, so canyon walls within 820 m are smoother than 
 the far land still rises steeply just beyond. Auto's feature steps rebuild the shadow generator, so
 a step can cause one hitch; steps are at least 10 s apart and judged on 60 frames. None of this was
 seen on a real GPU.
+Now: a step in a drive leaves the shadow generator alone.
 
 ## PAUSE-1222 — The 250 ms safety pause is now 2 s (owner's request, awaiting hardware check)
 

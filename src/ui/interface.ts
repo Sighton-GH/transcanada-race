@@ -459,7 +459,8 @@ export class GameUI {
  /** The totalled message over the crash sequence; null hides it. */
  /** At the edge of the map; null away from it. */
  edgeWarning(text:string|null){this.toggle('#edge-warning',text!==null);if(text!==null)this.text('#edge-warning',text);}
- crashBanner(text:string|null){const banner=this.app.querySelector<HTMLElement>('#crash-banner');if(!banner)return;banner.hidden=text===null;if(text!==null&&banner.textContent!==text)banner.textContent=text;}
+ private crashText:string|null|undefined;
+ crashBanner(text:string|null){if(text===this.crashText)return;this.crashText=text;const banner=this.app.querySelector<HTMLElement>('#crash-banner');if(!banner)return;banner.hidden=text===null;if(text!==null&&banner.textContent!==text)banner.textContent=text;}
  dismissToast(text:string){if(this.toastElement.textContent===text){clearTimeout(this.toastTimer);this.toastElement.hidden=true;}}
  /** A sound in words, on a line of its own so it never takes the place of a message. */
  private caption(text:string){this.node('#sound-caption-text').textContent=text;const line=this.node('#sound-caption');line.hidden=false;clearTimeout(this.captionTimer);this.captionTimer=window.setTimeout(()=>{line.hidden=true;},4000);}

@@ -1,5 +1,25 @@
 # Development status
 
+## Freezes and hitches in a drive (30 December 2026)
+
+Found on a recorded drive (High, 2560 x 1246, 13 minutes) and repeated with a null graphics card (`scripts/speed-drive`). Of 131 stalls over 50 ms, 73 stood beside one of
+28 big memory clean-ups, 15 followed a crash, and the longest two (2.4 and 6.1 s) were the way back to the checkpoint.
+
+- **Automatic changing its level** built 10 to 34 pipelines there and then: one picture took up to 1.6 s. In a drive it now changes only what needs no new shader (view distance,
+  trees, particles, mirrors, far land; `whileDriving` in `quality.ts`). The rest waits for the next stop, where `warmup()` does it. If the drive is under some 22 frames a second and
+  the waiting part would help, the game stops the clock for a moment, says so, and sets the lighter level up whole. A change of resolution is rehearsed before the start.
+- **WebGPU pipelines are built beside the page**, and the drive starts when none is missing and the card has caught up.
+- **About 90 render bundles were recorded anew in each picture and thrown away**, because meshes that share a material looked changed to each other. They are kept (`keep-bundles.ts`): under 2.
+  That these fed the big memory clean-ups is likely, not proven: it wants a drive on a real card.
+- **A wall broken by a car** had the whole town's faces gone over one by one: up to 84 ms, now 19 (`wall-cut.ts`). Damage, dents, coolant and rubble are drawn once before the start.
+- **After a totalled car** the land at the checkpoint loads while the wreck still plays (`Foreseen` in `world-streaming-pilot.ts`): back on the road after 1.4 s, was 9.8.
+- **The far view lost its edge smoothing after a change of resolution**, and with it asked for new pipelines. It keeps it.
+- Same drive at km 30 on High, three runs of each version in turn: script 48 ms a picture at the median, now 42; pictures over 100 ms in 30 s: 45, now 12. This is a slow computer without a
+  graphics card: compare the two, don't take the numbers for a player's.
+- **Not reached: 7 ms a frame for simulation and drawing together.** No single part stands out any more: wheels and their rays a fifth of a step, Rapier a fifth, traffic an eighth. The
+  next real gain is the simulation in a worker of its own.
+- `tests/no-stalls.test.ts`; `levels.js` and `crashes.js` in `scripts/speed-drive`; `check=1` fails a drive with more than 12 bundles recorded anew a picture.
+
 ## Finding the road near a known place (30 December 2026)
 
 Where two map sections meet, every bit of ground asks for the nearest road over 3 to 6 km of it, several times.

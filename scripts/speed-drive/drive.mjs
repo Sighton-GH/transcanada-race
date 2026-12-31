@@ -20,14 +20,15 @@ let shaderCheck;
 const EV=[],ev=(k,d)=>{shaderCheck?.record(k,d);if(rec)EV.push([now(),k,d]);};
 new PerformanceObserver(l=>{for(const e of l.getEntries())if(rec)EV.push([e.startTime,'gc'+e.detail.kind,+e.duration.toFixed(1)]);}).observe({entryTypes:['gc']});
 // Graphics objects: what is made mid-drive, and how much of it is held.
-const mem={buf:0,tex:0,bufs:0,texs:0};const up={bytes:0,tex:0};
+let bundles=0;const mem={buf:0,tex:0,bufs:0,texs:0};const up={bytes:0,tex:0};
 const BPP={rgba8unorm:4,'rgba8unorm-srgb':4,bgra8unorm:4,'bgra8unorm-srgb':4,rgba16float:8,rgba32float:16,r8unorm:1,rg8unorm:2,r32float:4,depth32float:4,'depth24plus-stencil8':4,'depth32float-stencil8':8,depth24plus:4,rg11b10ufloat:4,r16float:2,rg16float:4,'bc7-rgba-unorm':1,'bc1-rgba-unorm':.5};
 globalThis.__gpuHook=dev=>{
  const wrap=(k,f)=>{const o=dev[k].bind(dev);dev[k]=(...a)=>{const t=now(),r=o(...a);f(a[0],r,now()-t);return r;};};
  wrap('createBuffer',(d,r)=>{mem.buf+=d.size;mem.bufs++;const x=r.destroy.bind(r);let g=false;r.destroy=()=>{if(!g){g=true;mem.buf-=d.size;mem.bufs--;}x();};if(d.size>4e6)ev('bigbuffer',d.size);});
  wrap('createTexture',(d,r)=>{const s=d.size,w=s.width??s[0],h=s.height??s[1]??1,l=s.depthOrArrayLayers??s[2]??1,b=w*h*l*(BPP[d.format]??4)*(d.sampleCount??1)*(d.mipLevelCount>1?1.33:1);mem.tex+=b;mem.texs++;const x=r.destroy.bind(r);let g=false;r.destroy=()=>{if(!g){g=true;mem.tex-=b;mem.texs--;}x();};ev('texture',`${w}x${h}x${l} ${d.format} ${d.label??''}`);});
  wrap('createRenderPipeline',(d,r,ms)=>ev('pipeline',`MESH ${globalThis.__mesh?.name} MAT ${globalThis.__mesh?.material?.name} pass ${globalThis.game?.renderer?.scene?.getEngine().currentRenderPassId} `+`${(d.label??'').replace(/RenderPipeline_|depth32float_/g,'')} ${d.vertex?.module?.__n??''}|${d.fragment?.module?.__n??''} ${d.fragment?.targets?.map(t=>t?.format+(t?.blend?'+b':'')).join(',')??'depth'} x${d.multisample?.count??1} ${d.primitive?.topology}/${d.primitive?.cullMode} ${d.depthStencil?.depthCompare} bias${d.depthStencil?.depthBias??0}`));
- wrap('createRenderPipelineAsync',(d)=>ev('pipelineAsync',d.label));
+ wrap('createRenderBundleEncoder',()=>{if(rec)bundles++;});
+ wrap('createRenderPipelineAsync',(d)=>ev('pipelineAsync',`MESH ${globalThis.__mesh?.name} MAT ${globalThis.__mesh?.material?.name} ${d.label}`));
  wrap('createShaderModule',(d,r,ms)=>{const c=d.code,n=(c.match(/#define (?:SHADER_NAME|SHADERNAME) ?([^\n]*)/)??c.match(/\/\/ ?#?name:? ?(.*)/i)??[])[1]??'';r.__n=n+c.length;ev('shader',`MESH ${globalThis.__mesh?.name} ${n} len${c.length}`);});
  const q=dev.queue;for(const k of ['writeBuffer','writeTexture']){const o=q[k].bind(q);q[k]=(...a)=>{const d=a[k==='writeBuffer'?2:1],n=k==='writeBuffer'?(a[4]??d.byteLength):d.byteLength;up.bytes+=n;if(cur)cur.up=(cur.up??0)+n;return o(...a);};}
 };
@@ -69,6 +70,8 @@ for(let i=0;i<secs;i++){await wait(1000);if(game.mode!=='driving'){log('STOPPED'
 rec=false;let profile;if(ses){profile=await new Promise(q=>ses.post('Profiler.stop',(e,x)=>q(x.profile)));writeFileSync(arg.prof,JSON.stringify(profile));}
 const ms=F.map(f=>f.ms).sort((a,b)=>a-b),gap=F.map(f=>f.gap).sort((a,b)=>a-b),q=(a,p)=>a[Math.min(a.length-1,Math.floor(a.length*p))]?.toFixed(1);
 log(JSON.stringify({quality,api,km:s.km,frames:F.length,secs:((now()-start)/1000).toFixed(0),script:{p50:q(ms,.5),p95:q(ms,.95),p99:q(ms,.99),max:q(ms,1)},gap:{p50:q(gap,.5),p95:q(gap,.95),p99:q(gap,.99),max:q(gap,1)},over25:gap.filter(x=>x>25).length,over50:gap.filter(x=>x>50).length,over100:gap.filter(x=>x>100).length,dropped:game.clock.hitches+'/'+Math.round(game.clock.droppedMs)+'ms',rate:game.simulationRate.diagnostics().drive.toFixed(3),level:r.adaptive?.tier}));
+log('draws recorded anew',(bundles/Math.max(1,W.n)).toFixed(1),'a picture');
+if(arg.check==='1'&&api==='webgpu'&&bundles/Math.max(1,W.n)>12)throw new Error('Too many draws are recorded anew in every picture (src/render/keep-bundles.ts)');
 const kinds={};for(const [,k] of EV)kinds[k]=(kinds[k]??0)+1;log(`step ${(W.step/W.steps).toFixed(2)} ms x${(W.steps/W.n).toFixed(2)} a frame, update ${(W.upd/W.n).toFixed(2)}, draw ${(W.draw/W.n).toFixed(2)}, hud ${(W.hud/W.n).toFixed(2)}, all at 75 Hz ${(W.step/W.steps*1.6+(W.upd+W.draw+W.hud)/W.n).toFixed(1)} ms`);log('events',JSON.stringify(kinds));
 log('road km,kmh,ahead,tiles,bufMB,texMB,heapMB,cars');log(road.filter((_,i)=>i%Math.max(1,Math.round(secs/12))===0).map(x=>x.join(' ')).join('\n'),'\nleast ahead',Math.min(...road.map(x=>x[2])));
 if(arg.out)writeFileSync(arg.out,JSON.stringify({F,EV,road,start,mark,off}));

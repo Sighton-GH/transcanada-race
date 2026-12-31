@@ -43,7 +43,14 @@ node scripts/speed-drive/drive.mjs /tmp/drive km=60 s=30 cam=5 check=1 list='cam
 node scripts/speed-drive/drive.mjs /tmp/drive km=60 s=30 js=scripts/speed-drive/scenery.js
 ```
 
-The first command checks the measured interval after the usual six seconds of settling. It fails on new shader modules or pipelines, including those on a switch. It checks per-frame limits on staged tile IDs, forest batches, grass stretches, sign page uploads and reflection slices. The car must reach 360 km/h. From that speed on, every drawn frame must have collision installed through 500 m, a resolved fine land square 250 m ahead, finished forest batches for trees near that point and the eligible blade strips around 20 m ahead. Bare ground needs no blades. This checks installed work. It cannot establish what the GPU displayed. Run on the stated route and profile, since other areas may have different materials.
+```sh
+SIZE=2560x1440 node scripts/speed-drive/drive.mjs /tmp/drive km=9 quality=Auto view=chase auto=1 s=10 shaders=1 js=scripts/speed-drive/levels.js
+SIZE=2560x1440 node scripts/speed-drive/drive.mjs /tmp/drive km=9.3 quality=High view=chase auto=1 s=5 js=scripts/speed-drive/crashes.js
+```
+
+The first of these takes Auto through all its steps mid-drive and fails if one builds a shader or a pipeline. The second prints the longest step and picture after each blow. With `check=1` a WebGPU drive also fails when more than 12 draws a picture are recorded anew.
+
+The first command of this section checks the measured interval after the usual six seconds of settling. It fails on new shader modules or pipelines, including those on a switch. It checks per-frame limits on staged tile IDs, forest batches, grass stretches, sign page uploads and reflection slices. The car must reach 360 km/h. From that speed on, every drawn frame must have collision installed through 500 m, a resolved fine land square 250 m ahead, finished forest batches for trees near that point and the eligible blade strips around 20 m ahead. Bare ground needs no blades. This checks installed work. It cannot establish what the GPU displayed. Run on the stated route and profile, since other areas may have different materials.
 
 The second command samples forward projections of the furthest enabled tree, grass and building batch centres in metres, unfinished forest tiles, painted squares and cumulative instances visited by bounds refreshes. A furthest centre does not establish continuous coverage. Both probes add CPU work, so omit them when comparing frame times.
 

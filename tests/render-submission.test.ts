@@ -166,7 +166,7 @@ describe('renderer admission covers cosmetic uploads', () => {
     });
     Object.assign(Reflect.get(h.renderer, 'world'), { forest: { rehearseNear: () => release, rehearseCard: () => card, verge: { prime: vi.fn() } } });
     Object.assign(Reflect.get(h.renderer, 'player'), { mirrorSurfaces: [{}] });
-    Object.assign(h.renderer, { mirrors: {}, preparedPasses: new WeakMap(), drawCockpitPasses, applyVisualUpdates: vi.fn() });
+    Object.assign(h.renderer, { mirrors: {}, preparedPasses: new WeakMap(), crashesReady: { has: () => true, add: vi.fn() }, drawCockpitPasses, applyVisualUpdates: vi.fn() });
     const ready = h.renderer.warmup();
     await vi.runAllTimersAsync(); await ready;
     expect(drawCockpitPasses).toHaveBeenCalledTimes(2);

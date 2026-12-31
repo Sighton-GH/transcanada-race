@@ -30,8 +30,9 @@ it('wrecks the car in a crash, plays it out, and puts the player back at the las
   await drive(game, 1200, () => game.crash.totalledActive);
   expect(game.crash.totalledActive, `at ${game.campaign.progressM} m, ${v.speedMps} m/s`).toBe(true); expect(game.vehicle.destroyed).toBe(true); expect(game.crash.view(1 / 60).message).toMatch(/^TOTALLED\./);
   expect(game.canSave()).toBe(false);
-  // The wreck moves in slow motion and then stands still; the race clock does not run.
-  const clock = game.campaign.elapsedS; await drive(game, 1200); await vi.waitFor(() => expect(game.vehicle.destroyed).toBe(false)); await vi.waitFor(() => expect(game.mode).toBe('driving'), { timeout: 15_000 });
+  // The wreck moves in slow motion and then stands still; the race clock does not run. The road at the checkpoint is laid
+  // while the wreck plays, so the car can be back before the 1,200 steps are over: look at the clock then.
+  const clock = game.campaign.elapsedS; await drive(game, 1200, () => !game.vehicle.destroyed); await vi.waitFor(() => expect(game.vehicle.destroyed).toBe(false)); await vi.waitFor(() => expect(game.mode).toBe('driving'), { timeout: 15_000 });
   expect(clock).toBeGreaterThan(game.campaign.elapsedS);
   expect(game.campaign.runId).toBe(runId); expect(game.campaign.stats.retries).toBe(retries + 1); expect(Math.abs(game.campaign.progressM - 100_000)).toBeLessThan(2);
   expect(game.campaign.wallet.credits).toBeCloseTo(1234, 0); expect(Math.max(...Object.values(game.vehicle.damage).filter((x): x is number => typeof x === 'number'))).toBe(0);

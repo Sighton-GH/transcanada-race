@@ -401,6 +401,12 @@ export class GameRenderer {
     }
    }
    }finally{releaseWorks?.();releaseGround?.();restoreGlass?.();animal?.dispose();wideCard?.dispose();card?.dispose();release?.();}
+   // Auto gives resolution up first, in the middle of a drive: the passes that bring the smaller picture back are drawn once here, or the ones without them.
+   if(this.mode!=='menu'&&this.settings.quality==='Auto'&&this.activeProfile().shadows>0){
+    this.post.setScale(this.lastScale<1?1:.8);
+    // The first picture asks for the shaders, the second is drawn with them.
+    try{this.drawFrame();await this.scene.whenReadyAsync(true);assertLive();this.drawFrame();}finally{if(!this.disposed)this.applyScale(this.lastScale);}
+   }
    // On WebGPU a pipeline is built beside the page: the drive starts once nothing in view still waits for one.
    for(let i=0;i<2||i<PIPELINE_WAIT_FRAMES&&!this.engine.areAllEffectsReady();i++){this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}
    startupMark?.('warmup:frames-ready');

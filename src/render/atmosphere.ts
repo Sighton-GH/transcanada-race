@@ -107,7 +107,7 @@ export class Atmosphere {
  private syncFarCamera(){
   if(this.target&&this.farRevision!==this.farTerrain.revision)this.target.renderList=this.farMeshes();
   // Babylon works a share of the screen out once: a window that grew, or a phone that was turned, kept the old picture, blurred.
-  if(this.target&&this.profile&&this.sizedFor!==this.screen()){this.sizedFor=this.screen();this.target.resize({ratio:this.profile.farView*this.scale});}
+  if(this.target&&this.profile&&this.sizedFor!==this.screen()){this.sizedFor=this.screen();const {samples}=this.target;this.target.resize({ratio:this.profile.farView*this.scale});/* Babylon makes the resized picture without smoothing: ridges in steps, and the sky and the hills need new pipelines. */this.target.samples=samples;}
   const cam=this.scene.activeCamera;if(!cam||cam===this.farCamera)return;
   // Without a far view the dome is drawn in the near view, and still has to be sized: left at 1 m it surrounds the camera and hides everything.
   if(!this.target){this.place();return;}

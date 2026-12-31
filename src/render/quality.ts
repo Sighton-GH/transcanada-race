@@ -176,7 +176,7 @@ export class AdaptiveQuality {
   /** The typical frame at the present step and resolution, ms; null until there are enough of them. */
   typicalMs:number|null=null;
   /** The present step is lighter than the scene is set up for, and that is not enough: only the whole of it can help. */
-  needsWhole(nowS:number):boolean{return this.prepared!==null&&this.tier>this.prepared&&this.typicalMs!==null&&this.typicalMs>TOO_SLOW_MS&&this.settledS(nowS)>=2;}
+  needsWhole(nowS:number):boolean{return this.prepared!==null&&this.tier>this.prepared&&this.typicalMs!==null&&this.typicalMs>TOO_SLOW_MS&&this.settledS(nowS)>=4;}
   startAt(limits:{startTier:number;bestTier:number}):void{this.bestTier=limits.bestTier;this.tier=Math.max(limits.bestTier,limits.startTier);this.provenTier=Math.max(limits.bestTier,Math.min(AUTO_MEDIUM,this.tier));}
   /** Carries on where it had settled on this computer. A step that was too heavy then is left alone for a while. */
   resume(memory:Pick<AutoMemory,'tier'|'scale'|'tooHeavy'>):void{
