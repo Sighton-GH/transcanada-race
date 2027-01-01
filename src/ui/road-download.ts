@@ -1,5 +1,6 @@
 import type {NationalTileDescriptor} from '../world/national-data';
 import {roadBytes} from '../world/road-cache';
+import {stallLimited} from '../world/steady-fetch';
 
 type Tile=Readonly<NationalTileDescriptor>;
 export function roadChoices(tiles:readonly Tile[]){
@@ -40,14 +41,14 @@ export function roadDownload(tiles:readonly Tile[]){
     if(job){job.abort();return;}
     const section=choices.get(list.value)!;
     job=new AbortController();
-    const {signal}=job;
+    const {signal}=job,fetchRoad=stallLimited(fetch);
     list.disabled=true;button.textContent='Cancel download';
     let done=0;
     try{
       for(const tile of section){
         if(!button.isConnected){job.abort();return;}
         status.textContent=`Piece ${done+1} of ${section.length}…`;
-        await roadBytes(tile,()=>fetch('/'+tile.path,{signal,redirect:'error',mode:'same-origin'}),signal,'download');
+        await roadBytes(tile,()=>fetchRoad('/'+tile.path,{signal,redirect:'error',mode:'same-origin'}),signal,'download');
         done++;
       }
       status.textContent=`Done. All ${done} pieces are on this device.`;
