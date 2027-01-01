@@ -33,6 +33,13 @@ describe('finding things', () => {
       expect(field.closest('label')!.querySelector('span')!.textContent!.length).toBeGreaterThan(3);
     }
   });
+  it('says what a saved diagnostics file holds before a player shares it', () => {
+    ui.settings(defaultSettings());
+    const note = $('#diagnostics-note').textContent!;
+    expect(note).toContain('settings and key bindings');
+    expect(note).toContain('browser and screen details');
+    expect(note).toContain('It stays on this device until you share it');
+  });
   it('shows one section at a time, comes back to the last one, and never lists more than ten things in it', () => {
     const open = () => all('[data-panel]').filter(panel => !panel.hidden).map(panel => panel.dataset.panel);
     ui.settings(defaultSettings()); addTouchSettings(defaultSettings()); expect(open()).toEqual(['graphics']);

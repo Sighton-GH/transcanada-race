@@ -7,6 +7,7 @@ import { WorldRoute } from '../src/world/route';
 import type { WorldManifest } from '../src/world/route';
 import { geodesicDistance } from '../src/world/geodesy';
 import { createCampaign } from '../src/race/campaign';
+import { formatRaceResult, summariseRace } from '../src/race/results';
 import { ReplayRecorder, type ReplayData } from '../src/race/replay';
 import { decodeReplayFile, MAX_REPLAY_FILE_BYTES } from '../src/race/replay-file';
 import { Blob as NodeBlob } from 'node:buffer';
@@ -112,6 +113,19 @@ it('G04/G16 changes the Hope objective after launch and at the finish',()=>{
  expect(document.querySelector('#hud-clock')!.textContent).toBe('11:00 PT');
  game.ui.pause('Result',{arrived:true,canResume:false,canRestore:true,canSave:false});
  expect(document.querySelector('#dialog-title')!.textContent).toBe('Welcome to Hope.');
+});
+it('shows money in the pause list and what the drive earned and spent on the result line',()=>{
+ const {game}=runtime();
+ const rows=()=>[...document.querySelectorAll('.dialog-body dl.results > div')].map(row=>[row.querySelector('dt')?.textContent,row.querySelector('dd')?.textContent]);
+ game.ui.hudUpdate(game.vehicle,game.campaign,false,1000);
+ game.ui.pause('Paused',{canResume:true,canRestore:true,canSave:true});
+ expect(rows()).toContainEqual(['Money','$0']);
+ Object.assign(game.campaign.wallet!,{credits:4120,earned:4240,spent:120});
+ game.ui.hudUpdate(game.vehicle,game.campaign,false,2000);
+ game.ui.pause(`Hope preview complete at Douglas Street, km 154.000 • ${formatRaceResult(summariseRace(game.campaign,game.vehicle))}.`,{arrived:true,canResume:false,canRestore:true,canSave:false});
+ expect(document.querySelector('#dialog-title')!.textContent).toBe('Welcome to Hope.');
+ expect(rows()).toContainEqual(['Earned','$4,240, spent $120']);
+ expect(rows()).toContainEqual(['Place','1/16']);
 });
 it.each([{complete:false,status:'coverage-end',mode:'paused'},{complete:true,status:'racing',mode:'driving'}])(
  'pauses at the excerpt safety buffer only with incomplete coverage ($complete)',({complete,status,mode})=>{
@@ -868,7 +882,7 @@ describe('two tabs and one saved drive',()=>{
  function shared(h:ReturnType<typeof runtime>){
   const box:{current:GameSnapshot<VehicleState>|null;known:GameSnapshot<VehicleState>|null}={current:null,known:null};
   h.set('store',{close:vi.fn(),changedElsewhere:async()=>box.current!==box.known,load:async()=>{box.known=box.current;return box.current&&{snapshot:structuredClone(box.current),usedBackup:false};},
-   save:async(s:GameSnapshot<VehicleState>,{keepOthers=false}={})=>{if(keepOthers&&box.current!==box.known)throw new SaveError('conflict','Another tab has saved a drive since. Pause to choose which one to keep.');box.current=box.known=structuredClone(s);}});
+   save:async(s:GameSnapshot<VehicleState>,{keepOthers=false}={})=>{if(keepOthers&&box.current!==box.known)throw new SaveError('conflict','This browser holds a saved drive that this game has not opened. Pause to choose which one to keep.');box.current=box.known=structuredClone(s);}});
   h.set('canSave',()=>true);h.set('checkpoint',h.call('snapshot'));return box;
  }
  it('keeps the other tab\'s newer drive, says so, and saves over it only when the player says so',async()=>{
@@ -876,9 +890,14 @@ describe('two tabs and one saved drive',()=>{
   const other=structuredClone(box.current!);other.campaign.elapsedS=500;other.campaign.worldUtcMs=other.campaign.startUtcMs+500_000;box.current=other;
   drive(h,60);h.game.pause();expect(document.querySelector('[data-action="save-here"]')).toBeNull();
   await h.call('action','save');
-  expect(box.current).toBe(other);expect(document.querySelector('.dialog-pause')!.textContent).toContain('Another tab');
+  expect(box.current).toBe(other);
+  // The same dialog serves a save that could not be read at the start, so it names no cause it cannot know.
+  expect(document.querySelector('.dialog-pause')!.textContent).toContain('This browser holds a saved drive that this game has not opened');
+  expect(document.querySelector('.dialog-pause')!.textContent).not.toContain('Another tab');
+  expect(document.querySelector('[data-action="save-other"]')!.textContent).toBe('Open the saved drive');
   expect(document.querySelector('[data-action="save-here"]')).not.toBeNull();expect(document.querySelector('[data-action="save-other"]')).not.toBeNull();
   await h.call('action','save-here');expect(box.current!.campaign.elapsedS).toBe(60);expect(document.querySelector('[data-action="save-here"]')).toBeNull();
+  expect(document.querySelector('#toast')!.textContent).toContain('The drive it replaced is kept');
   drive(h,70);await h.call('action','save');expect(box.current!.campaign.elapsedS).toBe(70);
  });
  it('opens the other tab\'s drive instead when the player chooses that',async()=>{

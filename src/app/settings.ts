@@ -79,7 +79,22 @@ export function arrowAlternateConflict(action:Action,code:string):Action|null {
   return built&&built!==action?built:null;
 }
 const SETTINGS_KEY='transcanada-race:settings:v1';
-export function loadSettings():Settings {try{return validateSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null'));}catch{return defaultSettings();}}
+/** The saved settings exactly as they were written, so a repair can be told from what the player chose (movedBindings). */
+export function loadStoredSettings():unknown {try{return JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null');}catch{return defaultSettings();}}
+export function loadSettings():Settings {return validateSettings(loadStoredSettings());}
+/** The player's own bindings that a repair moved because an arrow key always drives (validateSettings). */
+export function movedBindings(stored:unknown,settings:Settings):{action:Action;was:string;now:string}[] {
+  const saved=(stored as {bindings?:Record<string,unknown>}|null)?.bindings;
+  if(!saved||typeof saved!=='object')return [];
+  const moved:{action:Action;was:string;now:string}[]=[];
+  for(const action of Object.keys(DEFAULT_BINDINGS) as Action[]){
+    const was=saved[action];
+    if(typeof was!=='string'||!BINDABLE.test(was)||!arrowAlternateConflict(action,was))continue;
+    const now=settings.bindings[action];
+    if(now!==was)moved.push({action,was,now});
+  }
+  return moved;
+}
 export function saveSettings(settings:Settings):boolean {try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(validateSettings(settings)));return true;}catch{return false;}}
 const KEY_NAMES:Record<string,string>={ShiftLeft:'Shift',ShiftRight:'Right Shift',Space:'Space',Escape:'Esc',Equal:'+',Minus:'−',BracketLeft:'[',BracketRight:']',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'};
 let layoutLabels:ReadonlyMap<string,string>|null=null;

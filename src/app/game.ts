@@ -13,7 +13,7 @@ import type { Vec3 } from '../world/geodesy';
 import {insideTunnel} from '../world/highway-structures';
 import {briefRecord,captureVehiclePresentation,replayVehicleState} from '../render/replay-vehicle';
 import {decodeReplayFile,encodeReplayFile,MAX_REPLAY_FILE_BYTES} from '../race/replay-file';
-import {ACTION_LABELS,duration,GameUI,sliderText} from '../ui/interface';
+import {ACTION_LABELS,bindingMovedNotice,duration,GameUI,sliderText} from '../ui/interface';
 import {addTouchHelp,addTouchSettings} from '../ui/touch-settings';
 import {TouchControls} from './touch-controls';
 import {DriveWakeLock,isMobileDevice,startsWithTouch,toggleFullscreen} from './device';
@@ -35,7 +35,7 @@ import {FramePace} from './frame-pace';
 import type {StallSource} from './timing';
 import {InputController} from './input';
 import {DriveDirection} from './drive-direction';
-import {defaultSettings,loadSettings,saveSettings,validateSettings,DEFAULT_BINDINGS,keyLabel,loadKeyboardLayout,arrowAlternateConflict,stepAutopilotSpeed} from './settings';
+import {defaultSettings,loadSettings,loadStoredSettings,movedBindings,saveSettings,validateSettings,DEFAULT_BINDINGS,keyLabel,loadKeyboardLayout,arrowAlternateConflict,stepAutopilotSpeed} from './settings';
 import type {Action,Settings} from './settings';
 import {PhysicsWorld} from './physics-world';
 import {HopePreviewFinish} from './hope-preview-finish';
@@ -149,9 +149,10 @@ export function hoppingOverRoad(vehicle:Readonly<VehicleState>,roadY:number):boo
 /** What an impact hit, for the wanted level: police units are 'police-N', other actors are vehicles, anything else is an object. */
 function collisionTarget(otherActorId:string|null|undefined):'police'|'vehicle'|'object'{return !otherActorId?'object':otherActorId.startsWith('police-')?'police':'vehicle';}
 /** Errors that mean the graphics device went away (frame-queue.ts, webgl-completion.ts, renderer.ts), not that the game is broken. */
+const BINDING_NOTICE_KEY='transcanada-race:bindings-moved:v1';
 const GRAPHICS_INTERRUPTED=/context (was |is )?lost|context disappeared|frame did not complete|frame completion failed|rendering completion (timed out|fence failed)|could not track WebGL frame|could not create a rendering completion/i;
 export class TransCanadaGame {
- readonly ui:GameUI;settings:Settings=loadSettings();renderer!:GameRenderer;physics!:PhysicsWorld;private physicalAgents!:PhysicalAgentCoordinator;private worldActors!:WorldActorManager;
+ readonly ui:GameUI;settings:Settings=loadSettings();/** The settings as they were saved, before any repair (settings.ts movedBindings). */private readonly storedSettings:unknown=loadStoredSettings();private bindingsNoticed=false;renderer!:GameRenderer;physics!:PhysicsWorld;private physicalAgents!:PhysicalAgentCoordinator;private worldActors!:WorldActorManager;
  route!:WorldRoute;manifest!:WorldManifest;terrain!:TerrainGrid;vehicle=createVehicleState(VEHICLES[0]!);campaign:CampaignState;
  /** The first-drive nudge (src/app/first-drive-hint.ts): whether the driving controls have been used, and whether it has been said. */private hintUsed=false;private hintShown=false;
  /** The one notice a drive gives when its first checkpoint is on disk (src/app/checkpoint-notice.ts). */private readonly savedNotice=new CheckpointNotice();
@@ -270,7 +271,7 @@ export class TransCanadaGame {
   this.audioScenes=new AudioSceneBuilder(this.physics);
   this.recorder=new ReplayRecorder(this.route.id,this.manifest.route.sha256);
   try{if(await this.readSave())this.checkpoint=checkpointFromSave(this.saved!);}catch(e){this.ui.toast(e instanceof Error?e.message:'Save unavailable');}
-  this.applySettings();this.renderer.update(this.vehicle,this.campaign,1/60,this.physics.body.rotation());startupMark?.('warmup:begin');await this.renderer.warmup(undefined,startupMark);startupMark?.('warmup:end');this.ready=true;if(this.race)this.ui.setRace({sections:this.race.sections});this.ui.ready(this.route,this.manifest,this.renderer.api);this.ui.setMode('menu');if(new URLSearchParams(location.search).has('leg'))this.ui.toast('The race is one stage from Horseshoe Bay now, so the whole road is open.');
+  this.applySettings();this.renderer.update(this.vehicle,this.campaign,1/60,this.physics.body.rotation());startupMark?.('warmup:begin');await this.renderer.warmup(undefined,startupMark);startupMark?.('warmup:end');this.ready=true;if(this.race)this.ui.setRace({sections:this.race.sections});this.ui.ready(this.route,this.manifest,this.renderer.api);this.ui.setMode('menu');this.announceMovedBindings();if(new URLSearchParams(location.search).has('leg'))this.ui.toast('The race is one stage from Horseshoe Bay now, so the whole road is open.');
   this.ui.graphicsNote=this.renderer.fallbackReason;this.running=true;this.frame=requestAnimationFrame(this.frameCallback);
   if(this.diagnosticEnabled)Object.defineProperty(window,'__tcr',{value:{snapshot:()=>this.snapshot(),driveTelemetry:()=>this.driveTelemetry(),diagnostics:()=>this.diagnostics(),audioStream:()=>this.audio.captureStream(),profileRendering:()=>this.profileRendering()},configurable:true});
   startupMark?.('ready');
@@ -1205,6 +1206,13 @@ export class TransCanadaGame {
   if(this.otherSave){this.renderer.setCamera(this.drivingView());this.pause(this.pauseReason);return;}
   if(kept)this.ui.toast(kept);
  }
+ /** Once, at the menu: a saved key a repair moved because an arrow always drives (settings.ts movedBindings, BINDING_NOTICE_KEY). */
+ private announceMovedBindings(){
+  if(this.bindingsNoticed)return;this.bindingsNoticed=true;
+  const notice=bindingMovedNotice(movedBindings(this.storedSettings,this.settings));if(!notice)return;
+  try{if(localStorage.getItem(BINDING_NOTICE_KEY)===notice)return;localStorage.setItem(BINDING_NOTICE_KEY,notice);}catch{/* storage unavailable: this session says it once */}
+  this.ui.toast(notice);
+ }
  /** The controls dialog, with the touch controls explained on a touch screen each time it is drawn. */
  private showControls(){this.ui.controls(this.settings);addTouchHelp();}
  private unlockAudioGesture():Promise<boolean>{return this.audio.unlock().then(()=>true,()=>false);}
@@ -1279,7 +1287,7 @@ export class TransCanadaGame {
    case 'save-here':if(this.mode!=='paused')break;
     // Where the car cannot be saved, nothing is written: the other tab's drive is left alone until the player really chooses.
     if(!this.canSave()&&this.campaign.status!=='finished'){this.ui.toast('The car cannot be saved where it stands. Drive back onto the road and press Keep this drive again.');break;}
-    try{await this.persist(this.canSave()||this.campaign.status==='finished'||!this.checkpoint?undefined:this.checkpoint,true);this.showPause();this.ui.toast('This drive is saved. The other tab asks before it saves over it.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;
+    try{await this.persist(this.canSave()||this.campaign.status==='finished'||!this.checkpoint?undefined:this.checkpoint,true);this.showPause();this.ui.toast('This drive is saved. The drive it replaced is kept.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;
    case 'save-other':{if(this.mode!=='paused')break;const own=this.saved;let found=false;try{found=await this.readSave();}catch(error){this.saved=own;this.ui.toast(`The other tab's drive could not be opened. ${error instanceof Error?error.message:String(error)}`);break;}
     if(found){await this.restore(this.saved!,false,audioReady);}break;}
    case 'restart':this.hintUsed=false;this.hintShown=false;this.savedNotice.reset();if(this.recoveryAvailable()){await this.restore(this.checkpoint!,true,audioReady);try{await this.persist();}catch(error){this.ui.toast(`Recovery restored in memory, but browser storage is unavailable: ${error instanceof Error?error.message:String(error)}`);}}else this.ui.toast('This drive has no stored recovery checkpoint. A manual save is not a checkpoint.');break;

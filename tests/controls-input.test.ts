@@ -4,7 +4,8 @@ import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {InputController} from '../src/app/input';
 import {keyboardRampSeconds,keyboardShape,stickResponse} from '../src/app/keyboard-steering';
 import {DriveDirection,REVERSE_ENGAGE_HOLD_S} from '../src/app/drive-direction';
-import {DEFAULT_BINDINGS,defaultSettings,keyLabel,loadKeyboardLayout,validateSettings} from '../src/app/settings';
+import {DEFAULT_BINDINGS,defaultSettings,keyLabel,loadKeyboardLayout,movedBindings,validateSettings} from '../src/app/settings';
+import {bindingMovedNotice} from '../src/ui/interface';
 import type {Settings} from '../src/app/settings';
 
 const DT=1/120;
@@ -247,4 +248,22 @@ it('G08 holds the brake without reverse even with acceleration and nitro held',(
  }
  key('keyup','KeyB');
  expect(input.sample(DT).throttle).toBe(1);
+});
+
+describe('saved keys a repair moved',()=>{
+ it('G08.02 says what moved when an arrow drove a second action',()=>{
+  const stored={version:1,bindings:{...DEFAULT_BINDINGS,camera:'ArrowUp',throttle:'KeyJ'}},settings=validateSettings(stored),moved=movedBindings(stored,settings);
+  expect(settings.bindings.throttle).toBe('KeyJ');
+  expect(moved).toEqual([{action:'camera',was:'ArrowUp',now:'KeyV'}]);
+  expect(bindingMovedNotice(moved)).toBe('↑ always drives, so “Change camera” is now V.');
+ });
+ it('G08.02 says nothing when the saved keys are clean, or when the arrow drives its own action',()=>{
+  const clean={version:1,bindings:{...DEFAULT_BINDINGS}},repaired=validateSettings(clean);
+  expect(movedBindings(clean,repaired)).toEqual([]);
+  expect(bindingMovedNotice(movedBindings(clean,repaired))).toBeNull();
+  const arrows={version:1,bindings:{...DEFAULT_BINDINGS,throttle:'ArrowUp',brake:'ArrowDown',left:'ArrowLeft',right:'ArrowRight'}},kept=validateSettings(arrows);
+  expect([kept.bindings.throttle,kept.bindings.brake,kept.bindings.left,kept.bindings.right]).toEqual(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
+  expect(movedBindings(arrows,kept)).toEqual([]);
+  expect(movedBindings(null,repaired)).toEqual([]);
+ });
 });

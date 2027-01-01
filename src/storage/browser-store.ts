@@ -96,7 +96,7 @@ export class BrowserSaveStore<TVehicle = unknown> {
       await this.open();
       for (let attempt = 0; attempt < 4; attempt++) {
         const pair = await this.pair();
-        if (keepOthers && pair.current !== (this.known ?? null)) throw new SaveError('conflict', 'Another tab has saved a drive since. Pause to choose which one to keep.');
+        if (keepOthers && pair.current !== (this.known ?? null)) throw new SaveError('conflict', 'This browser holds a saved drive that this game has not opened. Pause to choose which one to keep.');
         let validPrevious: string | null = null, unreadable: string | null = null;
         if (pair.current !== null) { try { if (pair.current === this.refused) throw new Error('Refused when it was read'); await decodeSave(pair.current); validPrevious = pair.current; } catch { unreadable = pair.current; /* Keep an older valid backup. */ } }
         if (!validPrevious && pair.backup !== null) { try { await decodeSave(pair.backup); validPrevious = pair.backup; } catch { /* No valid previous snapshot. */ } }
