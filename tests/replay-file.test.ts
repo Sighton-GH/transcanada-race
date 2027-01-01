@@ -1,3 +1,4 @@
+import {ROAD_GEOMETRY_VERSION,type RoadGeometryVersion} from '../src/storage/save';
 import { describe, expect, it } from 'vitest';
 import { createCampaign } from '../src/race/campaign';
 import { decodeReplayFile, encodeReplayFile, MAX_REPLAY_FILE_BYTES } from '../src/race/replay-file';
@@ -15,11 +16,11 @@ describe('bounded compressed replay transfer', () => {
     expect(encoded.byteLength).toBeLessThan(new TextEncoder().encode(JSON.stringify(source)).byteLength / 2);
     expect(await decodeReplayFile(encoded, source.datasetId, source.routeHash)).toEqual(source); expect(source).toEqual(before);
   });
-  it.each([0,10,99,'2',null])('rejects unsupported replay road geometry version %s before migration',async canyonVersion=>{
+  it.each([0,-1,ROAD_GEOMETRY_VERSION+1,ROAD_GEOMETRY_VERSION+.5,ROAD_GEOMETRY_VERSION+100,'2',null])('rejects unsupported replay road geometry version %s before migration',async canyonVersion=>{
     const source=Object.assign(fixture(),{canyonVersion});
     await expect(decodeReplayFile(new TextEncoder().encode(JSON.stringify(source)),source.datasetId,source.routeHash)).rejects.toThrow(/road geometry version/i);
   });
-  it.each([1,2,3,4,5,6,7,8,9] as const)('round-trips supported replay road geometry version %s',async canyonVersion=>{
+  it.each(Array.from({length:ROAD_GEOMETRY_VERSION},(_,i)=>(i+1) as RoadGeometryVersion))('round-trips supported replay road geometry version %s',async canyonVersion=>{
     const source={...fixture(),canyonVersion};
     expect(await decodeReplayFile(await encodeReplayFile(source),source.datasetId,source.routeHash)).toEqual(source);
   });
