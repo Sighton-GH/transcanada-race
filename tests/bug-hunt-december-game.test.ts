@@ -60,7 +60,8 @@ it('G09 follows how busy the road is along a section, and drops traffic that a r
   // Saved just past the change of road, with a car still on the freeway's third lane.
   const saved = game.snapshot(); for (const agent of saved.campaign.traffic.agents) agent.lane = 2; expect(saved.campaign.traffic.agents.length).toBeGreaterThan(0);
   await game.restore(saved); expect(game.campaign.traffic.agents.some((a: any) => a.lane === 2)).toBe(false); await drive(game, 60); expect(game.mode).toBe('driving');
-}, 60_000);
+  // 61.3 s on a GitHub runner on 30 December 2026, past the 60 s it had, while the same test passed the next day.
+}, 120_000);
 
 it('G14 keeps the arrival of a free drive at Banff', async () => {
   await begin('free-drive'); const line = raceFinish().chainageM; await placeAt(game, line - 100, { speed: 18 }); driver(game, 18, () => 1.8);

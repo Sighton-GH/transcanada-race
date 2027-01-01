@@ -99,7 +99,9 @@ it('saves and comes back to the same spot, lane and height all along the road', 
     await drive(game, 60); const p = place(); expect(Math.abs(game.vehicle.position.y - getVehicleDefinition(game.vehicle.definitionId).cogHeightM - p.sample.y), name).toBeLessThan(1); expect(wheels(), name).toBe(4); expect(game.vehicle.damage.body, name).toBe(0); expect(made.errors, name).toEqual([]);
   }
   if (!write) await game.dispose();
-}, 120_000);
+  // Seven places, each one a save, a trip to the menu and a reload of the road: 120.7 s on a GitHub runner on 30 December
+  // 2026, past the 120 s it had, while the same test passed the next day. The room is for the reload, not for a slower game.
+}, 240_000);
 
 it.skipIf(!write)('writes the files of this version', async () => {
   const begin = async (answers: Record<string, string>, car: string) => {
