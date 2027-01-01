@@ -141,3 +141,18 @@ describe('save integrity, schema and compatibility', () => {
     expect(loaded.campaign).toEqual(source.campaign);
   });
 });
+
+describe('save source revision provenance',()=>{
+  it('preserves the exact source revision and legacy absence in the integrity envelope',async()=>{
+    const source={...snapshot(),sourceRevision:'a'.repeat(40)};
+    expect(await decodeSave(await encodeSave(source))).toEqual(source);
+    expect(await decodeSave(await encodeSave(snapshot()))).not.toHaveProperty('sourceRevision');
+  });
+  it.each(['', 'development-v0.1', 'x'.repeat(40), 'a'.repeat(39), null, 42])('rejects malformed source revision %s',async sourceRevision=>{
+    await expect(encodeSave(Object.assign(snapshot(),{sourceRevision}))).rejects.toThrow(/source revision/i);
+  });
+  it('rejects a malformed source revision within recovery before saving',async()=>{
+    const source=snapshot();
+    await expect(encodeSave({...source,recovery:{...structuredClone(source),sourceRevision:'invalid'}} as GameSnapshot)).rejects.toThrow(/source revision/i);
+  });
+});

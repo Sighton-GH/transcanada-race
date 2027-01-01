@@ -1,4 +1,5 @@
 import { validateVehicleState } from '../vehicles/state';
+import { validSourceRevision } from '../world/source-revision';
 import type { CampaignState } from '../race/types';
 import { CHAPTERS } from '../race/story';
 import { validateWorldActors } from '../ai/world-actors';
@@ -10,6 +11,8 @@ export const SAVE_SCHEMA_VERSION = 1 as const;
 export const MAX_SAVE_BYTES = 4 * 1024 * 1024;
 export interface GameSnapshot<TVehicle = unknown> {
   canyonVersion?: 1 | 2;
+  /** Exact clean revision that wrote these poses, when available. */
+  sourceRevision?: string;
   schemaVersion: 1;
   releaseId: string;
   datasetId: string;
@@ -220,6 +223,7 @@ export function validateSnapshot(value: unknown, compatibility: SaveCompatibilit
   assertJsonValue(value);
   if (!isRecord(value) || value.schemaVersion !== SAVE_SCHEMA_VERSION) throw new SaveError('version', 'This save uses an unsupported version; it has not been overwritten');
   if (value.canyonVersion !== undefined && value.canyonVersion !== 1 && value.canyonVersion !== 2) throw new SaveError('version', 'Unsupported road geometry version; the existing save was preserved');
+  if (!validSourceRevision(value.sourceRevision)) throw new SaveError('invalid', 'Invalid source revision');
   for (const key of ['releaseId', 'datasetId', 'routeHash', 'settingsRef']) requireString(value[key], key);
   validateCampaign(value.campaign);
   if (value.campaign.datasetId !== null && value.campaign.datasetId !== value.datasetId) throw new SaveError('world', 'Campaign and save world identifiers disagree');

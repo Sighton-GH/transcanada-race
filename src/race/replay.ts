@@ -1,4 +1,5 @@
 import {validCollapse} from '../vehicles/crumple';
+import { validSourceRevision } from '../world/source-revision';
 import {validSurroundings} from './surroundings';
 import {validFlats} from "../vehicles/puncture";
 import {validTrailerPoses,validHitches} from "../vehicles/traffic-rigs";
@@ -60,6 +61,7 @@ export interface ReplayFrame {
 }
 export interface ReplayData {
   canyonVersion?: 1 | 2;
+  sourceRevision?: string;
   version: 1; datasetId: string; routeHash: string; sampleHz: number;
   capacity: number; frames: ReplayFrame[];
 }
@@ -121,9 +123,10 @@ export class ReplayRecorder {
   private frameBytes: number[] = [];
   private bytes = 0;
   private identities = new Map<string, { model: string; frames: number }>();
-  constructor(datasetId: string, routeHash: string, sampleHz = 10, capacity = MAX_REPLAY_FRAMES) {
+  constructor(datasetId: string, routeHash: string, sampleHz = 10, capacity = MAX_REPLAY_FRAMES, sourceRevision?:string) {
     if (!identifier(datasetId) || !identifier(routeHash) || !Number.isFinite(sampleHz) || sampleHz < 1 || sampleHz > 30 || !Number.isSafeInteger(capacity) || capacity < 2 || capacity > MAX_REPLAY_FRAMES) throw new Error('Invalid replay configuration');
-    this.data = { version: 1, canyonVersion: 2, datasetId, routeHash, sampleHz, capacity, frames: [] };
+    if(!validSourceRevision(sourceRevision))throw new Error('Invalid source revision');
+    this.data = { version: 1, canyonVersion: 2, ...(sourceRevision && {sourceRevision}), datasetId, routeHash, sampleHz, capacity, frames: [] };
   }
   shouldRecord(timeS: number): boolean { return within(timeS, 0, REPLAY_NUMERIC_LIMITS.timeS) && timeS + 1e-9 >= this.nextSampleS && timeS > (this.data.frames.at(-1)?.timeS ?? -1); }
   record(frame: ReplayFrame): boolean {
@@ -271,6 +274,7 @@ export function importReplay(text: string, datasetId: string, routeHash: string)
   const envelope = { ...data } as Partial<ReplayData>; delete envelope.frames; assertJsonValue(envelope);
   if (data.version !== 1) throw new Error('Unsupported replay version');
   if (data.canyonVersion !== undefined && data.canyonVersion !== 1 && data.canyonVersion !== 2) throw new Error('Unsupported replay road geometry version');
+  if(!validSourceRevision(data.sourceRevision))throw new Error('Invalid source revision');
   if (!identifier(data.datasetId) || !identifier(data.routeHash) || data.datasetId !== datasetId || data.routeHash !== routeHash) throw new Error('Replay belongs to a different world dataset');
   if (!Number.isInteger(data.capacity) || data.capacity < 2 || data.capacity > MAX_REPLAY_FRAMES || !Number.isFinite(data.sampleHz) || data.sampleHz < 1 || data.sampleHz > 30 || !Array.isArray(data.frames) || data.frames.length > data.capacity) throw new Error('Invalid replay bounds');
   let previous = -1;

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import { siteMetadata } from './scripts/site-metadata.mjs';
+import { cleanSourceRevision } from './scripts/source-revision.mjs';
 /** Every name a module exports, following its `export *` lines. */
 function exportedNames(file: string): string[] {
   const code = readFileSync(file, 'utf8');
@@ -23,7 +24,10 @@ const workerWithoutDrawing: Plugin = {
     return exportedNames(id).map(name => `export class ${name} {}`).join('\n') || 'export {};';
   },
 };
-export default defineConfig({
+export default defineConfig(({command})=>({
+  define: {
+    __TCR_SOURCE_REVISION__: JSON.stringify(command==='build'?cleanSourceRevision()??'':''),
+  },
   plugins: [siteMetadata()],
   worker: { format: 'es', plugins: () => [workerWithoutDrawing] },
   server: { host: '127.0.0.1' },
@@ -36,4 +40,4 @@ export default defineConfig({
     output: { sourcemapExcludeSources: true, manualChunks: id => id.includes('@dimforge/rapier3d-compat') ? 'physics-engine' : undefined },
   } },
   test: { include: ['tests/**/*.test.ts'], testTimeout: 20000, setupFiles: ['tests/support/headless-textures.ts'], maxWorkers: 4, environment: 'node' },
-});
+}));

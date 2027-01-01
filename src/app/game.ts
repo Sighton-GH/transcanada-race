@@ -111,6 +111,8 @@ class RoadNotReady extends Error {}
 /** How long after a freeze the browser's own account of it is in. */
 const LATER_MS=400;
 const RELEASE_ID='development-v0.1';
+declare const __TCR_SOURCE_REVISION__:string;
+const SOURCE_REVISION=typeof __TCR_SOURCE_REVISION__==='string'?__TCR_SOURCE_REVISION__||undefined:undefined;
 /** Manual progress and recovery checkpoints are distinct, including after export/reload. */
 export function withoutRecovery(snapshot:GameSnapshot<VehicleState>):GameSnapshot<VehicleState>{
  const {recovery:_recovery,...base}=snapshot;return structuredClone(base);
@@ -263,7 +265,7 @@ export class TransCanadaGame {
   this.physicalAgents=new PhysicalAgentCoordinator(this.physics,this.route,{maxActors:this.physics.maxAgents});this.renderer.setPhysicalStates(this.physicalAgents.states);this.centreOrigin();
   this.worldActors=new WorldActorManager(this.physicalAgents,this.route,{terrainHeightAt:(x,z)=>this.terrain.sampleHeight(x,z)});this.renderer.setWorldActors(this.worldActors.scene);this.ui.mapTraffic=()=>this.worldActors.scene.ground.values();this.ui.cameraMode=()=>this.renderer.cameraMode;
   this.audioScenes=new AudioSceneBuilder(this.physics);
-  this.recorder=new ReplayRecorder(this.route.id,this.manifest.route.sha256);
+  this.recorder=new ReplayRecorder(this.route.id,this.manifest.route.sha256,undefined,undefined,SOURCE_REVISION);
   try{if(await this.readSave())this.checkpoint=checkpointFromSave(this.saved!);}catch(e){this.ui.toast(e instanceof Error?e.message:'Save unavailable');}
   this.applySettings();this.renderer.update(this.vehicle,this.campaign,1/60,this.physics.body.rotation());startupMark?.('warmup:begin');await this.renderer.warmup(undefined,startupMark);startupMark?.('warmup:end');this.ready=true;if(this.race)this.ui.setRace({sections:this.race.sections});this.ui.ready(this.route,this.manifest,this.renderer.api);this.ui.setMode('menu');if(new URLSearchParams(location.search).has('leg'))this.ui.toast('The race is one stage from Horseshoe Bay now, so the whole road is open.');
   if(this.renderer.fallbackReason)this.ui.toast(this.renderer.fallbackReason);this.running=true;this.frame=requestAnimationFrame(this.frameCallback);
@@ -1078,7 +1080,7 @@ export class TransCanadaGame {
   if(this.campaign.traffic.serial>0)return;
   this.syncRouteMetadata();openRoad(this.campaign,this.routeMetadata);this.worldActors.openRoad(this.campaign,{playerProgressM:this.campaign.progressM,routeMetadata:this.routeMetadata,elapsedS:this.campaign.elapsedS});this.physicalAgents.promoteTraffic(coverage);
  }
- private snapshot():GameSnapshot<VehicleState>{this.physicalAgents.synchronize(this.campaign.rivals);this.worldActors.synchronize(this.campaign);return {schemaVersion:1,canyonVersion: 2,releaseId:RELEASE_ID,datasetId:this.route.id,routeHash:this.manifest.route.sha256,campaign:{...structuredClone(this.campaign),surroundings:this.physics.surroundings(this.campaign.elapsedS)},vehicle:{...structuredClone(this.vehicle),...(this.autopilotLimiter!==null?{limiterEnabled:this.autopilotLimiter}:{})},globalPosition:this.route.frame.toGlobal(this.vehicle.position),settingsRef:'settings:v1',runtime:{performanceMode:this.performanceMode,camera:this.drivingCamera}};}
+ private snapshot():GameSnapshot<VehicleState>{this.physicalAgents.synchronize(this.campaign.rivals);this.worldActors.synchronize(this.campaign);return {schemaVersion:1,canyonVersion: 2,...(SOURCE_REVISION&&{sourceRevision:SOURCE_REVISION}),releaseId:RELEASE_ID,datasetId:this.route.id,routeHash:this.manifest.route.sha256,campaign:{...structuredClone(this.campaign),surroundings:this.physics.surroundings(this.campaign.elapsedS)},vehicle:{...structuredClone(this.vehicle),...(this.autopilotLimiter!==null?{limiterEnabled:this.autopilotLimiter}:{})},globalPosition:this.route.frame.toGlobal(this.vehicle.position),settingsRef:'settings:v1',runtime:{performanceMode:this.performanceMode,camera:this.drivingCamera}};}
  /** Never over a drive that another tab has saved since, unless the player chose to (`replaceOther`). */
  private async persist(snapshot=this.snapshot(),replaceOther=false){
   const saved=withRecovery(snapshot,this.checkpoint);

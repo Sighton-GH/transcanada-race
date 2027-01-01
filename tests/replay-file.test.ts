@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCampaign } from '../src/race/campaign';
 import { decodeReplayFile, encodeReplayFile, MAX_REPLAY_FILE_BYTES } from '../src/race/replay-file';
-import { MAX_REPLAY_BYTES, type ReplayData } from '../src/race/replay';
+import { MAX_REPLAY_BYTES, ReplayRecorder, type ReplayData } from '../src/race/replay';
 import { VEHICLES } from '../src/vehicles';
 function fixture(): ReplayData {
   const campaign = createCampaign({ carId: VEHICLES[0]!.id, vehicleIds: VEHICLES.map(v => v.id), seed: 15 });
@@ -48,5 +48,21 @@ describe('bounded compressed replay transfer', () => {
     await expect(decodeReplayFile(new Uint8Array([255, 254, 0]), 'fixture', 'fixture-hash')).rejects.toThrow(/supported replay/);
     const source = fixture(); Object.assign(source, { version: 9 });
     await expect(decodeReplayFile(new TextEncoder().encode(JSON.stringify(source)), 'fixture', 'fixture-hash')).rejects.toThrow(/Unsupported replay version/);
+  });
+});
+
+describe('replay source revision provenance',()=>{
+  it('records the exact source revision in new replay snapshots',()=>{
+    const recorder=new ReplayRecorder('fixture','fixture-hash',10,1800,'b'.repeat(40));
+    expect(recorder.snapshot()).toHaveProperty('sourceRevision','b'.repeat(40));
+    expect(new ReplayRecorder('fixture','fixture-hash').snapshot()).not.toHaveProperty('sourceRevision');
+  });
+  it('round-trips provenance in the compressed container',async()=>{
+    const source={...fixture(),sourceRevision:'b'.repeat(40)};
+    expect(await decodeReplayFile(await encodeReplayFile(source),source.datasetId,source.routeHash)).toEqual(source);
+  });
+  it.each(['', 'development-v0.1','x'.repeat(40),null,42])('rejects malformed source revision %s',async sourceRevision=>{
+    const source=Object.assign(fixture(),{sourceRevision});
+    await expect(decodeReplayFile(new TextEncoder().encode(JSON.stringify(source)),source.datasetId,source.routeHash)).rejects.toThrow(/source revision/i);
   });
 });
