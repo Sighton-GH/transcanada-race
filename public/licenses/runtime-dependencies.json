@@ -26,5 +26,16 @@
         "sha256": "4c05555705e3efde601fb1252ae48f1d63992af8a8fb8947745b7fa834e8f519"
       }
     ]
+  },
+  {
+    "name": "Barlow Semi Condensed",
+    "license": "OFL-1.1",
+    "repository": "https://github.com/jpt/barlow",
+    "noticeFiles": [
+      {
+        "path": "licenses/barlow-OFL-1.1.txt",
+        "sha256": "56027070a748db90a33c074bf7b9b7f0df66dd38a8a0d3e3a951f79035f9c4a0"
+      }
+    ]
   }
 ]
