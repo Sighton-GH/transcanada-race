@@ -105,6 +105,16 @@ describe('G16 Auto quality finds what the computer can draw', () => {
     now=129;ready[1]!();await Promise.resolve();expect(load.take()).toBe(8);
     now=250;timers.shift()!.task();expect(load.take()).toBeNull();
   });
+  it('bounds unresolved GPU measurements when completion never returns',async()=>{
+    let now=0;const ready:(()=>void)[]=[],timers:(()=>void)[]=[];
+    const load=new FrameLoad(()=>new Promise<void>(resolve=>ready.push(resolve)),null,()=>now,task=>timers.push(task));
+    const submit=()=>{for(let i=0;i<12;i++)load.submitted(now-3);};
+    for(let i=0;i<20;i++){submit();now+=121;for(const run of timers.splice(0))run();load.take();}
+    expect(ready).toHaveLength(2);
+    ready[0]!();await Promise.resolve();expect(load.take()).toBeNull();
+    submit();expect(ready).toHaveLength(3);
+    now+=7;ready[2]!();await Promise.resolve();expect(load.take()).toBe(7);
+  });
   it('does not break the frame loop if GPU completion is unavailable then recovers',async()=>{
     let now=0,calls=0;
     const load=new FrameLoad(()=>{calls++;if(calls===1)throw new Error('device lost');if(calls===2)return Promise.reject(new Error('unavailable'));return Promise.resolve();},null,()=>now,()=>{});
