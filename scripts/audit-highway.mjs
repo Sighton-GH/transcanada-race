@@ -226,13 +226,16 @@ if (process.argv.includes('--check')) {
 // start approach at Horseshoe Bay and the handoff at Hope, where the opposite direction begins.
 if (process.argv.includes('--check')) {
   // Allowed: the start approach and the Hope handoff, where the opposite direction deliberately
-  // begins. A gap in the middle of a divided stretch is bridged (src/world/westbound.ts), so it
-  // does not belong here.
-  const allowed = (r) => r.km <= 1.95 || (r.km >= 169.6 && r.km <= 171.4);
+  // begins. A gap in the middle of a divided stretch is bridged (src/world/westbound.ts), so it does
+  // not belong here.
+  // A covered structure (a Rogers Pass snow shed) carries both carriageways in one bore, so a
+  // divided sample inside it has no westbound line of its own and is not a hole in the road. It also
+  // ends a run: the open approaches either side of it are single samples, not a gap.
+  const allowed = (r) => r.st === 'tunnel' || r.km <= 1.95 || (r.km >= 169.6 && r.km <= 171.4);
   for (let i = 0; i < rows.length; i++) {
     if (!(rows[i].und === false && !rows[i].wg) || allowed(rows[i])) continue;
     let j = i;
-    while (j + 1 < rows.length && rows[j + 1].und === false && !rows[j + 1].wg && rows[j + 1].km - rows[j].km < 0.06) j++;
+    while (j + 1 < rows.length && rows[j + 1].und === false && !rows[j + 1].wg && !allowed(rows[j + 1]) && rows[j + 1].km - rows[j].km < 0.06) j++;
     // A sample at either end of a westbound stretch can miss it by a row or two.
     if (j - i + 1 >= 3) throw Error('Divided with no westbound carriageway ' + JSON.stringify({ from: rows[i].km, to: rows[j].km }));
     i = j;

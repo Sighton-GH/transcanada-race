@@ -26,7 +26,7 @@ const crowded = (page: Page) => page.evaluate(panels => {
 // One drive for the touch screen and one for the keyboard, each looked at in every size: starting a drive is what takes the time.
 for (const { name, touch, sizes } of [
   { name: 'a phone held upright', touch: true, sizes: [[360, 640, 1], [360, 780, 1.4], [320, 700, 1.4], [844, 390, 1]] },
-  { name: 'a window with a keyboard', touch: false, sizes: [[360, 780, 1], [360, 780, 1.4], [500, 900, 1.4], [1440, 900, 1]] },
+  { name: 'a window with a keyboard', touch: false, sizes: [[360, 780, 1], [360, 780, 1.4], [500, 900, 1.4], [620, 780, 1.4], [1440, 900, 1]] },
 ] as const) test.describe(name, () => {
   test.use({ viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: touch, isMobile: touch });
   test(`G24 keeps the driving screen's panels apart on ${name}`, async ({ page, browserName }, info) => {
@@ -37,6 +37,11 @@ for (const { name, touch, sizes } of [
     for (const [width, height, text] of sizes) {
       await page.setViewportSize({ width, height }); await page.evaluate(scale => { document.documentElement.style.setProperty('--text-scale', String(scale)); document.documentElement.classList.toggle('large-text', scale > 1.15); }, text);
       const { shown, problems } = await crowded(page), size = `${width} by ${height} at ${text * 100}%`;
+      // A first drive must never be left without a hint of how to drive or pause, whatever gave way for space.
+      if (!touch) {
+        const hints = await page.evaluate(() => ['.driving-shortcuts', '#drive-keys', '.control-floor'].filter(selector => document.querySelector<HTMLElement>(selector)?.checkVisibility()));
+        expect(hints.length, `no control hint at all at ${width} by ${height} at ${text * 100}%`).toBeGreaterThan(0);
+      }
       await info.attach(size, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
       // At large text the HUD sheds the story, and on a short screen the corner map as well, so that the place, the
       // messages and the instruments stay whole and apart (style.css, the large-text rules).

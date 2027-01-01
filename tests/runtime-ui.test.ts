@@ -17,6 +17,7 @@ import type { GameSnapshot } from '../src/storage/save';
 import type { VehicleState } from '../src/vehicles';
 import { defaultSettings } from '../src/app/settings';
 import {repairPriceText} from '../src/app/service-bill';
+import {NO_CHARGER_AHEAD} from '../src/app/fuel-stop';
 import type { FixedClock } from '../src/app/timing';
 import type { RouteMetadata } from '../src/race/types';
 import { RACE_SECTIONS } from '../src/race/legs';
@@ -237,6 +238,13 @@ describe('lifecycle and reachable interactions',()=>{
   expect(h.get('lastRender')).toBe(10);expect(h.get('metrics')).toEqual([]);
   h.renderer.render.mockReturnValueOnce(true);h.call<void>('tick',1017);expect(h.get('lastRender')).toBe(1017);h.set('running',false);
  });
+ it('tells an electric car at a stop with no charger to call the charging truck, in the words the HUD uses',async()=>{
+  const h=runtime();
+  h.set('fuelStop',{stations:[{}],station:()=>({id:'stop'}),hint:()=>NO_CHARGER_AHEAD});
+  h.game.vehicle.service.resource='electric';
+  await h.call('action','station-service');
+  expect(document.querySelector('#toast')!.textContent).toBe('This stop has no charger for this car. Call the charging truck with the Support key.');
+ });
  it('has a reachable stationary replenishment action with compatibility and location checks',async()=>{
   const h=runtime();expect(document.querySelector('[data-action="station-service"]')).not.toBeNull();h.game.vehicle.fuelL*=.5;
   await h.call('action','station-service');expect(h.game.vehicle.service.mode).toBe('stationary');expect(h.game.vehicle.service.phase).toBe('requested');
@@ -283,6 +291,26 @@ describe('lifecycle and reachable interactions',()=>{
   h.game.vehicle.verticalSpeedMps=-20;expect(h.call<boolean>('canSave')).toBe(false);
   await h.call('action','resume');
   expect(attempts).toBe(2);expect(h.get('mode')).toBe('driving');expect(timers.callbacks.size).toBe(1);h.set('movingHandoff',false);
+ });
+ it('does not leave Continue waiting for ever on road work that never settles',async()=>{
+  // The road ahead can be handed a preparation that never finishes (a main-thread tile build on a low-memory device).
+  // Continue must stop waiting, say so, and stay usable instead of leaving the drive on a dead button.
+  const h=runtime();h.set('running',true);h.set('movingHandoff',true);
+  const pilot={fitsOccupied:()=>true,hasInstalledCollision:()=>true,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn(),diagnostics:()=>({ids:[]}),
+   readiness:()=>({ready:false,requiredTileIds:['next']}),
+   prepareCoverage:vi.fn(()=>new Promise<never>(()=>{}))};
+  h.set('streamingPilot',pilot);
+  vi.useFakeTimers({toFake:['setTimeout']});
+  try{
+   let returned=false;
+   const resuming=h.call('action','resume').then(()=>{returned=true;});
+   await vi.advanceTimersByTimeAsync(16000);
+   await resuming;
+   expect(returned).toBe(true);
+   expect(h.get('mode')).toBe('paused');
+   expect(String(h.get('pauseReason'))).toContain('taking longer than it should');
+   expect(pilot.prepareCoverage).toHaveBeenCalled();
+  }finally{vi.useRealTimers();h.set('movingHandoff',false);}
  });
  it('G03/G16 keeps a pending prefetch through a ready optional shrink and still requests missing safety coverage',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl();

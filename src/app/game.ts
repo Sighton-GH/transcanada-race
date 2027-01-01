@@ -44,13 +44,14 @@ import {raceSectionAt} from '../race/legs';
 import {loadRaceWorld,type RaceWorld} from '../world/race-world';
 import {WorldStreamingPilot} from './world-streaming-pilot';
 import {VIEW_STEP_M,hopePreviewPrefetch,viewPrefetch,driveCoverage,fullDriveCoverage,keepFittingBodies,keepsHandoffCoverage,limitPrefetchToPlayer,bodyCollisionSpan,sweptCollisionSpan} from './swept-collision-span';
-import {carriagewayLayout,ROADSIDE_M} from '../world/carriageway';
+import {carriagewayLayout,ROADSIDE_M,twoWayLaneCentres} from '../world/carriageway';
+import {eastHasExtra} from '../world/lane-survey';
 import {isPassingFailure,type NationalDemand,type NationalOccupiedSpan,type NationalReadiness} from '../world/national-streaming';
 import {consumedEnergyMj} from '../vehicles/energy';
 import {PhysicalAgentCoordinator,plausibleProgressStep} from '../ai/physical-agents';
 import type {PhysicalAgentContext} from '../ai/physical-agents';
 import {WorldActorManager} from '../ai/world-actors';
-import {DIVIDED_FREEWAY_LANES,isDividedLaneGraph} from '../ai/traffic';
+import {DEFAULT_TRAFFIC_LANES,DIVIDED_FREEWAY_LANES,isDividedLaneGraph,laneAtLateral} from '../ai/traffic';
 import {deviceBodies,deviceTrafficScale} from '../ai/traffic-density';
 import {Autopilot} from '../ai/autopilot';
 import {cornerAssist} from '../ai/corner-assist';
@@ -97,6 +98,8 @@ type StallContext={lastRafMs:number|null;lastSeenMs:number|null;simulationCallba
 type HandoffRequest={key:string;tileIds:readonly string[];inFlight:boolean;promise:Promise<NationalReadiness|null>;error?:string;failedAtMs?:number};
 /** A failed optional road request is asked again after this long. */
 const HANDOFF_RETRY_MS=2000;
+/** How long Continue waits for road work before it stops waiting: a preparation that never settles must not leave the player on a dead Continue. */
+const HANDOFF_WAIT_MS=15000;
 /** Fixed steps between two looks at which road has to be installed for whom. */
 const HANDOFF_PLAN_STEPS=4;
 /** Seconds of driving more for which there has to be road before a car out of sight gets a body. */
@@ -351,6 +354,14 @@ export class TransCanadaGame {
    return;
   }
   this.routeMetadata=this.raceRouteMetadata(this.campaign.progressM);this.keepTrafficOnLanes();
+ }
+ /** The lane of the player's direction its car is in, by the lane centres of the road under it: the abstract traffic treats
+  * the player as the lead vehicle in that lane. */
+ private playerLane(projected:{chainage:number;lateral:number}):number{
+  const lanes=this.routeMetadata.trafficLanes??DEFAULT_TRAFFIC_LANES,own=lanes.filter(lane=>lane.direction===1);
+  if(own.length<=1)return own[0]?.id??0;
+  const width=this.route.sample(projected.chainage).width,centres=isDividedLaneGraph(lanes)?carriagewayLayout(width).laneCentresM:twoWayLaneCentres(width,eastHasExtra(this.route,projected.chainage)).ours;
+  return laneAtLateral(lanes,centres,projected.lateral);
  }
  /** Traffic on lanes the section's road does not have leaves; the next spawns use its own. A restored checkpoint can stand just past a change of road. */
  private keepTrafficOnLanes(){
@@ -633,7 +644,7 @@ export class TransCanadaGame {
    this.ui.toast(recovery+(this.touch.active?' Tap ↻ any time to do this.':' Press '+keyLabel(this.settings.bindings.reset)+' any time to do this.'));
   }
   const progressM=recovered?this.campaign.progressM:this.observedRoadStation(this.vehicle.position,projected);
-  stepCampaign(this.campaign,dt,{progressM,progressStepM:plausibleProgressStep(this.route,this.campaign.progressM,projected.lateral,this.vehicle.speedMps,dt),speedMps:this.vehicle.speedMps,distanceDeltaM:this.vehicle.distanceM-this.lastDistance,damage:this.vehicle.destroyed?1:this.vehicle.damage.structure,totalled:this.vehicle.destroyed,energyUsed:Math.max(0,energy-this.lastEnergy),energyFraction:getVehicleDefinition(this.vehicle.definitionId).propulsion==='electric'?this.vehicle.batteryKwh/getVehicleDefinition(this.vehicle.definitionId).batteryCapacityKwh:this.vehicle.fuelL/getVehicleDefinition(this.vehicle.definitionId).fuelCapacityL,drivingEvent:this.worldActors.drivingEvent,impactAtFault:!impact||this.physics.lastImpact?.atFault===true,collisionSeverity:impact?Math.min(1,(this.physics.lastImpact?.deltaVMps??0)/25):0,onRoad:this.onRoad(projected),serviceActive:activeService,nearbyPursuers:this.worldActors.nearbyPursuers,raceIncident:this.worldActors.observedRaceIncident,failingToStop:this.worldActors.failingToStop,seenByPolice:this.worldActors.seenByPolice,witness:this.worldActors.witness,wrongWay:this.wrongWay(projected),collisionWith:impact?collisionTarget(this.physics.lastImpact?.otherActorId):undefined},{...this.routeMetadata,physicalRivalIds:this.physicalAgents.physicalRivalIds,managedTrafficIds:this.worldActors.managedTrafficIds});
+  stepCampaign(this.campaign,dt,{progressM,lane:this.playerLane(projected),progressStepM:plausibleProgressStep(this.route,this.campaign.progressM,projected.lateral,this.vehicle.speedMps,dt),speedMps:this.vehicle.speedMps,distanceDeltaM:this.vehicle.distanceM-this.lastDistance,damage:this.vehicle.destroyed?1:this.vehicle.damage.structure,totalled:this.vehicle.destroyed,energyUsed:Math.max(0,energy-this.lastEnergy),energyFraction:getVehicleDefinition(this.vehicle.definitionId).propulsion==='electric'?this.vehicle.batteryKwh/getVehicleDefinition(this.vehicle.definitionId).batteryCapacityKwh:this.vehicle.fuelL/getVehicleDefinition(this.vehicle.definitionId).fuelCapacityL,drivingEvent:this.worldActors.drivingEvent,impactAtFault:!impact||this.physics.lastImpact?.atFault===true,collisionSeverity:impact?Math.min(1,(this.physics.lastImpact?.deltaVMps??0)/25):0,onRoad:this.onRoad(projected),serviceActive:activeService,nearbyPursuers:this.worldActors.nearbyPursuers,raceIncident:this.worldActors.observedRaceIncident,failingToStop:this.worldActors.failingToStop,seenByPolice:this.worldActors.seenByPolice,witness:this.worldActors.witness,wrongWay:this.wrongWay(projected),collisionWith:impact?collisionTarget(this.physics.lastImpact?.otherActorId):undefined},{...this.routeMetadata,physicalRivalIds:this.physicalAgents.physicalRivalIds,managedTrafficIds:this.worldActors.managedTrafficIds});
   this.physicalAgents.synchronizeFar(this.campaign.rivals);
   this.announceWanted();
   if(this.worldActors.speedNotice)this.ui.toast(this.worldActors.speedNotice);
@@ -999,6 +1010,8 @@ export class TransCanadaGame {
   const arrival=this.hopeFinish?.result(this.campaign,this.vehicle);
   this.ui.pause(this.pauseReason,{autopilotKmh:this.settings.autopilotKmh,vehicle:this.autopilotLimiter===null?this.vehicle:{...this.vehicle,limiterEnabled:this.autopilotLimiter},...(arrival?{arrived:true,arrivedAt:this.race?this.race.sections.at(-1)!.leg.to:'Hope'}:{}),canResume:!['restart-required','coverage-end','finished'].includes(this.campaign.status),canRestore:this.recoveryAvailable(),look:{scenery:isChristmas(this.campaign)?'christmas':'season',season:this.campaign.seasonNow??this.campaign.season,time:this.campaign.timeOfDay?.mode??'clock'},canSave:this.canSave(),otherTab:this.otherSave,details:this.stopped?.details,race:isRace(this.campaign),map:this.canJump(),...(isRace(this.campaign)?{}:{police:hasPolice(this.campaign)?this.campaign.pursuit.difficulty:'off' as const})});
  }
+ /** Waits for road work, but never for ever: false means it did not settle in time. Errors still surface as before. */
+ private async roadWorkSettles(work:Promise<unknown>):Promise<boolean>{return Promise.race([work.then(()=>true),new Promise<boolean>(resolve=>window.setTimeout(()=>resolve(false),HANDOFF_WAIT_MS))]);}
  private async resume(audioReady?:Promise<boolean>,prepareRestored=false){
   if(['restart-required','coverage-end','finished'].includes(this.campaign.status)){this.ui.toast('Restore an available recovery checkpoint before continuing.');return;}
   // Fingers left on the screen from before the pause do not drive.
@@ -1023,12 +1036,14 @@ export class TransCanadaGame {
     if(!bodies){this.stopFor('road-unavailable','The road under one of the cars is not loaded, so nobody can drive on. Restore a checkpoint to continue.');return;}
     const safe=this.handoffDemand(bodies,grip,0);
     if(!pilot.readiness(safe).ready){
-     const pending=this.handoffRequest?.promise;if(pending)await pending;
+     const pending=this.handoffRequest?.promise;
+     if(pending&&!await this.roadWorkSettles(pending)){this.pause('The road ahead is taking longer than it should. Continue driving tries again, or restore a checkpoint.');return;}
      if(generation!==this.lifecycle)return;
      if(!pilot.readiness(safe).ready){
       const request=this.requestedHandoff(pilot,safe,pilot.readiness(safe),{...safe,velocityMps:0,actorSpans:[]},'retry');
-      await request.promise;
+      const settled=await this.roadWorkSettles(request.promise);
       if(this.handoffRequest===request)this.handoffRequest=null;
+      if(!settled){this.pause(request.error??'The road ahead is taking longer than it should. Continue driving tries again, or restore a checkpoint.');return;}
       if(generation!==this.lifecycle)return;
       if(!pilot.readiness(safe).ready){this.pause(request.error??'Road ahead is still unavailable.');return;}
      }
@@ -1038,7 +1053,7 @@ export class TransCanadaGame {
     if(prepareRestored&&this.hopeFinish){
      const nearby=hopePreviewPrefetch(this.route,limitPrefetchToPlayer(this.route,this.handoffDemand(bodies,grip,4),bodies,grip,span=>pilot.hasInstalledCollision(span)));
      const coverage=pilot.readiness(nearby);
-     if(pilot.fitsOccupied(nearby)&&pilot.readiness(safe).requiredTileIds.every(id=>coverage.requiredTileIds.includes(id)))await this.requestedHandoff(pilot,nearby,coverage,safe).promise;
+     if(pilot.fitsOccupied(nearby)&&pilot.readiness(safe).requiredTileIds.every(id=>coverage.requiredTileIds.includes(id)))await this.roadWorkSettles(this.requestedHandoff(pilot,nearby,coverage,safe).promise);
      if(generation!==this.lifecycle)return;
      if(!pilot.readiness(safe).ready){this.stopFor('road-unavailable','The road where this drive stands could not be made ready. Continue driving tries again, or restore a checkpoint.');return;}
     }
@@ -1265,7 +1280,7 @@ export class TransCanadaGame {
     break;
    }
    case 'service':this.audio.playUI('service');if(activeServicePhases.has(this.vehicle.service.phase)){const truck=this.vehicle.service.mode==='mobile';cancelService(this.vehicle,'Cancelled by driver');this.ui.toast(truck?'Truck call cancelled. It drops back and leaves.':'Station service cancelled.');}else if(this.isAtStation(this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350)))this.ui.toast(requestService(this.vehicle,'stationary')?`Station service started: ${fillPriceText(this.vehicle,false)}. Stay stopped until it is full.`:this.vehicle.service.cooldownS>0?'The pump is resetting. Try again in a moment.':'Your energy is already full.');else this.ui.toast(requestService(this.vehicle,'mobile')?`${this.vehicle.service.resource==='electric'?'Charging':'Refuelling'} truck called. Hold a steady speed under ${Math.round(SUPPORT_TRUCK.topSpeedMps*3.6)} km/h: it pulls up beside you and ${this.vehicle.service.resource==='electric'?'charges':'refuels'} you on the move for ${fillPriceText(this.vehicle,true)}. ${this.touch.active?'Tap Support truck':`Press ${keyLabel(this.settings.bindings.service)}`} again to cancel.`:this.vehicle.service.cooldownS>0?'The service truck is turning round. Try again in a moment.':'Your energy is already full.');break;
-   case 'station-service':{const position=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350),atStation=this.isAtStation(position);if(!atStation){this.ui.toast(this.fuelStop.stations.length?'Pull onto the shoulder beside a fuel stop and stop to fill up. The HUD shows the next one.':'Stop at a marked fictional service point to use stationary replenishment.');break;}if(this.fuelStop.hint(this.vehicle,position.chainage)===NO_CHARGER_AHEAD&&this.vehicle.service.resource==='electric'){this.ui.toast('This stop sells no charge for this car. Call the charging truck with the Support key.');break;}this.ui.toast(requestService(this.vehicle,'stationary')?'Station service requested. Resume the drive to complete replenishment.':'No compatible replenishment needed, or another support request is active.');break;}
+   case 'station-service':{const position=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350),atStation=this.isAtStation(position);if(!atStation){this.ui.toast(this.fuelStop.stations.length?'Pull onto the shoulder beside a fuel stop and stop to fill up. The HUD shows the next one.':'Stop at a marked fictional service point to use stationary replenishment.');break;}if(this.fuelStop.hint(this.vehicle,position.chainage)===NO_CHARGER_AHEAD&&this.vehicle.service.resource==='electric'){this.ui.toast('This stop has no charger for this car. Call the charging truck with the Support key.');break;}this.ui.toast(requestService(this.vehicle,'stationary')?'Station service requested. Resume the drive to complete replenishment.':'No compatible replenishment needed, or another support request is active.');break;}
    case 'skip-story':skipStory(this.campaign);break;
    case 'repair':{if(this.mode!=='driving'||this.campaign.paused||this.crash.totalledActive)break;
     if(this.repairing===this.vehicle){this.repairing=null;this.repairRefused=this.autopilotRepairs;this.ui.toast('Repair stopped.');break;}

@@ -234,6 +234,9 @@ html.touch input[type=range]{height:44px}
 @media (max-width:380px){html.touch{--pedal-w:76px}}
 /* The smallest: the race goes under the place, on one line, and the buttons stay clear of the map. */
 @media (max-width:350px) and (max-aspect-ratio:1/1){
+  /* At this width with the largest text, two columns of label and value leave the value touching the label
+     ("NITRO100%"): one resource a row, so each keeps a gap, and the strip grows upwards into the space it has. */
+  html.touch .hud .resources{grid-template-columns:minmax(0,1fr);gap:2px}
   .touch-top{gap:4px}.touch-top button{width:44px}
   html.touch .hud .place-card{grid-column:2/4}
   html.touch .hud .race-position{display:flex;align-items:baseline;gap:10px;grid-column:2/4;grid-row:2;justify-self:end}

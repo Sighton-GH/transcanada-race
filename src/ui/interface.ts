@@ -308,7 +308,9 @@ export class GameUI {
   for(const action of ['pause','camera','service','photo','repair','autopilot'] as const){const key=this.app.querySelector(`[data-action="${action}"] kbd`);if(key)key.textContent=keyLabel(settings.bindings[action]);}
   this.slowKeys={repair:keyLabel(settings.bindings.repair),service:keyLabel(settings.bindings.service),limiter:keyLabel(settings.bindings.limiter)};
   const b=settings.bindings,k=(action:Action)=>`<kbd>${esc(keyLabel(b[action]))}</kbd>`,nitroKeys=b.nitro==='ShiftLeft'&&!Object.values(b).includes('ShiftRight')?'<kbd>Shift</kbd>':k('nitro');
-  this.app.querySelector('#drive-keys')!.innerHTML=`<span>${k('throttle')}<kbd>↑</kbd> Drive</span><span>${k('brake')}<kbd>↓</kbd> Brake · hold to reverse</span><span>${k('left')}${k('right')}<kbd>←</kbd><kbd>→</kbd> Steer</span><span>${nitroKeys}+${k('throttle')} Nitro</span><span>${k('handbrake')} Handbrake</span><span>${k('reset')} Back on road</span>`;}
+  this.app.querySelector('#drive-keys')!.innerHTML=`<span>${k('throttle')}<kbd>↑</kbd> Drive</span><span>${k('brake')}<kbd>↓</kbd> Brake · hold to reverse</span><span>${k('left')}${k('right')}<kbd>←</kbd><kbd>→</kbd> Steer</span><span>${nitroKeys}+${k('throttle')} Nitro</span><span>${k('handbrake')} Handbrake</span><span>${k('reset')} Back on road</span>`;
+  // The one line left when the key strip and the shortcut bar both give way: how to drive and how to pause.
+  this.app.querySelector('#control-floor')!.innerHTML=`<span>${k('throttle')} drive</span><span>${k('left')} ${k('right')} steer</span><span>${k('pause')} pause</span>`;}
  private speedLimitField(id:string,vehicle?:VehicleState){
   const max=vehicle?Math.round(getVehicleDefinition(vehicle.definitionId).boostedEnvelopeMps*3.6):530;
   const value=vehicle?.limiterEnabled?Math.round(vehicle.limiterTargetMps*3.6):'';

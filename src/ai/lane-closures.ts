@@ -47,6 +47,9 @@ export const CLOSURE_DRIVING = {
   turnS: 20,
   /** A car counts as in the one open lane when its body is over it: this much either side of its centre. */
   bodyM: 6,
+  /** Past its own wait line by this much and still moving, a car has no stop left to reach: it is committed to the one lane and
+   * will come through, so the other direction waits for it. A car standing at its line is short of this and holds nobody. */
+  committedM: 2,
   /** A racer holds the other direction only this many seconds short of the lane, whatever its speed. */
   racerHoldS: 12,
 } as const;
@@ -218,7 +221,13 @@ export class LaneClosures {
       // Inside is the one open lane itself: a body over the stretch from the cones to their end. A car waiting at its line is
       // not inside, however close it stands, and a queue back along its own road is only waiting.
       for (const u of users) {
-        const inside = u.progressM > s.taperFromM - D.bodyM && u.progressM < s.endM + D.bodyM;
+        // In or committed. Inside is the stretch itself: a body over the road from the cones to their end. Committed is the approach
+        // back to that direction's own wait line while the car is still moving: past its line a car has no stop left to reach, so
+        // it will come through and it will clear, and the other direction must not be waved in the second before it arrives. A car
+        // standing at its line is neither, so a queue at the line never holds the lane, which is what this window must not do.
+        const body = u.progressM > s.taperFromM - D.bodyM && u.progressM < s.endM + D.bodyM;
+        const past = u.direction > 0 ? u.progressM > s.taperFromM - D.ownWaitM + D.committedM && u.progressM < s.endM + D.bodyM : u.progressM < s.endM + D.oncomingWaitM - D.committedM && u.progressM > s.taperFromM - D.bodyM;
+        const inside = body || past && u.speedMps > 1;
         if (u.direction < 0) {
           if (inside) turn.theirsInside = true;
           else { const back = u.progressM - s.endM - D.oncomingWaitM; if (back >= -D.oncomingWaitM && back < D.civilianNoticeM) theirsNear = true; }

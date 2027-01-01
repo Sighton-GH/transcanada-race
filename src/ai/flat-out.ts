@@ -54,7 +54,7 @@ export const DRIVE = {
   /** Sideways acceleration counted on to get across, off a straight path, as a share of the tyres' grip. */
   acrossShare: .85,
   /** Share of that sideways grip the path across the road may ask for: the rest is for holding the bend it is in. */
-  acrossBendShare: .4,
+  acrossBendShare: .8,
   /** Room kept before and behind another car while crossing its path, and more per m/s of closing speed (seconds). */
   endClearM: 5, endClearS: .12,
   /** Braking behind a car it cannot pass, m/s2 per unit grip. */
@@ -243,7 +243,14 @@ export class FlatOutDriver {
           this.capMps = Math.min(this.capMps, Math.max(0, other.speedMps * other.direction + Math.min(0, gainMps2)) + this.behind(gap - 1, car, standing(other) ? DRIVE.standOffM : 3));
         }
       }
-      if (found.blocked && speed > this.capMps + DRIVE.lateMps) {
+      // In a shared closure's one open lane a car standing ahead is waited behind: there is no way round it in the lane.
+      let heldBehind = false;
+      if (context.laneRange) for (const { other } of movers) {
+        if (!standing(other) || other.direction < 0) continue;
+        const gap = other.progressM - context.progressM - (def.lengthM + other.lengthM) / 2;
+        if (gap > -1 && gap < 140 && Math.abs(other.laneOffsetM - context.laneRange.offsetM) < 2.4) { heldBehind = true; this.capMps = Math.min(this.capMps, this.behind(gap, car, DRIVE.standOffM)); }
+      }
+      if (found.blocked && !heldBehind && speed > this.capMps + DRIVE.lateMps) {
         // Too late to stop behind them (someone closed the gap it was going for): slip through what is left of it, sooner than brake into them.
         const squeezed = this.search(movers, context, def, first, n, times, low, high, wish, bend, offset, speed, across(speed), old, true);
         if (!squeezed.blocked) { found = squeezed; this.capMps = Infinity; }
