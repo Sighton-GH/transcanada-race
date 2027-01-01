@@ -32,6 +32,17 @@ export function gradeLots(p:Float32Array,ix:Uint32Array,state:Uint8Array,adjust:
     if(state[u/3]===1&&state[v/3]===1)continue;
     if(s>grade){grade=s;x=p[u];z=p[u+2];}
   }
+  // An oblique triangle may exceed the limit between its edges even
+  // if every measured edge is gentle. Report the same full gradient
+  // that the grading pass constrains, but not the fixed road bank.
+  for(let i=0;i<ix.length;i+=3){
+    const a=ix[i]!,b=ix[i+1]!,c=ix[i+2]!;
+    if(!state[a]||!state[b]||!state[c]||state[a]!==2&&state[b]!==2&&state[c]!==2)continue;
+    const u=3*a,v=3*b,w=3*c,dx=p[v]!-p[u]!,dz=p[v+2]!-p[u+2]!,ex=p[w]!-p[u]!,ez=p[w+2]!-p[u+2]!,det=dx*ez-dz*ex;
+    if(Math.abs(det)<.005)continue;
+    const dy=p[v+1]!-p[u+1]!,ey=p[w+1]!-p[u+1]!,s=Math.hypot((dy*ez-ey*dz)/det,(dx*ey-ex*dy)/det);
+    if(s>grade){grade=s;x=(p[u]!+p[v]!+p[w]!)/3;z=(p[u+2]!+p[v+2]!+p[w+2]!)/3;}
+  }
   return {grade,x,z};
 }
 
