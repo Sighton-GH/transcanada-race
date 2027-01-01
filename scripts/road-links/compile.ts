@@ -52,7 +52,7 @@ const MEDIAN_APPROACHES=new Set<number>(rules.medianApproaches);
 const SHARED_COLLECTORS=new Set<number>(rules.sharedDeckCollectorWays);
 const SHARED_PATHS=new Set<number>(rules.sharedDeckPathWays);
 const sharedPath=(c:Chain)=>c.kind==='path'&&c.ways.some(w=>SHARED_PATHS.has(w.id));
-interface Chain { median?: boolean; id: string; kind: LinkKind; ways: Way[]; p: P[]; oneway: boolean; lanes: number; name: string; bridges: Array<[number, number]>; level: number; leaves?: LinkCarriageway; joins?: LinkCarriageway; startsOn?: string; endsOn?: string; exit?: string; meets?: 'start' | 'end' }
+interface Chain { restrictedAccess?:true; median?: boolean; id: string; kind: LinkKind; ways: Way[]; p: P[]; oneway: boolean; lanes: number; name: string; bridges: Array<[number, number]>; level: number; leaves?: LinkCarriageway; joins?: LinkCarriageway; startsOn?: string; endsOn?: string; exit?: string; meets?: 'start' | 'end' }
 
 const ROADS = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'track']);
 const PATHS = new Set(['cycleway', 'footway', 'path', 'pedestrian', 'bridleway']);
@@ -311,6 +311,21 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
     if (road) { along++; usable.splice(usable.indexOf(c), 1); }
   }
   if (along) notes.push(`${along} footpaths along a road's own bridge are left out`);
+  // A restricted emergency/service crossing can split the source motorway
+  // links at a node without interrupting the through collector lanes.
+  // Join the source continuation before ranking the lower service road as
+  // a host. Keep that road, but make its ends meet the through collectors.
+  const restricted=(c:Chain)=>c.kind==='road'&&c.ways.every(w=>w.cls==='service'&&w.tags.access==='no');
+  for(const service of usable.filter(restricted))for(const tip of [service.p[0]!,service.p.at(-1)!]){
+    const arriving=usable.filter(c=>c.kind==='ramp'&&c.oneway&&c.p.at(-1)!.node===tip.node),departing=usable.filter(c=>c.kind==='ramp'&&c.oneway&&c.p[0]!.node===tip.node);
+    if(arriving.length!==1||departing.length!==1)continue;const a=arriving[0]!,b=departing[0]!;
+    const sharedA=a.ways.some(w=>SHARED_COLLECTORS.has(w.id)),sharedB=b.ways.some(w=>SHARED_COLLECTORS.has(w.id));
+    if(a===b||sharedA===sharedB||a.lanes!==b.lanes||a.joins||b.leaves)continue;
+    const da=a.p.at(-1)!.s-a.p[0]!.s,db=b.p.at(-1)!.s-b.p[0]!.s;if(Math.sign(da)!==Math.sign(db))continue;
+    const keep=sharedA?a:b,drop=sharedA?b:a,len=lengthOf(a.p),p=[...a.p,...b.p.slice(1)],ways=[...a.ways,...b.ways],bridges=[...a.bridges,...b.bridges.map(([f,t])=>[f+len,t+len] as [number,number])];
+    const leaves=a.leaves,joins=b.joins,exit=a.exit;Object.assign(keep,{p,ways,bridges,leaves,joins,exit});
+    service.restrictedAccess=true;usable.splice(usable.indexOf(drop),1);notes.push(`joined through shared collector ${keep.id} across restricted access ${service.id}`);
+  }
   let lengthened = 0; const hosts = new Map<number, Chain[]>();
   for (const c of usable) for (const q of c.p) if (q.node >= 0) push(hosts, q.node, c);
   const rank = (c: Chain) => (c.kind === 'road' ? 0 : 20) - c.lanes;
@@ -651,7 +666,7 @@ function specOf(c: Chain): RoadLinkSpec {
   // A new OSM way on the same deck is not a physical road separation.
   for(const [a,b] of spans){const last=sharedDeck.at(-1);if(last&&a<=last[1]+1)last[1]=Math.max(last[1],b);else sharedDeck.push([a,b]);}
   return {
-    id: c.id, kind: c.kind, ...(sharedDeck.length?{sharedDeck}:{}), ...(sharedPath(c)?{sharedDeckPath:true}:{}), ...(c.median ? { median: true } : {}), ...(c.name ? { name: c.name } : {}), lanes: c.lanes, oneway: c.oneway, level: c.level,
+    id: c.id, kind: c.kind, ...(c.restrictedAccess?{restrictedAccess:true}:{}), ...(sharedDeck.length?{sharedDeck}:{}), ...(sharedPath(c)?{sharedDeckPath:true}:{}), ...(c.median ? { median: true } : {}), ...(c.name ? { name: c.name } : {}), lanes: c.lanes, oneway: c.oneway, level: c.level,
     points: p.map(q => [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, r1(q.h)] as const),
     ...(c.leaves ? { leaves: c.leaves, ...(c.exit ? { exit: c.exit } : {}) } : {}), ...(c.joins ? { joins: c.joins } : {}), ...(c.meets ? { meets: c.meets } : {}), ...(c.startsOn ? { startsOn: c.startsOn } : {}), ...(c.endsOn ? { endsOn: c.endsOn } : {}),
     ...(c.kind === 'road' && c.ways.every(w => PLAIN.has(w.cls)) ? { plain: true as const } : {}),

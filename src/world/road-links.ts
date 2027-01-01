@@ -43,6 +43,8 @@ export interface RoadLinkSpec {
   median?: boolean;
   /** Source-derived highway stations of a collector lane on the same major bridge. */
   sharedDeck?: ReadonlyArray<readonly [number,number]>;
+  /** Source-restricted service link, not a host for regular collector lanes. */
+  restrictedAccess?:true;
   /** Dedicated mapped path on the outside of the shared bridge deck. */
   sharedDeckPath?: boolean;
   id: string;
@@ -832,7 +834,7 @@ function besideDeck(route: WorldRoute, row: { x: number; z: number; s: number; l
 }
 
 export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
-  const rank = (s: RoadLinkSpec) => (s.kind === 'road' ? 0 : s.kind === 'rail' ? 1 : s.kind === 'ramp' ? 2 : 3) * 10 - Math.min(9, s.lanes);
+  const rank = (s: RoadLinkSpec) => (s.restrictedAccess ? 4 : s.kind === 'road' ? 0 : s.kind === 'rail' ? 1 : s.kind === 'ramp' ? 2 : 3) * 10 - Math.min(9, s.lanes);
   const regular=group.links.filter(spec=>!spec.sharedDeckPath).map(spec=>draft(route,group,spec)).filter((d):d is Draft=>!!d);
   const shared=group.links.filter(spec=>spec.sharedDeckPath).map(spec=>draft(route,group,spec,regular)).filter((d):d is Draft=>!!d);
   const drafts=[...regular,...shared].sort((a,b)=>rank(a.spec)-rank(b.spec));
@@ -851,8 +853,10 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     const sides = new Set<HeightRule>();
     // On a long bridge the lanes beside the highway's own run at its height; a road on the ground below stays there.
     const below = (k: number) => kind !== 'ramp' && !d.bridges.length && d.path[k]!.ground < highwaySide(route, d.rows[k]!.s, 1).height - UNDER_BRIDGE_M;
+    const onMappedCollector=(row:LinkRow)=>kind==='ramp'&&d.spec.sharedDeck?.some(([a,b])=>row.s>=a&&row.s<=b);
+    for(const [k,row] of d.rows.entries())if(onMappedCollector(row)&&!row.beside){const f=frameAt(route,row.s),side=(row.x-f.x)*f.nx+(row.z-f.z)*f.nz>=0?1:-1,y=highwaySide(route,row.s,side).height-.02;rules.push({from:d.us[k]!,to:d.us[k]!,min:y,max:y});}
     const alongside = d.rows.map((row, k) => d.spec.sharedDeckPath || row.beside || below(k) ? undefined : besideDeck(route, row, d.rows[Math.max(0, k - 1)]!, d.rows[Math.min(d.rows.length - 1, k + 1)]!));
-    if (alongside.some(a => a?.longBridge)) alongside.forEach((a, k) => { if (a && (a.longBridge || a.gap < APPROACH_GAP_M)) { const rule = { from: d.us[k]!, to: d.us[k]!, min: a.height, max: a.height }; sides.add(rule); rules.push(rule); } });
+    if (alongside.some(a => a?.longBridge)) alongside.forEach((a, k) => { if (a && !onMappedCollector(d.rows[k]!) && (a.longBridge || a.gap < APPROACH_GAP_M)) { const rule = { from: d.us[k]!, to: d.us[k]!, min: a.height, max: a.height }; sides.add(rule); rules.push(rule); } });
     if(d.spec.sharedDeckPath){
       const hosts=[...done.values()];
       for(const [k,row] of d.rows.entries()){
