@@ -24,8 +24,14 @@ jobs:
           package-manager-cache: false
       - name: Install exact dependencies
         run: npm ci
-      - name: Check implementation and build
-        run: npm run verify
+      # Types, lint and the requirements audit run in Fast checks; this job is the long one, so it keeps the
+      # tests, the build and the browser drive (docs/plans/tests-and-checks.md).
+      - name: Run the tests
+        run: npm test
+      - name: Build the game
+        run: node scripts/build.mjs
+      - name: Check the deploy budget
+        run: npm run audit:budget
       - name: Install actual browser
         run: npx playwright install --with-deps chromium
       - name: Exercise production game

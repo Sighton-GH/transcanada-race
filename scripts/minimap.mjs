@@ -206,6 +206,29 @@ export function waterRings(elements) {
   return rings;
 }
 
+/**
+ * Every coordinate list the game decodes is delta-coded pairs: an odd list would leave the decoder reading half a
+ * point, and it drops the remainder silently (src/ui/minimap-data.ts), so the build refuses one instead of writing an
+ * asset the game would quietly shorten. `skip` is the leading field a road carries (its class code).
+ */
+export function assertCodedPairs(label, coded, skip = 0, minimumPoints = 0) {
+  if (!Array.isArray(coded) || !coded.every(Number.isInteger)) throw new Error(`${label} must be a list of integers`);
+  const values = coded.length - skip;
+  if (values < 0 || values % 2 !== 0) throw new Error(`${label} has ${values} coordinates after ${skip} leading value(s), which is not whole points`);
+  if (values / 2 < minimumPoints) throw new Error(`${label} has ${values / 2} point(s), fewer than ${minimumPoints}`);
+  return coded;
+}
+/** Refuses an asset whose coordinate lists the game's decoder would silently shorten. */
+export function assertMapShape({ roads, areas, places, water }) {
+  for (const [i, road] of roads.entries()) assertCodedPairs(`roads[${i}]`, road, 1, 2);
+  for (const [i, area] of areas.entries()) {
+    assertCodedPairs(`areas[${i}].label`, area.label, 0, 1);
+    for (const [j, ring] of area.rings.entries()) assertCodedPairs(`areas[${i}].rings[${j}]`, ring, 0, 4);
+  }
+  for (const [i, place] of places.entries()) assertCodedPairs(`places[${i}].at`, place.at, 0, 1);
+  for (const [i, ring] of water.entries()) assertCodedPairs(`water[${i}]`, ring, 0, 4);
+}
+
 export function buildMap(configPath = DEFAULT_CONFIG) {
   const config = readJson(configPath), errors = [];
   if (config.schema !== MAP_SCHEMA) errors.push(`schema must be ${MAP_SCHEMA}`);
@@ -299,6 +322,7 @@ export function buildMap(configPath = DEFAULT_CONFIG) {
     schemaVersion: 2, id: config.id, quantum: QUANTUM, bbox,
     roadClasses: ROAD_CLASSES, attribution, water, roads, areas, places,
   };
+  assertMapShape(data);
   const text = JSON.stringify(data) + '\n', sha256 = createHash('sha256').update(text).digest('hex');
   const file = `${config.id}-${sha256.slice(0, 16)}.json`;
   const counts = { water: water.length, waterVertices: water.reduce((n, r) => n + (r.length - 1) / 2, 0), roads: roads.length, roadVertices: roads.reduce((n, r) => n + (r.length - 1) / 2, 0), areas: areas.length, places: places.length };

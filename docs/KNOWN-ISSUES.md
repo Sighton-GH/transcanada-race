@@ -749,6 +749,12 @@ where sky shows below the horizon. On 1.6 km of the divided
 section the opposite carriageway is still mirrored, because the map is broken up there. The near ground is still the shared green
 material, not dry-belt grass.
 Speed limits, lane widths and the no-passing paint are modelled as on stage 1.
+Now: the lake and the river both have a water surface. A live drive on 1 January 2027
+showed the lake drawn from the road at Savona (km 402), its surface running out to the
+horizon behind the village, and the Thompson drawn at Spences Bridge (km 314). What is
+left is a look question only: at distance the lake's tint reads as haze against the
+atmosphere, near the same tone, so the water and the air above it are hard to tell
+apart. The rest of the leg was not re-checked in that drive.
 
 G03 · Round 5 merge: the median work had dropped the left-hand bridge parapets and
 high-fill guardrails on the two-way legs (both stages beyond Hope); they are back
