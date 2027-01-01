@@ -487,3 +487,16 @@ it('keeps a mapped standalone tank clear of pavement using its full radius',()=>
   // Its centre is 8m from the pavement but the tank radius is 12m.
   expect(buildThings({...fixture,clearing:(x,z,_reach,room=0)=>x+room>208?null:{x,z}}).solids.length).toBe(0);
 });
+
+it('emits mapped lamps once across terrain tile seams while suppressing nearby fallback lamps',()=>{
+  const mapped=new OpenCell({...data,region:'metro',land:[],streets:[],rails:[],rivers:[],power:[],barriers:[],buildings:[],things:[[THINGS.lamp,1000,990,120,0],[THINGS.lamp,1000,1010,120,0]]});
+  const origin={lat:49.3,lon:-123.1,height:0},frame=new LocalFrame(origin);
+  const route=new WorldRoute({schemaVersion:1,id:'mapped-lamp-ownership-fixture',title:'Fixture road',fullRouteComplete:false,elevationStatus:'flat fixture',sourceIds:['fixture'],origin,points:Array.from({length:101},(_,i)=>({...frame.toGlobal({x:500,y:0,z:i*10}),chainage:i*10,width:8,sourceId:'fixture'}))});
+  const fixture=input({route,cells:[mapped],use:new LandUse(new Map(),[mapped]),region:'metro',beyondVerge:()=>2,highwayLamps:[{x:500,z:500,toRoadX:1,toRoadZ:0}]});
+  const lights=(interval:readonly [number,number])=>{
+    const s=buildThings({...fixture,interval});return Array.from({length:s.lamps.length/4},(_,i)=>[...s.lamps.slice(i*4,(i+1)*4)].join(','));
+  };
+  const whole=lights([0,1000]),parts=[...lights([0,500]),...lights([500,1000])];
+  expect(whole.length).toBe(2);
+  expect(parts.sort()).toEqual(whole.sort());
+});

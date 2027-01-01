@@ -364,8 +364,11 @@ export function buildThings(input: ThingsInput): LandThings {
       if(input.buildings&&nearBuilding(input.buildings,x,z,0))continue;
       const away = input.beyondVerge(x, z), y = ground(x, z); if (y === undefined || away < (kind === THINGS.lamp ? -9 : 6) || (kind !== THINGS.lamp && input.taken(x, z))) continue;
       const X = x - anchor.x, Z = z - anchor.z, high = tall / 10, size = across / 10, seed = hash(u, v, 83);
-      if (kind === THINGS.lamp && away < 7) { if (beside(x, y, z, high || 12, (px, py, pz) => { const to = input.toRoad(px, pz); lamp(px, py, pz, high || 12, to.x, to.z, 2.6, true); })) mappedLamps.push(x, z); continue; }
-      if (kind === THINGS.lamp) { if (away < SMALL_REACH_M) beside(x, y, z, high || 8, (px, py, pz) => { const back = Math.hypot(x - px, z - pz), a = seed * Math.PI * 2; lamp(px, py, pz, high || 8, back ? (x - px) / back : Math.cos(a), back ? (z - pz) / back : Math.sin(a), 1.4, false); }); continue; }
+      if (kind === THINGS.lamp && away < 7) {
+        // Neighbouring tiles still need the mapped lamp location to avoid adding a fallback; only its centre owner draws it.
+        if (beside(x, y, z, high || 12, (px, py, pz) => { if(!ownsRoutePoint(input.route,input.interval,x,z))return; const to = input.toRoad(px, pz); lamp(px, py, pz, high || 12, to.x, to.z, 2.6, true); })) mappedLamps.push(x, z); continue;
+      }
+      if (kind === THINGS.lamp) { if (away < SMALL_REACH_M && ownsRoutePoint(input.route,input.interval,x,z)) beside(x, y, z, high || 8, (px, py, pz) => { const back = Math.hypot(x - px, z - pz), a = seed * Math.PI * 2; lamp(px, py, pz, high || 8, back ? (x - px) / back : Math.cos(a), back ? (z - pz) / back : Math.sin(a), 1.4, false); }); continue; }
       // Standalone mapped industrial structures share the same centre ownership as buildings.
       if(!ownsRoutePoint(input.route,input.interval,x,z))continue;
       const radius = kind === THINGS.silo ? Math.max(1.6, Math.min(4.5, size / 2 || 2.6)) : kind === THINGS.tank ? Math.max(2, size / 2 || 6) : kind === THINGS.chimney ? Math.max(1, size / 2 || 1.6) : undefined;
