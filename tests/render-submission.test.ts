@@ -11,7 +11,7 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { ChaseFollow } from '../src/render/chase-camera';
 import { MouseLook } from '../src/render/mouse-look';
@@ -108,6 +108,30 @@ describe('renderer admission covers cosmetic uploads', () => {
     expect(h.weatherUpdate).toHaveBeenCalledOnce(); expect(h.draw).toHaveBeenCalledOnce();
     expect(h.playerUpdate.mock.invocationCallOrder[0]).toBeLessThan(h.draw.mock.invocationCallOrder[0]!);
     expect(h.queue.diagnostics().inFlight).toBe(1);
+  });
+
+  it('updates player and replay traffic orientations in their existing quaternion objects', () => {
+    const h=fixture(), id='audit-npc',carId=h.state.definitionId;
+    const npcRoot=new TransformNode(carId+'-rig',h.scene);
+    const npc=Reflect.get(h.renderer,'npc') as Map<string,unknown>;
+    npc.set(id,{root:npcRoot,meshes:[],update:vi.fn()});
+    const refs:Quaternion[]=[];
+    for(const [frame,heading] of [.2,-1.3,Math.PI].entries()){
+      const exact=Quaternion.RotationYawPitchRoll(heading,.1,-.04);
+      h.state.heading=heading;
+      const rotation=frame===1?undefined:{x:exact.x,y:exact.y,z:exact.z,w:exact.w};
+      const vehicle={id,carId,x:20,y:1,z:30,heading,speedMps:4,steer:0,wheelAngle:0,damage:0,...(rotation?{rotation}:{})};
+      h.renderer.setReplayFrame({timeS:frame+1,worldUtcMs:h.campaign.worldUtcMs,progressM:0,vehicles:[vehicle],weather:h.campaign.weather,events:[]});
+      h.renderer.update(h.state,h.campaign,1/60,rotation);
+      expect(h.renderer.render((frame+1)*16)).toBe(true);
+      const wanted=rotation?exact:Quaternion.FromEulerAngles(0,heading,0);
+      for(const [i,root] of [h.root,npcRoot].entries()){
+        const q=root.rotationQuaternion!;
+        expect(q.asArray()).toEqual(wanted.asArray());
+        expect(root.computeWorldMatrix().asArray()).toEqual(Matrix.Compose(root.scaling,wanted,root.position).asArray());
+        if(frame===0)refs[i]=q;else expect(q).toBe(refs[i]);
+      }
+    }
   });
 
   it.each([
