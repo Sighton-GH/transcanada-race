@@ -443,3 +443,17 @@ it('gives mapped far buildings one owner when adjacent terrain bounds overlap',(
   expect(whole.length).toBe(4);
   expect(new Set(parts).size).toBe(parts.length);expect(parts.sort()).toEqual(whole.sort());
 });
+
+it('does not overlap an existing mapped footprint with a procedural residential house',()=>{
+  const residential=new OpenCell({...data,region:'metro',land:[[LAND.residential,box(0,0,1000,1000)]],rails:[],rivers:[],power:[],barriers:[],buildings:[],things:[]});
+  const fixture=input({cells:[residential],use:new LandUse(new Map([['0,0',useOfSquare([residential],0,0)]]),[residential]),region:'metro',beyondVerge:()=>100});
+  const solids=(s:ReturnType<typeof buildThings>)=>Array.from({length:s.solids.length/8},(_,i)=>[...s.solids.slice(i*8,(i+1)*8)]);
+  const house=solids(buildThings(fixture)).find(s=>s[3]!>4&&s[4]!>4)!;
+  expect(house).toBeDefined();
+  const [cx,,cz]=house;
+  const ring=[{x:cx!+3,z:cz!-3},{x:cx!+10,z:cz!-3},{x:cx!+10,z:cz!+3},{x:cx!+3,z:cz!+3}];
+  const source:import('../src/world/roadside-buildings').PlacedBuilding={id:'mapped-owner',ring,bbox:[cx!+3,cz!-3,cx!+10,cz!+3],baseY:4.5,topY:9};
+  // The source lies outside the generated house centre; its edge intersects the walls.
+  const blocked=buildThings({...fixture,buildings:[source]});
+  expect(solids(blocked).some(s=>s[0]===cx&&s[2]===cz&&s[3]!>4&&s[4]!>4)).toBe(false);
+});

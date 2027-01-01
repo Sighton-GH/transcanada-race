@@ -8,7 +8,7 @@ import {forestWork} from './forest-work';
 import {groundTier} from './ground-tier';
 import {mappedFurniture,crossDistance,curbHeight,pedestrianDetails,aprons,plantedMedians,sidewalkFurniture} from './street-detail';
 import {townAt} from "./town-look";
-import {OutlineIndex,outline} from "./outline.mjs";
+import {OutlineIndex,outline,overlap} from "./outline.mjs";
 import {trials} from "../trials/pack-3";
 import {habitat} from "./habitat";
 import {nearBuilding} from "./roadside-buildings";
@@ -377,7 +377,7 @@ export function buildThings(input: ThingsInput): LandThings {
   // What only makes the land richer is left out on Minimum.
   const rich=groundTier()>0;
   if(rich)forestWork(input,out);
-  fillStreets(input, out, ground, slope, pick);
+  fillStreets(input, out, ground, slope, pick, footprints);
   // Where the map gives the highway's lamps, the game adds none of its own between them.
   for (const { x, z, toRoadX, toRoadZ } of input.highwayLamps) { let given = false; for (let k = 0; k < mappedLamps.length && !given; k += 2) given = Math.hypot(mappedLamps[k]! - x, mappedLamps[k + 1]! - z) < 75; if (given) continue; const y = ground(x, z); if (y !== undefined && !input.built(x, z)) beside(x, y, z, 12, (px, py, pz) => { lamp(px, py, pz, 12, toRoadX, toRoadZ, 2.6, true); }); }
   streetLamps(input, ground, (x, y, z, high, tx, tz) => { beside(x, y, z, high, (px, py, pz) => { lamp(px, py, pz, high, tx, tz, 1.8, false); }); });
@@ -413,7 +413,7 @@ function freeOfRoads(x: number, z: number, long: number, wide: number, angle: nu
 /** Houses that the map does not give stand this far apart along the streets of its residential land. */
 const FILL_STEP_M = 21, FILL_FROM_M = 60;
 /** In some towns the map has the streets and marks the land residential, but nobody has drawn the houses: these are the game's own. */
-function fillStreets({ cells, use, bounds, beyondVerge, taken, clearing, anchor, route, interval }: ThingsInput, out: ThingBuilder, ground: (x: number, z: number) => number | undefined, slope: (x: number, z: number, long: number, wide: number, angle: number) => { falls: number; rises: number }, pick: <T>(list: readonly T[], u: number) => T): void {
+function fillStreets({ cells, use, bounds, beyondVerge, taken, clearing, anchor, route, interval }: ThingsInput, out: ThingBuilder, ground: (x: number, z: number) => number | undefined, slope: (x: number, z: number, long: number, wide: number, angle: number) => { falls: number; rises: number }, pick: <T>(list: readonly T[], u: number) => T, footprints:OutlineIndex): void {
   const G = 18, held = new Set<string>(), key = (x: number, z: number) => `${Math.floor(x / G)},${Math.floor(z / G)}`;
   const free = (x: number, z: number) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (held.has(key(x + a * G, z + b * G))) return false; return true; };
   for (const cell of cells) for (const [u, v, long, wide] of cell.data.buildings) { const x = cell.x + u * LAND_STEP_M, z = cell.z + v * LAND_STEP_M; if (long * wide < 220) { if (long * wide > 100) held.add(key(x, z)); continue; } const r = long * LAND_STEP_M / 2; for (let a = -r; a <= r; a += G / 2) for (let b = -r; b <= r; b += G / 2) held.add(key(x + a, z + b)); }
@@ -427,6 +427,13 @@ function fillStreets({ cells, use, bounds, beyondVerge, taken, clearing, anchor,
       // The centre can be on free residential land while a wall crosses
       // another street or ramp. Check the actual authored footprint.
       if(!freeOfRoads(x,z,long,wide,turn,clearing))continue;
+      const c=Math.cos(turn),s=Math.sin(turn);
+      const footprint=outline([[-1,-1],[-1,1],[1,1],[1,-1]].map(([a,b])=>({x:x+a!*long/2*c-b!*wide/2*s,z:z+a!*long/2*s+b!*wide/2*c})));
+      // A speculative infill house yields to any real mapped wall or
+      // previously accepted house, even if its centre is clear.
+      let overlaps=false;for(const p of footprints.candidates(footprint))if(overlap(p,footprint)>0){overlaps=true;break;}
+      if(overlaps)continue;
+      footprints.add(footprint);
       // Keep the same spacing decisions on neighboring tiles but give each
       // accepted house to just one interval, even when terrain bounds overlap.
       held.add(key(x, z));
