@@ -24,6 +24,8 @@ import { MouseLook } from '../src/render/mouse-look';
 import { GameRenderer } from '../src/render/renderer';
 import { defaultSettings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
+import {skyUtcMs} from '../src/race/drive-look';
+import {localClock,RouteClockCache} from '../src/world/time-zones';
 import { createVehicleState, VEHICLES } from '../src/vehicles';
 import { bladesFrom } from '../src/render/look/mirror-grass';
 import { atmosphereStub } from './support/atmosphere-stub';
@@ -81,11 +83,11 @@ function rendererFixture() {
   const mirror = makeMirror(scene, root, 'renderer-rear-view-mirror');
   mirror.mesh.position.set(0, 1, .5);
   const playerUpdate = vi.fn();
-  const playerSetWeather = vi.fn();
+  const playerSetWeather = vi.fn(),playerSetLights=vi.fn();
   const playerDispose = vi.fn();
   const player = {
     root, wheels: [], paint: null, lamps: null, cockpitEye: new Vector3(0, .7, .1), meshes: [], mirrorSurfaces: [mirror.surface],
-    update: playerUpdate, setWeather: playerSetWeather, dispose: playerDispose,
+    update: playerUpdate, setWeather: playerSetWeather, setLights:playerSetLights,dispose: playerDispose,
   };
   const sky = MeshBuilder.CreateBox('sky-fixture', { size: .1 }, scene);
   sky.material = new StandardMaterial('sky-material', scene);
@@ -97,7 +99,7 @@ function rendererFixture() {
     canSubmit: vi.fn(() => admitted), submittedFrame: vi.fn(), clear: vi.fn(), diagnostics: vi.fn(() => ({ inFlight: 0 })),
   };
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
-  Object.assign(renderer, { seatMotion: new SeatMotion(),
+  Object.assign(renderer, { seatMotion: new SeatMotion(),panelClock:new RouteClockCache(),panelTime:'--:--',
     look: new MouseLook(), stopLook: () => undefined, chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
     engine, scene, camera, orbit, canvas: { toBlob: vi.fn(), removeEventListener: vi.fn() }, api: 'WebGL 2', fallbackReason: '',
     settings: { ...defaultSettings(), quality: 'Minimum' }, mode: 'cockpit', route: { sample: () => ({ lat: 49.37, lon: -123.27, x: 0, y: 0, z: 0 }) }, origin: Vector3.Zero(),
@@ -117,7 +119,7 @@ function rendererFixture() {
   const campaign = createCampaign({ carId: state.definitionId, vehicleIds: VEHICLES.map(def => def.id), seed: 12 });
   campaign.paused = true;
   return {
-    renderer, scene, engine, camera, root, mirror, state, campaign, playerUpdate, playerSetWeather, playerDispose, worldUpdate, weatherUpdate, draw, frameQueue,
+    renderer, scene, engine, camera, root, mirror, state, campaign, playerUpdate, playerSetWeather, playerSetLights,playerDispose, worldUpdate, weatherUpdate, draw, frameQueue,
     admit(value: boolean) { admitted = value; },
   };
 }
@@ -539,6 +541,7 @@ describe('cockpit planar mirrors', () => {
     expect(h.scene.textures.some(texture => texture.name.startsWith('cockpit-mirror-'))).toBe(false);
     expect(h.playerUpdate).not.toHaveBeenCalled();
     expect(h.draw).not.toHaveBeenCalled();
+    expect(h.playerSetLights).not.toHaveBeenCalled();
 
     h.admit(true);
     expect(h.renderer.render(32)).toBe(true);
@@ -550,6 +553,7 @@ describe('cockpit planar mirrors', () => {
     expect(internals.mirrors).toBeInstanceOf(CockpitMirrors);
     expect(h.playerUpdate).toHaveBeenCalledOnce();
     expect(h.draw).toHaveBeenCalledOnce();
+    expect(h.playerSetLights).toHaveBeenCalledWith(expect.objectContaining({clock:localClock(skyUtcMs(h.campaign),-123.27).text}));
     expect(h.frameQueue.submittedFrame).toHaveBeenCalledOnce();
   });
 
