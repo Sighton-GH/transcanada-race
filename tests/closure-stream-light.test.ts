@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLOSURE_DRIVING, LaneClosures } from '../src/ai/lane-closures';
+import { CLOSURE_DRIVING, LaneClosures, type ClosureRoadUser } from '../src/ai/lane-closures';
 import { createTraffic, DEFAULT_TRAFFIC_LANES, stepTraffic, trySpawnTraffic, type TrafficEnvironment } from '../src/ai/traffic';
 import { closureTrafficStops } from '../src/race/campaign';
 import type { CampaignState, RouteMetadata } from '../src/race/types';
@@ -72,6 +72,18 @@ describe('a stream of traffic without bodies at a shared closure', () => {
     expect(theirsGreenS).toBeGreaterThan(0);
   }, 60_000);
 
+  it('does not run a waiting racer\'s turn down while a body is still clearing the stretch', () => {
+    const c = closures();
+    const body = (progressM: number): ClosureRoadUser => ({ progressM, speedMps: 25, laneOffsetM: -1.8, direction: -1, racing: false });
+    const queue = { progressM: theirLine, speedMps: 0, laneOffsetM: 0, direction: -1 as const, racing: false };
+    const racer = { progressM: ourLine - 3, speedMps: 0, laneOffsetM: 1.8, direction: 1 as const, racing: true };
+    c.updateTurns([queue], scene.closedFromM, 1);
+    // Our racer waits at its line while an oncoming body is in the stretch for longer than one turn: both sides stay red.
+    for (let t = 2; t < 24; t += .1) { c.updateTurns([body(scene.closedFromM + 20), queue, racer], scene.closedFromM, t); expect(c.signals(scene).ours).toBe(false); }
+    // The body clears: the racer's turn has not been used up by the wait, so it gets the lane.
+    c.updateTurns([queue, racer], scene.closedFromM, 25);
+    expect(c.signals(scene)).toEqual({ ours: true, theirs: false });
+  });
   it('gives a waiting racer the lane at once, and stops holding it after one turn', () => {
     const c = closures();
     const queue = { progressM: theirLine, speedMps: 0, laneOffsetM: 0, direction: -1 as const, racing: false };

@@ -266,6 +266,8 @@ export class LaneClosures {
       // queue. A racer that is still coming keeps the lane outright: it will pass, so it cannot hold anything for long.
       if (oursWaitingRacer) { if (turn.pinSinceS === undefined && (turn.pinQuietUntilS ?? -Infinity) <= elapsedS) turn.pinSinceS = elapsedS; }
       else turn.pinSinceS = undefined;
+      // The pin runs down only while the stretch is clear for the racer to take: a body still clearing it must not use the turn up.
+      if (turn.pinSinceS !== undefined && turn.theirsInside) turn.pinSinceS = elapsedS;
       const pinned = turn.pinSinceS !== undefined && elapsedS - turn.pinSinceS < D.turnS;
       if (turn.pinSinceS !== undefined && !pinned) { turn.pinQuietUntilS = elapsedS + D.turnS; turn.pinSinceS = undefined; }
       if (racer || pinned) turn.ours = true;

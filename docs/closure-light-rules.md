@@ -19,8 +19,11 @@ Notes from the shared-lane closure work (Horseshoe Bay to Banff, `src/ai/lane-cl
 - **Demand only, never occupancy.** A car with no body in the world (`bodiless`) may ask for a turn but can never occupy the one
   open lane. Occupancy must come from cars that can be told to stop; letting a bodiless stream occupy the lane freezes the light
   on the side that has one. What keeps a moving stream honest is its own stop line, not a lane claim.
-- **A racer standing at the line gets the lane next, for one turn, then the queue gets served.** Unbounded, a parked player holds
-  the light for as long as it stands there. A racer still coming (250 m notice) keeps the lane outright: it will pass.
+- **A racer standing at the line gets the lane next, for one turn of green opportunity, then the queue gets served.** The pin's
+  clock runs only while the stretch is clear for the racer, so time spent waiting behind a body that is clearing does not use it
+  up. It is still a bound: a green cannot coexist with a sustained stream, because the stream stops at its own line while our side
+  has the light, so only the cars already inside can feed the refresh and the pin expires once they are out. Unbounded, a parked
+  player holds the light for as long as it stands there. A racer still coming (250 m notice) keeps the lane outright: it will pass.
 - **Racers obey the light too.** Racer priority is over who is given the lane next, not over a light the other direction holds. A
   racer that reads only bodies inside creeps past its line on the other side's green, and from there it is committed and the two
   directions meet.
@@ -42,6 +45,9 @@ Notes from the shared-lane closure work (Horseshoe Bay to Banff, `src/ai/lane-cl
   the stream is where both of the closure failures lived. Its assertions: no crossing on a red, both directions see a green, and a
   waiting racer takes the lane at once without holding it for ever.
 - The autopilot window is not a gate while a player can park in the lane; the synthetic gates are.
+- **Two gates for any closure change.** The real window run names the stall and the frame; the synthetic gate pins the rule so it
+  cannot come back. Both are required before it lands. The synthetic state can only test the rules we thought of, and the real
+  window is the only thing that tests the traffic supply, promotion and the light together.
 
 ## What a remaining failure looks like
 
