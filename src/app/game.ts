@@ -923,7 +923,7 @@ export class TransCanadaGame {
   // Work the autopilot ordered ends with it: the player decides what their money buys.
   if(!on&&this.autopilotRepairs){this.autopilotRepairs=false;this.repairing=null;}
   this.syncAssists();this.ui.setAutopilot(on);
-  if(on){this.renderer.setCamera('watch');this.ui.toast(`Autopilot is driving. Drag to look around the car, ${this.touch.active?"tap the camera for the driver's seat":`press ${keyLabel(this.settings.bindings.camera)} for the driver's seat`} and ${this.touch.active?'tap Take control':`press ${keyLabel(this.settings.bindings.autopilot)}`} to take back control.`);return;}
+  if(on){this.renderer.setCamera('watch');this.ui.toast(`Autopilot is driving. Drag to look around the car, ${this.touch.active?"tap the camera for the driver's seat":`press ${keyLabel(this.settings.bindings.camera)} for the driver's seat`} and ${this.touch.active?'tap Take control':`press ${keyLabel(this.settings.bindings.autopilot)}`} to take back control.`,'watch');return;}
   this.ui.toast('You have control.');
   this.renderer.setCamera(this.drivingCamera);
   // Nobody is at the wheel while the player is in another window.

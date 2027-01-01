@@ -321,7 +321,7 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
 .drive-keys{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 18px;padding:7px 16px;font-size:1rem;background:var(--glass);border-radius:8px}
 .drive-keys span{white-space:nowrap}
 /* The floor: shown only where both the key strip and the shortcut bar give way, so a first drive is never silent. */
-.control-floor{display:none}
+.control-floor{display:none;flex-wrap:wrap;justify-content:center;gap:2px 12px;max-height:2.8em;overflow:hidden;padding:4px 10px;font-size:.9rem;line-height:1.2;background:var(--glass);border-radius:8px}
 .control-floor span{white-space:nowrap}
 .drive-keys kbd{margin-right:3px}
 .drive-keys.done{display:none}
@@ -528,6 +528,8 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
   html:not(.touch) .hud .map-card strong{font-size:1rem}
   html:not(.touch) .hud .hud-help{position:static;order:2;width:auto}
   html:not(.touch) .hud .drive-keys{display:none}
+  /* The key strip is gone at this width too: the floor keeps how to drive, steer and pause on screen. */
+  html:not(.touch) .hud .control-floor{display:flex}
   html:not(.touch) .hud .telemetry{position:static;order:3;width:auto;padding:8px 14px 11px}
   html:not(.touch) .hud .telemetry-head{font-size:.95rem}
   html:not(.touch) .hud .speed{font-size:2.7rem}
@@ -546,7 +548,7 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
   html:not(.touch).large-text .hud .hud-help{flex:0 1 auto;min-height:0;overflow:hidden}
   html:not(.touch).large-text .hud :is(.driving-shortcuts,.watch-banner){display:none}
   /* Both hint surfaces are gone here, so one line of keys stays: it wraps, and two lines is all it ever takes. */
-  html:not(.touch).large-text .hud .control-floor{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 12px;max-height:2.8em;overflow:hidden;padding:4px 10px;font-size:.9rem;line-height:1.2;background:var(--glass);border-radius:8px}
+  html:not(.touch).large-text .hud .control-floor{display:flex}
   html:not(.touch).large-text .hud .map-card{width:72px;padding:3px}
   html:not(.touch).large-text .hud .map-card>div{display:none}
   /* Every line at once does not fit at this size either: a message and the story keep a few lines, and the two
