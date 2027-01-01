@@ -19,10 +19,11 @@ describe('boot guard', () => {
     vi.advanceTimersByTime(14_999);
     expect(document.body.textContent).toContain('Preparing your drive');
     vi.advanceTimersByTime(1);
-    expect(document.body.textContent).toContain('The game did not start. Check your connection, then try again.');
+    expect(document.body.textContent).toContain('The game did not start. Check your connection, or open the game in a current browser.');
     expect(document.body.textContent).not.toContain('Preparing your drive');
     const button = document.querySelector<HTMLButtonElement>('#app .boot button')!;
-    expect(button.textContent).toBe('Try again');
+    // The error dialog's own button is Retry; one action keeps one name.
+    expect(button.textContent).toBe('Retry');
     button.click();
     expect(reload).toHaveBeenCalledOnce();
   });

@@ -15,10 +15,12 @@ export function armBootGuard(doc: Document = document, afterMs = BOOT_GUARD_MS, 
   if (!preparing) return () => undefined;
   const timer = setTimeout(() => {
     if (!boot.isConnected) return;
-    preparing.textContent = 'The game did not start. Check your connection, then try again.';
+    // The guard cannot tell a dropped connection from an ad-blocker, a stale deploy or a browser that cannot run the
+    // bundle, so it names the two a player can act on instead of guessing which one it was.
+    preparing.textContent = 'The game did not start. Check your connection, or open the game in a current browser.';
     const retry = doc.createElement('button');
     retry.type = 'button';
-    retry.textContent = 'Try again';
+    retry.textContent = 'Retry';
     retry.addEventListener('click', reload);
     boot.insertBefore(retry, preparing.nextSibling);
   }, afterMs);
