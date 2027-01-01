@@ -10,6 +10,7 @@ import type { ReplayData } from '../race/replay';
 import type { Vec3, Quaternion, LocalFrame } from './geodesy';
 import { easeLine, prepareHopeCorridor, WorldRoute } from './route';
 import { HOPE_ROUTE_ID } from './highway-lanes';
+import { NORTH_VAN_MIGRATION_M } from './generated/north-van-v2-westbound';
 
 const previous = new WeakMap<WorldRoute, WeakMap<LocalFrame, WorldRoute>>();
 
@@ -40,30 +41,40 @@ function move(
   const section = route.sectionAt(progress);
   const spans = alignments[section.route.id] ?? [];
   const canyon = !version && section.route.id === 'hwy1-golden-banff-dev-v1';
-  const changed = (s: number, tolerance: number) => (canyon && s >= 240 - tolerance && s <= 16448 + tolerance) ||
+  // Version 2 already has every earlier alignment. Only the new North Vancouver
+  // correction may be applied; the original road is the exact v2 east alignment here.
+  const incremental=version===2;
+  const changed = (s: number, tolerance: number) => incremental ? section.route.id===HOPE_ROUTE_ID&&s>=NORTH_VAN_MIGRATION_M[0]-tolerance&&s<=NORTH_VAN_MIGRATION_M[1]+tolerance : (canyon && s >= 240 - tolerance && s <= 16448 + tolerance) ||
     spans.some(span => s >= span.from - tolerance && s <= span.to + tolerance);
   const local = progress - section.offsetM;
-  const nearWest = traffic && [-1500, 0, 1500].some(d => westboundProfile(route.id, progress + d));
+  const nearWest = traffic && (!incremental||changed(local,1500)) && [-1500, 0, 1500].some(d => westboundProfile(route.id, progress + d));
   if (!nearWest && !changed(local, player ? 0 : 1500)) return;
   const old = oldRoad(route, section.route.source);
   const projected = old.project(position.x, position.z, local, player ? 100 : 1500);
-  const s = player ? local : projected.chainage;
+  const s = player || (incremental&&traffic&&traffic!=='replay') ? local : projected.chainage;
+  if(incremental&&!changed(s,0))return;
   const a = old.sample(s), west = nearWest && westboundAt(route, section.offsetM + s);
+  const oldWest=incremental&&nearWest?westboundAt(old,s,true):undefined;
   let b = route.sample(section.offsetM + s);
   const before = oppositeCarriageway(a.width, mirroredMedianGap(section.route.id, s));
   // Saved actors have a direction. Replays have only a pose, so use the old
   // median to identify the oncoming cars. Preserve lean and distance off lane.
-  if (west && traffic && (traffic === 'replay' ? projected.lateral < before.pavedInnerM : traffic.direction < 0)) {
+  if (west && traffic && (traffic === 'replay' ? projected.lateral < (oldWest?.pavedInnerM??before.pavedInnerM) : traffic.direction < 0)) {
     const after = oppositeCarriageway(west.width);
-    const lane = before.centreM - carriagewayLayout(a.width).laneCentresM[0]!;
+    const oldSlow=carriagewayLayout(oldWest?.width??a.width).laneCentresM[0]!;
+    const lane = (oldWest?.centreM??before.centreM) - oldSlow;
     const slow = carriagewayLayout(west.width).laneCentresM[0]!;
-    a.x += Math.cos(a.heading) * lane;
-    a.z -= Math.sin(a.heading) * lane;
-    a.y += lane * levelAcross(old, s, a.heading) - .02 * (before.pavedInnerM - lane);
+    if(oldWest){
+      a.x=oldWest.x-Math.cos(oldWest.heading)*oldSlow;a.z=oldWest.z+Math.sin(oldWest.heading)*oldSlow;a.y=oldWest.y-.02*oldSlow;a.heading=oldWest.heading;
+    }else{
+      a.x += Math.cos(a.heading) * lane;
+      a.z -= Math.sin(a.heading) * lane;
+      a.y += lane * levelAcross(old, s, a.heading) - .02 * (before.pavedInnerM - lane);
+    }
     b = { ...b, heading: west.heading, x: west.x - Math.cos(west.heading) * slow,
       z: west.z + Math.sin(west.heading) * slow, y: west.y - .02 * slow };
     if (traffic !== 'replay') {
-      traffic.laneOffsetM += after.centreM - slow - lane;
+      traffic.laneOffsetM += (incremental?west.centreM:after.centreM) - slow - lane;
       delete traffic.laneLimitsM; // The driver recalculates limits at the next look.
     }
   } else if (!changed(s, 0) || (player && Math.abs(projected.chainage - s) > 3)) return;
@@ -109,21 +120,23 @@ function move(
 
 export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleState>) {
   for (const item of [save, save.recovery]) {
-    if (!item || item.canyonVersion === 2) continue;
+    if (!item || item.canyonVersion === 3) continue;
+    const priorPosition={...item.vehicle.position};
     move(route, item.campaign.progressM, item.vehicle.position, item.vehicle, true, item.canyonVersion);
     for (const rival of item.campaign.rivals) move(route, rival.progressM, rival.vehicle.position, rival.vehicle, false, item.canyonVersion);
     for (const actor of item.campaign.worldActors?.ground ?? []) {
       move(route, actor.progressM, actor.vehicle.position, actor.vehicle, false, item.canyonVersion, actor);
     }
-    item.globalPosition = route.frame.toGlobal(item.vehicle.position);
-    item.canyonVersion = 2;
+    const p=item.vehicle.position;
+    if(item.canyonVersion!==2||p.x!==priorPosition.x||p.y!==priorPosition.y||p.z!==priorPosition.z)item.globalPosition = route.frame.toGlobal(p);
+    item.canyonVersion = 3;
   }
 }
 
 export function migrateCanyonReplay(route: WorldRoute, replay: ReplayData) {
-  if (replay.canyonVersion === 2) return;
+  if (replay.canyonVersion === 3) return;
   for (const frame of replay.frames) {
     for (const car of frame.vehicles) move(route, frame.progressM, car, car, car.id === 'player', replay.canyonVersion, car.actorKind ? 'replay' : undefined);
   }
-  replay.canyonVersion = 2;
+  replay.canyonVersion = 3;
 }
