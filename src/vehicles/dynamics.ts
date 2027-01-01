@@ -89,7 +89,9 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const steerFactor = state.assists.steering ? steeringAssistFactor(absSpeed) : 1;
   // A bent wheel shimmies with road speed; deterministic so replays and tests repeat exactly.
   const shimmy = limp.vibrationRad > 0 && absSpeed > 2 ? limp.vibrationRad * Math.sin(state.distanceM / Math.max(0.2, def.wheelRadiusM)) * Math.min(1, absSpeed / 15) : 0;
-  const desiredSteer = clamp(finite(input.steer, 0), -1, 1) * def.maxSteerRad * steerFactor + (absSpeed > 1 ? limp.pullRad + shimmy : 0);
+  // The rack stops at its lock: a bent wheel's pull and shimmy are felt inside it, never past it.
+  const steerLock = def.maxSteerRad * steerFactor;
+  const desiredSteer = clamp(clamp(finite(input.steer, 0), -1, 1) * steerLock + (absSpeed > 1 ? limp.pullRad + shimmy : 0), -steerLock, steerLock);
   state.steeringAngleRad = moveTowards(state.steeringAngleRad, desiredSteer, dt * (state.assists.steering ? 0.9 : 2.4) * limp.steerRate);
   const gearRatio = () => (def.gearRatios[state.gear - 1] ?? def.gearRatios[0] ?? 1) * def.finalDrive * tuning.finalDrive;
   const coupledRpm = () => absSpeed / def.wheelRadiusM * gearRatio() * 60 / (2 * Math.PI);
