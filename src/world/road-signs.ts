@@ -27,7 +27,7 @@ import { surveySigns } from './generated/active-inventory';
 import { overpassPlans } from './highway-structures';
 import { linkCrossingsOver, linkNoses, linkPavementAt } from './road-links';
 import { signPlaces, type SignPlace } from './road-places';
-import { medianAt, oppositeAt } from './medians';
+import { APART_M, medianAt, oppositeAt } from './medians';
 import { westboundProfile } from './westbound';
 import type { SurveyedSign } from './surveyed-signs';
 
@@ -254,9 +254,16 @@ function spotFor(route: WorldRoute, s: number, c: Candidate, width: number): Spo
   if (c.mount === 'ground') {
     if (c.side !== 'M') return roadside(k as 1 | -1);
     if (!x.median) return roadside(-1);
-    // In the median: on the barrier when the face is no wider than the gap, on the grass of a wide one, else on an arm over the left lane.
+    // The middle of a natural separation can be tens of metres from
+    // either carriageway. Place the sign beside the lanes it faces instead.
+    if (x.median.gap > APART_M && x.median.gap >= width + 2 * SIGN_EDGE_CLEARANCE_M) {
+      const near = x.median.centre + k * x.median.gap / 2;
+      const inner = near - k * SIGN_EDGE_CLEARANCE_M, lateral = inner - k * width / 2;
+      if ([0,.5,1].every(t=>free(inner-k*width*t))) return { lateral, overhead: false };
+      return null; // Try another station rather than return to the remote middle.
+    }
+    // Ordinary median signs retain their barrier/grass or cantilever placement.
     if (width <= x.median.gap + .1) return { lateral: x.median.centre, onPavement: true, overhead: false };
-    if (x.median.gap > width + 3) return { lateral: x.median.centre + x.median.gap / 2 - 1.2 - width / 2, onPavement: true, overhead: false };
   }
   const right = c.against ? x.left : x.right, lanes: readonly [number, number] = c.against ? [x.theirLeft, x.theirRight] : [x.laneLeft, x.laneRight];
   // The post stands past any lane or ramp beside the road, and its arm reaches back over them.

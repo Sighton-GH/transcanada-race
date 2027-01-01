@@ -1,15 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { WorldRoute, prepareHopeCorridor, type RoutePackage } from '../src/world/route';
+import { WorldRoute, prepareHopeCorridor, easeCorridor, type RoutePackage } from '../src/world/route';
 import { HIGHWAY_1_SIGNS } from '../src/world/generated/highway-1-signs';
-import { HOPE_EASTBOUND_EXITS, HOPE_SPEED_ZONES, chainageOfKm, exitListNumber, postedSpeedKmh, roadSignsFor, roadSignsIn, signSize } from '../src/world/road-signs';
+import { HOPE_EASTBOUND_EXITS, HOPE_SPEED_ZONES, chainageOfKm, exitListNumber, postedSpeedKmh, roadSignsFor, roadSignsIn, signSize, section, SIGN_EDGE_CLEARANCE_M } from '../src/world/road-signs';
 import { interchangePlans, rampRow } from '../src/world/interchanges';
 import { crossSection } from '../src/world/carriageway';
 
-function hopeRoute(): WorldRoute {
+function hopeRoute(eased = false): WorldRoute {
   const data = JSON.parse(readFileSync('assets/geodata/hope-drive/world/route-b49a78331277f987.json', 'utf8')) as RoutePackage;
   const source = new WorldRoute(structuredClone(data));
   prepareHopeCorridor(data);
+  if(eased)easeCorridor(data);
   return new WorldRoute(data, source);
 }
 const route = hopeRoute(), signs = roadSignsFor(route);
@@ -53,14 +54,19 @@ describe('Hope Highway 1 road signs', () => {
     const last = new Map<string, number>();
     for (const s of signs) {
       const c = crossSection(route.sample(s.chainage).width), gore = s.art.kind === 'exit-gore';
-      if (s.mount === 'ground' && !gore && !s.onPavement) expect(s.lateral - s.widthM / 2, s.id).toBeGreaterThan(c.pavedRightM + 2);
+      const median = section(route, s.chainage).median;
+      const naturalMedian = s.mount === 'ground' && !gore && !s.onPavement && !!median && median.gap > 36 && s.lateral < c.pavedLeftM;
+      if (naturalMedian) {
+        expect(c.pavedLeftM - (s.lateral + s.widthM / 2), s.id).toBeGreaterThan(2);
+        expect(s.lateral - s.widthM / 2, s.id).toBeGreaterThan(median!.centre - median!.gap / 2 + 2);
+      } else if (s.mount === 'ground' && !gore && !s.onPavement) expect(s.lateral - s.widthM / 2, s.id).toBeGreaterThan(c.pavedRightM + 2);
       if (s.mount === 'overhead') { expect(s.clearanceM).toBeGreaterThanOrEqual(5.4); if (!s.shared) expect(s.poles!.length, s.id).toBeGreaterThan(0); }
       // A pole never stands on the lanes or the outside shoulder.
       for (const pole of s.poles ?? []) expect(pole > c.pavedRightM || pole < c.pavedLeftM, s.id).toBe(true);
       if (gore || s.shared) continue;
       // Only a gantry across the lanes stands on a bridge, as the Ironworkers bridge has two.
       expect(['road', ...(s.poles?.length === 2 ? ['bridge'] : [])], s.id).toContain(route.sample(s.chainage).structure);
-      const row = `${s.mount}${s.onPavement ? '-median' : ''}${s.art.kind === 'km-post' ? '-km' : ''}`;
+      const row = `${s.mount}${s.onPavement || naturalMedian ? '-median' : ''}${s.art.kind === 'km-post' ? '-km' : ''}`;
       expect(s.chainage - (last.get(row) ?? -Infinity), s.id).toBeGreaterThanOrEqual(18);
       last.set(row, s.chainage);
     }
@@ -151,8 +157,12 @@ describe('road sign meshes', () => {
 it('grounds the mapped Herrling Island direction sign in the natural land between the separated roads', async () => {
   const {landBetween}=await import('../src/world/medians');
   const {signTileMeshes}=await import('../src/world/road-sign-meshes');
-  const sign=signs.find(s=>s.id==='sign-145153-206')!;
-  expect(sign).toBeDefined(); expect(sign.onPavement).toBe(true);
+  // Legacy cached centre placement: retain coverage of the ground-height
+  // correction, independently of the newer roadside placement.
+  const current=signs.find(s=>s.id==='sign-145153-206')!;
+  expect(current).toBeDefined();
+  const median=section(route,current.chainage).median!;
+  const sign={...current,lateral:median.centre,onPavement:true};
   const anchor=route.sample(sign.chainage), gap=landBetween(route,sign.chainage,anchor.width);
   expect(gap).toBeDefined();
   expect(-sign.lateral).toBeGreaterThan(gap![0]);expect(-sign.lateral).toBeLessThan(gap![1]);
@@ -164,4 +174,20 @@ it('grounds the mapped Herrling Island direction sign in the natural land betwee
   expect(min).toBeCloseTo(ground-.6,4);
   // A grade-mounted sign sits at its own ground clearance, not a floating highway deck.
   expect(Math.min(...Array.from(faces.positions).filter((_,i)=>i%3===1))).toBeCloseTo(ground+sign.clearanceM,4);
+});
+
+
+it('keeps the actual wide-median speed and Herrling direction signs beside the lanes they face',()=>{
+  const route=hopeRoute(true),signs=roadSignsFor(route);
+  for(const id of ['sign-96100-154-m','sign-145153-206']){
+    const sign=signs.find(s=>s.id===id)!;
+    expect(sign).toBeDefined();
+    const c=crossSection(route.sample(sign.chainage).width);
+    const median=section(route,sign.chainage).median!;
+    expect(median.gap).toBeGreaterThan(36);
+    expect(sign.chainage).toBe(Number(id.split('-')[1]));
+    expect(sign.mount).toBe('ground');expect(sign.onPavement).toBeFalsy();
+    expect(c.pavedLeftM-sign.lateral-sign.widthM/2).toBeCloseTo(SIGN_EDGE_CLEARANCE_M,2);
+    expect(sign.lateral-sign.widthM/2).toBeGreaterThan(median.centre-median.gap/2+2);
+  }
 });
