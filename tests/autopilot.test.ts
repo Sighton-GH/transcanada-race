@@ -365,7 +365,10 @@ describe('autopilot stops for energy as a driver would (actual Rapier, synthetic
     const pilot = new Autopilot(), fuelStop = new FuelStop([station]);
     let progressM = 300, stoppedAtM: number | null = null, stoppedLateralM = 0, filledAtS: number | null = null, maxPhase = '', mergedAtM: number | null = null;
     const phases: string[] = [];
-    for (let tick = 0; tick < 120 * 150 && progressM < 3600 && !state.destroyed; tick++) {
+    // A 260 kWh pack takes about 95 s at the station's fixed charge rate, against about 31 s to fill a
+    // 100 L tank, so the electric car needs more simulated time to stop, fill and get back up to speed.
+    const budgetS = def.propulsion === 'electric' ? 220 : 150;
+    for (let tick = 0; tick < 120 * budgetS && progressM < 3600 && !state.destroyed; tick++) {
       const elapsedS = tick * VEHICLE_FIXED_DT;
       // A car that keeps alongside in the slow lane, so it can never move over.
       const obstacles = blockedSlowLane ? [other('alongside', progressM - 1, lanes[0]!.offsetM, state.speedMps)] : [];
