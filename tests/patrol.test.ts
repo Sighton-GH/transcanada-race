@@ -75,3 +75,26 @@ it('does not issue unwitnessed driving or collision reports, or penalise being r
     expect(state.wanted!.offences>0).toBe(impactAtFault);
   }
 });
+
+it('counts driving in a closure after a slow entry, once per visit', () => {
+  const car={id:'player',progressM:0,speedMps:0,laneOffsetM:0,widthM:2,lengthM:5,direction:1 as const};
+  const moving={...car,speedMps:8};
+  const events=new DrivingEvents();
+  expect(events.sample(0,[car],true,false)).toBeUndefined();
+  expect(events.sample(1,[moving],true,false)).toBe('closed-lane');
+  expect(events.sample(2,[moving],false,false)).toBeUndefined();
+  expect(events.sample(5,[moving],true,false)).toBeUndefined();
+  expect(events.sample(6,[moving],false,false)).toBeUndefined();
+  expect(events.sample(17,[moving],true,false)).toBe('closed-lane');
+});
+
+it('does not lose a closure offence during another event’s cooldown', () => {
+  const car={id:'player',progressM:0,speedMps:30,laneOffsetM:0,widthM:2,lengthM:5,direction:1 as const};
+  const other={...car,id:'other',progressM:12};
+  const events=new DrivingEvents();
+  events.sample(0,[car,other],false,false);
+  expect(events.sample(3,[car,other],false,false)).toBe('tailgating');
+  expect(events.sample(4,[car],true,false)).toBeUndefined();
+  expect(events.sample(6,[car],true,false)).toBe('closed-lane');
+  expect(events.sample(9,[car],true,false)).toBeUndefined();
+});
