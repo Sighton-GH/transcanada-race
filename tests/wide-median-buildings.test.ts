@@ -5,6 +5,7 @@ import { OsmRoadside, type OsmRoadsideData } from '../src/world/osm-roadside';
 import { HOPE_HIGHWAY_1_OSM_ROADSIDE } from '../src/world/generated/hope-highway-1-osm-roadside';
 import {footprintOf,placeTileBuildings} from '../src/world/roadside-buildings';
 import {westboundAt} from '../src/world/westbound';
+import {landBetween} from '../src/world/medians';
 import type {SurfaceSampler} from '../src/world/surface-sampler';
 
 const data=JSON.parse(readFileSync('assets/geodata/hope-drive/world/route-b49a78331277f987.json','utf8')) as RoutePackage,source=new WorldRoute(structuredClone(data));
@@ -15,6 +16,21 @@ const flat={sample:()=>({height:0})} as unknown as SurfaceSampler;
 const anchor={x:0,y:0,z:0};
 
 describe('building clearance at actual separated carriageways',()=>{
+ it('keeps the real NRCan house standing on the natural land between the Herrling carriageways',()=>{
+   // This source footprint is already in the shipped NRCan/OSM inventory.
+   const id='n267f26b9c912',entry=raw.buildings.find(b=>b[0]===id)!;
+   expect(entry).toBeDefined();
+   const osm=new OsmRoadside({...raw,buildings:[entry]}),ring=footprintOf(route,osm.buildingsIn(145590,145610)[0]!);
+   for(const p of ring){
+     const q=route.project(p.x,p.z,145598,100), gap=landBetween(route,q.chainage,q.sample.width)!;
+     expect(gap).toBeDefined();expect(-q.lateral).toBeGreaterThan(gap[0]+4);expect(-q.lateral).toBeLessThan(gap[1]-4);
+   }
+   const drops:Record<string,number>={};
+   const placed=placeTileBuildings({route,osm,sampler:flat,anchor,interval:[145500,145700],drops});
+   expect(placed.map(b=>b.id)).toEqual([id]);expect(placed[0]!.ring).toEqual(ring);
+   expect(drops.pavement??0).toBe(0);
+ });
+
  it('does not skip the road check for a fixture on the distant mapped west carriageway',()=>{
   const at=145153,west=westboundAt(route,at)!;
   expect(west).toBeDefined();

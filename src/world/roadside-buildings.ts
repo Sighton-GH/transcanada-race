@@ -17,7 +17,8 @@ import type { Vec3 } from './geodesy';
 import type { WorldRoute } from './route';
 import type { SurfaceSampler } from './surface-sampler';
 import type { OsmBuilding, OsmRoadside } from './osm-roadside';
-import { maximumMedianGap, oppositeAt } from './medians';
+import { landBetween, maximumMedianGap, oppositeAt } from './medians';
+import { westboundProfile } from './westbound';
 import { besideDrawnHighway, linkPavementAt } from './road-links';
 import { insideInterchangeArea, interchangePlans } from './interchanges';
 import { onStationGround, stationsForRoute } from './fuel-stations';
@@ -155,9 +156,16 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
       const nearest = route.project(p.x, p.z, centre.chainage, radius + 60), side = nearest.lateral < 0 ? -1 : 1;
       if (far) { if (insideInterchangeArea(route, nearest.chainage, nearest.lateral, 8)) { rule = 'interchange'; break; } continue; }
       const reach = vergeEdge(route, nearest.chainage, nearest.sample.width, side);
-      if (nearest.distance < reach + BUILDING_VERGE_CLEARANCE_M) { rule = 'pavement'; break; }
+      // Where the two mapped roads are truly separated, the land between
+      // their verges is not pavement. Keep the same clearance to both roads
+      // and the larger buffer beside a bridge deck on either carriageway.
+      const gap = side < 0 ? landBetween(route, nearest.chainage, nearest.sample.width) : undefined;
+      const bridge = nearest.sample.structure === 'bridge' || !!gap && westboundProfile(route.id, nearest.chainage, nearest.sample.width)?.structure === 'bridge';
+      const margin = bridge ? 30 : BUILDING_VERGE_CLEARANCE_M;
+      const inClearGap = !!gap && -nearest.lateral >= gap[0] + margin && -nearest.lateral <= gap[1] - margin;
+      if (!inClearGap && nearest.distance < reach + BUILDING_VERGE_CLEARANCE_M) { rule = 'pavement'; break; }
       if (insideInterchangeArea(route, nearest.chainage, nearest.lateral, 8)) { rule = 'interchange'; break; }
-      if (nearest.sample.structure === 'bridge' && nearest.distance < reach + 30) { rule = 'deck'; break; }
+      if (!inClearGap && nearest.sample.structure === 'bridge' && nearest.distance < reach + 30) { rule = 'deck'; break; }
     }
     // Nor on a mapped ramp or crossroad.
     if (!rule && edgePoints(ring, 4).some(p => linkPavementAt(route, p.x, p.z, centre.chainage, 2).length)) rule = 'interchange';
