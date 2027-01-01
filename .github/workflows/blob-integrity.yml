@@ -1,0 +1,22 @@
+name: Blob integrity
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: blob-integrity-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  no-nul-blobs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      # A blob of NUL bytes parses as nothing: typecheck reports thousands of
+      # errors, the build stops, and the branch looks broken with no useful
+      # message. Catch it at push time instead.
+      - name: Reject NUL-only tracked files
+        run: node scripts/check-nul-blobs.mjs
