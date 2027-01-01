@@ -92,6 +92,8 @@ function focusKey(element:Element|null):string|null{
 }
 /** What the renderer and Babylon say when the browser gives them no 3D graphics at all. */
 const NO_3D_GRAPHICS=/WebGL ?2? (is unavailable|not supported)|(unable|failed) to (create|initialize) (a )?WebGL/i;
+/** What the browser says when it refuses WebAssembly: the physics engine is a WASM module, and a browser from before 2022 or a Content Security Policy without 'wasm-unsafe-eval' will not run it. */
+const NO_WEBASSEMBLY=/WebAssembly|wasm|CompileError|LinkError|unsafe-eval/i;
 export class GameUI {
  /** Why the better graphics engine was not used (src/render/renderer.ts): said in the pause menu, not over a new player's first drive. */graphicsNote='';
  canvas:HTMLCanvasElement;private app:HTMLElement;private menu:HTMLElement;private hud:HTMLElement;private overlay:HTMLElement;private toastElement:HTMLElement;private toastTimer=0;
@@ -482,9 +484,10 @@ export class GameUI {
  /** `connection`: a file did not come, rather than the game itself failing. */
  error(message:string,details?:string,connection=true){
   this.app.querySelector('#loading')!.setAttribute('hidden','');
-  const noGraphics=NO_3D_GRAPHICS.test(message),detail=`<p class="error-detail"><small>What went wrong</small>${esc(message)}</p>`;
-  this.showModal('error',noGraphics?'This browser can’t show 3D graphics.':connection?'The road is temporarily unavailable.':'The game ran into an error.',noGraphics
+  const noGraphics=NO_3D_GRAPHICS.test(message),noWasm=!noGraphics&&NO_WEBASSEMBLY.test(message),detail=`<p class="error-detail"><small>What went wrong</small>${esc(message)}</p>`;
+  this.showModal('error',noGraphics?'This browser can’t show 3D graphics.':noWasm?'This browser is too old to run the game.':connection?'The road is temporarily unavailable.':'The game ran into an error.',noGraphics
    ?`<p>The game draws its road with WebGL 2 or WebGPU, and neither started here. Your saved drive is safe. Try these, then press Retry:</p><ol class="fixes"><li>Turn on <b>hardware acceleration</b> (also called graphics acceleration) in the browser’s settings, then restart the browser.</li><li>Update the browser, or open the game in a current Chrome, Edge, Firefox or Safari.</li><li>Update the computer’s graphics driver.</li></ol>${detail}`
+   :noWasm?`<p>The game runs its physics as WebAssembly, and this browser would not start it. That is usually a browser from before 2022, or a security policy that blocks WebAssembly. Your saved drive is safe. Try these, then press Retry:</p><ol class="fixes"><li>Update the browser, or open the game in a current Chrome, Edge, Firefox or Safari.</li><li>On a managed computer, ask whoever runs its browser policy to allow WebAssembly (<code>'wasm-unsafe-eval'</code> in the Content Security Policy).</li></ol>${detail}`
    :`<p>${connection?'Your saved drive is safe. Check your connection and try again. If it keeps happening, update your browser or choose a lower graphics quality.':'Your saved drive is safe. Retry opens the game again, and Continue journey goes on from your last save. If it happens again, copy the details below.'}</p>${detail}${this.stopDetails(details)}`,`<button class="primary" data-action="retry" data-first>Retry</button>`);this.wireDetails();
  }
  hudUpdate(vehicle:VehicleState,campaign:CampaignState,performanceMode:boolean,now:number,reverse=false,nitroDriver:NitroDriverInput={},repairing=false){this.updateMap(vehicle,campaign,now);if(now-this.lastHud<80)return;this.lastHud=now;this.progressM=campaign.progressM;if(this.awake&&performance.now()>this.awakeUntil){this.awake=false;this.hud.classList.remove('awake');}
