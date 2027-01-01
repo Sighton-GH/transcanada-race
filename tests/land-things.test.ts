@@ -5,6 +5,8 @@ import { BARRIERS, LAND, STREETS } from '../src/world/land-classes';
 import { LAND_STEP_M, OpenCell, useOfSquare, type LandCell } from '../src/world/land-map';
 import { CARD, CARD_MODE, scatterLand, type LandCardPart } from '../src/world/land-scatter';
 import { buildThings, FACE, ThingBuilder, type LandThingPart, type ThingsInput } from '../src/world/land-things';
+import { frontage as buildFrontage } from '../src/world/land-homes';
+import { footprintShape } from '../src/world/building-kinds';
 import { roadsideMemorials } from '../src/world/land-notices';
 import { raceWorld } from './support/ground-tiles';
 import { LandUse } from '../src/world/land-use';
@@ -177,3 +179,33 @@ it('keeps both Hell’s Gate carriers clear and suppresses the entire span if a 
   expect(run(false).some(part => part.fine)).toBe(true);
   expect(run(true)).toEqual([]);
 }, 90000);
+
+it('gives a drawn house canopy and its structural supports matching colliders and visible firm faces', () => {
+  const ring = [{ x: 194, z: 196 }, { x: 206, z: 196 }, { x: 206, z: 204 }, { x: 194, z: 204 }];
+  const home = { id: 'fixture-home', ring, baseY: 5, topY: 10, bbox: [194, 196, 206, 204] as const, shape: footprintShape(ring), kind: 'house' as const, facing: { x: 0, z: 1 } };
+  const out = new ThingBuilder();
+  buildFrontage(input({ buildings: [home], beyondVerge: () => 20 }), out);
+  const solids = Array.from({ length: out.solidCount }, (_, i) => [...out.standing.slice(i * 8, i * 8 + 8)]);
+  expect(solids).toHaveLength(3);
+  const roof = solids.find(s => s[3]! > 2);
+  expect(roof).toBeDefined();
+  expect(roof![0]).toBeCloseTo(200);
+  expect(roof![1]).toBeCloseTo(7.48, 4);
+  expect(roof![2]).toBeCloseTo(205.35, 3);
+  expect(roof![3]).toBeCloseTo(2.8, 4);
+  expect(roof![4]).toBeCloseTo(1);
+  expect(roof![5]).toBeCloseTo(.16, 4);
+  const posts = solids.filter(s => s !== roof).sort((a,b)=>a[0]!-b[0]!);
+  expect(posts[0]![0]).toBeCloseTo(197.55, 3);
+  expect(posts[1]![0]).toBeCloseTo(202.45, 3);
+  for (const post of posts) {
+    expect(post[1]).toBeCloseTo(5);
+    expect(post[2]).toBeCloseTo(206.15, 3);
+    expect(post[3]).toBeCloseTo(.08, 4);
+    expect(post[4]).toBeCloseTo(.08, 4);
+    expect(post[5]).toBeCloseTo(2.48, 4);
+  }
+  const firm = out.finish().filter(part=>part.firm).map(part=>({...part,indices:part.indices.slice(0,part.firm)}));
+  expect(firm.reduce((sum, part) => sum + part.firm, 0)).toBeGreaterThan(36);
+  expect(fightingFaces(facesOf(firm, 'canopy'), {nearM:.002,leastM2:.002,cellM:2})).toEqual([]);
+});

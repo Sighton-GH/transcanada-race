@@ -145,7 +145,15 @@ export function frontage(input: ThingsInput, out: ThingBuilder) {
       const retail = b.kind === 'retail';
       const canopy: Rgb = retail ? [137, 60, 49] : lodging ? [47, 87, 83] : [67, 74, 73];
       const rise = retail ? 0.05 : alpine ? 0.81 : ranch ? 0.13 : 0.42;
+      // A roof and tall structural supports are solid parts of the frontage, including at Minimum.
+      // Keep just the slab's thickness solid so the open space beneath it stays open.
+      out.begin(roof[0], roof[2], true, true);
+      out.solid(roof[0], y + 2.48, roof[2], 2.8, 1, .16, 0, angle);
       out.box(roof[0], y + 2.48, roof[2], 5.6, 2, 0.16, angle, rail, canopy, 0, 0, rise, 0);
+      // Unlike the walls of a closed building, the canopy is visible from below.
+      const under = (a: number, b: number) => [roof[0] + ux * a - uz * b, y + 2.48, roof[2] + uz * a + ux * b] as const;
+      out.face([under(-2.8, -1), under(2.8, -1), under(2.8, 1), under(-2.8, 1)], rail);
+      out.begin(roof[0], roof[2], true); // The sign and fascia are cosmetic.
       if (lodging) {
         // Road-facing lodging pictogram. All parts share the existing tile batch.
         const board = at(0, 2.46);
@@ -183,8 +191,13 @@ export function frontage(input: ThingsInput, out: ThingBuilder) {
       for (const s of [-1, 1]) {
         const p = at(2.45 * s, 2.15);
         if (!p) continue;
-        out.box(p[0], y, p[2], alpine ? 0.31 : 0.16, alpine ? 0.31 : 0.16, 2.48, angle, rail, rail, 0, 0, 0, 0.28);
+        const size = alpine ? .31 : .16;
+        out.begin(p[0], p[2], true, true);
+        out.solid(p[0], y, p[2], size / 2, size / 2, 2.48, .28, angle);
+        // The roof underside closes these posts: do not put a second coplanar cap there.
+        out.box(p[0], y, p[2], size, size, 2.48, angle, rail, rail, 0, 0, 0, .28, 0, false);
         if (b.kind === 'house') {
+          out.begin(p[0], p[2], true); // Small decorative railings are not structural supports.
           const end = at(2 * s, 5.8);
           if (!end) continue;
           for (const h of [0.48, 0.94]) out.box(end[0], y + h, end[2], 2, 0.1, 0.13, angle, rail, rail, 0, 0, 0, 0);

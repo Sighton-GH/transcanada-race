@@ -139,8 +139,8 @@ export class ThingBuilder {
   }
   private nextWall?:WallRecord['material'];
   wall(material:WallRecord['material']){this.nextWall=material;}
-  /** A box standing on the ground, its long side along `angle`, sunk `sink` into a slope; walls of a kind and a roof. */
-  box(x: number, y: number, z: number, long: number, wide: number, high: number, angle: number, wall: Rgb, roof: Rgb, kind: number, seed: number, gable = 0, sink = 2, overhang = 0): void {
+  /** A box standing on the ground, its long side along `angle`, sunk `sink` into a slope; walls and roof. Omit a flat cap where another face closes it. */
+  box(x: number, y: number, z: number, long: number, wide: number, high: number, angle: number, wall: Rgb, roof: Rgb, kind: number, seed: number, gable = 0, sink = 2, overhang = 0, capTop = true): void {
     const c = Math.cos(angle), s = Math.sin(angle), l = long / 2, w = wide / 2, at = (a: number, b: number, h: number) => [x + a * c - b * s, y + h, z + a * s + b * c] as const, rings = [[l, -w], [l, w], [-l, w], [-l, -w]] as const;
     const material=this.nextWall;
     this.nextWall=undefined;
@@ -153,7 +153,7 @@ export class ThingBuilder {
       if (gable && end) this.face([at(a1, b1, high), at(a0, b0, high), at((a0 + a1) / 2, 0, high + gable)], wall);
       along += length;
     }
-    if (!gable) { this.face([at(l, w, high), at(l, -w, high), at(-l, -w, high), at(-l, w, high)], roof, kind === FACE.parked ? FACE.parked : FACE.plain); return; }
+    if (!gable) { if (capTop) this.face([at(l, w, high), at(l, -w, high), at(-l, -w, high), at(-l, w, high)], roof, kind === FACE.parked ? FACE.parked : FACE.plain); return; }
     const o = overhang, drop = gable * o / w, L = l + o;
     this.face([at(L, 0, high + gable), at(L, -w - o, high - drop), at(-L, -w - o, high - drop), at(-L, 0, high + gable)], roof, kind === FACE.parked ? FACE.parked : FACE.plain);
     this.face([at(-L, 0, high + gable), at(-L, w + o, high - drop), at(L, w + o, high - drop), at(L, 0, high + gable)], roof, kind === FACE.parked ? FACE.parked : FACE.plain);
