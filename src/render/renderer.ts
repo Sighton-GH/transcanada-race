@@ -278,13 +278,21 @@ export class GameRenderer {
   this.world.setQuality(profile);this.camera.maxZ=profile.viewDistance*(profile.farView>0?1.25:1.1);this.orbit.maxZ=this.camera.maxZ;this.fitZoom(this.mode,0);
   this.atmosphere.setQuality(profile);this.applyScale(scale);
  }
- setQuality(settings:Settings){if(settings.resolutionLines!==this.settings.resolutionLines)this.adaptive.resolutionChosen(settings.resolutionLines>0);this.settings=settings;this.autoTier=this.preparedTier=this.adaptive.tier;const profile=this.activeProfile(settings);const scale=this.chosenScale()??(settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale);this.lastScale=scale;this.applyFov();
+ /** The last full layout, copied by value because settings can be edited in place. */
+ private installedQuality?:Pick<Settings,'quality'|'renderScale'|'resolutionLines'|'renderDistanceM'>;
+ setQuality(settings:Settings,force=false){const previous=this.installedQuality;
+  if((previous?.resolutionLines??this.settings.resolutionLines)!==settings.resolutionLines)this.adaptive.resolutionChosen(settings.resolutionLines>0);
+  this.settings=settings;
+  // Audio, bindings, comfort controls and FOV use these new settings without remaking every render pass.
+  const layout={quality:settings.quality,renderScale:settings.renderScale,resolutionLines:settings.resolutionLines,renderDistanceM:settings.renderDistanceM};
+  if(!force&&previous&&previous.quality===layout.quality&&previous.renderScale===layout.renderScale&&previous.resolutionLines===layout.resolutionLines&&previous.renderDistanceM===layout.renderDistanceM){this.applyFov();return;}
+  this.autoTier=this.preparedTier=this.adaptive.tier;const profile=this.activeProfile(settings);const scale=this.chosenScale()??(settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale);this.lastScale=scale;this.applyFov();
   this.reshapeCars(profile.detail);this.world.setQuality(profile);this.weather.setQuality(profile);this.roadScenes.setDetail(profile.detail<2?0:profile.detail<4?1:2);
   // Without a far view the fog hides everything from the render distance on (1.9/viewDistance below lets 3% through there).
   this.camera.maxZ=profile.viewDistance*(profile.farView>0?1.25:1.1);this.orbit.maxZ=this.camera.maxZ;this.fitZoom(this.mode,0);this.atmosphere.setQuality(profile);this.waterPicture.setQuality(profile.detail,this.atmosphere.farPicture);this.post.setLevel(profile.post,profile.samples,profile.detail);this.applyScale(scale);
   if(this.reflectionSize!==profile.reflectionSize||!this.scene.environmentTexture){this.reflectionSize=profile.reflectionSize;this.refreshEnvironment(true);}
   this.shadow?.dispose();this.shadow=null;this.roadScenes.resetShadows();for(const detail of this.npcDetail.values())detail.resetShadows();this.shadow=createSunShadows(this.sun,profile.detail,profile.shadows);
-  this.world.casters.use(this.shadow);if(this.shadow){for(const mesh of shadowParts(this.player.meshes))this.shadow.addShadowCaster(mesh,false);for(const actor of this.aircraft.values())for(const mesh of actor.meshes)this.shadow.addShadowCaster(mesh);}this.engine.resize();
+  this.world.casters.use(this.shadow);if(this.shadow){for(const mesh of shadowParts(this.player.meshes))this.shadow.addShadowCaster(mesh,false);for(const actor of this.aircraft.values())for(const mesh of actor.meshes)this.shadow.addShadowCaster(mesh);}this.engine.resize();this.installedQuality=layout;
  }
  /** The scale of the resolution the player has set by hand, or null where the graphics quality sets it. */
  private chosenScale():number|null{const lines=this.settings.resolutionLines,screen=lines?thisScreen():null;return screen?resolutionScale(screen,lines,this.maxPixelRatio):null;}
@@ -361,7 +369,7 @@ export class GameRenderer {
   const cancelled=new Promise<never>((_resolve,reject)=>{cancel=()=>reject(signal.reason??new Error('Renderer preparation was cancelled.'));signal.addEventListener('abort',cancel,{once:true});});
   const preparing=Promise.resolve().then(async()=>{
    // What Auto left for the next stop (setLevelWhileDriving).
-   if(this.levelDue&&this.mode!=='menu')this.setQuality(this.settings);
+   if(this.levelDue&&this.mode!=='menu')this.setQuality(this.settings,true);
    const forest=this.world?.forest;
    if(forest?.nearReady)await forest.nearReady;
    assertLive();if(restoredActorBudget)this.preparedActorIds.clear();this.applyVisualUpdates(restoredActorBudget);
