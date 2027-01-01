@@ -5,18 +5,20 @@ export function pinchPixels(old:number,next:number){
 }
 
 export function drivingTouches(canvas:HTMLElement,look:MouseLook,seat:()=>boolean|null){
- let a=-1,b=-1,x=0,y=0,u=0,v=0
- const clear=()=>{if(a!==-1)look.release();a=b=-1}
+ let a=-1,b=-1,x=0,y=0,u=0,v=0,own=0
+ const clear=()=>{if(a!==-1&&look.ownsHold(own))look.release();a=b=-1}
  function down(e:PointerEvent){
-  if(e.pointerType!=='touch'||seat()===null||b!==-1)return
-  if(a===-1){a=e.pointerId;x=e.clientX;y=e.clientY;look.hold()}
+  if(e.pointerType!=='touch'||seat()===null)return
+  if(!look.ownsHold(own))clear()
+  if(b!==-1||e.pointerId===a||a===-1&&look.holding)return
+  if(a===-1){a=e.pointerId;x=e.clientX;y=e.clientY;own=look.hold()}
   else{b=e.pointerId;u=e.clientX;v=e.clientY}
   try{canvas.setPointerCapture(e.pointerId)}catch{clear()}
  }
  function move(e:PointerEvent){
   if(e.pointerId!==a&&e.pointerId!==b)return
   const inside=seat()
-  if(inside===null||!look.holding){clear();return}
+  if(inside===null||!look.ownsHold(own)){clear();return}
   const before=Math.hypot(x-u,y-v)
   if(b===-1)look.drag(e.clientX-x,e.clientY-y,inside)
   if(e.pointerId===a){x=e.clientX;y=e.clientY}else{u=e.clientX;v=e.clientY}

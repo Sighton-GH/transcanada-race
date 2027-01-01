@@ -136,3 +136,56 @@ it('releases a mouse drag on window blur and permits a fresh drag on return', ()
     expect(look.yaw).toBeCloseTo(.6);
   } finally { stop(); vi.unstubAllGlobals(); }
 });
+
+it('gets a fresh touch drag immediately after a cancelled two-finger gesture', () => {
+  const canvas = new Canvas(), look = new MouseLook(), stop = followMouse(canvas as unknown as HTMLElement, look, () => false);
+  const touch = (type: string, id: number, x: number) => canvas.send(type,x,0,{pointerType:'touch',pointerId:id});
+  try {
+    touch('pointerdown',7,0); touch('pointerdown',8,100);
+    look.reset();
+    touch('pointerdown',9,100); touch('pointermove',9,150);
+    touch('pointerup',7,0); touch('pointerup',8,100);
+    expect(look.holding).toBe(true);
+    expect(look.yaw).toBeCloseTo(.3);
+  } finally { stop(); }
+});
+
+it('does not let an inactive touch release or move a newer mouse gesture', () => {
+  const canvas = new Canvas(), look = new MouseLook(), stop = followMouse(canvas as unknown as HTMLElement, look, () => false);
+  try {
+    canvas.send('pointerdown',0,0,{pointerType:'touch',pointerId:7});
+    look.reset();
+    canvas.send('pointerdown',100);
+    canvas.send('pointermove',80,0,{pointerType:'touch',pointerId:7});
+    canvas.send('pointerup',80,0,{pointerType:'touch',pointerId:7});
+    canvas.send('pointermove',150);
+    expect(look.holding).toBe(true);
+    expect(look.yaw).toBeCloseTo(.3);
+  } finally { stop(); }
+});
+
+it('does not let a new touch take control of a held mouse drag', () => {
+  const canvas = new Canvas(), look = new MouseLook(), stop = followMouse(canvas as unknown as HTMLElement, look, () => false);
+  try {
+    canvas.send('pointerdown',100);
+    canvas.send('pointerdown',0,0,{pointerType:'touch',pointerId:7});
+    canvas.send('pointermove',80,0,{pointerType:'touch',pointerId:7});
+    canvas.send('pointerup',80,0,{pointerType:'touch',pointerId:7});
+    canvas.send('pointermove',150);
+    expect(look.holding).toBe(true);
+    expect(look.yaw).toBeCloseTo(.3);
+  } finally { stop(); }
+});
+
+it('does not let an old mouse release cancel a newer touch press after reset', () => {
+  const canvas = new Canvas(), look = new MouseLook(), stop = followMouse(canvas as unknown as HTMLElement, look, () => false);
+  try {
+    canvas.send('pointerdown',100);
+    look.reset();
+    canvas.send('pointerdown',0,0,{pointerType:'touch',pointerId:7});
+    canvas.send('pointerup',100);
+    canvas.send('pointermove',50,0,{pointerType:'touch',pointerId:7});
+    expect(look.holding).toBe(true);
+    expect(look.yaw).toBeCloseTo(.3);
+  } finally { stop(); }
+});

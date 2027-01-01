@@ -27,10 +27,11 @@ export class MouseLook {
   yaw = 0; pitch = 0;
   /** Where the zoom of each view is now, 1 the normal view, and where the wheel wants it. */
   readonly zoom = { outside: 1, seat: 1 }; private readonly wanted = { outside: 1, seat: 1 };
-  private held = false; private restS = 0;
+  private held = false; private restS = 0; private holdId = 0;
   get active(): boolean { return this.held || this.yaw !== 0 || this.pitch !== 0; }
   get holding(): boolean { return this.held; }
-  hold(): void { this.held = true; this.restS = 0; }
+  hold(): number { this.held = true; this.restS = 0; return ++this.holdId; }
+  ownsHold(id: number): boolean { return this.held && this.holdId === id; }
   release(): void { this.held = false; this.restS = 0; }
   /** Straight back to the normal view: another camera, a crash or a car that was moved. */
   reset(): void { this.held = false; this.restS = this.yaw = this.pitch = 0; }
@@ -67,21 +68,21 @@ export class MouseLook {
 /** Lets a mouse or pen dragged over `canvas`, and its wheel, move `look` while `seat` says which driving view is on (null: none). One finger looks round and two zoom (driving-touches.ts); the touch controls lie over the canvas and keep theirs. Returns the way to stop. */
 export function followMouse(canvas: HTMLElement, look: MouseLook, seat: () => boolean | null): () => void {
   const stopTouches=drivingTouches(canvas,look,seat);
-  let pointer: number | null = null, x = 0, y = 0;
-  const end = () => { if (pointer !== null) { pointer = null; look.release(); } };
+  let pointer: number | null = null, x = 0, y = 0, own = 0;
+  const end = () => { if (pointer !== null) { pointer = null; if (look.ownsHold(own)) look.release(); } };
   const on: Record<string, (event: PointerEvent) => void> = {
     pointerdown: event => {
       if (event.pointerType === 'touch' || event.button !== 0 || seat() === null) return;
       // A game-side reset can occur without another pointer event.
-      if (!look.holding) pointer = null;
+      if (!look.ownsHold(own)) pointer = null;
       if (pointer !== null || look.holding) return;
-      pointer = event.pointerId; x = event.clientX; y = event.clientY; look.hold();
+      pointer = event.pointerId; x = event.clientX; y = event.clientY; own = look.hold();
       try { canvas.setPointerCapture(pointer); } catch { end(); /* the pointer has already gone */ }
     },
     pointermove: event => {
       if (event.pointerId !== pointer) return;
       // The button was let go where no event reached the page, or the game itself ended the look.
-      if (!(event.buttons & 1) || seat() === null || !look.holding) { end(); return; }
+      if (!(event.buttons & 1) || seat() === null || !look.ownsHold(own)) { end(); return; }
       look.drag(event.clientX - x, event.clientY - y, seat()!); x = event.clientX; y = event.clientY;
     },
     pointerup: event => { if (event.pointerId === pointer) end(); },
