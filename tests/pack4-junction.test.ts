@@ -66,3 +66,12 @@ it.each(['a mesh of its own','the mesh of the lanes'])('leaves a wider sheet und
  // The road itself still takes the corners of the side road.
  expect((apart?host:both).mesh.indices.length).toBeGreaterThan(apart?f.length:f.length+g.length);
 });
+it('does not drape a ribbon across an unsupported strip between its two edges',()=>{
+ const xs=[0,4],corners=[0,1.4,1.6,3],positions:number[]=[],indices:number[]=[];
+ for(const z of corners)for(const x of xs)positions.push(x,0,z);
+ // Two independent paved strips leave a 20 cm opening all along the ribbon.
+ for(const a of [0,4])indices.push(a,a+1,a+3,a,a+3,a+2);
+ const pavement={positions:Float32Array.from(positions),indices:Uint32Array.from(indices)};
+ const paint=junctionPaint([{colour:'white',rows:[0,4].map(v=>({left:[v,0,1.35],right:[v,0,1.65],v}))}],pavement);
+ expect(paint).toEqual([]);
+});

@@ -7,13 +7,13 @@ export function junction(source:TileSurface,hosts:IndexedSurface[]){return cutPa
 
 import type {InterchangePaint,Vec} from './interchanges';
 /** Clip painted ribbons to the same upper surface as their pavement.
- * Both edges must have support on the same deck before draping. */
+ * Both edges and the centre must have support on the same deck before draping. */
 export function junctionPaint(lines:InterchangePaint[],pavement:IndexedSurface){
   const sheet=new SurfaceSampler([pavement],8),out:InterchangePaint[]=[];
   type Row=InterchangePaint['rows'][number];
   const supported=(p:Vec)=>sheet.sampleHeight(p[0],p[2],p[1]-.46,p[1]+.35)!==undefined;
-  const inside=(r:Row)=>supported(r.left)&&supported(r.right);
   const mix=(a:Vec,b:Vec,t:number):Vec=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+  const inside=(r:Row)=>supported(r.left)&&supported(r.right)&&supported(mix(r.left,r.right,.5));
   const row=(a:Row,b:Row,t:number):Row=>({left:mix(a.left,b.left,t),right:mix(a.right,b.right,t),v:a.v+(b.v-a.v)*t});
   function end(a:Row,b:Row){
     for(let k=0;k<9;k++){
