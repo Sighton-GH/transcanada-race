@@ -55,8 +55,8 @@ export const CLOSURE_DRIVING = {
 } as const;
 
 export interface ClosureRoadUser { progressM: number; speedMps: number; laneOffsetM: number; direction: 1 | -1; racing: boolean }
-interface Turn { ours: boolean; sinceS: number; oursInside: boolean; theirsInside: boolean }
-const FREE: Turn = { ours: true, sinceS: 0, oursInside: false, theirsInside: false };
+interface Turn { ours: boolean; sinceS: number; oursInside: boolean; theirsInside: boolean; oursBody: boolean; theirsBody: boolean }
+const FREE: Turn = { ours: true, sinceS: 0, oursInside: false, theirsInside: false, oursBody: false, theirsBody: false };
 
 export class LaneClosures {
   private plan: RoadScenePlan | undefined;
@@ -188,8 +188,11 @@ export class LaneClosures {
   private committed(s: RoadScene, lateralM: number): boolean { return Math.abs(lateralM - s.openLaneM) < 2; }
   /** Moving through the open lane already, so past waiting; but not one who was passing somebody in the oncoming lane while a car still comes through. */
   private goesOn(s: RoadScene, lateralM: number): boolean { return this.committed(s, lateralM) && !this.turns.get(s.id)?.theirsInside; }
-  private waits(s: RoadScene, direction: 1 | -1, racing: boolean): boolean {
-    const go = this.signals(s); return racing ? !!this.turns.get(s.id)?.theirsInside : direction > 0 ? !go.ours : !go.theirs;
+  private waits(s: RoadScene, direction: 1 | -1, _racing: boolean): boolean {
+    // The light is the authority for everybody, racers included: a racer's priority is over who is given the lane next, which is
+    // the notice updateTurns gives it, not over the light once the other direction has it. A racer that reads only bodies inside
+    // creeps past its own line on the other side's green, and from there it is committed and the two directions meet in the lane.
+    const go = this.signals(s); return direction > 0 ? !go.ours : !go.theirs;
   }
   /** The lane centre to drive in from `aheadM` before the cones: the wanted one, or the open one where that is shut. */
   openLaneM(progressM: number, wantedM: number, aheadM: number = CLOSURE_DRIVING.mergeM): number {
@@ -217,7 +220,7 @@ export class LaneClosures {
       if (Math.abs(s.closedFromM - progressM) > 6000) { this.turns.delete(s.id); continue; }
       let turn = this.turns.get(s.id); if (!turn) this.turns.set(s.id, turn = { ...FREE, sinceS: elapsedS });
       let racer = false, oursNear = false, theirsNear = false;
-      turn.oursInside = false; turn.theirsInside = false;
+      turn.oursInside = false; turn.theirsInside = false; turn.oursBody = false; turn.theirsBody = false;
       // Inside is the one open lane itself: a body over the stretch from the cones to their end. A car waiting at its line is
       // not inside, however close it stands, and a queue back along its own road is only waiting.
       for (const u of users) {
@@ -229,10 +232,10 @@ export class LaneClosures {
         const past = u.direction > 0 ? u.progressM > s.taperFromM - D.ownWaitM + D.committedM && u.progressM < s.endM + D.bodyM : u.progressM < s.endM + D.oncomingWaitM - D.committedM && u.progressM > s.taperFromM - D.bodyM;
         const inside = body || past && u.speedMps > 1;
         if (u.direction < 0) {
-          if (inside) turn.theirsInside = true;
+          if (inside) { turn.theirsInside = true; turn.theirsBody ||= body; }
           else { const back = u.progressM - s.endM - D.oncomingWaitM; if (back >= -D.oncomingWaitM && back < D.civilianNoticeM) theirsNear = true; }
         } else {
-          if (inside) turn.oursInside = true;
+          if (inside) { turn.oursInside = true; turn.oursBody ||= body; }
           else { const back = s.taperFromM - D.ownWaitM - u.progressM; if (back >= -D.ownWaitM && back < D.civilianNoticeM) oursNear = true; }
           // A racer that is coming gets the lane; one that has stopped does not hold it, but still counts as waiting above.
           // A racer holds the lane from 250 m out, or from as far as it covers in racerHoldS at its own speed: a fast one needs
@@ -253,8 +256,12 @@ export class LaneClosures {
   /** What the signal shows our direction, and the oncoming one, at a shared lane. */
   signals(scene: RoadScene): { ours: boolean; theirs: boolean } {
     const t = this.turns.get(scene.id) ?? FREE;
-    // The one open lane: a direction with a car in it always has the green to clear it, and the turn holder has it when the
-    // lane is empty. Nobody is ever left without a light, which used to stop both directions for good.
+    // The one open lane: a body over the stretch outranks a car that is only on its way in, so a direction is never sent into a
+    // lane the other side is already in. Two bodies is a real standoff and the turn decides it; otherwise the turn holder has the
+    // lane when it is empty. Nobody is ever left without a light, which used to stop both directions for good.
+    if (t.oursBody && t.theirsBody) return { ours: t.ours, theirs: !t.ours };
+    if (t.oursBody) return { ours: true, theirs: false };
+    if (t.theirsBody) return { ours: false, theirs: true };
     if (t.oursInside && t.theirsInside) return { ours: t.ours, theirs: !t.ours };
     return { ours: t.oursInside || !t.theirsInside && t.ours, theirs: t.theirsInside || !t.oursInside && !t.ours };
   }

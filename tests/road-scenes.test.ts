@@ -162,6 +162,22 @@ describe('how drivers take them', () => {
       expect(c.leave({ ...me, laneOffsetM: s.openLaneM }, [])).toBeUndefined(); expect(c.leave({ ...me, speedMps: 40 }, [])).toBeUndefined(); expect(c.leave({ ...me, progressM: s.endM + 60 }, [])).toBeUndefined();
     }
   });
+  it('gives the lane to the side that is in it, not to the side that is only on its way in', () => {
+    const c = closuresFor(SEEDS[1]!), s = c.scenes.find(item => item.shared)!;
+    const body = (progressM: number, direction: 1 | -1, speedMps: number): ClosureRoadUser => ({ progressM, speedMps, laneOffsetM: direction > 0 ? twoWayLaneCentres(route.sample(s.closedFromM).width).ours[0]! : s.openLaneM, direction, racing: false });
+    // A body in the one open lane and a car of ours committed past its line: the body side has the green.
+    c.updateTurns([body(s.closedFromM + 20, -1, 25), body(s.taperFromM - CLOSURE_DRIVING.ownWaitM + 5, 1, 6)], s.closedFromM, .1);
+    expect(c.signals(s)).toEqual({ ours: false, theirs: true });
+    // With the stretch empty again the light serves the player.
+    c.updateTurns([body(s.taperFromM - CLOSURE_DRIVING.ownWaitM + 5, 1, 6)], s.closedFromM, .2);
+    expect(c.signals(s).ours).toBe(true);
+  });
+  it('makes a racer wait for the light like anybody else', () => {
+    const c = closuresFor(SEEDS[1]!), s = c.scenes.find(item => item.shared)!, own = twoWayLaneCentres(route.sample(s.closedFromM).width).ours[0]!;
+    c.updateTurns([{ progressM: s.closedFromM + 20, speedMps: 25, laneOffsetM: s.openLaneM, direction: -1, racing: false }], s.closedFromM, .1);
+    // The lateral matters: our own lane centre, not the open lane's, or the stop adds its roll-back allowance.
+    expect(c.stopM(s.taperFromM - CLOSURE_DRIVING.ownWaitM - 20, 1, 6, own, true)).toBe(s.taperFromM - CLOSURE_DRIVING.ownWaitM);
+  });
   it('lets one direction at a time through a shared lane, racers first', () => {
     const c = closuresFor(SEEDS[1]!), s = c.scenes.find(item => item.shared)!; let t = 0;
     const own = twoWayLaneCentres(route.sample(s.closedFromM).width).ours[0]!, step = (users: ClosureRoadUser[]) => { t += .1; c.updateTurns(users, s.closedFromM, t); return c.signals(s); };
