@@ -42,7 +42,8 @@ it('writes nothing, and says so, when the car cannot be kept where it stands', a
   await game.action('save-here');
   expect(made.store.current).not.toBe(kept);
   // The drive as it stands, not an older checkpoint.
-  expect(Math.abs((await made.store.load({})).snapshot.campaign.progressM - live)).toBeLessThan(1);
+  const saved = await made.store.load({}); expect(saved).not.toBeNull();
+  expect(Math.abs(saved!.snapshot.campaign.progressM - live)).toBeLessThan(1);
   expect(made.toasts.at(-1)).toMatch(/This drive is saved/);
   expect(game.otherSave).toBe(false);
   expect(made.errors).toEqual([]);
