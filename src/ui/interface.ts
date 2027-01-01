@@ -310,7 +310,7 @@ export class GameUI {
  pause(reason='Your journey is paused.',options:{canResume:boolean;canRestore:boolean;canSave:boolean;vehicle?:VehicleState;arrived?:boolean;arrivedAt?:string;next?:string;otherTab?:boolean;look?:{scenery:'season'|'christmas';season?:Season;time:'clock'|TimeOfDayMode};race?:boolean;police?:PoliceChoice;map?:boolean;details?:string|undefined;autopilotKmh?:number}={canResume:true,canRestore:true,canSave:true}){
   const {canResume,canRestore,canSave,arrived}=options,[headline,...facts]=arrived?reason.split(' • '):[reason],off=(enabled:boolean)=>enabled?'':'disabled';
   const stats=facts.map(fact=>/^(.*?) (\d.*?)\.?$/.exec(fact)).filter(match=>match!==null).map(match=>`<div><dt>${esc(match[1])}</dt><dd>${esc(match[2])}</dd></div>`).join('');
-  const tile=(action:string,name:string,shape:IconName,enabled=true)=>`<button class="tile" data-action="${action}" ${off(enabled)}>${icon(shape)}${name}</button>`;
+  const tile=(action:string,name:string,shape:IconName,enabled=true)=>`<button class="tile" data-action="${action}" ${off(enabled)}>${icon(shape)}<span class="tile-label">${name}</span></button>`;
   const resume=`<button class="${canResume?'primary':'secondary'}" data-action="resume" ${canResume?'data-first':'disabled'} ${arrived&&!canResume?'hidden':''}>Continue driving ${icon('play')}</button>`;
   // Whatever moves the player on comes first: carry on, else the checkpoint, else the menu.
   const recover=!canResume&&!arrived&&canRestore,home=!canResume&&!recover;
