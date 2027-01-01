@@ -37,9 +37,11 @@ describe('paused WebGL command-stream completion', () => {
     expect(h.gl.deleteSync).toHaveBeenCalledExactlyOnceWith(h.sync);
     if (failure === 'timeout') expect(h.gl.readPixels).not.toHaveBeenCalled();
   });
+  // The fallback readback is a diagnostic-only path now (nudge: true); these three tests keep proving its
+  // mechanics for the profile action that asks for it. The default-off contract is covered in webgl-completion-nudge.test.ts.
   it('uses exactly one fallback readback after 250 ms yet still times out when never signaled', async () => {
     const h = fixture(); h.gl.clientWaitSync.mockReturnValue(4);
-    const pending = waitForWebGLCompletion(h.context, () => {}, 300);
+    const pending = waitForWebGLCompletion(h.context, () => {}, 300, { nudge: true });
     const observed = expect(pending).rejects.toThrow(/timed out/);
     await vi.runAllTimersAsync(); await observed;
     expect(h.gl.readPixels).toHaveBeenCalledExactlyOnceWith(0, 0, 1, 1, h.gl.RGBA, h.gl.UNSIGNED_BYTE, expect.any(Uint8Array));
@@ -53,7 +55,7 @@ describe('paused WebGL command-stream completion', () => {
       return h.gl.readPixels.mock.calls.length === 0 ? 4 : 3;
     });
     h.gl.readPixels.mockImplementation(() => { events.push('readback'); });
-    const pending = waitForWebGLCompletion(h.context, () => {}, 1000);
+    const pending = waitForWebGLCompletion(h.context, () => {}, 1000, { nudge: true });
     await vi.runAllTimersAsync();
     expect(await pending).toEqual({ waitMs: 256, polls: 64, signal: 'condition-satisfied' });
     expect(events.filter(event => event === 'readback')).toHaveLength(1);
@@ -65,7 +67,7 @@ describe('paused WebGL command-stream completion', () => {
     h.gl.clientWaitSync.mockImplementation(() => { now += 300; return h.gl.readPixels.mock.calls.length ? 3 : 4; });
     // The page stands still in the readback until a slow graphics card has drawn everything.
     h.gl.readPixels.mockImplementation(() => { now += 14_000; });
-    const pending = waitForWebGLCompletion(h.context); await vi.runAllTimersAsync();
+    const pending = waitForWebGLCompletion(h.context, () => {}, 10000, { nudge: true }); await vi.runAllTimersAsync();
     expect(await pending).toMatchObject({ polls: 2, signal: 'condition-satisfied' }); expect(h.gl.deleteSync).toHaveBeenCalledExactlyOnceWith(h.sync);
   });
   it.each(['pack buffer', 'read framebuffer'] as const)('leaves a bound %s untouched and does not read back', async binding => {
