@@ -11,8 +11,8 @@ export const RIVAL_DRAW_RANGE_M = 450;
  * of sight), so at the far end a car simply shrinks into the distance.
  */
 export function rivalVisualSource(rival: {status: RivalStatus; progressM: number}, playerProgressM: number,
-  bodyDistanceM: number | null, savedPoseEligible: boolean): 'body' | 'saved' | null {
-  if (bodyDistanceM !== null) return 'body';
+  hasBody: boolean, savedPoseEligible: boolean): 'body' | 'saved' | null {
+  if (hasBody) return 'body';
   if (!['racing', 'servicing'].includes(rival.status) || Math.abs(rival.progressM - playerProgressM) > RIVAL_DRAW_RANGE_M) return null;
   return savedPoseEligible ? 'saved' : null;
 }
