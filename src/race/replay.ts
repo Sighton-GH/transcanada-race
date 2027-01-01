@@ -321,7 +321,7 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
   if (timeS <= frames[0]!.timeS) return structuredClone(frames[0]!);
   if(timeS>=frames[frames.length-1]!.timeS){
     const last=structuredClone(frames[frames.length-1]!);
-    for(let i=frames.length-2;!last.surroundings&&i>=0;i--)last.surroundings=frames[i]!.surroundings;
+    for(let i=frames.length-2;!last.surroundings&&i>=0;i--){const stored=frames[i]!.surroundings;if(stored)last.surroundings=structuredClone(stored);}
     return last;
   }
   let low = 0; let high = frames.length - 1;
@@ -329,7 +329,7 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
   const a = frames[low]!; const b = frames[high]!; const t = (timeS - a.timeS) / (b.timeS - a.timeS);
   const frame = structuredClone(a);
   // Recorded only when something broke, so it holds until the next.
-  for(let i=low-1;!frame.surroundings&&i>=0;i--)frame.surroundings=frames[i]!.surroundings;
+  for(let i=low-1;!frame.surroundings&&i>=0;i--){const stored=frames[i]!.surroundings;if(stored)frame.surroundings=structuredClone(stored);}
   frame.timeS = timeS; frame.worldUtcMs = lerp(a.worldUtcMs, b.worldUtcMs, t); frame.progressM = lerp(a.progressM, b.progressM, t);
   // A sun that moves on is drawn between frames; one that was set to another time in the pause menu jumps, as it did then.
   if (a.skyUtcMs !== undefined && b.skyUtcMs !== undefined && Math.abs(b.skyUtcMs - a.skyUtcMs) < 600000) frame.skyUtcMs = lerp(a.skyUtcMs, b.skyUtcMs, t);
