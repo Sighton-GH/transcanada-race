@@ -31,6 +31,27 @@ const cards = () => scatterLand({ use, region: 'valley', sampler, anchor, bounds
 /** Feet of the cards with a layer and a mode. */
 const feet = (parts: readonly LandCardPart[], want: (layer: number, mode: number) => boolean) => parts.flatMap(p => { const out: [number, number, number][] = []; for (let v = 0; v * 3 < p.positions.length; v += 4) if (want(p.kind[v * 4]!, p.kind[v * 4 + 1]!)) out.push([p.positions[v * 3]!, p.positions[v * 3 + 1]!, p.positions[v * 3 + 2]!]); return out; });
 
+it('gives identical mapped building footprints different appearances in different map cells, without changing their solids', () => {
+  const houseAt = (i: number) => {
+    const home = new OpenCell({ ...data, i, region: 'metro', land: [], streets: [], rails: [], rivers: [], power: [], barriers: [], buildings: [[400, 400, 24, 16, 0, 38, 0]], things: [] });
+    const result = buildThings(input({ cells: [home], use: new LandUse(new Map(), [home]), region: 'metro', anchor: { x: home.x, y: 0, z: home.z },
+      bounds: { x0: home.x, x1: home.x + 1000, z0: home.z, z1: home.z + 1000 }, beyondVerge: () => 100 }));
+    const part = result.parts.find(p => p.colours.some((v, n) => n % 4 === 3 && v === FACE.house))!;
+    expect(part).toBeDefined();
+    return { geometry: [...part.positions], indices: [...part.indices], solids: [...result.solids], walls: part.walls, look: [...part.colours, ...part.coords] };
+  };
+  const copies = Array.from({ length: 5 }, (_, i) => houseAt(i - 2));
+  expect(copies[2]!.solids.length).toBeGreaterThan(0);
+  for (const copy of copies) {
+    expect(copy.geometry).toEqual(copies[2]!.geometry);
+    expect(copy.indices).toEqual(copies[2]!.indices);
+    expect(copy.solids).toEqual(copies[2]!.solids);
+    expect(copy.walls).toEqual(copies[2]!.walls);
+  }
+  expect(new Set(copies.map(copy => JSON.stringify(copy.look))).size).toBeGreaterThan(2);
+  expect(houseAt(-2)).toEqual(copies[0]);
+});
+
 describe('what grows on the land (D37, G29)', () => {
   it('grows the same every time, on its own ground', () => { const a = cards(); expect(a).toEqual(cards()); expect(feet(a, () => true).every(([, y]) => y > 2 && y < 6)).toBe(true); });
   it('stands corn in rows on the corn field alone, and woods in the wood', () => {

@@ -323,21 +323,25 @@ export function buildThings(input: ThingsInput): LandThings {
       }));
       if(footprints.some(f=>duplicates(footprint,f)))continue;
       footprints.push(footprint);
-      const seed = hash(u, v, 71), l = long * LAND_STEP_M, w = Math.max(2.5, wide * LAND_STEP_M), angle = turn / 100, X = x - anchor.x, Z = z - anchor.z, given = tall / 10, colour = hash(u, v, 73), roof = hash(u, v, 79), at = use.at(x, z), firm = input.beyondVerge(x, z) < CAR_REACH_M; out.begin(X, Z, false, firm);
+      // Local cell coordinates repeat every 4 km. Seed visual details from the actual map position instead,
+      // with geometry and wall material still driven by the old seed (so saved collision/damage stays compatible).
+      const mapU = Math.round(x / LAND_STEP_M), mapV = Math.round(z / LAND_STEP_M);
+      const seed = hash(u, v, 71), materialRoof = hash(u, v, 79), look = hash(mapU, mapV, 71), colour = hash(mapU, mapV, 73), roof = hash(mapU, mapV, 79);
+      const l = long * LAND_STEP_M, w = Math.max(2.5, wide * LAND_STEP_M), angle = turn / 100, X = x - anchor.x, Z = z - anchor.z, given = tall / 10, at = use.at(x, z), firm = input.beyondVerge(x, z) < CAR_REACH_M; out.begin(X, Z, false, firm);
       const { falls, rises } = slope(x, z, l, w, angle), base = (sink: number) => Math.max(sink, falls + .6), box = (high: number) => { if (firm) out.solid(X, y, Z, l / 2, w / 2, Math.max(high, rises + 1.6), base(1.5), angle); return high; };
       const style = homeStyle(cell.data.region, colour, roof);
       const farm = kind === 2 || (kind === 0 && (at === LAND.farmyard || at === LAND.field || at === LAND.pasture) && l > 11), works = kind === 6 || (kind === 0 && (at === LAND.industrial || at === LAND.commercial || at === LAND.railyard)) || l * w > 900;
       // Assign the physical skin with the model. Palette changes and
       // subsequent lighting never change the resistance of a wall.
-      if(kind!==4)out.wall(kind===3?'glass':farm?(roof>.35?'metal':'shed'):
+      if(kind!==4)out.wall(kind===3?'glass':farm?(materialRoof>.35?'metal':'shed'):
         kind===5?'concrete':works?(l*w>900?'metal':'brick'):
         l*w<45?'shed':seed<.5?'wood':seed<.84?'stucco':'brick');
-      if (kind === 3) out.box(X, y, Z, l, w, box(given || 3), angle, [206, 218, 220], [214, 226, 228], FACE.glass, seed, Math.min(2, w * .12), base(1.5));
+      if (kind === 3) out.box(X, y, Z, l, w, box(given || 3), angle, [206, 218, 220], [214, 226, 228], FACE.glass, look, Math.min(2, w * .12), base(1.5));
       else if (kind === 4) { const high = given || Math.min(18, 5 + w); if (firm) out.solid(X, y, Z, 0, Math.max(1.5, w / 2), high, base(1.5)); out.drum(X, y, Z, Math.max(1.5, w / 2), high, pick(BARN_ROOFS, colour), [176, 180, 182], w * .12, 10, -base(1.5)); }
-      else if (farm) out.box(X, y, Z, l, w, box(Math.min(given || 4 + 1.6 * seed, 9)), angle, style.barn ?? pick(BARN_WALLS, colour), pick(BARN_ROOFS, roof), roof > .35 ? FACE.ribbed : FACE.plain, seed, Math.min(5, w * .24), base(2), .4);
-      else if (kind === 5) out.box(X, y, Z, l, w, box(given || 9 + 6 * seed), angle, pick(HOUSE_WALLS, colour), pick(FLAT_ROOFS, roof), FACE.flats, seed, 0, base(3));
-      else if (works) out.box(X, y, Z, l, w, box(given || (l * w > 900 ? 7.5 + 2 * seed : 5 + 1.5 * seed)), angle, pick(WORKS_WALLS, colour), pick(FLAT_ROOFS, roof), FACE.works, seed, 0, base(3));
-      else out.box(X, y, Z, l, w, box(Math.min(given || (l * w < 45 ? 2.5 : seed < .55 ? 3 : 5.6), 12)), angle, style.wall ?? pick(HOUSE_WALLS, colour), style.roof ?? pick(HOUSE_ROOFS, roof), l * w < 45 ? FACE.plain : FACE.house, seed, Math.min(4.2, w * style.pitch), base(2.2), .5);
+      else if (farm) out.box(X, y, Z, l, w, box(Math.min(given || 4 + 1.6 * seed, 9)), angle, style.barn ?? pick(BARN_WALLS, colour), pick(BARN_ROOFS, roof), materialRoof > .35 ? FACE.ribbed : FACE.plain, look, Math.min(5, w * .24), base(2), .4);
+      else if (kind === 5) out.box(X, y, Z, l, w, box(given || 9 + 6 * seed), angle, pick(HOUSE_WALLS, colour), pick(FLAT_ROOFS, roof), FACE.flats, look, 0, base(3));
+      else if (works) out.box(X, y, Z, l, w, box(given || (l * w > 900 ? 7.5 + 2 * seed : 5 + 1.5 * seed)), angle, pick(WORKS_WALLS, colour), pick(FLAT_ROOFS, roof), FACE.works, look, 0, base(3));
+      else out.box(X, y, Z, l, w, box(Math.min(given || (l * w < 45 ? 2.5 : seed < .55 ? 3 : 5.6), 12)), angle, style.wall ?? pick(HOUSE_WALLS, colour), style.roof ?? pick(HOUSE_ROOFS, roof), l * w < 45 ? FACE.plain : FACE.house, look, Math.min(4.2, w * style.pitch), base(2.2), .5);
     }
     // ---- Single things ------------------------------------------------------------------------
     for (const [kind, u, v, tall, across] of cell.data.things) {
