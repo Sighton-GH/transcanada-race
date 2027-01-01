@@ -120,7 +120,7 @@ export function chooseRacingLane(lane: RacingLaneState, view: RacingLaneView, ob
   const slow = ahead(last).filter(o => o.speedMps < Math.min(view.wantedMps, Math.max(speed, 12) + 1) - 2).sort((a, b) => a.progressM - b.progressM);
   if (!slow.length) return endM;
   // Everything nose to tail with the first slow car has to be passed in one go.
-  let tail = slow[0]!; for (const o of ahead(last)) if (o.progressM > tail.progressM && o.progressM - tail.progressM < half(o) + tail.lengthM / 2 + R.clearM + 8) tail = o;
+  let tail = slow[0]!; for (const o of ahead(last).sort((a, b) => a.progressM - b.progressM)) if (o.progressM > tail.progressM && o.progressM - tail.progressM < half(o) + tail.lengthM / 2 + R.clearM + 8) tail = o;
   const rate = Math.max(speed, Math.min(view.wantedMps, speed + 6)), relative = rate - tail.speedMps, passS = relative > 1 ? (tail.progressM - view.progressM + half(tail) + R.clearM) / relative : Infinity;
   const standing = tail.speedMps < 3, needS = standing ? Math.max(passS, 6) : passS;
   // Out early enough to be across before it reaches the car: later than that it has to slow down behind it first.
