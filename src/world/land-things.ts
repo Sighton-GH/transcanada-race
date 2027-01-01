@@ -249,6 +249,13 @@ export const STREET_LAMP_STEP_M = 48;
 /** A lamp in the way moves at most this far, off a ramp of two lanes and its shoulders. */
 const LAMP_REACH_M = 13;
 
+/** Centre ownership does not depend on the overlapping terrain rectangle. */
+function ownsRoutePoint(route: ThingsInput['route'], interval: ThingsInput['interval'],x:number,z:number):boolean{
+  if(!route||!interval)return true;
+  const at=route.project(x,z).chainage,[from,to]=interval;
+  return at>=from&&(at<to||to>=route.length);
+}
+
 export function buildThings(input: ThingsInput): LandThings {
   const footprints=new OutlineIndex();
   for(const building of input.buildings??[])footprints.add(outline(building.ring));
@@ -329,6 +336,7 @@ export function buildThings(input: ThingsInput): LandThings {
       }));
       if(footprints.hasDuplicate(footprint))continue;
       footprints.add(footprint);
+      if(!ownsRoutePoint(input.route,input.interval,x,z))continue;
       // Local cell coordinates repeat every 4 km. Seed visual details from the actual map position instead,
       // with geometry and wall material still driven by the old seed (so saved collision/damage stays compatible).
       const mapU = Math.round(x / LAND_STEP_M), mapV = Math.round(z / LAND_STEP_M);
@@ -423,8 +431,7 @@ function fillStreets({ cells, use, bounds, beyondVerge, taken, clearing, anchor,
       // accepted house to just one interval, even when terrain bounds overlap.
       held.add(key(x, z));
       if(route&&interval){
-        const at=route.project(x,z).chainage, [from,to]=interval;
-        if(at<from||at>=to&&to<route.length)continue;
+        if(!ownsRoutePoint(route,interval,x,z))continue;
       }else if(x<bounds.x0||x>=bounds.x1||z<bounds.z0||z>=bounds.z1)continue;
       const X = x - anchor.x, Z = z - anchor.z, high = seed < .5 ? 3 : 5.7, firm = beyondVerge(x, z) < CAR_REACH_M, { falls, rises } = slope(x, z, long, wide, turn), sink = Math.max(2.5, falls + .6); out.begin(X, Z, false, firm);
       if (firm) out.solid(X, y, Z, long / 2, wide / 2, Math.max(high, rises + 1.6), sink, turn);

@@ -430,3 +430,16 @@ it('gives fallback residential houses one owner across overlapping terrain tiles
   expect(new Set(parts).size).toBe(parts.length);
   expect(parts.sort()).toEqual(whole.sort());
 });
+
+it('gives mapped far buildings one owner when adjacent terrain bounds overlap',()=>{
+  const cell=new OpenCell({...data,region:'metro',land:[],streets:[],rails:[],rivers:[],power:[],barriers:[],things:[],buildings:[[600,200,24,16,0,38,0],[600,990,24,16,0,38,0],[650,1010,24,16,0,38,0],[600,1600,24,16,0,38,0]]});
+  const origin={lat:49.3,lon:-123.1,height:0},frame=new LocalFrame(origin);
+  const route=new WorldRoute({schemaVersion:1,id:'mapped-house-ownership-fixture',title:'Fixture road',fullRouteComplete:false,elevationStatus:'flat fixture',sourceIds:['fixture'],origin,points:Array.from({length:101},(_,i)=>({...frame.toGlobal({x:500,y:0,z:i*10}),chainage:i*10,width:8,sourceId:'fixture'}))});
+  const fixture=input({route,cells:[cell],use:new LandUse(new Map(),[cell]),region:'metro',beyondVerge:()=>100});
+  const houses=(interval:readonly [number,number])=>{
+    const s=buildThings({...fixture,interval});return Array.from({length:s.solids.length/8},(_,i)=>[...s.solids.slice(i*8,(i+1)*8)]).map(p=>p[0]+','+p[2]);
+  };
+  const whole=houses([0,1000]),parts=[...houses([0,500]),...houses([500,1000])];
+  expect(whole.length).toBe(4);
+  expect(new Set(parts).size).toBe(parts.length);expect(parts.sort()).toEqual(whole.sort());
+});
