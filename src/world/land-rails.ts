@@ -64,7 +64,7 @@ function layRun(out: ThingBuilder, run: TrackPoint[], bridge: boolean, ground:Gr
   // Over the highway the track lies on the bridge that is drawn there, not on the ground: it runs onto it from both sides.
   const decks = run.map(p => railDeck(p.x, p.z)), held = run.map(() => false);
   if (decks.some(d => d)) {
-    const share = run.map((p, k) => { let best = 0, from = -1; decks.forEach((d, j) => { if (!d) return; const v = 1 - Math.abs(run[j]!.s - p.s) / RUN_ON_M; if (v > best) { best = v; from = j; } }); return { best, from, k }; });
+    const share = railDeckInfluences(run, decks);
     for (const { best, from, k } of share) { if (from < 0) continue; const d = decks[from]!, p = run[k]!; if (from === k) { p.y = d.y - .1; held[k] = true; } else if (d.y > p.y) p.y = Math.max(p.y, d.y - .1 - (1 - best) * RUN_ON_M * RAIL_GRADE); p.x += d.dx * best; p.z += d.dz * best; }
     if (held.every(Boolean)) deepest = 0;
   }
@@ -95,4 +95,24 @@ function layRun(out: ThingBuilder, run: TrackPoint[], bridge: boolean, ground:Gr
 /** The ballast shoulder is 35 cm deep. Leave at least 10 cm embedded. */
 export function ballastLevel(ground:number,smoothed:number){
   return Math.max(ground-.24,Math.min(ground+.25,smoothed));
+}
+
+
+/** Track samples are in along-line order. Only the nearest defined deck
+ * before and after each sample can have the greatest influence; visit the
+ * deck array once, retaining the original earlier-index tie break. */
+export function railDeckInfluences(run: readonly {s:number}[], decks: readonly ReturnType<RailDeck>[]) {
+  let left=-1,right=-1;
+  const next=(from:number)=>{ for(let i=from+1;i<decks.length;i++)if(decks[i])return i;return -1; };
+  right=next(right);
+  return run.map((p,k)=>{
+    while(right>=0&&right<=k){
+      if(left<0||run[right]!.s!==run[left]!.s)left=right;
+      right=next(right);
+    }
+    let best=0,from=-1;
+    if(left>=0){const v=1-Math.abs(run[left]!.s-p.s)/RUN_ON_M;if(v>best){best=v;from=left;}}
+    if(right>=0){const v=1-Math.abs(run[right]!.s-p.s)/RUN_ON_M;if(v>best){best=v;from=right;}}
+    return {best,from,k};
+  });
 }
