@@ -2,6 +2,10 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Automatic after a change of screen (31 December 2026; G08, G15)
+
+- Going from a 144 Hz to a 60 Hz screen in the middle of a drive, Automatic can keep aiming at the faster one and lower the resolution for no reason. Seen only with made-up frame times; it needs a try with two real screens, and a safe way to tell it from a computer that is too slow.
+
 ## Comprehensive audit continuation, 31 December 2026 (G02, G09, G15, G16, G23)
 
 - **Map report integrity:** custom filenames could destroy the separate water report. Focused CLI fixtures pass. The known-fault gate still keys only a kind, side and 250 m bucket, so it may miss a more severe or additional fault in a known bucket; detailed baseline and strict comparison are needed.

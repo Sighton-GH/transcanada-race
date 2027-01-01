@@ -133,8 +133,8 @@ it('draws rain and snow once before the start, whatever the weather is there',()
 
 it('keeps the smoothing of the far view when its size changes: without it the picture needs other pipelines',()=>{
  // Babylon makes the new picture with one sample.
- const target={samples:4,resize(){this.samples=1;}},screen='1280x720';
- const air=Object.assign(Object.create(Atmosphere.prototype) as object,{target,profile:{farView:.5},scale:1,sizedFor:'2560x1440',screen:()=>screen,farRevision:1,farTerrain:{revision:1},scene:{activeCamera:null}});
+ const target={samples:4,resize(){this.samples=1;}},screen='1280x720',engine={getRenderWidth:()=>1280,getRenderHeight:()=>720,getCaps:()=>({maxMSAASamples:4})};
+ const air=Object.assign(Object.create(Atmosphere.prototype) as object,{target,profile:{farView:.5},scale:1,sizedFor:'2560x1440',screen:()=>screen,farRevision:1,farTerrain:{revision:1},dome:{},scene:{activeCamera:null,getEngine:()=>engine}});
  (Reflect.get(Atmosphere.prototype,'syncFarCamera') as ()=>void).call(air);
  expect(target.samples).toBe(4);expect(Reflect.get(air,'sizedFor')).toBe(screen);
 });

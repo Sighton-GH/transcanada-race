@@ -311,7 +311,7 @@ export class GameRenderer {
  private applyScale(scale:number){
   if(this.post.reconstructs)scale=Math.min(.82,scale)
   this.appliedPixelRatio=typeof devicePixelRatio==='undefined'?1:devicePixelRatio||1;this.appliedScreenWidth=typeof screen==='undefined'?0:screen.width;this.appliedScreenHeight=typeof screen==='undefined'?0:screen.height;
-  const upscale=scale<1&&this.activeProfile().shadows>0?scale:1;this.engine.setHardwareScalingLevel(hardwareScaling(this.appliedPixelRatio,scale/upscale,this.maxPixelRatio));this.post.setScale(upscale);this.atmosphere.setScale(upscale);}
+  const upscale=scale<1&&this.activeProfile().shadows>0?scale:1;this.engine.setHardwareScalingLevel(hardwareScaling(this.appliedPixelRatio,scale/upscale,this.maxPixelRatio));this.post.setScale(upscale);this.atmosphere.setScale(Math.min(upscale,1/scale));}
  /** Auto's lowest resolution: AMD's "quality" setting of FSR (two thirds each way, 56% fewer pixels) where the picture is upscaled. */
  private autoFloor(){const floor=adaptiveFloor(devicePixelRatio,this.maxPixelRatio);return this.activeProfile().shadows>0?Math.min(floor,UPSCALED_FLOOR):floor;}
  /** The chosen field of view, opened up on a screen taller than wide (quality.ts). */

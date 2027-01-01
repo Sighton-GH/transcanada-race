@@ -221,12 +221,54 @@ describe('atmosphere on the renderer scene', () => {
     expect(scene.layers.some(l=>l.name==='far-view-background')).toBe(false);
   });
   it('sizes the far view again when the window grows or a phone is turned', () => {
-    const { scene, atmosphere } = fixture(); atmosphere.setQuality(QUALITY.High); new FreeCamera('eye', Vector3.Zero(), scene);
+    const { scene, atmosphere } = fixture(); scene.getEngine().getCaps().maxMSAASamples = 4; atmosphere.setQuality(QUALITY.High); new FreeCamera('eye', Vector3.Zero(), scene);
     const engine = scene.getEngine() as NullEngine, drawn = () => { const far = scene.customRenderTargets[0]!; return [far.getRenderWidth(), far.getRenderHeight()]; }; let screen = [800, 400];
     engine.getRenderWidth = () => screen[0]!; engine.getRenderHeight = () => screen[1]!;
-    // Babylon takes the next power of two below the screen.
-    for (const [size, far] of [[[1920, 1080], [1024, 1024]], [[800, 400], [512, 256]], [[400, 800], [256, 512]]]) { screen = size!; scene.onBeforeRenderObservable.notifyObservers(scene); expect(drawn()).toEqual(far); }
-    atmosphere.setScale(.25); scene.onBeforeRenderObservable.notifyObservers(scene); expect(drawn()[1]).toBeLessThan(512);
+    // Every pixel of the screen: a share given to Babylon came out as the next power of two below it, 1024 x 1024 on a screen of 1920 x 1080.
+    for (const [size, far] of [[[1920, 1080], [1920, 1080]], [[800, 400], [800, 400]], [[400, 800], [400, 800]]]) { screen = size!; scene.onBeforeRenderObservable.notifyObservers(scene); expect(drawn()).toEqual(far); expect(scene.customRenderTargets[0]!.samples).toBe(4); }
+    atmosphere.setScale(.25); scene.onBeforeRenderObservable.notifyObservers(scene); expect(drawn()).toEqual([100, 200]);
+  });
+  it('draws the far view at the share of the screen its level asks for, and no finer than the screen where the near scene is', () => {
+    const { scene, atmosphere } = fixture(); new FreeCamera('eye', Vector3.Zero(), scene);
+    const engine = scene.getEngine() as NullEngine; engine.getRenderWidth = () => 2560; engine.getRenderHeight = () => 1440;
+    const drawn = () => { scene.onBeforeRenderObservable.notifyObservers(scene); const far = scene.customRenderTargets[0]!; return [far.getRenderWidth(), far.getRenderHeight()]; };
+    for (const level of [QUALITY.Low, QUALITY.Medium, QUALITY.High, QUALITY.Ultra]) { atmosphere.setQuality(level); expect(drawn()).toEqual([Math.round(2560 * level.farView), Math.round(1440 * level.farView)]); }
+    // Extreme draws a screen of 2560 x 1440 at 3200 x 1800 (renderer.ts, applyScale).
+    engine.getRenderWidth = () => 3200; engine.getRenderHeight = () => 1800; atmosphere.setQuality(QUALITY.Extreme); atmosphere.setScale(1 / QUALITY.Extreme.scale); expect(drawn()).toEqual([2560, 1440]);
+  });
+  it('draws the clouds into a picture of their own, half as wide and high, where the far view is as fine as the screen', () => {
+    const { scene, atmosphere } = fixture(), engine = scene.getEngine() as NullEngine; new FreeCamera('eye', Vector3.Zero(), scene);
+    let screen = [2560, 1440]; engine.getRenderWidth = () => screen[0]!; engine.getRenderHeight = () => screen[1]!; engine.getCaps().textureHalfFloatRender = true;
+    const pictures = () => scene.customRenderTargets.map(t => [t.name, t.getRenderWidth(), t.getRenderHeight()]), last = () => scene.customRenderTargets.at(-1)!.renderList!.at(-1)!.name;
+    const mesh = (name: string) => scene.getMeshByName(name)!, extra = () => scene.meshes.filter(m => /^sky-/.test(m.name)).map(m => m.name);
+    for (const level of [QUALITY.High, QUALITY.Ultra, QUALITY.Extreme]) {
+      atmosphere.setQuality(level); atmosphere.setScale(1);
+      // The clouds first: the far view reads them in the same frame.
+      expect(pictures()).toEqual([['sky-clouds', 1280, 720], ['far-view', 2560, 1440]]); expect(last()).toBe('sky-over-clouds');
+      expect(scene.customRenderTargets[0]!.renderList!.map(m => m.name)).toEqual(['sky-clouds']); expect(extra()).toEqual(['sky-clouds', 'sky-over-clouds']);
+      expect(atmosphere.dome.clouds).toBe(scene.customRenderTargets[0]); expect(atmosphere.dome.view).toEqual({ width: 2560, height: 1440 });
+    }
+    // Adaptive detail changes must keep both compatible passes, including the cloud
+    // producer, its composite mesh and the far background layer.
+    const [cloudPass, farPass] = scene.customRenderTargets;
+    const cloudMesh=mesh('sky-clouds'),composite=mesh('sky-over-clouds'),farList=farPass!.renderList;
+    const background=scene.layers.find(l=>l.name==='far-view-background');
+    atmosphere.setQuality({...QUALITY.Extreme,viewDistance:2400,trees:400,farTerrainStep:3});
+    expect(scene.customRenderTargets[0]).toBe(cloudPass);expect(scene.customRenderTargets[1]).toBe(farPass);
+    expect(mesh('sky-clouds')).toBe(cloudMesh);expect(mesh('sky-over-clouds')).toBe(composite);
+    expect(farPass!.renderList).toBe(farList);expect(scene.layers.find(l=>l.name==='far-view-background')).toBe(background);
+    // Until their shader is there, the picture holds no cloud: no light, and all of the sky shows through.
+    expect(scene.customRenderTargets[0]!.clearColor.asArray()).toEqual([0, 0, 0, 1]);
+    // A mirror looks the other way, where these clouds are not: it draws the sky with its own.
+    for (const name of extra()) { expect(mesh(name).metadata).toMatchObject({ notInMirrors: true }); expect(mesh(name).layerMask).toBe(FAR_LAYER); expect(mesh(name).scaling.x).toBe(150000); }
+    expect(atmosphere.sky.isEnabled()).toBe(true); expect(atmosphere.sky.material).toBe(atmosphere.dome.material);
+    screen = [800, 400]; scene.onBeforeRenderObservable.notifyObservers(scene);
+    expect(pictures()).toEqual([['sky-clouds', 400, 200], ['far-view', 800, 400]]); expect(atmosphere.dome.view).toEqual({ width: 800, height: 400 });
+    // The drive starts once every mesh there is can be drawn: one left over without its picture would keep it waiting for ever.
+    // A far view smaller than the screen draws its clouds itself, and so does a graphics card that cannot hold real light.
+    const alone = (level: typeof QUALITY.High) => { atmosphere.setQuality(level); expect(pictures().map(p => p[0])).toEqual(['far-view']); expect(last()).toBe(atmosphere.sky.name); expect(extra()).toEqual([]); expect(atmosphere.dome.clouds).toBeNull(); };
+    alone(QUALITY.Low); alone(QUALITY.Medium); engine.getCaps().textureHalfFloatRender = false; alone(QUALITY.High);
+    atmosphere.setQuality(QUALITY.Minimum); expect(scene.customRenderTargets).toHaveLength(0);
   });
   it('draws the sky (clouds and sun with it) in the far view only when the quality level has one', () => {
     const { scene, atmosphere } = fixture();

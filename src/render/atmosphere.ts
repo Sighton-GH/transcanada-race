@@ -15,10 +15,12 @@ import {Color4} from '@babylonjs/core/Maths/math.color';
 import {Scene} from '@babylonjs/core/scene';
 import type {Observer} from '@babylonjs/core/Misc/observable';
 import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
-import {drawOrder} from './draw-order';
+import type {Material} from '@babylonjs/core/Materials/material';
+import {drawOrder,type DrawPlace} from './draw-order';
 import {daylight,MOONRISE,horizonHaze,skyRadiance,skySampler,sunLight,type Rgb,type Vec3Like} from './sky-model';
 import {ToHalfFloat} from '@babylonjs/core/Misc/textureTools';
 import {SkyDome,SKY_LIGHT} from './look/sky-dome';
+import type {MirrorPlace} from './look/mirror-grass';
 import {SceneWater} from './look/water';
 
 import {leaveOut} from './pass-lists';
@@ -29,6 +31,8 @@ import type {WorldRoute} from '../world/route';
 
 /** Layer bit for the far view (sky, clouds, sun, distant mountains), drawn by its own camera. */
 export const FAR_LAYER=0x10000000;
+/** Width and height of the clouds' own picture, as a share of the far view's (look/sky-dome.ts). */
+export const CLOUD_SHARE=.5;
 export const NEAR_LAYERS=0x0fffffff;
 /** The noon sun on a white surface facing it, against the sky model's light (five times the light of the whole blue sky). */
 export const SUN_LIGHT=1.32;
@@ -52,7 +56,7 @@ export interface AtmosphereState {sun:Vec3Like;overcast:number;fog:number;rain:n
  * mountains fade into, the sun and sky light and the reflections all agree.
  */
 export class Atmosphere {
- readonly sky:Mesh;readonly farTerrain:FarTerrain;readonly dome:SkyDome;
+ readonly sky:Mesh;private cloudSky:Mesh|null=null;private skyOver:Mesh|null=null;private cloudPicture:RenderTargetTexture|null=null;readonly farTerrain:FarTerrain;readonly dome:SkyDome;
  private readonly farCamera:FreeCamera;private target:RenderTargetTexture|null=null;private layer:Layer|null=null;
  private farLayout:{ratio:number;real:boolean;samples:number}|null=null;
  private profile:QualityProfile|null=null;private sunDir=new Vector3(0,1,0);private lastSky=new Vector3(0,-2,0);private lastOvercast=-1;private lastEnv=new Vector3(0,-2,0);private lastEnvOvercast=-1;private environmentJob:Generator<void,RawCubeTexture|null,void>|null=null;private environmentTexture:RawCubeTexture|null=null;
@@ -70,8 +74,7 @@ export class Atmosphere {
  private density={hazePerM:CLEAR_HAZE_PER_M,fogPerM:0};
  constructor(private readonly scene:Scene,parent:TransformNode,route:WorldRoute){
   this.dome=new SkyDome(scene);
-  this.sky=MeshBuilder.CreateSphere('atmospheric-sky',{diameter:2,segments:24,sideOrientation:1},scene);
-  this.sky.material=this.dome.material;this.sky.isPickable=false;this.sky.infiniteDistance=true;this.sky.applyFog=false;this.sky.hasVertexAlpha=false;
+  this.sky=this.round('atmospheric-sky',this.dome.material);
   this.farCamera=new FreeCamera('far-view-camera',Vector3.Zero(),scene,false);this.farCamera.minZ=150;this.farCamera.maxZ=170000;this.farCamera.layerMask=FAR_LAYER;
   this.farTerrain=new FarTerrain(scene,parent,route,FAR_LAYER,NEAR_LAYERS);
   this.beforeRender=scene.onBeforeRenderObservable.add(()=>this.syncFarCamera());
@@ -80,8 +83,20 @@ export class Atmosphere {
  get farEnabled(){return !!this.target;}
  /** The picture of sky, clouds and mountains behind the near scene, for the water to mirror (water-picture.ts); null where it isn't in real light. */
  get farPicture():RenderTargetTexture|null{return this.target&&(this.profile?.post??0)>0&&this.scene.getEngine().getCaps().textureHalfFloatRender?this.target:null;}
- /** The share of the screen's resolution the near scene is drawn at when it is upscaled (post.ts); the far view stays in step. */
+ /**
+  * What the far view's share is taken of, for a whole picture drawn (`farSize`): below 1 where the near scene is upscaled (post.ts), so that the two stay in
+  * step, and where it is drawn finer than the screen shows, which soft clouds and far slopes gain nothing from.
+  */
  setScale(scale:number){if(scale===this.scale)return;this.scale=scale;this.sizedFor='';}
+ /**
+  * The far view's size in pixels. Given a share, Babylon rounds the size to a power of two and never up past the screen: a picture of 3200 x 1800 had its
+  * mountains drawn at 2048 x 1024, and one of 1920 x 1080 at 1024 x 1024.
+  */
+ private farSize(share:number):{width:number;height:number}{
+  const engine=this.scene.getEngine(),of=(n:number)=>Math.max(1,Math.round(n*share*this.scale));return {width:of(engine.getRenderWidth()),height:of(engine.getRenderHeight())};
+ }
+ /** Four samples a pixel where the graphics card can. Without them every ridge against the sky climbs in steps, and Babylon forgets them with every new size. */
+ private smoothed(picture:RenderTargetTexture):void{if(this.scene.getEngine().getCaps().maxMSAASamples>=4)picture.samples=4;}
  private screen():string{const engine=this.scene.getEngine();return engine.getRenderWidth()+'x'+engine.getRenderHeight();}
  setQuality(profile:QualityProfile){
   this.profile=profile;const far=profile.farView>0;
@@ -92,28 +107,38 @@ export class Atmosphere {
   // Adaptive view distance/tree density changes do not change the far pass's attachments.
   // Preserve its render list and pipelines; syncFarCamera still handles resizing and new tiles.
   if(layout&&previous&&this.target&&this.layer&&previous.ratio===layout.ratio&&previous.real===layout.real&&previous.samples===layout.samples)return;
-  if(!layout&&!this.target&&!this.layer)return;
-  this.target?.dispose();this.target=null;this.layer?.dispose();this.layer=null;this.farLayout=null;
+  if(!layout&&!this.target&&!this.layer){this.place();return;}
+  this.target?.dispose();this.target=null;this.layer?.dispose();this.layer=null;this.farLayout=null;this.cloudPicture?.dispose();this.cloudPicture=this.dome.clouds=null;
+  this.cloudSky?.dispose();this.skyOver?.dispose();this.cloudSky=this.skyOver=null;
   if(layout){
    // With a finishing pass the picture is in real light, brighter than white in the sky: eight bits would cut it off and band it.
-   const rtt=new RenderTargetTexture('far-view',{ratio:layout.ratio*this.scale},this.scene,false,true,layout.real?Constants.TEXTURETYPE_HALF_FLOAT:Constants.TEXTURETYPE_UNSIGNED_BYTE);rtt.activeCamera=this.farCamera;
-   // It is drawn smaller than the screen: without smoothing, every ridge against the sky climbs in steps.
-   if(layout.samples>1)rtt.samples=layout.samples;
+   const real=layout.real;
+   // Pushed first, so that the clouds are there when the far view asks for them.
+   if(real&&profile.farView>=1){
+    const clouds=this.cloudPicture=this.dome.clouds=new RenderTargetTexture('sky-clouds',this.farSize(profile.farView*CLOUD_SHARE),this.scene,{generateMipMaps:false,type:Constants.TEXTURETYPE_HALF_FLOAT,samplingMode:Constants.TEXTURE_BILINEAR_SAMPLINGMODE,generateDepthBuffer:false});
+    // Only the far view draws these two: a mirror looks elsewhere, and draws the whole sky itself. Only where they are drawn: a drive waits until every mesh there is can be.
+    this.cloudSky=this.round('sky-clouds',this.dome.cloudMaterial);this.skyOver=this.round('sky-over-clouds',this.dome.skyOverMaterial);
+    for(const mesh of [this.cloudSky,this.skyOver]){mesh.layerMask=FAR_LAYER;mesh.metadata={drawnLate:2,notInMirrors:true} satisfies DrawPlace&MirrorPlace;}
+    clouds.wrapU=clouds.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;clouds.clearColor=new Color4(0,0,0,1);/* no cloud, while their shader is still being made */clouds.activeCamera=this.farCamera;clouds.renderList=[this.cloudSky];this.scene.customRenderTargets.push(clouds);
+   }
+   const rtt=new RenderTargetTexture('far-view',this.farSize(profile.farView),this.scene,false,true,real?Constants.TEXTURETYPE_HALF_FLOAT:Constants.TEXTURETYPE_UNSIGNED_BYTE);rtt.activeCamera=this.farCamera;
+   this.smoothed(rtt);
    rtt.renderList=this.farMeshes();leaveOut(rtt,mesh=>mesh.isInFrustum(this.scene.frustumPlanes));rtt.clearColor=new Color4(0.5,0.55,0.6,1);
-   this.scene.customRenderTargets.push(rtt);this.target=rtt;this.sizedFor=this.screen();
+   this.scene.customRenderTargets.push(rtt);this.target=rtt;this.dome.view=this.farSize(profile.farView);this.sizedFor=this.screen();
    const layer=new Layer('far-view-background',null,this.scene,true);layer.texture=rtt;layer.layerMask=NEAR_LAYERS;layer.alphaBlendingMode=Constants.ALPHA_DISABLE;/* it covers the whole screen, and its fourth channel holds distances (look/contact-shade.ts) */this.layer=layer;this.farLayout=layout;
   }
+  this.place();
  }
  /**
   * What the far view draws, the sky last so that it is only worked out where no land hides it. The list is only replaced when a tile comes or goes: Babylon's own
   * renderListPredicate empties and refills it every frame, which marks the lighting of every mesh
   * in the scene as changed and makes each one look its shader up again.
   */
- private farMeshes():AbstractMesh[]{this.farRevision=this.farTerrain.revision;return [...this.farTerrain.meshes,this.sky];}
+ private farMeshes():AbstractMesh[]{this.farRevision=this.farTerrain.revision;return [...this.farTerrain.meshes,this.skyOver??this.sky];}
  private syncFarCamera(){
   if(this.target&&this.farRevision!==this.farTerrain.revision)this.target.renderList=this.farMeshes();
   // Babylon works a share of the screen out once: a window that grew, or a phone that was turned, kept the old picture, blurred.
-  if(this.target&&this.profile&&this.sizedFor!==this.screen()){this.sizedFor=this.screen();const {samples}=this.target;this.target.resize({ratio:this.profile.farView*this.scale});/* Babylon makes the resized picture without smoothing: ridges in steps, and the sky and the hills need new pipelines. */this.target.samples=samples;}
+  if(this.target&&this.profile&&this.sizedFor!==this.screen()){this.sizedFor=this.screen();this.dome.view=this.farSize(this.profile.farView);this.target.resize(this.dome.view);this.smoothed(this.target);this.cloudPicture?.resize(this.farSize(this.profile.farView*CLOUD_SHARE));}
   const cam=this.scene.activeCamera;if(!cam||cam===this.farCamera)return;
   // Without a far view the dome is drawn in the near view, and still has to be sized: left at 1 m it surrounds the camera and hides everything.
   if(!this.target){this.place();return;}
@@ -121,8 +146,9 @@ export class Atmosphere {
   this.farCamera.position.copyFrom(pos);this.farCamera.upVector.copyFrom(up);this.farCamera.setTarget(pos.add(fwd));this.farCamera.fov=cam.fov;this.farCamera.fovMode=cam.fovMode;
   this.place();
  }
+ private round(name:string,material:Material):Mesh{const m=MeshBuilder.CreateSphere(name,{diameter:2,segments:24,sideOrientation:1},this.scene);m.material=material;m.isPickable=false;m.infiniteDistance=true;m.applyFog=false;m.hasVertexAlpha=false;return m;}
  /** The dome follows the camera; what is drawn on it is fixed to the land. */
- private place(){this.sky.scaling.setAll(this.target?150000:(this.scene.activeCamera?.maxZ??6000)*0.92);}
+ private place(){for(const dome of [this.sky,this.cloudSky,this.skyOver])dome?.scaling.setAll(this.target?150000:(this.scene.activeCamera?.maxZ??6000)*0.92);}
  /** Haze density per metre for the far view (and the near view when it is on). */
  /** Height above the sea of the far land there, or null where none is loaded. */
  landHeight(lat:number,lon:number):number|null{return this.farTerrain.heightAt(lat,lon);}
@@ -209,5 +235,5 @@ export class Atmosphere {
   const env=new RawCubeTexture(this.scene,faces,size,Constants.TEXTUREFORMAT_RGBA,Constants.TEXTURETYPE_HALF_FLOAT,true,false,Texture.TRILINEAR_SAMPLINGMODE);env.coordinatesMode=Texture.CUBIC_MODE;env.gammaSpace=false;
   env.sphericalPolynomial=irradiance;this.environmentTexture=env;return env;
  }
- dispose(){if(this.beforeRender)this.scene.onBeforeRenderObservable.remove(this.beforeRender);this.target?.dispose();this.layer?.dispose();this.farTerrain.dispose();this.farCamera.dispose();this.sky.dispose();this.dome.dispose();}
+ dispose(){if(this.beforeRender)this.scene.onBeforeRenderObservable.remove(this.beforeRender);this.target?.dispose();this.layer?.dispose();this.farTerrain.dispose();this.farCamera.dispose();this.cloudPicture?.dispose();this.cloudSky?.dispose();this.skyOver?.dispose();this.sky.dispose();this.dome.dispose();}
 }

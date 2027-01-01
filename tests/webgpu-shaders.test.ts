@@ -42,7 +42,7 @@ describe('pixel shaders in WebGPU',()=>{
   expect(writesToFixed('let a: f32=1.;var b: f32=a;b=2.;b+=a;if(a==b){let c=a;}')).toEqual([]);
   expect(writesToFixed('let a: vec3f=x;\na=mix(a,b,.5);')).toEqual(['a']);expect(writesToFixed('{let a=1.;}{var a=2.;a+=1.;}')).toEqual([]);
   engine=new NullEngine();scene=new Scene(engine);SceneLight.of(scene);
-  const materials:Material[]=[createLandMaterial(scene,'land',new LandState(),createLandNoise(scene)),new SkyDome(scene).material],ground=[new PBRMaterial('ground',scene),new StandardMaterial('ground-minimum',scene)],hill=new StandardMaterial('hill',scene);
+  const dome=new SkyDome(scene),materials:Material[]=[createLandMaterial(scene,'land',new LandState(),createLandNoise(scene)),dome.material,dome.cloudMaterial,dome.skyOverMaterial],ground=[new PBRMaterial('ground',scene),new StandardMaterial('ground-minimum',scene)],hill=new StandardMaterial('hill',scene);
   const land=new LandGround(scene,'full');land.on(...ground);land.onHill(hill);materials.push(...ground,hill);
   for(const kind of Object.keys(LITE_LOOKS) as SurfaceKind[])for(const material of [new PBRMaterial(`full-${kind}`,scene),new StandardMaterial(`plain-${kind}-minimum`,scene)]){lookLike(scene,kind,material);new SnowCover().on(kind==='road'?'road':'ground',material);materials.push(material);}
   for(const form of ['near','far','verge','blade'] as const){const m=new StandardMaterial(`tree-${form}`,scene);new ForestPlugin(m,form,Object.fromEntries(FOREST_UNIFORMS.map(u=>[u,0])) as never);materials.push(m);}
@@ -64,5 +64,15 @@ describe('pixel shaders in WebGPU',()=>{
   engine=new NullEngine();scene=new Scene(engine);const sky=new SkyDome(scene),code=wgsl(sky.material),uses=[...code.matchAll(/fragmentInputs\.position\.xy/g)].map(m=>m.index!);
   // The one use left is the last line's grain of a third of a percent, against bands in the dark.
   expect(uses).toHaveLength(1);expect(code.slice(uses[0]!-60,uses[0]!+60)).toContain('.003');
+  // In a picture of their own: no grain in it, and the sky over them finds its place in it by the pixel.
+  const clouds=wgsl(sky.cloudMaterial),over=wgsl(sky.skyOverMaterial);
+  expect(clouds).not.toContain('fragmentInputs.position.xy');expect(over.match(/fragmentInputs\.position\.xy/g)).toHaveLength(2);
+  expect(over).toContain('textureSampleLevel(skyClouds,skyCloudsSampler,');expect(code+clouds).not.toContain('skyClouds');
+ });
+ it('gives the sky, its clouds and the sky over them a shader each',()=>{
+  // Babylon gives materials whose plugins have the same names one shader between them: the clouds' picture held a whole sky.
+  engine=new NullEngine();scene=new Scene(engine);const sky=new SkyDome(scene),plugins=[sky.material,sky.cloudMaterial,sky.skyOverMaterial].map(m=>m.pluginManager!.getPlugin('SkyDome')!);
+  expect(new Set(plugins.map(p=>p.getClassName())).size).toBe(3);
+  for(const language of [0,1])expect(new Set(plugins.map(p=>JSON.stringify(p.getCustomCode('fragment',language)))).size).toBe(3);
  });
 });
