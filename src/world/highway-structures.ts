@@ -663,8 +663,7 @@ export function footprintNearHighwayStructure(route: WorldRoute, points: readonl
 /**
  * The two big crossings' superstructures, which the route's bridge decks do not draw. Sizes are
  * from public descriptions of each bridge (cited in docs/HIGHWAY-STRUCTURES.md); positions along
- * the route are modelled (main spans centred on the water, as tools/corridor/hope-highway-1.json's
- * clear spans are).
+ * the route are modelled; Port Mann uses observed tower locations and the published main span.
  */
 export interface CableStayedSpec { kind: 'cable-stayed'; name: string; fromM: number; toM: number; towersM: readonly number[]; pylonAboveDeckM: number; mainSpanM: number; backSpanM: number; cablesPerFan: number }
 /** `trussFromM`: where the trusses begin, a whole number of panels past the start of the bridge: what comes before stands on its piers alone. */
@@ -675,6 +674,9 @@ export function signatureBridgesFor(route: Pick<WorldRoute, 'id'>): readonly Sig
 }
 /** The modeled three-span cable-stayed unit has no intermediate river piers.
  * The separately mapped collector pavement belongs to that same bridge. */
+export function cableSupportedSpans(route:Pick<WorldRoute,'id'>):Array<readonly[number,number]>{
+ return signatureBridgesFor(route).flatMap(b=>b.kind==='cable-stayed'?[[Math.min(...b.towersM)-b.backSpanM,Math.max(...b.towersM)+b.backSpanM] as const]:[]);
+}
 export function cableSupportedSpanAt(route:Pick<WorldRoute,'id'>,s:number):boolean{
  return signatureBridgesFor(route).some(b=>b.kind==='cable-stayed'&&s>Math.min(...b.towersM)-b.backSpanM&&s<Math.max(...b.towersM)+b.backSpanM);
 }

@@ -1260,8 +1260,8 @@ export const HOPE_HIGHWAY_1_STRUCTURES: HighwayStructureData = {
       "fromM": 44564,
       "toM": 46624,
       "towersM": [
-        45270,
-        45740
+        45584.9,
+        46054.9
       ],
       "pylonAboveDeckM": 75,
       "mainSpanM": 470,

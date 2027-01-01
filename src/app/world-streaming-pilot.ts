@@ -345,7 +345,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   terrain.groundNeighbour = { route, interval: groundInterval, heights: made.heights, border: made.border };
   mark?.('ground:end');
   yield;
-  const graded = yield* corridorGradingSteps({ route, anchor, interval: [tile.startChainage, tile.endChainage], clearSpans: clearSpans(crossings), undivided, opposite, ...(strips?{stations:strips.stations}:{}), runsOn: !!beside.joins?.after,
+  const graded = yield* corridorGradingSteps({ route, anchor, interval: [tile.startChainage, tile.endChainage], clearSpans: clearSpans(crossings,route), undivided, opposite, ...(strips?{stations:strips.stations}:{}), runsOn: !!beside.joins?.after,
     medianPavement: medianPavement(route, interval, anchor),
     openings: roadsideOpenings(route, plans, interval), walled: (chainage, side) => lowerRoadBeside(route, chainage, side ? 1 : -1) !== undefined,
     roadBelow: (x, z, chainage) => linkPavementAt(route, x + anchor.x, z + anchor.z, chainage, .8).some(h => h.y < route.sample(chainage).y - 3),

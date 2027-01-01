@@ -3,6 +3,7 @@ import type { LocalFrame, Vec3 } from './geodesy';
 import { corridorData,otherWater } from './generated/active-inventory';
 import { HOPE_ROUTE_ID } from './highway-lanes';
 import type { WorldRoute } from './route';
+import {cableSupportedSpans} from './highway-structures';
 
 /** A surface in tile-anchored coordinates: local position = vertex + anchor. */
 export interface WaterSurface { tone: WaterTone; positions: Float32Array; indices: Uint32Array; uvs: number[] }
@@ -115,8 +116,13 @@ export function carveRiverbeds(positions: Float32Array, anchor: Readonly<Vec3>, 
 }
 
 /** Spans of bridge deck kept free of piers (main navigation spans), as chainage ranges. */
-export function clearSpans(crossings: readonly WaterCrossing[]): Array<readonly [number, number]> {
+export function clearSpans(crossings: readonly WaterCrossing[],route?:Pick<WorldRoute,'id'>): Array<readonly [number, number]> {
+  const supported=route?cableSupportedSpans(route):[];
   return crossings.filter(c => c.clearSpanM).map(c => {
+    // A cable-stayed signature supports its side spans too. Use the same
+    // source-based tower positions as the visible structure and collectors.
+    const cable=supported.find(([a,b])=>a>=c.fromM&&b<=c.toM);
+    if(cable)return cable;
     const middle = (c.waterFromM + c.waterToM) / 2, half = c.clearSpanM! / 2;
     return [Math.max(c.fromM, middle - half), Math.min(c.toM, middle + half)] as const;
   });

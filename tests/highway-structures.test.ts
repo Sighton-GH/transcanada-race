@@ -132,6 +132,14 @@ describe('Port Mann and Second Narrows', () => {
     const route = await hope();
     const [portMann, secondNarrows] = [...signatureBridgesFor(route)].sort((a, b) => b.fromM - a.fromM);
     expect(portMann!.kind).toBe('cable-stayed');
+    if(portMann!.kind==='cable-stayed'){
+      const reference=[[49.219982,-122.813144],[49.215887,-122.811477]] as const;
+      for(const [i,[lat,lon]] of reference.entries()){
+        const q=route.frame.toLocal({lat,lon,height:0}),station=route.project(q.x,q.z,45500,1800).chainage;
+        expect(Math.abs(portMann!.towersM[i]!-station)).toBeLessThan(15); // bounded source rail-clearance allowance
+      }
+      expect(portMann!.towersM[1]!-portMann!.towersM[0]!).toBeCloseTo(470,5);
+    }
     for (const tower of portMann!.kind === 'cable-stayed' ? portMann!.towersM : []) {
       expect(route.sample(tower).structure).toBe('bridge');
       const tile = buildStructureTile({ route, anchor: { x: 0, y: 0, z: 0 }, interval: [tower - 1, tower + 1] });

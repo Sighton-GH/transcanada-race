@@ -29,6 +29,7 @@ import { basename, join } from 'node:path';
 import { ROOT, routeProjector } from './corridor-sections.mjs';
 import { correctedRoute } from './hwy1/corrected-route.mjs';
 import { RouteLine } from './osm/roadside-common.mjs';
+import {LocalFrame} from '../src/world/geodesy.ts';
 
 export const SOURCE = 'assets/geodata/bc-mot-road-structures-hope-source.geojson.gz';
 const world = 'assets/geodata/hope-drive/world';
@@ -159,6 +160,35 @@ function clampWidth(kind, w) {
 function round(v, d = 0) { if (v === null) return null; const k = 10 ** d; return Math.round(v * k) / k; }
 function titleCase(s) { return s.toLowerCase().replace(/\s+/g, ' ').replace(/\b([a-z])/g, m => m.toUpperCase()).replace(/\bU\/p\b/g, 'U/P').replace(/\bO\/p\b/g, 'O/P').replace(/\bF\/o\b/g, 'F/O').trim(); }
 
+/** The visible tower top is not a surveyed footing (aerial parallax can
+ * displace it). Preserve the official span and move the pair by the
+ * smallest bounded amount towards the south side of the source railway
+ * yard that clears the modeled footing and track ballast. The rail source
+ * is the original pinned OSM land cell extract, not the rendered scene. */
+function portRailClearMidpoint(route,centre,southWitness){
+  const frame=new LocalFrame(route.origin),line=new RouteLine(route),project=routeProjector(route,250);
+  const witness=project(southWitness);if(!witness)throw Error('Port Mann south tower source could not be projected');
+  const origin=frame.toLocal({...southWitness,height:0}),mapped=JSON.parse(gunzipSync(readFileSync(join(ROOT,'tools/surroundings/land-cells.json.gz'))))[route.id],segments=[];
+  for(const cell of Object.values(mapped)){
+    const ox=cell.i*4096,oz=cell.j*4096;if(origin.x<ox-200||origin.x>ox+4296||origin.z<oz-200||origin.z>oz+4296)continue;
+    for(const [,,points] of cell.rails){let x=ox,z=oz;for(let i=0;i<points.length;i+=2){const a=x,b=z;x+=points[i]*.5;z+=points[i+1]*.5;if(i&&Math.max(a,x)>origin.x-200&&Math.min(a,x)<origin.x+200&&Math.max(b,z)>origin.z-200&&Math.min(b,z)<origin.z+200)segments.push([a,b,x,z]);}}
+  }
+  if(!segments.length)throw Error('Port Mann railway yard is missing from mapped land source');
+  const halfFoot=Math.hypot(3.2,7),clear=halfFoot+2.3+.75;
+  // Sweep the strip from the mapped tower witness toward the route axis,
+  // including the fitted median; the deck model is not a cadastral survey.
+  const count=Math.ceil(Math.abs(witness.lateral)/2);
+  for(let shift=0;shift<=12;shift+=.5){
+    const s=centre+235+shift;let minimum=Infinity;
+    for(let i=0;i<=count;i++){
+      const at=line.offset(s,witness.lateral*(1-i/Math.max(1,count))),p=frame.toLocal({...at,height:0});
+      for(const [ax,az,bx,bz] of segments){const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((p.x-ax)*dx+(p.z-az)*dz)/(dx*dx+dz*dz||1)));minimum=Math.min(minimum,Math.hypot(p.x-ax-t*dx,p.z-az-t*dz));}
+    }
+    if(minimum>=clear)return round(centre+shift,1);
+  }
+  throw Error('Port Mann source tower witness has no rail-clear footing within the bounded alignment allowance');
+}
+
 // Legacy model anchors converted to geographic positions on acff39f. Endpoints
 // and main-span centres reproject independently, leaving the span lengths intact.
 export function signatureBridges(route) {
@@ -168,7 +198,14 @@ export function signatureBridges(route) {
     if (!match || match.distance > 200) throw Error(`Bridge anchor off the highway at ${lat}, ${lon}`);
     return round(match.chainage,1);
   };
-  const port = at(49.22059920,-122.81332305), narrows = at(49.29644721,-123.02638913);
+  // The original bridge was centred on the water instead of its asymmetric
+  // navigation span. Approximate tower centres observed in the satellite
+  // view on 1 Jan 2027: north in the river, south beside Thornton Yard.
+  // The visible separation agrees with the designer's 470m main span;
+  // use the observed midpoint and the published span, not pixel-derived sizes.
+  const portNorth=at(49.219982,-122.813144),portSouth=at(49.215887,-122.811477);
+  if(Math.abs(portSouth-portNorth-470)>12)throw Error('Port Mann tower witnesses no longer fit the published main span');
+  const port=portRailClearMidpoint(route,(portNorth+portSouth)/2,{lat:49.215887,lon:-122.811477}),narrows=at(49.29644721,-123.02638913);
   const fromM = at(49.30292303,-123.02657754);
   return [
     {kind:'cable-stayed',name:'Port Mann Bridge',fromM:at(49.22721242,-122.82052076),toM:at(49.21116598,-122.80841966),

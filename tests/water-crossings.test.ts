@@ -1,3 +1,4 @@
+import {signatureBridgesFor} from '../src/world/highway-structures';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -29,7 +30,10 @@ it('lists the Hope water crossings, each under a bridge of the route, with Port 
   }
   const portMann = crossings.find(c => c.name.includes('Port Mann'))!;
   expect(portMann.fromM).toBeGreaterThan(44000); expect(portMann.toM).toBeLessThan(47000);
-  expect(clearSpans(crossings).some(([from, to]) => to - from === 470 && from > portMann.fromM)).toBe(true);
+  const signature=signatureBridgesFor(route).find(b=>b.kind==='cable-stayed')!;
+  const [a,b]=signature.towersM;expect(a).toBeGreaterThan(portMann.waterFromM);expect(a).toBeLessThan(portMann.waterToM);expect(b).toBeGreaterThan(portMann.waterToM);
+  const supported=clearSpans(crossings,route).find(([from,to])=>a!>=from&&b!<=to)!;
+  expect(supported).toEqual([a!-signature.backSpanM,b!+signature.backSpanM]);expect(supported[1]-supported[0]).toBeCloseTo(850,6);
 });
 
 it('draws a level water plane under Port Mann that follows the Earth and carves beds below it', async () => {

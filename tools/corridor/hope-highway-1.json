@@ -201,7 +201,7 @@
       "carveM": 0.5,
       "tone": "silty",
       "clearSpanM": 470,
-      "evidence": "Route bridge (NRN structure) at 49.2206, -122.8133. The MRDEM ground under the deck is lowest, about 0.2 to 0.4 m CGVD2013, from km 45.10 to 45.92, flat as the terrain model draws the river; this is the Port Mann Bridge over the Fraser. Its 470 m cable-stayed main span is kept free of piers, centred on the water (position modelled; towers and stays are not drawn). Water level is that ground plus 0.3 m. Name from the crossing's location; OpenStreetMap could not be opened from this environment, so the name, width and level are modelled.",
+      "evidence": "Route bridge (NRN structure) at 49.2206, -122.8133. The MRDEM ground under the deck is lowest, about 0.2 to 0.4 m CGVD2013, from km 45.10 to 45.92, flat as the terrain model draws the river; this is the Port Mann Bridge over the Fraser. The published 470 m navigation span is part of the 850 m cable-supported unit. The structure generator places its tower pair from approximate satellite-observed locations; the streaming bridge pier exclusion follows the same unit rather than centring the span on the water. Water level is that ground plus 0.3 m. Name from the crossing's location; OpenStreetMap could not be opened from this environment, so the name, width and level are modelled.",
       "status": "modelled"
     },
     {
