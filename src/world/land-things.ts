@@ -8,7 +8,7 @@ import {forestWork} from './forest-work';
 import {groundTier} from './ground-tier';
 import {mappedFurniture,crossDistance,curbHeight,pedestrianDetails,aprons,plantedMedians,sidewalkFurniture} from './street-detail';
 import {townAt} from "./town-look";
-import {duplicates,outline} from "./outline.mjs";
+import {OutlineIndex,outline} from "./outline.mjs";
 import {trials} from "../trials/pack-3";
 import {habitat} from "./habitat";
 import {nearBuilding} from "./roadside-buildings";
@@ -250,7 +250,8 @@ export const STREET_LAMP_STEP_M = 48;
 const LAMP_REACH_M = 13;
 
 export function buildThings(input: ThingsInput): LandThings {
-  const footprints=(input.buildings??[]).map(b=>outline(b.ring));
+  const footprints=new OutlineIndex();
+  for(const building of input.buildings??[])footprints.add(outline(building.ring));
   const { cells, use, sampler, anchor, bounds } = input, out = new ThingBuilder(), lamps: number[] = [], mappedLamps: number[] = [], rails: RailPiece[] = [];
   const pick = <T>(list: readonly T[], u: number): T => list[Math.min(list.length - 1, Math.floor(u * list.length))]!;
   const inside = (x: number, z: number) => x >= bounds.x0 && x < bounds.x1 && z >= bounds.z0 && z < bounds.z1;
@@ -322,8 +323,8 @@ export function buildThings(input: ThingsInput): LandThings {
         const dx=a*long*LAND_STEP_M/2,dz=b*Math.max(2.5,wide*LAND_STEP_M)/2;
         return {x:x+dx*cos-dz*sin,z:z+dx*sin+dz*cos};
       }));
-      if(footprints.some(f=>duplicates(footprint,f)))continue;
-      footprints.push(footprint);
+      if(footprints.hasDuplicate(footprint))continue;
+      footprints.add(footprint);
       // Local cell coordinates repeat every 4 km. Seed visual details from the actual map position instead,
       // with geometry and wall material still driven by the old seed (so saved collision/damage stays compatible).
       const mapU = Math.round(x / LAND_STEP_M), mapV = Math.round(z / LAND_STEP_M);

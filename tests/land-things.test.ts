@@ -366,3 +366,20 @@ it('uses the mapped woodland region for disturbances even across a tile region b
   const valley = new OpenCell({ ...wood.data, region: 'valley' });
   expect(build('rockies', new LandUse(new Map([['0,0', useOfSquare([valley], 0, 0)]]), [valley]))).toEqual([]);
 });
+
+
+it('keeps exactly one far building for overlapping map sources, including across index cells',()=>{
+ const base:LandCell={...data,region:'metro',land:[],streets:[],rails:[],rivers:[],power:[],barriers:[],buildings:[],things:[]};
+ const building:[number,number,number,number,number,number,number]=[384,384,24,16,0,38,0];
+ const draw=(rows:LandCell['buildings'])=>{
+   const c=new OpenCell({...base,buildings:rows});
+   return buildThings(input({cells:[c],use:new LandUse(new Map(),[c]),region:'metro',beyondVerge:()=>100}));
+ };
+ // Neighbouring entries lie on either side of a 64m cell boundary but
+ // describe mostly the same footprint. The first owner's geometry wins.
+ const shifted:[number,number,number,number,number,number,number]=[385,384,24,16,0,38,0];
+ const single=draw([building]),both=draw([building,shifted]);
+ expect(single.solids.length).toBeGreaterThan(0);
+ expect(both.parts).toEqual(single.parts);
+ expect(both.solids).toEqual(single.solids);
+});
