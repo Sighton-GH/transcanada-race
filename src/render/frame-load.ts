@@ -14,12 +14,20 @@ const LONGEST_MS=120;
  */
 export class FrameLoad {
  private frames=0;private watching=false;private result:number|null=null;
- constructor(private readonly done:(()=>Promise<unknown>)|null,private readonly gl:WebGL2RenderingContext|null,private readonly now:()=>number=()=>performance.now(),private readonly later:(task:()=>void)=>void=task=>{setTimeout(task,1);}){}
+ constructor(private readonly done:(()=>Promise<unknown>)|null,private readonly gl:WebGL2RenderingContext|null,private readonly now:()=>number=()=>performance.now(),private readonly later:(task:()=>void,delayMs?:number)=>void=(task,delayMs)=>{setTimeout(task,delayMs??1);}){}
  /** A frame was handed over; its work on the page began at `startedMs`. */
  submitted(startedMs:number):void{
   if(this.watching||++this.frames%EVERY)return;
   const at=this.now(),cpuMs=Math.max(0,at-startedMs),finished=()=>{this.watching=false;this.result=Math.max(cpuMs,this.now()-at);};
-  if(this.done){this.watching=true;this.done().then(finished,()=>{this.watching=false;});return;}
+  if(this.done){
+   this.watching=true;let active=true;
+   const finish=()=>{if(!active)return;active=false;finished();};
+   const failed=()=>{if(!active)return;active=false;this.watching=false;};
+   // WebGPU's completion can stall (or survive a lost device). As with a GL fence,
+   // count the wait as load and let new samples proceed; late results are obsolete.
+   try{this.done().then(finish,failed);this.later(finish,LONGEST_MS);}catch{failed();}
+   return;
+  }
   const gl=this.gl,sync=gl?.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);if(!gl||!sync)return;
   this.watching=true;gl.flush();
   const look=()=>{

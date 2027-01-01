@@ -94,6 +94,23 @@ describe('G16 Auto quality finds what the computer can draw', () => {
     for (const bad of [null, '', '{', '[]', JSON.stringify({ ...note, tier: 99 }), JSON.stringify({ ...note, scale: 'x' }), JSON.stringify({ ...note, tooHeavy: 1.5 })]) expect(recallAuto('a', () => bad)).toBeNull();
     expect(recallAuto('a', () => { throw new Error('storage is off'); })).toBeNull();
   });
+  it('recovers WebGPU frame timing after a stalled completion and ignores late results',async()=>{
+    let now=0;const ready:(()=>void)[]=[],timers:{task:()=>void;delay:number|undefined}[]=[];
+    const load=new FrameLoad(()=>new Promise<void>(resolve=>ready.push(resolve)),null,()=>now,(task:()=>void,delay?:number)=>timers.push({task,delay}));
+    const submit=()=>{for(let i=0;i<12;i++)load.submitted(now-3);};
+    submit();expect(ready).toHaveLength(1);expect(timers[0]?.delay).toBe(120);
+    now=121;timers.shift()!.task();expect(load.take()).toBe(121);
+    submit();expect(ready).toHaveLength(2);
+    ready[0]!();await Promise.resolve();expect(load.take()).toBeNull();
+    now=129;ready[1]!();await Promise.resolve();expect(load.take()).toBe(8);
+    now=250;timers.shift()!.task();expect(load.take()).toBeNull();
+  });
+  it('does not break the frame loop if GPU completion is unavailable then recovers',async()=>{
+    let now=0,calls=0;
+    const load=new FrameLoad(()=>{calls++;if(calls===1)throw new Error('device lost');if(calls===2)return Promise.reject(new Error('unavailable'));return Promise.resolve();},null,()=>now,()=>{});
+    for(let pass=0;pass<3;pass++){for(let i=0;i<12;i++)expect(()=>load.submitted(now-4)).not.toThrow();await Promise.resolve();now+=1;}
+    expect(calls).toBe(3);expect(load.take()).toBe(4);
+  });
   it('times the busier of processor and graphics card on one frame in a dozen', async () => {
     let now = 0, finish = () => {}; const load = new FrameLoad(() => new Promise<void>(resolve => { finish = resolve; }), null, () => now);
     const frame = async (cpuMs: number, gpuMs: number) => { const started = now; now += cpuMs; finish = () => {}; load.submitted(started); now += gpuMs; finish(); await Promise.resolve(); await Promise.resolve(); };
