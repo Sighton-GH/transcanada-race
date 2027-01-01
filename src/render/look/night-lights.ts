@@ -46,7 +46,7 @@ export interface NightState {
 const lit=(need:number)=>need**3;
 const HEAD:Rgb3=[1,.95,.86],TAIL:Rgb3=[1,.035,.02],SODIUM:Rgb3=[1,.72,.42],LED:Rgb3=[1,.9,.76],BLUE:Rgb3=[.08,.2,1],RED:Rgb3=[1,.04,.03];
 /** Strength of a low beam in the middle of it, of a street light and of one under a fuel stop's canopy: light on a surface times the distance squared. */
-const HEAD_POWER=510,STREET_POWER=44,CANOPY_POWER=26;
+const HEAD_POWER=380,STREET_POWER=44,CANOPY_POWER=26;
 /** Street lamps are drawn from this level of detail up (land-reach.ts); below it their light would hang in the air. */
 const POSTS_FROM=2;
 /** Strength of a road scene's lamp for each square metre of its pool. */
@@ -105,7 +105,7 @@ export class NightLights {
     // One lamp stands for both where the pair can't be told apart.
     const tilt=c.player&&this.high?.009:-.016,dir=scale([c.forward[0]+c.up[0]*tilt,c.forward[1]+c.up[1]*tilt,c.forward[2]+c.up[2]*tilt],1);
     if(heads<most&&(c.player||d<260)){
-     for(const side of two?[-1,1]:[0]){lamps.push({...at(c,c.halfLengthM+.05,side*headX,headY),kind:'head',range:c.player?240:130,colour:scale(HEAD,HEAD_POWER*(1-.7*Math.min(1,(s.daylight??0)/.3))*lit(on)*(two?.62:1)),dx:dir[0],dy:dir[1],dz:dir[2],inner:.12,outer:1.12});heads++;}
+     for(const side of two?[-1,1]:[0]){lamps.push({...at(c,c.halfLengthM+.05,side*headX,headY),kind:'head',range:c.player?320:130,colour:scale(HEAD,HEAD_POWER*(1-.7*Math.min(1,(s.daylight??0)/.3))*lit(on)*(two?.62:1)),dx:dir[0],dy:dir[1],dz:dir[2],inner:.12,outer:1.12});heads++;}
      if(heads<most&&s.detail>=2&&d<70){lamps.push({...at(c,-c.halfLengthM-.25,0,.7),kind:'point',range:13,colour:scale(TAIL,(c.braking?.78:.14)*on*(s.tail??1))});heads++;}
     }
     if(d<level.glowM)for(const side of [-1,1]){
