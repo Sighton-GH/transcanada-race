@@ -1,7 +1,7 @@
 import { decodeSave, encodeSave, SaveError } from './save';
 import type { GameSnapshot, SaveCompatibility } from './save';
 const STORE = 'snapshots';
-interface StoredPair { current: string | null; backup: string | null }
+interface StoredPair { current: string | null; backup: string | null; aside: string | null }
 function storageError(error: unknown): Error {
   if (error instanceof SaveError) return error;
   if (error instanceof DOMException && error.name === 'QuotaExceededError') return new SaveError('quota', 'Browser storage is full. Export your save before clearing other data.');
@@ -55,8 +55,8 @@ export class BrowserSaveStore<TVehicle = unknown> {
     return new Promise((resolve, reject) => {
       const tx = this.db!.transaction(STORE, 'readonly');
       const store = tx.objectStore(STORE);
-      const current = store.get('current'); const backup = store.get('backup');
-      tx.oncomplete = () => resolve({ current: typeof current.result === 'string' ? current.result : null, backup: typeof backup.result === 'string' ? backup.result : null });
+      const current = store.get('current'); const backup = store.get('backup'); const aside = store.get('unreadable');
+      tx.oncomplete = () => resolve({ current: typeof current.result === 'string' ? current.result : null, backup: typeof backup.result === 'string' ? backup.result : null, aside: typeof aside.result === 'string' ? aside.result : null });
       tx.onerror = () => reject(storageError(tx.error)); tx.onabort = () => reject(storageError(tx.error));
     });
   }
@@ -72,6 +72,11 @@ export class BrowserSaveStore<TVehicle = unknown> {
     }
     if (pair.backup !== null) {
       try { return { snapshot: accept(await decodeSave<TVehicle>(pair.backup, compatibility)), usedBackup: true }; }
+      catch (error) { primaryError ??= error; }
+    }
+    // A save this world could not use when it was read was set aside rather than thrown away: it is the last thing to try.
+    if (pair.aside !== null) {
+      try { return { snapshot: accept(await decodeSave<TVehicle>(pair.aside, compatibility)), usedBackup: true }; }
       catch (error) { primaryError ??= error; }
     }
     throw storageError(primaryError ?? new SaveError('invalid', 'No usable save or backup was found'));
@@ -105,8 +110,9 @@ export class BrowserSaveStore<TVehicle = unknown> {
             if (validPrevious) store.put(validPrevious, 'backup');
             else store.delete('backup');
             store.put(encoded, 'current');
-            // A save this version cannot read (a newer game's) is set aside once rather than lost to the next drive.
-            if (unreadable !== null) store.put(unreadable, 'unreadable');
+            // A save this version cannot read (a newer game's, or another world's) is set aside once rather than lost to the next drive.
+            // Only once: a later unreadable save does not write over the one already waiting there.
+            if (unreadable !== null && (pair.aside === null || pair.aside === unreadable)) store.put(unreadable, 'unreadable');
           };
           tx.oncomplete = () => resolve(true);
           tx.onabort = () => conflict ? resolve(false) : reject(storageError(tx.error));
