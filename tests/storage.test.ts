@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 import { createCampaign, stepCampaign } from '../src/race/campaign';
 import { decodeSave, encodeSave, validateSnapshot, SaveError, assertJsonValue } from '../src/storage/save';
 import type { GameSnapshot } from '../src/storage/save';
@@ -47,6 +48,24 @@ describe('save integrity, schema and compatibility', () => {
     const player = snapshot();
     (player.vehicle as { speedMps: unknown }).speedMps = null;
     await expect(encodeSave(player)).rejects.toThrow(/Vehicle state/);
+  });
+  it.each([null, { at: 0, walls: [], trees: [], land: [] }, { at: 0, walls: [], trees: [], land: [], props: [["broken", { at: {x: 0, y: 0, z: 0}, crush: 0 }]] }, { at: 0, walls: [], trees: [], land: [], props: [], cargo: [{kind: 0,x:0,y:0,z:0,q:{x:0,y:0,z:0,w:0}}] }])('rejects malformed saved surroundings, including checksum-valid imports', async surroundings => {
+    const source=snapshot();Object.assign(source.campaign,{surroundings});
+    // Independently produce a checksum-valid envelope, without the production encoder.
+    const canonical=(v:unknown):string=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(canonical).join(',')+']':'{'+Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,x])=>JSON.stringify(k)+':'+canonical(x)).join(',')+'}';
+    const checksum=createHash('sha256').update(canonical(source)).digest('hex');
+    const raw=JSON.stringify({format:'transcanada-race-save',version:1,checksum,snapshot:source});
+    const outcomes=await Promise.allSettled([encodeSave(source),decodeSave(raw)]);
+    expect(outcomes.map(r=>r.status==='fulfilled'?'accepted':String(r.reason))).toEqual([expect.stringMatching(/surroundings/i),expect.stringMatching(/surroundings/i)]);
+    const recovery=snapshot();recovery.recovery=source;
+    expect(()=>validateSnapshot(recovery)).toThrow(/surroundings/i);
+  });
+  it('preserves valid saved roadside damage and legacy omission', async () => {
+    const source=snapshot();
+    source.campaign.surroundings={at:0,walls:[{x:0,y:0,z:0,nx:1,nz:0,dv:8}],trees:[],land:[],props:[]};
+    expect(await decodeSave(await encodeSave(source))).toEqual(source);
+    delete source.campaign.surroundings;
+    expect(await decodeSave(await encodeSave(source))).toEqual(source);
   });
   it('saves and reloads a rival rolling backwards after a shunt', async () => {
     const source = snapshot(); const route = { id: source.datasetId, hash: source.routeHash, lengthM: 100_000, availableLengthM: 100_000, complete: false };
