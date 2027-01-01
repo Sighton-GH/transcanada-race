@@ -37,7 +37,7 @@ export function headTags(html, file, origin) {
     tags.push({ tag: 'link', attrs: { rel: 'canonical', href: url }, injectTo: 'head' }, meta('property', 'og:url', url), meta('property', 'og:image', image), meta('property', 'og:image:width', '1200'), meta('property', 'og:image:height', '630'), meta('property', 'og:image:alt', 'A car on the Trans-Canada Highway in TransCanada Race'));
     Object.assign(data, { url: `${origin}/`, image });
   }
-  tags.push({ tag: 'script', attrs: { type: 'application/ld+json' }, children: JSON.stringify(data), injectTo: 'head' });
+  tags.push({ tag: 'script', attrs: { type: 'application/ld+json' }, children: JSON.stringify(data).replace(/</g, '\\u003c'), injectTo: 'head' });
   return tags;
 }
 export function robotsTxt(origin) { return `User-agent: *\nAllow: /\n${origin ? `\nSitemap: ${origin}/sitemap.xml\n` : ''}`; }

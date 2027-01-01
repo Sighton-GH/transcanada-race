@@ -44,3 +44,28 @@ describe('what search engines read', () => {
     expect(externalRuntimeReferences('<link rel="stylesheet" href="https://race.example.ca/a.css">')).toHaveLength(1);
   });
 });
+
+describe('the pages the build ships', () => {
+  const shipped = ['index.html', 'about.html', 'public/404.html'];
+  it('gives every page a phone viewport, a title and Canadian English', () => {
+    for (const file of shipped) {
+      const html = readFileSync(file, 'utf8');
+      expect(html, file).toContain('<meta name="viewport" content="width=device-width');
+      expect(html, file).toMatch(/<title>[^<]+<\/title>/);
+      expect(html, file).toContain('<html lang="en-CA">');
+    }
+  });
+  it('lets every page be installed to a home screen', () => {
+    for (const file of files) {
+      const html = readFileSync(file, 'utf8');
+      expect(html, file).toContain('rel="manifest" href="/manifest.webmanifest"');
+      expect(html, file).toContain('rel="apple-touch-icon" href="/icons/icon-180.png"');
+    }
+  });
+  it('keeps a description from closing the structured-data script', () => {
+    const html = '<title>A game</title><meta name="description" content="Fast </script> cars">';
+    const ld = (headTags(html, 'index.html', null) as Tag[]).find(t => t.attrs.type === 'application/ld+json')!.children!;
+    expect(ld).not.toContain('</script>');
+    expect(JSON.parse(ld).description).toBe('Fast </script> cars');
+  });
+});
