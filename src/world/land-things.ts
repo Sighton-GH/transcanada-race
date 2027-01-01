@@ -160,12 +160,12 @@ export class ThingBuilder {
     this.face([at(-L, 0, high + gable), at(-L, w + o, high - drop), at(L, w + o, high - drop), at(L, 0, high + gable)], roof, kind === FACE.parked ? FACE.parked : FACE.plain);
   }
   /** A standing cylinder with a low cone or a flat top. */
-  drum(x: number, y: number, z: number, radius: number, high: number, wall: Rgb, top: Rgb, cap: number, sides = 10, foot = -1.5): void {
+  drum(x: number, y: number, z: number, radius: number, high: number, wall: Rgb, top: Rgb, cap: number, sides = 10, foot = -1.5, capTop = true): void {
     for (let k = 0; k < sides; k++) {
       const a = k / sides * Math.PI * 2, b = (k + 1) / sides * Math.PI * 2, ax = Math.cos(a) * radius, az = Math.sin(a) * radius, bx = Math.cos(b) * radius, bz = Math.sin(b) * radius;
       const p = this.vertex(x + ax, y + foot, z + az, ax / radius, 0, az / radius, wall, 0); this.vertex(x + ax, y + high, z + az, ax / radius, 0, az / radius, wall, 0); this.vertex(x + bx, y + high, z + bz, bx / radius, 0, bz / radius, wall, 0); this.vertex(x + bx, y + foot, z + bz, bx / radius, 0, bz / radius, wall, 0);
       this.at.indices.push(p, p + 1, p + 2, p, p + 2, p + 3);
-      this.face([[x + bx, y + high, z + bz], [x + ax, y + high, z + az], [x, y + high + cap, z]], top);
+      if(capTop)this.face([[x + bx, y + high, z + bz], [x + ax, y + high, z + az], [x, y + high + cap, z]], top);
     }
   }
   /** A line from a to b, drawn as wide as it is or a little under a pixel, whichever is more. Fine ones then fade by as much as they were widened. */
@@ -376,7 +376,14 @@ export function buildThings(input: ThingsInput): LandThings {
       const firm = away < CAR_REACH_M; let foot = -1.5; const post = (radius: number, wallHeight = 12) => { foot = -Math.max(1.5, slope(x, z, radius * 2, radius * 2, 0).falls + .6); if (firm) out.solid(X, y, Z, 0, radius, wallHeight, -foot); return radius; }; out.begin(X, Z, false, firm);
       if (kind === THINGS.silo) { const wall = high || 11 + 8 * seed; out.drum(X, y, Z, post(radius!, wall), wall, seed < .5 ? [176, 180, 184] : [58, 84, 118], [206, 208, 210], 1.8, 10, foot); }
       else if (kind === THINGS.tank) { const wall = high || Math.min(14, 5 + size * .3); out.drum(X, y, Z, post(radius!, wall), wall, [214, 214, 208], [196, 196, 190], .6, 14, foot); }
-      else if (kind === THINGS.waterTower) { out.drum(X, y, Z, post(1.6,22), 22, STEEL, STEEL, 0, 8, foot); if(firm)out.solid(X,y+22,Z,0,6,8,0); out.drum(X, y + 22, Z, 6, 8, [206, 214, 218], [190, 198, 202], 3, 14, 0); } else if (kind === THINGS.chimney) { const wall = high || 38; out.drum(X, y, Z, post(radius!, wall), wall, [168, 158, 148], [120, 112, 104], .2, 9, foot); }
+      else if (kind === THINGS.waterTower) {
+        // The tank's underside closes the entire elevated cylinder. Omit
+        // the stalk's coplanar top cap beneath that underside.
+        out.drum(X, y, Z, post(1.6,22), 22, STEEL, STEEL, 0, 8, foot, false);
+        if(firm)out.solid(X,y+22,Z,0,6,8,0);
+        out.drum(X, y + 22, Z, 6, 8, [206, 214, 218], [190, 198, 202], 3, 14, 0);
+        out.face(Array.from({length:14},(_,k)=>{const a=k/14*Math.PI*2;return [X+6*Math.cos(a),y+22,Z+6*Math.sin(a)] as const;}),[190,198,202]);
+      } else if (kind === THINGS.chimney) { const wall = high || 38; out.drum(X, y, Z, post(radius!, wall), wall, [168, 158, 148], [120, 112, 104], .2, 9, foot); }
       else if (kind === THINGS.mast) { const top = high || 34 + 26 * seed; post(.95); for (const [a, b] of [[0, 1], [.87, -.5], [-.87, -.5]] as const) out.line({ x: X + a * 1.1, y, z: Z + b * 1.1 }, { x: X + a * .3, y: y + top, z: Z + b * .3 }, .06, seed < .4 ? [168, 60, 52] : POLE); out.box(X, y + top - 4, Z, 1.6, 1.6, 2.4, 0, [206, 206, 204], [206, 206, 204], FACE.plain, 0, 0, 0); }
     }
   }

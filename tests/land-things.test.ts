@@ -649,3 +649,17 @@ it('matches mapped water tower collision to its supporting stalk and elevated ta
   expect(solids[0]![4]).toBeCloseTo(1.6,4);expect(solids[0]![5]).toBe(22);
   expect(solids[1]![1]).toBe(solids[0]![1]!+22);expect(solids[1]![4]).toBe(6);expect(solids[1]![5]).toBe(8);expect(solids[1]![6]).toBe(0);
 });
+
+it('closes the elevated water tower tank underside without a coplanar stalk cap',()=>{
+  const mapped=new OpenCell({...data,region:'metro',land:[],streets:[],rails:[],rivers:[],power:[],barriers:[],buildings:[],things:[[THINGS.waterTower,400,400,0,0]]});
+  const built=buildThings(input({cells:[mapped],use:new LandUse(new Map(),[mapped]),region:'metro',beyondVerge:()=>100}));
+  let underside=0,coplanar=0;
+  for(const part of built.parts)for(let i=0;i<part.indices.length;i+=3){
+    const v=[part.indices[i]!,part.indices[i+1]!,part.indices[i+2]!];
+    if(!v.every(n=>Math.abs(part.positions[n*3+1]!-27)<.001))continue;
+    if(v.every(n=>part.normals[n*4+1]! < -100))underside++;
+    if(v.every(n=>part.normals[n*4+1]! > 100))coplanar++;
+  }
+  expect(underside).toBe(12); // 14-sided underside: a 12-triangle fan.
+  expect(coplanar).toBe(0);
+});
