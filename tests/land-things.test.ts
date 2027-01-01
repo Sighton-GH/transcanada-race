@@ -548,3 +548,20 @@ it('does not duplicate collidable culverts in adjacent terrain tiles',()=>{
   expect(whole.length).toBe(16);
   expect(parts).toEqual(whole);
 });
+
+it('gives mapped wall panels and fixed wall colliders a single terrain owner without a gap',()=>{
+  const mapped=new OpenCell({...data,region:'metro',land:[],streets:[],rails:[],rivers:[],power:[],buildings:[],things:[],barriers:[[BARRIERS.wall,20,steps([600,450],[600,550])]]});
+  const origin={lat:49.3,lon:-123.1,height:0},frame=new LocalFrame(origin);
+  const route=new WorldRoute({schemaVersion:1,id:'mapped-wall-ownership-fixture',title:'Fixture road',fullRouteComplete:false,elevationStatus:'flat fixture',sourceIds:['fixture'],origin,points:Array.from({length:101},(_,i)=>({...frame.toGlobal({x:500,y:0,z:i*10}),chainage:i*10,width:8,sourceId:'fixture'}))});
+  const draw=(interval:readonly [number,number])=>{
+    const out=new ThingBuilder();barriers(input({route,interval,cells:[mapped],use:new LandUse(new Map(),[mapped]),region:'metro',beyondVerge:()=>100}),out,(x,z)=>sampler.sampleHeight(x,z));return out;
+  };
+  const whole=draw([0,1000]),a=draw([0,500]),b=draw([500,1000]);
+  const indices=(o:ThingBuilder)=>o.finish().reduce((n,p)=>n+p.indices.length,0);
+  expect(indices(whole)).toBeGreaterThan(0);
+  expect(indices(a)+indices(b)).toBe(indices(whole));
+  const spans=[...a.standing,...b.standing],ends=Array.from({length:spans.length/8},(_,i)=>[spans[i*8+2]!-spans[i*8+3]!,spans[i*8+2]!+spans[i*8+3]!] as const).sort((a,b)=>a[0]-b[0]);
+  expect(ends.length).toBe(2);
+  expect(ends[0]![0]).toBeCloseTo(450,3);expect(ends[1]![1]).toBeCloseTo(550,3);
+  expect(ends[0]![1]).toBeCloseTo(ends[1]![0],3);
+});

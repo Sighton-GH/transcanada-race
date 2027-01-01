@@ -250,7 +250,7 @@ export const STREET_LAMP_STEP_M = 48;
 const LAMP_REACH_M = 13;
 
 /** Centre ownership does not depend on the overlapping terrain rectangle. */
-function ownsRoutePoint(route: ThingsInput['route'], interval: ThingsInput['interval'],x:number,z:number):boolean{
+export function ownsRoutePoint(route: ThingsInput['route'], interval: ThingsInput['interval'],x:number,z:number):boolean{
   if(!route||!interval)return true;
   const at=route.project(x,z).chainage,[from,to]=interval;
   return at>=from&&(at<to||to>=route.length);

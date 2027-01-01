@@ -1,7 +1,7 @@
 /** Fences and walls beside the road, where the map shows them: chain-link, rail and board fences, noise walls, retaining and garden walls and hedges. */
 import { BARRIERS, LAND } from './land-classes';
 import { LAND_STEP_M } from './land-map';
-import { FACE, type Rgb, type ThingBuilder, type ThingsInput } from './land-things';
+import { FACE, ownsRoutePoint, type Rgb, type ThingBuilder, type ThingsInput } from './land-things';
 import type { Ground } from './land-wires';
 
 const HEIGHT_M: readonly number[] = [1.8, 1.2, 1.7, 3.6, 1.6, 1.4, 1.6];
@@ -11,7 +11,7 @@ const flexible = (kind:number) => kind===BARRIERS.chainLink || kind===BARRIERS.r
 /** How thick the kinds are that stop a car. Wire, rails on posts and hedges give way. */
 const WALL_M: Readonly<Record<number, number | undefined>> = { [BARRIERS.noiseWall]: .3, [BARRIERS.retainingWall]: .4, [BARRIERS.wall]: .24 };
 
-export function barriers({ cells, bounds, anchor, beyondVerge, taken, clearing }: ThingsInput, out: ThingBuilder, ground: Ground): void {
+export function barriers({ cells, bounds, anchor, beyondVerge, taken, clearing, route, interval }: ThingsInput, out: ThingBuilder, ground: Ground): void {
   for (const cell of cells) for (const [kind, tall, flat] of cell.data.barriers ?? []) {
     let a = 0, b = 0; const at: { x: number; z: number }[] = [];
     for (let k = 0; k < flat.length; k += 2) {
@@ -30,7 +30,17 @@ export function barriers({ cells, bounds, anchor, beyondVerge, taken, clearing }
         const x = p.x + (q.x - p.x) * i / steps, z = p.z + (q.z - p.z) * i / steps, y = x >= bounds.x0 && x < bounds.x1 && z >= bounds.z0 && z < bounds.z1 ? ground(x, z) : undefined;
         // The highway's own barriers stand along its pavement.
         if (y === undefined || beyondVerge(x, z) < -4 || taken(x, z) || !clearing(x, z, 0, .4)) { if (thick) close(); last = null; continue; }
-        const here = { x: x - anchor.x, y, z: z - anchor.z }; if (last) panel(out, kind, last, here, high); last = here; from ??= here; low = Math.min(low, from.y, y); top = Math.max(top, from.y, y);
+        const here = { x: x - anchor.x, y, z: z - anchor.z };
+        if (last) {
+          // Allocate each span by its midpoint, not its endpoints. The
+          // adjacent owner starts exactly where this owner's collider ends.
+          if (ownsRoutePoint(route,interval,(last.x+here.x)/2+anchor.x,(last.z+here.z)/2+anchor.z)) {
+            panel(out, kind, last, here, high);
+            from ??= last;
+            low = Math.min(low,last.y,y); top = Math.max(top,last.y,y);
+          } else if (thick) close();
+        }
+        last = here;
       }
       if (thick) close();
     }
