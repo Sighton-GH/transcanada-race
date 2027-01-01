@@ -1,5 +1,8 @@
 # Development status
 
+## Twilight keeps its warmth away from the sun
+
+At a low sun the sky away from the sun went blue-grey, losing the warm twilight a player sees looking along the road. The sky model now keeps that warmth toward the sun while the away side cools, with the day and night tables untouched: of the four light-work sky-table hashes, only the low-sun one changed (`tests/light-work.test.ts` names the new hash as the review checkpoint). Verified in the sky model's own render, not yet seen in the game at High on real hardware. Code: `src/render/sky-model.ts`; test `tests/atmosphere.test.ts`.
 ## A visible page rides out a long gap in slow motion instead of pausing
 
 A frame gap longer than `MAX_HITCH_MS` on a page on screen is recorded and then ridden out: `FixedClock` drops the excess time and steps on in slow motion, and the two `MAX_UNSEEN_MS` holds are skipped on screen. A hidden page still pauses exactly as before, and every stall is still recorded (`lastStall`, `riddenOut`). A ride-out longer than `MAX_RIDE_OUT_MS` (five minutes) pauses as it used to. This is what keeps a software-drawn browser (WebKit in CI, 2 to 3 fps) from pausing itself mid-drive. Code: `src/app/timing.ts`, `src/app/game.ts`; tests `tests/slow-frames.test.ts`.
