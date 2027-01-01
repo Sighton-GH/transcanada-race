@@ -1,5 +1,9 @@
 # Development status
 
+## Whole-route map edge audit timeout (1 January 2027; G02, G22)
+
+The exhaustive map-edge test traverses hundreds of mapped ramps and more than 900 km of road. Under concurrent test load it exceeded the default 20-second test timeout despite its geometry assertions passing on rerun. Only this whole-route correctness audit now has an explicit 120-second wall-clock allowance, matching other full-route geometry checks; its coverage and assertions are unchanged. The allowance is not a gameplay performance target.
+
 ## Replay playback holds for the road (1 January 2027; G16, G22)
 
 A playing replay previously advanced its clock and updated the car even when the required tile was still being prepared. The timeline and last complete frame now hold until that demand is ready, with scene drawing held so retired tiles cannot expose a hole behind the previous pose, and the time readout indicates loading rather than showing progress through missing road. The controlled actual-controller regression confirms that several unavailable frames do not accumulate playback time, and the next ready frame advances once.
