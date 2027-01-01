@@ -44,7 +44,7 @@ import { solidLand } from '../world/solid-land';
 import { loadOsmRoadside, type OsmRoadside } from '../world/osm-roadside';
 import { HOPE_HIGHWAY_1_OSM_ROADSIDE } from '../world/generated/hope-highway-1-osm-roadside';
 import { OSM_ROADSIDE_BY_ROUTE } from '../world/osm-roadside-routes';
-import { buildingMeshes, tileBuildingSteps, type PlacedBuilding } from '../world/roadside-buildings';
+import { buildingMeshes, groundBuildingFoundationSteps, tileBuildingSteps, type PlacedBuilding } from '../world/roadside-buildings';
 import { facadeSteps } from '../world/building-shapes';
 import { facadeBytes } from '../world/facade-mesh';
 import { roadSignsIn, signScreen } from '../world/road-signs';
@@ -597,9 +597,9 @@ export async function roadsideFor(route: WorldRoute, worldFetch: typeof fetch): 
  * Places the buildings of a terrain tile once, on the final graded terrain, as solid wall and
  * roof surfaces; the walls carry what is drawn (`facades`). Returns them so the trees keep out.
  */
-async function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLease[], osm: OsmRoadside | null, slice?: { signal: AbortSignal; tileSignal: AbortSignal }, use?:LandUse|null): Promise<PlacedBuilding[]> {
+async function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLease[], osm: OsmRoadside | null, slice?: { signal: AbortSignal; tileSignal: AbortSignal }, use?:LandUse|null, finishGround?: (buildings:readonly PlacedBuilding[])=>void): Promise<PlacedBuilding[]> {
   const terrain = leases.find(lease => lease.kind === 'terrain');
-  if (!osm || !terrain?.mesh.interval || !vegetationForRoute(route)) return [];
+  if (!osm || !terrain?.mesh.interval || !vegetationForRoute(route)) { finishGround?.([]); return []; }
   // A metro tile holds several hundred footprints: hand the frame back every PREPARATION_SLICE_MS.
   let sliceStart = slice ? performance.now() : 0;
   const run = async <T>(steps: Generator<void, T, void>): Promise<T> => {
@@ -615,7 +615,13 @@ async function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLeas
     }
     return step.value;
   };
-  const buildings = await run(tileBuildingSteps({ route, osm, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval: terrain.mesh.interval }));
+  let buildings = await run(tileBuildingSteps({ route, osm, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval: terrain.mesh.interval }));
+  // Land/water refinement needs the accepted footprints for its protected
+  // setbacks, but the facade and solid foundations need the finished ground.
+  if(finishGround){
+    finishGround(buildings);
+    buildings=await run(groundBuildingFoundationSteps(buildings,new SurfaceSampler([terrain.mesh],48),terrain.anchor));
+  }
   if (!buildings.length) return buildings;
   if(use)for(const b of buildings)if((b.roadM??Infinity)<=60){b.frontage=frontage(b,(x,z)=>use.at(x,z));b.region=use.region(b.ring[0].x,b.ring[0].z)??undefined;}
   const facades = await run(facadeSteps(buildings, terrain.anchor));
@@ -1090,10 +1096,13 @@ export class WorldStreamingPilot {
             if (ground) thinTileGround(ground);
             if (ground && hasRoadLinks(ownRoute)) closeVergeEnds(ground, leases.filter(l => l.kind === 'road' || l.kind === 'shoulder').map(l => l.mesh));
             clock?.mark('verges');
-            const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined,use);
+            const finishGround=ground&&use?.cells.length?(buildings:readonly PlacedBuilding[])=>{
+              inlandWater(ownRoute, ground, use, buildings, local.startChainage, local.endChainage, beside.meets);
+              clock?.mark('water');
+            }:undefined;
+            const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined,use,finishGround);
             clock?.mark('facades');
-            if (ground && use?.cells.length) inlandWater(ownRoute, ground, use, buildings, local.startChainage, local.endChainage, beside.meets);
-            clock?.mark('water');
+            if(!finishGround)clock?.mark('water');
             if (buildings.length && canYield) {
               markPreparation?.('buildings:end');
               await yieldForPresentation(context.signal);

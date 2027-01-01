@@ -98,6 +98,29 @@ function edgePoints(ring: readonly { x: number; z: number }[], stepM: number) {
   return out;
 }
 
+/** The final bank/water refinement can change the terrain after the
+ * building footprints have protected their sites. Recheck all wall edges
+ * before emitting the visible and collision foundations, leaving roof and
+ * floor, mapped footprint and accepted placement unchanged. */
+export function* groundBuildingFoundationSteps(buildings:readonly PlacedBuilding[],sampler:Pick<SurfaceSampler,'sampleHeight'>,anchor:Readonly<Vec3>):Generator<void,PlacedBuilding[],void>{
+  const out:PlacedBuilding[]=[];
+  for(const b of buildings){
+    if(out.length)yield;
+    let base=b.baseY;
+    for(const p of edgePoints(b.ring,2)){
+      const h=sampler.sampleHeight(p.x-anchor.x,p.z-anchor.z);
+      if(h!==undefined)base=Math.min(base,h+anchor.y-SINK_M);
+    }
+    out.push(base<b.baseY?{...b,baseY:base}:b);
+  }
+  return out;
+}
+export function groundBuildingFoundations(buildings:readonly PlacedBuilding[],sampler:Pick<SurfaceSampler,'sampleHeight'>,anchor:Readonly<Vec3>){
+  const steps=groundBuildingFoundationSteps(buildings,sampler,anchor);let next=steps.next();
+  while(!next.done)next=steps.next();
+  return next.value;
+}
+
 export interface TileBuildingOptions {
   route: WorldRoute;
   osm: OsmRoadside;

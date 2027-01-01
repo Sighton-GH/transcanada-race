@@ -91,3 +91,13 @@ it.skipIf(range.length !== 2 || !range.every(Number.isFinite))('no building stan
   expect(walls).toBeGreaterThan(0);
   expect(bad).toEqual([]);
 });
+
+import { groundBuildingFoundations, type PlacedBuilding } from '../src/world/roadside-buildings';
+
+it('resamples the actual final terrain perimeter before emitting building walls without moving its roof',()=>{
+  const b:PlacedBuilding={id:'final-ground-fixture',ring:[{x:10,z:10},{x:20,z:10},{x:20,z:20},{x:10,z:20}],baseY:-.5,topY:6,floorY:.15,bbox:[10,10,20,20]};
+  const sampler={sampleHeight:(x:number,z:number)=>Math.abs(x-16)<.2&&Math.abs(z-10)<.2?-2.5:0};
+  const [grounded]=groundBuildingFoundations([b],sampler,{x:0,y:0,z:0});
+  expect(grounded?.baseY).toBe(-3);
+  expect(grounded?.topY).toBe(6);expect(grounded?.floorY).toBe(.15);expect(grounded?.ring).toBe(b.ring);expect(b.baseY).toBe(-.5);
+});
