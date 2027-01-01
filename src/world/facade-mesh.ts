@@ -61,18 +61,21 @@ export class FacadeWriter {
     if (x[6] !== x[9] || x[7] !== x[10] || x[8] !== x[11]) { i[m++] = at; i[m++] = flip ? at + 3 : at + 2; i[m++] = flip ? at + 2 : at + 3; }
     this.count = m; this.vertices += 4;
   }
-  /** A level polygon facing up (`triangles` index `ring`). */
-  cap(ring: readonly { readonly x: number; readonly z: number }[], triangles: readonly number[], y: number, ax: number, az: number, clad: Clad, tint: Tint) {
+  /** A level polygon facing up, or an illuminated underside facing down (`triangles` index `ring`). */
+  cap(ring: readonly { readonly x: number; readonly z: number }[], triangles: readonly number[], y: number, ax: number, az: number, clad: Clad, tint: Tint, underside?: { readonly layer:number;readonly lit:number;readonly coords:readonly (readonly [number,number])[] }) {
     while ((this.vertices + ring.length) * 3 > this.p.length || this.count + triangles.length > this.i.length) this.grow();
     const at = this.vertices, repeat = CLAD_REPEAT_M[clad]!;
     ring.forEach((q, j) => {
       const w = at + j, o = w * 4;
-      this.p[w * 3] = q.x - ax; this.p[w * 3 + 1] = y; this.p[w * 3 + 2] = q.z - az; this.n[o + 1] = 127;
-      this.c[o] = (q.x - ax) / repeat; this.c[o + 1] = (q.z - az) / repeat; this.k[o] = clad; this.k[o + 3] = 1 + 16 * LIT.never;
-      this.t[o] = tint[0]; this.t[o + 1] = tint[1]; this.t[o + 2] = tint[2]; this.t[o + 3] = 255;
+      this.p[w * 3] = q.x - ax; this.p[w * 3 + 1] = y; this.p[w * 3 + 2] = q.z - az; this.n[o] = this.n[o + 2] = this.n[o + 3] = 0; this.n[o + 1] = underside ? -127 : 127;
+      this.c[o] = (q.x - ax) / repeat; this.c[o + 1] = (q.z - az) / repeat;
+      this.c[o + 2] = underside?.coords[j]?.[0] ?? 0; this.c[o + 3] = underside?.coords[j]?.[1] ?? 0;
+      this.k[o] = clad; this.k[o + 1] = underside?.layer ?? 0; this.k[o + 2] = 0; this.k[o + 3] = 1 + 16 * (underside?.lit ?? LIT.never);
+      this.t[o] = tint[0]; this.t[o + 1] = tint[1]; this.t[o + 2] = tint[2]; this.t[o + 3] = underside ? 217 : 255;
     });
     // Counter-clockwise in (east, north) as given: already Babylon's front face seen from above.
-    for (const k of triangles) this.i[this.count++] = at + k;
+    if (underside) for(let j=0;j<triangles.length;j+=3){this.i[this.count++]=at+triangles[j]!;this.i[this.count++]=at+triangles[j+2]!;this.i[this.count++]=at+triangles[j+1]!;}
+    else for (const k of triangles) this.i[this.count++] = at + k;
     this.vertices += ring.length;
   }
   finish(): FacadeMesh {

@@ -522,9 +522,11 @@ function canopy(d: Draw) {
   for (const e of d.edges) d.wall(e, y, d.top, { clad: CLAD.plain, tint: e.length > 4 ? trim : TRIM_LIGHT });
   const tris = triangulateFootprint(d.b.ring);
   d.main.cap(d.b.ring, tris, d.top, d.anchor.x, d.anchor.z, CLAD.membrane, FLAT[1]!);
-  const s = d.shape, x = s.cx - d.anchor.x, z = s.cz - d.anchor.z;
-  d.main.quad([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([l, q]) => [x + s.ux * l! * s.halfLengthM * .97 - s.uz * q! * s.halfWidthM * .97, y + .02, z + s.uz * l! * s.halfLengthM * .97 + s.ux * q! * s.halfWidthM * .97]), 0, -1, 0, CLAD.plain, TRIM_LIGHT, [0, 4, 4, 0], [0, 0, 4, 4], 0,
-    { layer: OPENING.soffitLight, lit: LIT.always, u0: 0, u1: Math.max(1, Math.round(s.halfLengthM / 2)), v0: 0, v1: Math.max(1, Math.round(s.halfWidthM / 2)) }, .85, .85);
+  const s = d.shape, u=Math.max(1,Math.round(s.halfLengthM/2)),v=Math.max(1,Math.round(s.halfWidthM/2));
+  // Close the actual mapped roof polygon, including its notches, not the
+  // enclosing rectangle. Project the same light grid onto these vertices.
+  const coords=d.b.ring.map(p=>{const x=p.x-s.cx,z=p.z-s.cz;return [u*(.5+(x*s.ux+z*s.uz)/(2*s.halfLengthM)),v*(.5+(-x*s.uz+z*s.ux)/(2*s.halfWidthM))] as const;});
+  d.main.cap(d.b.ring,tris,y,d.anchor.x,d.anchor.z,CLAD.plain,TRIM_LIGHT,{layer:OPENING.soffitLight,lit:LIT.always,coords});
   for (const p of canopyPosts(d.b.ring, s)) d.box(d.main, p.x - d.anchor.x, p.z - d.anchor.z, s.ux, s.uz, CANOPY_POST_M, CANOPY_POST_M, d.base, y, { clad: CLAD.plain, tint: STEEL }, { top: null });
 }
 function tank(d: Draw) {

@@ -1,6 +1,10 @@
 import {describe,expect,it} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {LocalFrame} from '../src/world/geodesy';
+import {LIT,OPENING} from '../src/world/facade-layers';
+import type {OsmRoadsideData} from '../src/world/osm-roadside';
 import {facadeSteps} from '../src/world/building-shapes';
-import {footprintShape,type BuildingKind} from '../src/world/building-kinds';
+import {footprintShape,insideRing,type BuildingKind} from '../src/world/building-kinds';
 import type {FacadeMesh} from '../src/world/facade-mesh';
 import {fightingFaces,type Face} from './support/fighting-faces';
 import type {PlacedBuilding} from '../src/world/roadside-buildings';
@@ -27,4 +31,34 @@ describe('the faces of a building',()=>{
   }
   expect(bad.length,bad.slice(0,3).join('\n')).toBe(0);
  });
+});
+
+
+function expectCanopyUnderside(b:PlacedBuilding){
+ const meshes=run(facadeSteps([b],{x:0,y:0,z:0}));
+ const {floorY,topY}=b,under=topY-Math.min(.7,(topY-floorY!)*.2);
+ let area=0;
+ for(const m of meshes)for(let i=0;i<m.indices.length;i+=3){
+  const ids=Array.from(m.indices.slice(i,i+3));
+  if(!ids.every(j=>m.normals[j*4+1]===-127&&Math.abs(m.positions[j*3+1]!-under)<.001))continue;
+  for(const j of ids){expect(m.codes[j*4+1]).toBe(OPENING.soffitLight);expect(m.codes[j*4+3]).toBe(1+16*LIT.always);expect(Number.isFinite(m.coords[j*4+2])).toBe(true);expect(Number.isFinite(m.coords[j*4+3])).toBe(true);}
+  const [a,c,d]=ids.map(j=>({x:m.positions[j*3]!,z:m.positions[j*3+2]!}));
+  const mid={x:(a!.x+c!.x+d!.x)/3,z:(a!.z+c!.z+d!.z)/3};
+  expect(insideRing(b.ring,mid.x,mid.z)).toBe(true);
+  area+=Math.abs((c!.x-a!.x)*(d!.z-a!.z)-(c!.z-a!.z)*(d!.x-a!.x))/2;
+ }
+ expect(area).toBeCloseTo(b.shape!.areaM2,2);
+}
+it.each(['plain','bent','flush'])('closes the entire mapped canopy underside without projecting past the footprint: %s',outline=>{
+ expectCanopyUnderside(building('canopy','fixture',outline,.27,.7));
+});
+it('fits the lit underside exactly to the real concave OSM canopy w913352820',()=>{
+ const data=JSON.parse(readFileSync('assets/geodata/hope-drive/world/osm-roadside/hope-highway-1-dd647e8f577d5a1b.json','utf8')) as OsmRoadsideData;
+ const record=data.buildings.find(b=>b[0]==='w913352820')!;expect(record[4]?.split('/')[0]).toBe('canopy');
+ const flat=record[3],frame=new LocalFrame({lon:flat[0]!,lat:flat[1]!,height:0}),ring=Array.from({length:flat.length/2},(_,i)=>{
+  const p=frame.toLocal({lon:flat[2*i]!,lat:flat[2*i+1]!,height:0});return {x:p.x,z:p.z};
+ });
+ const shape=footprintShape(ring);expect(shape.fill).toBeLessThan(.3);
+ const xs=ring.map(p=>p.x),zs=ring.map(p=>p.z);
+ expectCanopyUnderside({id:record[0],kind:'canopy',ring,shape,baseY:-.5,floorY:.15,topY:record[2],bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)]});
 });
