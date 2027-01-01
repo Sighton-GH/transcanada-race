@@ -1,5 +1,6 @@
 import { expect,it } from 'vitest';
 import { raceWorld,drawnTiles } from './support/ground-tiles';
+import { mappedDeckSides } from '../src/world/directional-bridges';
 import { rivers } from '../src/world/generated/river-structures';
 import { westboundAt } from '../src/world/westbound';
 import { carriagewayLayout } from '../src/world/carriageway';
@@ -41,7 +42,8 @@ it('streams pavement on both directions and keeps the earth below the corrected 
    const lateral=sign*l,x=p.x+Math.cos(p.heading)*lateral,z=p.z-Math.sin(p.heading)*lateral;
    if(!sample('road',x,z,p.y-.7,p.y+.7))missed.push({s,lateral});
    if(sample('terrain',x,z,p.y+.15,p.y+10))ground.push({s,lateral});
-   if(!sample('structure',x,z,p.y-5,p.y-.6))deck.push({s,lateral});
+   const mapped=mappedDeckSides(race.route,s);
+   if((sign===1?mapped?.east:mapped?.west)&&!sample('structure',x,z,p.y-5,p.y-.6))deck.push({s,lateral});
    checked++;
   }
  }

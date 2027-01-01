@@ -1,3 +1,4 @@
+import { mappedDeckSides } from './directional-bridges';
 import {townAt} from "./town-look";
 import {outline,OutlineIndex} from "./outline.mjs";
 /**
@@ -254,12 +255,12 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
       // their verges is not pavement. Keep the same clearance to both roads
       // and the larger buffer beside a bridge deck on either carriageway.
       const gap = side < 0 ? landBetween(route, nearest.chainage, nearest.sample.width) : undefined;
-      const bridge = nearest.sample.structure === 'bridge' || !!gap && westboundProfile(route.id, nearest.chainage, nearest.sample.width)?.structure === 'bridge';
+      const checked=mappedDeckSides(route,nearest.chainage),bridge = checked?checked.east||checked.west:nearest.sample.structure === 'bridge' || !!gap && westboundProfile(route.id, nearest.chainage, nearest.sample.width)?.structure === 'bridge';
       const margin = bridge ? 30 : BUILDING_VERGE_CLEARANCE_M;
       const inClearGap = !!gap && -nearest.lateral >= gap[0] + margin && -nearest.lateral <= gap[1] - margin;
       if (!inClearGap && nearest.distance < reach + BUILDING_VERGE_CLEARANCE_M) { rule = 'pavement'; break; }
       if (insideInterchangeArea(route, nearest.chainage, nearest.lateral, 8)) { rule = 'interchange'; break; }
-      if (!inClearGap && nearest.sample.structure === 'bridge' && nearest.distance < reach + 30) { rule = 'deck'; break; }
+      if (!inClearGap && (nearest.sample.structure === 'bridge'||!!checked?.west) && nearest.distance < reach + 30) { rule = 'deck'; break; }
     }
     // Nor on a mapped ramp or crossroad.
     if (!rule && edgePoints(ring, 4).some(p => linkPavementAt(route, p.x, p.z, centre.chainage, 2).length)) rule = 'interchange';

@@ -1,3 +1,4 @@
+import { mappedDeckSides } from './directional-bridges';
 import {isBurnabyLakeOverpass} from './burnaby-overpass';
 import {bridgeHollows} from './link-support';
 import {blockedBay,clearReturns,widenSpans} from "./bridge-return";
@@ -696,7 +697,7 @@ export function rowsInTheWay(route: WorldRoute, link: LinkPlan): LinkRow[] {
 }
 
 /** Whether the highway stands on a bridge where a link passes under it. */
-export function highwayBridgeAt(route: WorldRoute, s: number): boolean { return [-6, 0, 6].some(o => route.sample(Math.max(0, Math.min(route.length, s + o))).structure === 'bridge'); }
+export function highwayBridgeAt(route: WorldRoute, s: number): boolean { return [-6, 0, 6].some(o => { const at=Math.max(0,Math.min(route.length,s+o)), mapped=mappedDeckSides(route,at); return mapped ? mapped.east||mapped.west : route.sample(at).structure==='bridge'; }); }
 
 /** The ground this far under the highway's deck belongs to what passes below. */
 const UNDER_BRIDGE_M = 9;

@@ -1,3 +1,4 @@
+import { mappedDeckSides } from '../world/directional-bridges';
 import { layout } from '../world/generated/route-sites';
 import {tileClocks} from './tile-workshop-timing';
 import {trials} from '../trials/pack-3';
@@ -156,7 +157,7 @@ export function lowerWater(route: WorldRoute, terrain: { mesh: SurfaceMesh; anch
     const x = positions[i]! + anchor.x, z = positions[i + 2]! + anchor.z; let wet = 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (use.at(x + a * 6, z + b * 6) === LAND.water) wet++;
     if (wet < 4) continue;
-    const { beyond, chainage } = near(x, z), bridge = beyond < 24 && route.sample(chainage).structure === 'bridge';
+    const { beyond, chainage } = near(x, z), bridge = beyond < 24 && (route.sample(chainage).structure === 'bridge'||!!mappedDeckSides(route,chainage)?.west);
     const share = (wet - 3) / 6 * (bridge ? 1 : Math.min(1, Math.max(0, (beyond - 2) / 16)));
     if (share > 0) { positions[i + 1]! -= WATER_BED_M * share; lowered++; }
   }
@@ -292,15 +293,15 @@ const HIGHWAY_LAMP_STEP_M = 56;
 export function highwayLamps(route: WorldRoute, [fromM, toM]: readonly [number, number]): { x: number; z: number; toRoadX: number; toRoadZ: number }[] {
   const out: { x: number; z: number; toRoadX: number; toRoadZ: number }[] = [];
   for (const [a, b] of HIGHWAY_LAMPS[route.id] ?? []) for (let n = Math.ceil(Math.max(a, fromM) / HIGHWAY_LAMP_STEP_M); n * HIGHWAY_LAMP_STEP_M < Math.min(b, toM, route.length); n++) {
-    const s = n * HIGHWAY_LAMP_STEP_M, p = route.sample(s), c = Math.cos(p.heading), sn = Math.sin(p.heading); if (p.structure === 'tunnel' || p.structure === 'bridge') continue;
+    const s = n * HIGHWAY_LAMP_STEP_M, p = route.sample(s), c = Math.cos(p.heading), sn = Math.sin(p.heading),checked=mappedDeckSides(route,s); if (p.structure === 'tunnel' || !checked&&p.structure === 'bridge') continue;
     // The verge edge lies ten metres beyond the pavement; the poles stand behind the shoulder.
-    const both = route.hasOppositeCarriageway(s), sides: (readonly [-1 | 1, number])[] = [[1, vergeEdgeM(route, s, p.width, 1) - 4.5]];
+    const both = route.hasOppositeCarriageway(s), sides: (readonly [-1 | 1, number])[] = checked?.east?[]:[[1, vergeEdgeM(route, s, p.width, 1) - 4.5]];
     const west = both && westboundAt(route, s);
     if (west) {
       // The post's foot is graded by land-things. Aim the arm across its own pavement.
       const off = west.centreM - west.vergeOuterM + 4.5, nx = Math.cos(west.heading), nz = -Math.sin(west.heading);
-      if (west.structure === 'road') out.push({ x: west.x - nx * off, z: west.z - nz * off, toRoadX: nx, toRoadZ: nz });
-    } else if (both || n % 2 === 0) sides.push([-1, vergeEdgeM(route, s, p.width, -1) - (both ? 1.5 : 4.5)]);
+      if (checked?!checked.west&&west.structure!=='tunnel':west.structure === 'road') out.push({ x: west.x - nx * off, z: west.z - nz * off, toRoadX: nx, toRoadZ: nz });
+    } else if (!checked?.west&&(both || n % 2 === 0)) sides.push([-1, vergeEdgeM(route, s, p.width, -1) - (both ? 1.5 : 4.5)]);
     for (const [side, off] of sides) out.push({ x: p.x + c * side * off, z: p.z - sn * side * off, toRoadX: -c * side, toRoadZ: sn * side });
   }
   return out;
@@ -336,7 +337,8 @@ export function highwayFence(route: WorldRoute, [fromM, toM]: readonly [number, 
     let first = true, was = false;
     for (let n = Math.max(0,Math.floor(fromM / FENCE_STEP_M)-2); n * FENCE_STEP_M <= Math.min(toM + 3*FENCE_STEP_M, route.length); n++) {
       const s = n * FENCE_STEP_M, p = route.sample(s), game = s + raceOffsetM >= GAME_FENCE_FROM_M;
-      if (p.structure === 'tunnel' || p.structure === 'bridge') { first = true; continue; }
+      const checked=mappedDeckSides(route,s),bridge=checked?(side<0&&route.hasOppositeCarriageway(s)?checked.west:checked.east):p.structure==='bridge';
+      if (p.structure === 'tunnel' || bridge) { first = true; continue; }
       if (game !== was) { first = true; was = game; }
       const c = Math.cos(p.heading), sn = Math.sin(p.heading), off = side * (vergeEdgeM(route, s, p.width, side) + (game ? GAME_FENCE_OFF_M : FARM_FENCE_OFF_M));
       out.push({ x: p.x + c * off, z: p.z - sn * off, outX: c * side, outZ: -sn * side, game, first, id:side+':'+n, index:n, seam:Math.min(Math.abs(s-fromM),Math.abs(s-toM))<=6 }); first = false;

@@ -11,6 +11,7 @@ import { canyon } from './generated/canyon';
 import { carriagewayWidthForLanes } from './carriageway';
 import { addedBridges } from './road-link-data';
 import { rivers } from './generated/river-structures';
+import { deckBoundaryStations, mappedDeckSides } from './directional-bridges';
 import { canyon as canyonInfrastructure, canyonRoute } from './generated/canyon-structures';
 import { LocalFrame, assertGeodetic, geodesicDistance } from './geodesy';
 import type { Geodetic, Vec3 } from './geodesy';
@@ -392,8 +393,14 @@ export class WorldRoute {
     const dx = n[b + STATION_X]! - n[a + STATION_X]!, dz = n[b + STATION_Z]! - n[a + STATION_Z]!;
     return { x: mixed(n, a + STATION_X, b + STATION_X, t), y: mixed(n, a + STATION_Y, b + STATION_Y, t), z: mixed(n, a + STATION_Z, b + STATION_Z, t), lat: mixed(n, a + STATION_LAT, b + STATION_LAT, t), lon: mixed(n, a + STATION_LON, b + STATION_LON, t), height: mixed(n, a + STATION_HEIGHT, b + STATION_HEIGHT, t), chainage: s, width: mixed(n, a + STATION_WIDTH, b + STATION_WIDTH, t), sourceId: stations.sourceId(low), structure: this.structureAt(stations.structure(low), s), heading: Math.atan2(dx, dz), grade: (n[b + STATION_Y]! - n[a + STATION_Y]!) / Math.max(0.001, Math.hypot(dx, dz)) };
   }
+  /** Exact mapped directional deck boundaries for expansion joints. */
+  bridgeBoundaryStations(start:number,end:number,side:'east'|'west'='east'):number[]{return deckBoundaryStations(this,start,end,side);}
+  mappedBridgeAt(s:number):boolean{return !!mappedDeckSides(this,s);}
   private structureAt(own: RouteCoordinate['structure'], s: number): NonNullable<RouteCoordinate['structure']> {
-    if (own === 'tunnel' || own === 'bridge') return own;
+    if (own === 'tunnel') return own;
+    const mapped=mappedDeckSides(this,s);
+    if(mapped) return mapped.east?'bridge':'road';
+    if (own === 'bridge') return own;
     // Disjoint ordered spans: find the last one starting at or before s.
     const spans=this.effectiveBridges;
     let lo=0,hi=spans.length;

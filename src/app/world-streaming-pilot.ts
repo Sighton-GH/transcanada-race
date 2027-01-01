@@ -334,7 +334,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   const opposite = grading.opposite ?? ((chainage: number) => route.hasOppositeCarriageway(chainage)), undivided = routeUndivided(route);
   // One closed surface under and around everything (corridor-ground.ts), in place of the package's strip.
   const groundInterval: readonly [number, number] = [Math.max(interval[0], beside.fromM ?? -Infinity), Math.min(interval[1], beside.toM ?? Infinity)];
-  const made = yield* corridorGroundSteps({ route, anchor, interval: groundInterval, opposite, undivided, shoulder: shoulder.mesh.positions, natural: terrain.mesh, coarse: grading.ground,
+  const made = yield* corridorGroundSteps({ route, anchor, interval: groundInterval, opposite, undivided, ...(strips?{stations:strips.stations}:{}), shoulder: shoulder.mesh.positions, natural: terrain.mesh, coarse: grading.ground,
     meets: beside.meets, neighbours: beside.neighbours, joins: beside.joins, across: beside.across, roadsAcross: beside.roadsAcross,
     carve: positions => { carveRiverbeds(positions, anchor, crossings, route, frame, interval); } });
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), groundUvs: number[] = [];
@@ -345,7 +345,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   terrain.groundNeighbour = { route, interval: groundInterval, heights: made.heights, border: made.border };
   mark?.('ground:end');
   yield;
-  const graded = yield* corridorGradingSteps({ route, anchor, interval: [tile.startChainage, tile.endChainage], clearSpans: clearSpans(crossings), undivided, opposite, runsOn: !!beside.joins?.after,
+  const graded = yield* corridorGradingSteps({ route, anchor, interval: [tile.startChainage, tile.endChainage], clearSpans: clearSpans(crossings), undivided, opposite, ...(strips?{stations:strips.stations}:{}), runsOn: !!beside.joins?.after,
     medianPavement: medianPavement(route, interval, anchor),
     openings: roadsideOpenings(route, plans, interval), walled: (chainage, side) => lowerRoadBeside(route, chainage, side ? 1 : -1) !== undefined,
     roadBelow: (x, z, chainage) => linkPavementAt(route, x + anchor.x, z + anchor.z, chainage, .8).some(h => h.y < route.sample(chainage).y - 3),

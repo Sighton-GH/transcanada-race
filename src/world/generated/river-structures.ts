@@ -193,3 +193,117 @@ export const rivers: Readonly<Record<string, readonly {name:string;kind:string;l
     }
   ]
 };
+export const directionalBridges: Readonly<Record<string, readonly {from:number;to:number;east:{way:number;from:number;to:number};west:{way:number;from:number;to:number};material:'steel'|'concrete';rail:readonly (readonly [number,number,number,number])[]}[]>> = {
+  "hwy1-golden-banff-dev-v1": [
+    {
+      "from": 73176.41,
+      "to": 73283.92,
+      "east": {
+        "way": 1028559017,
+        "from": 73196.99,
+        "to": 73268.32
+      },
+      "west": {
+        "way": 1028559015,
+        "from": 73176.42,
+        "to": 73244.93
+      },
+      "material": "steel",
+      "rail": [
+        [
+          3633.5,
+          -1247,
+          3596.5,
+          -1221.5
+        ],
+        [
+          3596.5,
+          -1221.5,
+          3561.5,
+          -1193.5
+        ],
+        [
+          3561.5,
+          -1193.5,
+          3529,
+          -1163
+        ],
+        [
+          3529,
+          -1163,
+          3456,
+          -1084
+        ],
+        [
+          3456,
+          -1084,
+          3430,
+          -1059
+        ],
+        [
+          3430,
+          -1059,
+          3402.5,
+          -1036.5
+        ],
+        [
+          3638,
+          -1141.5,
+          3614.5,
+          -1128
+        ],
+        [
+          3614.5,
+          -1128,
+          3386,
+          -980
+        ]
+      ]
+    },
+    {
+      "from": 80683.96,
+      "to": 80823.09,
+      "east": {
+        "way": 53026839,
+        "from": 80683.96,
+        "to": 80775.75
+      },
+      "west": {
+        "way": 53026847,
+        "from": 80735.33,
+        "to": 80823.08
+      },
+      "material": "concrete",
+      "rail": [
+        [
+          8914.5,
+          -5673.5,
+          8693,
+          -5550
+        ],
+        [
+          8693,
+          -5550,
+          8319,
+          -5343.5
+        ]
+      ]
+    },
+    {
+      "from": 86226.65,
+      "to": 86279.49,
+      "east": {
+        "way": 269994566,
+        "from": 86239.43,
+        "to": 86274.98
+      },
+      "west": {
+        "way": 269994543,
+        "from": 86226.66,
+        "to": 86271.19
+      },
+      "material": "concrete",
+      "rail": []
+    }
+  ]
+};

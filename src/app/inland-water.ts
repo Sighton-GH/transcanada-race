@@ -1,3 +1,4 @@
+import { mappedDeckSides } from '../world/directional-bridges';
 import {collapseWetBankSlivers} from '../world/wet-bank-slivers';
 import type {SectionMeeting} from '../world/section-meeting';
 import {bankCut} from '../world/river-bank';
@@ -298,7 +299,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     }
     if(height===undefined||!Number.isFinite(height)||!protect&&(height-original>5||height-original< -18))continue;
     let level=y+height-original;
-    const deck=route.sample(chainage).structure==='bridge';
+    const deck=route.sample(chainage).structure==='bridge'||!!mappedDeckSides(route,chainage)?.west;
     // Under a high bridge the land's coarse heights fill a gorge that the river has cut: there it is dug out like anywhere else.
     const cut=deck&&!!main&&y-level>4&&route.sample(chainage).y-y>3;
     const blocked=!cut&&protect&&(!free(x,z,0,SETBACK_M)||nearBuilding(buildings,x,z,18)||onStationGround(route,chainage,lateral,SETBACK_M));

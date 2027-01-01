@@ -1,5 +1,6 @@
 import { expect,it } from 'vitest';
 import { raceWorld } from './support/ground-tiles';
+import { mappedDeckSides } from '../src/world/directional-bridges';
 import { rivers } from '../src/world/generated/river-structures';
 import { canyon,canyonRoute } from '../src/world/generated/canyon-structures';
 import { highwayBridgeAt } from '../src/world/road-links';
@@ -12,11 +13,12 @@ it('uses the same authored bridge spans for road queries and drawn infrastructur
   const r=section.world.route;
   for(const d of [...(rivers[r.id]??[]),...(r.id===canyonRoute?canyon.decks:[])]){
    for(const s of [d.from+.02,(d.from+d.to)/2,d.to-.02]){
-    expect(r.sample(s).structure,d.name).toBe('bridge');
-    expect(race.route.sample(section.offsetM+s).structure,d.name).toBe('bridge');
+    const expected=mappedDeckSides(r,s)?.east===false?'road':'bridge';
+    expect(r.sample(s).structure,d.name).toBe(expected);
+    expect(race.route.sample(section.offsetM+s).structure,d.name).toBe(expected);
     expect(highwayBridgeAt(r,s),d.name).toBe(true);checked++;
    }
-   if(r.sample(d.from-.02).structure!=='bridge'){
+   if(!mappedDeckSides(r,d.from)&&r.sample(d.from-.02).structure!=='bridge'){
     expect(expansionStations(r,d.from)).toContain(d.from);expanded++;
    }
   }

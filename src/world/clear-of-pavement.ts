@@ -1,3 +1,4 @@
+import { mappedDeckSides } from './directional-bridges';
 /**
  * Room for what stands beside the road. The map gives lamps, poles and fences where they really stand, but the game's
  * highway and its ramps are drawn a few metres to one side of the real ones (`fit` in road-links.ts), so a real lamp
@@ -59,7 +60,7 @@ export function clearingBeside(route: WorldRoute, near: (x: number, z: number) =
     const gap = lateral < 0 ? landBetween(route, s, sample.width) : undefined;
     const between = gap !== undefined && -lateral > gap[0] + room && -lateral < gap[1] - room;
     const mapped = lateral < 0 && route.hasOppositeCarriageway(s) && route.dividedShare(s) >= 1 ? westboundProfile(route.id, s, sample.width) : undefined;
-    const westDeck = mapped?.structure === 'bridge';
+    const westDeck = mappedDeckSides(route,s)?.west??(mapped?.structure === 'bridge');
     const onWest = mapped && lateral > (westDeck ? mapped.vergeOuterM : mapped.pavedOuterM) - room &&
       lateral < mapped.pavedInnerM + (westDeck ? .3 : 0) + room;
     if (onWest && mapped.structure !== 'tunnel') {

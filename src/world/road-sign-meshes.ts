@@ -1,3 +1,4 @@
+import { mappedDeckSides } from './directional-bridges';
 /**
  * Meshes of the road signs of one streamed tile (src/world/road-signs.ts): the lettered faces,
  * and the galvanised metal (panel backs, posts, cantilever poles and arms) that cars collide with.
@@ -82,7 +83,7 @@ export function signTileMeshes({ route, signs, sampler, anchor }: SignMeshOption
     const head = group.find(sign => !sign.shared) ?? group[0]!, overhead = head.mount === 'overhead';
     const f = frameAt(route, head.chainage), k = head.against ? -1 : 1, n: V = [f.nx * k, 0, f.nz * k], back: V = [f.tx * k, 0, f.tz * k], front: V = [-back[0], 0, -back[2]];
     const at = (d: number): V => [f.x + f.nx * d, 0, f.z + f.nz * d], behind = (p: V, m: number): V => [p[0] + back[0] * m, p[1], p[2] + back[2] * m];
-    const roadY = roadHeight(route, head.chainage, !!head.against, f), onBridge = route.sample(head.chainage).structure === 'bridge';
+    const roadY = roadHeight(route, head.chainage, !!head.against, f), checked=mappedDeckSides(route,head.chainage),onBridge = checked?(head.against?checked.west:checked.east):route.sample(head.chainage).structure === 'bridge';
     const edges = group.flatMap(sign => [sign.lateral - sign.widthM / 2, sign.lateral + sign.widthM / 2]), from = Math.min(...edges), to = Math.max(...edges);
     // A wide mapped separation is natural land, not a giant highway deck.
     // The legacy onPavement flag also describes median signs on that land.

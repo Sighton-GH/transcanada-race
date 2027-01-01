@@ -1,3 +1,4 @@
+import { mappedDeckSides } from '../world/directional-bridges';
 /**
  * Turns the planned roadside trees of one streamed terrain tile into instance matrices.
  *
@@ -178,7 +179,7 @@ export function placeTree(route:WorldRoute,spec:VegetationSpec,sampler:SurfaceSa
  if(onStationGround(route,nearest.chainage,nearest.lateral,3))return 'station';
  if(buildings?.length&&nearBuilding(buildings,x,z,TREE_BUILDING_MARGIN_M))return 'building';
  if(nearHighwayStructure(route,x,z,4))return 'structure';
- if(nearest.sample.structure==='bridge'){
+ if(nearest.sample.structure==='bridge'||mappedDeckSides(route,nearest.chainage)?.west){
   const crown=FOLIAGE_SPECIES[tree.speciesIndex]!.cardWidthM*tree.heightM/CARD_TREE_HEIGHT_M*tree.widthScale/2;
   if(nearest.distance<reach+crown+2&&y+tree.heightM>nearest.sample.y-1)return 'deck';
  }

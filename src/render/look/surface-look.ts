@@ -130,7 +130,7 @@ export const ROAD_LOOK=`
  vec2 offsetA=slAt.xz-lookBridgeA.xy;
  float alongA=abs(dot(offsetA,lookBridgeA.zw));
  float sideA=abs(dot(offsetA,vec2(lookBridgeA.w,-lookBridgeA.z)));
- float maskA=step(.5,dot(lookBridgeA.zw,lookBridgeA.zw))*(1.-smoothstep(10.,12.,sideA));
+ float maskA=step(.5,dot(lookBridgeA.zw,lookBridgeA.zw))*(1.-smoothstep(lookBridgeWidth.x,lookBridgeWidth.x+2.,sideA));
  float rubberA=maskA*lkLine(alongA,.042,ahead);
  float steelA=maskA*lkLine(abs(alongA-.066),.018,ahead);
  lkAlbedo=mix(mix(lkAlbedo,vec3(.017),rubberA),vec3(.29,.26,.21),steelA);
@@ -139,11 +139,27 @@ export const ROAD_LOOK=`
  vec2 offsetB=slAt.xz-lookBridgeB.xy;
  float alongB=abs(dot(offsetB,lookBridgeB.zw));
  float sideB=abs(dot(offsetB,vec2(lookBridgeB.w,-lookBridgeB.z)));
- float maskB=step(.5,dot(lookBridgeB.zw,lookBridgeB.zw))*(1.-smoothstep(10.,12.,sideB));
+ float maskB=step(.5,dot(lookBridgeB.zw,lookBridgeB.zw))*(1.-smoothstep(lookBridgeWidth.y,lookBridgeWidth.y+2.,sideB));
  float rubberB=maskB*lkLine(alongB,.042,ahead);
  float steelB=maskB*lkLine(abs(alongB-.066),.018,ahead);
  lkAlbedo=mix(mix(lkAlbedo,vec3(.017),rubberB),vec3(.29,.26,.21),steelB);
  lkRough=mix(lkRough,.26,steelB);
+ // A skewed twin bridge has different joints on its other carriageway.
+ if(dot(lookBridgeC.zw,lookBridgeC.zw)+dot(lookBridgeD.zw,lookBridgeD.zw)>.5){
+  vec2 offsetC=slAt.xz-lookBridgeC.xy;
+  float alongC=abs(dot(offsetC,lookBridgeC.zw));
+  float sideC=abs(dot(offsetC,vec2(lookBridgeC.w,-lookBridgeC.z)));
+  float maskC=step(.5,dot(lookBridgeC.zw,lookBridgeC.zw))*(1.-smoothstep(lookBridgeWidth.z,lookBridgeWidth.z+2.,sideC));
+  float rubberC=maskC*lkLine(alongC,.042,ahead),steelC=maskC*lkLine(abs(alongC-.066),.018,ahead);
+  lkAlbedo=mix(mix(lkAlbedo,vec3(.017),rubberC),vec3(.29,.26,.21),steelC);lkRough=mix(lkRough,.26,steelC);
+  vec2 offsetD=slAt.xz-lookBridgeD.xy;
+  float alongD=abs(dot(offsetD,lookBridgeD.zw));
+  float sideD=abs(dot(offsetD,vec2(lookBridgeD.w,-lookBridgeD.z)));
+  float maskD=step(.5,dot(lookBridgeD.zw,lookBridgeD.zw))*(1.-smoothstep(lookBridgeWidth.w,lookBridgeWidth.w+2.,sideD));
+  float rubberD=maskD*lkLine(alongD,.042,ahead),steelD=maskD*lkLine(abs(alongD-.066),.018,ahead);
+  lkAlbedo=mix(mix(lkAlbedo,vec3(.017),rubberD),vec3(.29,.26,.21),steelD);lkRough=mix(lkRough,.26,steelD);
+ }
+
  float wet=slSun.w*slOpen;
  if(wet>.01){
   float low=smoothstep(.45,.72,lump.x*.5+wide.y*.25+fine.y*.1+wheel*.24-oil*.08);float film=smoothstep(.035,.88,wet)*(.73+.27*low);
@@ -383,7 +399,7 @@ ${BORE_LOOK}
 ${BORE_LOOK}
 }
 `};
-const UNIFORMS=['lookBridgeA','lookBridgeB','lookNature','lookLevel','lookRock3','lookUp','lookTile'] as const,SHARED=['slSun','slPlace','slSunColour'] as const;
+const UNIFORMS=['lookBridgeA','lookBridgeB','lookBridgeC','lookBridgeD','lookBridgeWidth','lookNature','lookLevel','lookRock3','lookUp','lookTile'] as const,SHARED=['slSun','slPlace','slSunColour'] as const;
 /** Mean light of the scanned ground pictures: under it both of them, and every tint a stretch of ground was given, come to the same land. */
 const GROUND_SCAN='.245';
 const PREFIX='Surface-';
@@ -434,7 +450,7 @@ class SurfacePlugin extends MaterialPluginBase {
   this.buffer=u;
   const {bridges}=this.art;
   if(this.kind==='road'&&bridges.version&&(fresh||bridges.version!==this.bridgeVersion)){
-   u.updateFloat4('lookBridgeA',...bridges.a);u.updateFloat4('lookBridgeB',...bridges.b);this.bridgeVersion=bridges.version;
+   u.updateFloat4('lookBridgeA',...bridges.a);u.updateFloat4('lookBridgeB',...bridges.b);u.updateFloat4('lookBridgeC',...bridges.c);u.updateFloat4('lookBridgeD',...bridges.d);u.updateFloat4('lookBridgeWidth',...bridges.widths);this.bridgeVersion=bridges.version;
   }
   const {season,detail,region,up}=this.art;
   if(this.pbr&&(fresh||detail!==this.detail||this.cold!==(season===WINTER))){this.cold=season===WINTER;u.updateFloat4('lookLevel',detail,Number(this.cold),0,0);this.detail=detail;}

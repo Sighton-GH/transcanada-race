@@ -1,3 +1,4 @@
+import { deckBoundaryStations, mappedDeckSides } from './directional-bridges';
 import { clipAtJoin, OVERLAP_M } from './join-clip';
 import type { SectionMeeting } from './section-meeting';
 /**
@@ -151,20 +152,20 @@ const mix = (a: EdgePair, b: EdgePair, t: number): EdgePair => ({ lx: a.lx + (b.
 type Kind = 'road' | 'bridge' | 'tunnel';
 /** The highway: both carriageways and the median as one formation, decks on bridges, cover over tunnels. */
 function addHighway(bodies: GroundBodies, routeId: string, rows: readonly CorridorRow[], anchor: Vec3, tunnels: ReadonlyArray<readonly [number, number]>, /** Only for the size of the cells. */ layout = false): void {
-  interface Section { s: number; east?: EdgePair; west?: EdgePair; edges: EdgePair; median: EdgePair | null; sag: number; bridge: boolean; apart: boolean; /** The rock cut on the left, from the outer edge, and as the inner carriageway sees it. */ cut?: RockCut; innerCut?: RockCut; ditch?: EdgePair; brink?: EdgePair }
+  interface Section { s: number; east?: EdgePair; west?: EdgePair; edges: EdgePair; median: EdgePair | null; sag: number; bridge: boolean; eastBridge:boolean; westBridge:boolean; directional:boolean; apart: boolean; /** The rock cut on the left, from the outer edge, and as the inner carriageway sees it. */ cut?: RockCut; innerCut?: RockCut; ditch?: EdgePair; brink?: EdgePair }
   const sections: Section[] = [];
-  for (const row of rows) {
+  for (const [idx,row] of rows.entries()) {
     const last = sections.at(-1), next = row.chainage;
     // Rows closer than the finest cells add nothing, unless a bridge starts or ends there.
-    if (last && next - last.s < 4 && last.bridge === row.bridge && row !== rows.at(-1)) continue;
+    if (last && next - last.s < 4 && last.eastBridge===row.bridgeEast&&last.westBridge===row.bridgeWest&&last.directional===row.directional && row !== rows.at(-1)) continue;
     const at = (d: number, y: number): Vec => [row.left[0] + row.outLeft[0] * d + anchor.x, y + anchor.y, row.left[2] + row.outLeft[1] * d + anchor.z], o = row.opposite;
     const right: Vec = [row.right[0] + anchor.x, row.right[1] + anchor.y, row.right[2] + anchor.z];
     // At different levels the plane joining the two outside verges can
     // rise through the lower deck. Each pavement has the ground under it at its own grade.
-    const split = o && (o.apart || Math.abs(o.innerY - row.left[1]) > .001)
+    const split = o && (row.directional||rows[idx-1]?.directional||rows[idx+1]?.directional || o.apart || Math.abs(o.innerY - row.left[1]) > .001)
       ? { east: pair(at(0, row.left[1]), right), west: pair(at(o.edge, o.edgeY), at(o.verge, o.innerY - .02)) } : {};
     const cut = canyonCut(routeId, next);
-    sections.push({ ...split, ...(cut ? { cut: { ...cut, toe: cut.ditch }, innerCut: { ...cut, toe: cut.ditch + (o?.edge ?? 0) }, ditch: pair(at((o?.edge ?? 0) + cut.ditch, o?.edgeY ?? row.left[1]), at(o?.edge ?? 0, o?.edgeY ?? row.left[1])), brink: pair(at((o?.edge ?? 0) + .5, o?.edgeY ?? row.left[1]), at(o?.edge ?? 0, o?.edgeY ?? row.left[1])) } : {}), s: next, bridge: row.bridge, apart: !!o?.apart, edges: pair(o ? at(o.edge, o.edgeY) : at(0, row.left[1]), right),
+    sections.push({ ...split, ...(cut ? { cut: { ...cut, toe: cut.ditch }, innerCut: { ...cut, toe: cut.ditch + (o?.edge ?? 0) }, ditch: pair(at((o?.edge ?? 0) + cut.ditch, o?.edgeY ?? row.left[1]), at(o?.edge ?? 0, o?.edgeY ?? row.left[1])), brink: pair(at((o?.edge ?? 0) + .5, o?.edgeY ?? row.left[1]), at(o?.edge ?? 0, o?.edgeY ?? row.left[1])) } : {}), s: next, bridge: row.bridge,eastBridge:row.bridgeEast,westBridge:row.bridgeWest,directional:row.directional, apart: !!o?.apart, edges: pair(o ? at(o.edge, o.edgeY) : at(0, row.left[1]), right),
       median: o && !o.apart && o.median.swaleDepthM > 0 ? pair(at(o.verge, o.innerY), at(0, row.left[1])) : null, sag: o?.median.swaleDepthM ?? 0 });
   }
   const kindAt = (s: number): Kind => tunnels.some(([a, b]) => s > a && s < b) ? 'tunnel' : 'road';
@@ -184,6 +185,13 @@ function addHighway(bodies: GroundBodies, routeId: string, rows: readonly Corrid
       if (layout) bodies.chain([a.ditch, b.ditch], SUPPORT | FLAT_START | FLAT_END);
       // A viaduct along the foot of the cut has the ditch beside it too.
       else if (a.bridge || b.bridge) bodies.chain([a.brink!, b.brink!], CAP | FLAT_START | FLAT_END, 0, [a.cut, b.cut].map(c => ({ ...c!, toe: c!.ditch - .5 })));
+    }
+    if ((a.directional||b.directional)&&a.east&&b.east&&a.west&&b.west) {
+      flush(false);kind=null;
+      for(const [p,q,deck,c,d] of [[a.east,b.east,a.eastBridge&&b.eastBridge,a.innerCut,b.innerCut],[a.west,b.west,a.westBridge&&b.westBridge,a.cut,b.cut]] as const)
+        bodies.chain([p,q],deck?DECK:SUPPORT|CAP,deck?BRIDGE_DECK_M+.6:0,[c,d]);
+      if(a.median&&b.median&&!a.bridge&&!b.bridge) bodies.chain([a.median,b.median],SUPPORT|CAP|FLAT_START|FLAT_END,Math.min(a.sag,b.sag)+.02);
+      continue;
     }
     if (both(a, b)) {
       // It begins and ends flush with the shared formation before and after it.
@@ -301,7 +309,8 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   // `layout` is made from the route alone, so neighbouring tiles divide the ground alike; `bodies` follows the pavement as drawn.
   const bodies = new GroundBodies(), layout = new GroundBodies(), plain: CorridorRow[] = [], rows: CorridorRow[] = [], sp = input.shoulder, covered = coveredSpans(route), lined = tunnelSpans(route), openTunnels = [...covered, ...(input.undivided ? lined : [])];
   for (let i = 0; i + 5 < sp.length; i += 6) {
-    const row = corridorRow(input, [sp[i]!, sp[i + 1]!, sp[i + 2]!], [sp[i + 3]!, sp[i + 4]!, sp[i + 5]!]);
+    const station=input.stations?.[i/6],s=station!==undefined&&mappedDeckSides(route,station)?station:undefined;
+    const row = corridorRow(input, [sp[i]!, sp[i + 1]!, sp[i + 2]!], [sp[i + 3]!, sp[i + 4]!, sp[i + 5]!],s===undefined?undefined:{chainage:s,sample:route.sample(s)});
     if (row.chainage > start - 1e-3 && row.chainage < end + 1e-3) rows.push(row);
   }
   yield;
@@ -309,7 +318,10 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   const near = GROUND_REACH_M + 200;
   const share = sectionShare(route, input.undivided);
   for (const [from, to] of new NearestRoad(stations, route.length, [x0 - near, x1 + near, z0 - near, z1 + near]).runs()) {
-    for (let s = from - COARSE * STATION_M; s <= to + COARSE * STATION_M; s += STATION_M) {
+    const rangeFrom=Math.max(0,from-COARSE*STATION_M),rangeTo=Math.min(route.length,to+COARSE*STATION_M);
+    const nominal:number[]=[];for(let s=from-COARSE*STATION_M;s<=to+COARSE*STATION_M;s+=STATION_M)if(s>=0&&s<=route.length)nominal.push(s);
+    const extra=deckBoundaryStations(route,rangeFrom,rangeTo).filter(s=>!nominal.some(n=>Math.abs(n-s)<1e-6));
+    for (const s of [...nominal,...extra].sort((a,b)=>a-b)) {
       if (s < 0 || s > route.length) continue;
       const p = route.sample(s), c = openingSection(p.width, share(s)), cos = Math.cos(p.heading), sin = Math.sin(p.heading), y = p.y + SHOULDER_SURFACE_RISE_M - anchor.y;
       const row = corridorRow(input, [p.x + cos * c.vergeLeftM - anchor.x, y, p.z - sin * c.vergeLeftM - anchor.z], [p.x + cos * c.vergeRightM - anchor.x, y, p.z - sin * c.vergeRightM - anchor.z], { chainage: s, sample: p });

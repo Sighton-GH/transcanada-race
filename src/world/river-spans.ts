@@ -1,6 +1,7 @@
 import type { WorldRoute } from './route';
 import type { MeshBuilder, Vec } from './interchanges';
-import { rivers } from './generated/river-structures';
+import { directionalBridges, rivers } from './generated/river-structures';
+import { carriagewayEdge, frameAt } from './interchanges';
 import { roadside, strip } from './canyon';
 
 /** A straight member between two points, square in section (steel or concrete). */
@@ -26,6 +27,8 @@ const SHORE_PANELS: Readonly<Record<string, readonly [number, number]>> = { REVE
 export function buildRiverSpans(route:WorldRoute,start:number,end:number,concrete:MeshBuilder,steel:MeshBuilder) {
   for(const d of rivers[route.id]??[]){
     if(d.from>=end || d.to<=start) continue;
+    // These crossings have separately mapped decks below, not one union span.
+    if(directionalBridges[route.id]?.some(p=>d.source===`OSM ${p.east.way}/${p.west.way}`))continue;
     const count=Math.ceil((d.to-d.from)/10), pitch=(d.to-d.from)/count;
     // DriveBC camera 586 looks east at the open approach and inclined
     // end posts. Approach lengths and truss height are visual estimates.
@@ -64,4 +67,18 @@ export function buildRiverSpans(route:WorldRoute,start:number,end:number,concret
       if(through && !entering) member(steel,roadside(route,s,-1)(.85,top),roadside(route,s,1)(.85,top),.45);
     }
   }
+  for(const p of directionalBridges[route.id]??[]) for(const direction of ['east','west'] as const){
+    const d=p[direction];if(d.from>=end||d.to<=start)continue;
+    const count=Math.ceil((d.to-d.from)/10),pitch=(d.to-d.from)/count;
+    const edgeAt=(s:number)=>{const f=frameAt(route,s),e=carriagewayEdge(route,s,direction==='east'?'with':'against',f);
+      return (offset:number,h:number):Vec=>[f.x+(e.verge+e.sign*offset)*f.nx,e.height+h,f.z+(e.verge+e.sign*offset)*f.nz];};
+    for(let i=0;i<count;i++){
+      const s=d.from+i*pitch,t=s+pitch;if(s<start||s>=end)continue;
+      // Modelled girder web, kept completely within that deck's footprint.
+      // Moraine Creek's visible concrete beams use the concrete material.
+      const mesh=p.material==='concrete'?concrete:steel;
+      strip(mesh,edgeAt(s),edgeAt(t),-1.2,-.7,-2.2,-1.65);
+    }
+  }
+
 }
