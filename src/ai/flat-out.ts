@@ -53,6 +53,8 @@ export const DRIVE = {
   settleS: 2.5,
   /** Sideways acceleration counted on to get across, off a straight path, as a share of the tyres' grip. */
   acrossShare: .85,
+  /** Share of that sideways grip the path across the road may ask for: the rest is for holding the bend it is in. */
+  acrossBendShare: .4,
   /** Room kept before and behind another car while crossing its path, and more per m/s of closing speed (seconds). */
   endClearM: 5, endClearS: .12,
   /** Braking behind a car it cannot pass, m/s2 per unit grip. */
@@ -205,6 +207,8 @@ export class FlatOutDriver {
     const lineCurve = make(); for (let i = 1; i < n - 1; i++) lineCurve[i] = (bend[i]! + wish[i - 1]! - 2 * wish[i]! + wish[i + 1]!) / (GRID_M * GRID_M);
     lineCurve[0] = lineCurve[1]!; lineCurve[n - 1] = lineCurve[n - 2]!;
     this.capMps = Infinity; this.nearestGapM = Infinity; this.dodging = false;
+    // Sideways acceleration its tyres can give, pressed down by its wings at that speed.
+    const across = (v: number) => car.mu * (GRAVITY + .5 * 1.225 * def.downforceAreaM2 * car.aero / def.massKg * v * v);
     const movers = this.watch(context, def, speed);
     if (movers.length) {
       const pace = chunkSpeeds(lineCurve), times = make(); let v = Math.max(4, speed);
@@ -213,8 +217,6 @@ export class FlatOutDriver {
         const s = (first + i) * GRID_M - context.progressM;
         if (i > 0 && s > 0) { v = Math.max(4, Math.sqrt(Math.max(0, v * v - 2 * slow * GRID_M)), Math.min(pace[i]!, most, Math.sqrt(v * v + 2 * push * GRID_M))); times[i] = times[i - 1]! + Math.min(GRID_M, s) / v; }
       }
-      // Sideways acceleration its tyres can give, pressed down by its wings at that speed.
-      const across = (v: number) => car.mu * (GRAVITY + .5 * 1.225 * def.downforceAreaM2 * car.aero / def.massKg * v * v);
       let found = this.search(movers, context, def, first, n, times, low, high, wish, bend, offset, speed, across(speed), old);
       if (found.blocked) {
         for (const share of DRIVE.waitShares) {
@@ -244,6 +246,17 @@ export class FlatOutDriver {
     else {
       const pull = make().fill(clamp((GRID_M / Math.max(12, speed * DRIVE.rejoinS)) ** 4, 2e-6, .2));
       smoothOffsets(n, bend, low, high, wish, pull, offset, Math.min(held, n), 14);
+    }
+    // A move across the road at speed is a shallow S: its curvature is held to what the tyres can do there
+    // (v^2 * curvature <= bendShare * grip), so a dodge at 370 km/h does not ask for 6 g and slide off the road.
+    const kMax = DRIVE.acrossShare * across(speed) * DRIVE.acrossBendShare / Math.max(1, speed * speed), bendMax = kMax * GRID_M * GRID_M;
+    for (let pass = 0; pass < 8; pass++) {
+      let worst = 0;
+      for (let i = Math.max(1, held); i < n - 1; i++) {
+        const d = offset[i + 1]! - 2 * offset[i]! + offset[i - 1]!, over = Math.abs(d) - bendMax;
+        if (over > 0) { offset[i]! += Math.sign(d) * over * .5; worst = Math.max(worst, over); }
+      }
+      if (worst < 1e-3) break;
     }
     const plan: Plan = { first, n, offset, x: make(), z: make(), nx, nz, heading: make(), curvature: make(), speed: make() };
     for (let i = 0; i < n; i++) { plan.x[i] = x[i]! + nx[i]! * offset[i]!; plan.z[i] = z[i]! + nz[i]! * offset[i]!; }
@@ -373,7 +386,11 @@ export class FlatOutDriver {
     // Where it can be by then: either side of the straight path it is on, by as much as the tyres can bend it.
     const push = D.acrossShare * across; let middle = start[from0]!, before = start[Math.max(0, from0 - 1)]!;
     cost.fill(Infinity); cost[clamp(startCell, 0, cells - 1)] = 0;
-    const reach = Math.max(1, Math.ceil(D.sidewaysMps * GRID_M / Math.max(6, speed) / cellM));
+    // Sideways rate it may use: no faster than the tyres can build in one grid step at this speed, and never more
+    // than sidewaysMps. At 370 km/h the old ceiling of two cells a step asked for about 10 m/s across the road,
+    // which is 6 g: the car ran wide out of its dodge at km 563 and off the road.
+    const sideMps = Math.min(D.sidewaysMps, Math.sqrt(across * GRID_M * .5));
+    const reach = Math.max(1, Math.floor(sideMps * GRID_M / Math.max(6, speed) / cellM));
     for (let i = from0 + 1; i <= last; i++) {
       const ranges = closed[i]!, lo = low[i]!, hi = high[i]!, was = old && first + i < old.first + old.n && first + i >= old.first ? old.offset[first + i - old.first]! : wish[i]!;
       const later = times[i]! - times[from0]!, spread = push * later * later / 2 + cellM, onward = 2 * middle - before - bend[i - 1]!; before = middle; middle = onward;

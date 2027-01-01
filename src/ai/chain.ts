@@ -2,8 +2,14 @@ import {cargoKind} from '../world/scene-loads';
 import type {WorldRoute} from '../world/route';
 import type {WorldGroundActor} from './world-actors';
 import type {WeatherState} from '../race/types';
-export function usableSight(fog:number,wet:number,speed:number,delay:number){
- return Math.max(12,350-275*fog-80*wet-speed*delay);
+/**
+ * Metres of road a driver can pick a reason to slow down from. Fog and spray take it; falling snow takes it too, and by
+ * more than the haze it puts in the air: a rival's driver is down to 58 m in heavy snow (driverSight, src/ai/physical-agents.ts),
+ * so a civilian that still planned on 226 m was driving to a picture nobody else had.
+ */
+export const SNOW_SIGHT_M=170;
+export function usableSight(fog:number,wet:number,speed:number,delay:number,snow=0){
+ return Math.max(12,350-275*fog-80*wet-SNOW_SIGHT_M*Math.min(1,Math.max(0,snow))-speed*delay);
 }
 interface View {route:WorldRoute; m:number; direction:number; clear:number; time:number}
 /** What a driver could see of the road ahead at the last look: good for the next few metres, a twelfth of that distance at most. */
@@ -46,7 +52,7 @@ export function standsAt(b:WorldGroundActor,route:WorldRoute){
 export function queueLook(a:WorldGroundActor,all:WorldGroundActor[],route:WorldRoute,w:WeatherState,time:number){
  const v=Math.max(0,a.vehicle.speedMps),d=a.direction,m=a.progressM;
  const id=a.id.charCodeAt(a.id.length-1),delay=.36+(id%7)*.1+((Math.floor(time/3)+id)%17===0?1.25:0);
- const sight=sightAt(a,route,usableSight(w.fog,w.wetness,v,delay),time);
+ const sight=sightAt(a,route,usableSight(w.fog,w.wetness,v,delay,w.kind==='snow'?w.intensity:0),time);
  a.sightM=sight;
  const heavy=a.vehicle.definitionId.startsWith('traffic-tr')||cargoKind(a.vehicle.definitionId)>=0;
  const previous=a.queue;
