@@ -9,6 +9,8 @@ import {WEST_PASS_ALIGNMENT_FROM_M,WEST_PASS_ROUTE_ID} from './generated/west-pa
 import { canyon } from './generated/canyon';
 import { carriagewayWidthForLanes } from './carriageway';
 import { addedBridges } from './road-link-data';
+import { rivers } from './generated/river-structures';
+import { canyon as canyonInfrastructure, canyonRoute } from './generated/canyon-structures';
 import { LocalFrame, assertGeodetic, geodesicDistance } from './geodesy';
 import type { Geodetic, Vec3 } from './geodesy';
 import { readBoundedBytes } from './bounded-bytes';
@@ -242,8 +244,23 @@ export class WorldRoute {
    * belong to one package (the other carriageway, divided spans) are asked of its section.
    */
   readonly sections: readonly WorldRouteSection[];
-  /** Stretches on a bridge over a mapped road that the package's own data lacks (scripts/road-links.mjs). */
-  addedBridges: ReadonlyArray<readonly [number, number]>;
+  /** Geometry-backed highway spans and separately inferred bridges over mapped local roads.
+   * The compiler may reset only the latter; authored decks remain part of road semantics. */
+  private readonly authoredBridges: ReadonlyArray<readonly [number, number]>;
+  private linkBridges: ReadonlyArray<readonly [number, number]> = [];
+  private effectiveBridges: ReadonlyArray<readonly [number, number]> = [];
+  get addedBridges(): ReadonlyArray<readonly [number, number]> { return this.effectiveBridges; }
+  set addedBridges(links: ReadonlyArray<readonly [number, number]>) {
+    this.linkBridges = links;
+    const sorted = [...this.authoredBridges, ...links].sort((a, b) => a[0] - b[0]);
+    const merged: Array<[number, number]> = [];
+    for (const [a,b] of sorted) {
+      const last=merged.at(-1);
+      if (last && a<=last[1]) last[1]=Math.max(last[1],b);
+      else merged.push([a,b]);
+    }
+    this.effectiveBridges = merged;
+  }
   constructor(data: RoutePackage, source?: WorldRoute, sections: readonly WorldRouteSection[] = []) {
     validateRoute(data);
     this.sections = Object.freeze([...sections]);
@@ -257,7 +274,11 @@ export class WorldRoute {
     this.endsAtHope = end.sourceId === HOPE_WATER_AVENUE_RUNOUT && geodesicDistance(end, HOPE_DOUGLAS_KNOT) < 100;
     this.id = data.id; this.title = data.title; this.fullRouteComplete = data.fullRouteComplete; this.undivided = data.undivided === true; this.elevationStatus = data.elevationStatus;
     this.source = source ?? this;
-    this.addedBridges = this.sections.length ? this.sections.flatMap(q => q.route.addedBridges.map(([a, b]) => [a + q.offsetM, b + q.offsetM] as const)) : addedBridges(data.id);
+    const joined = (select: (route: WorldRoute) => ReadonlyArray<readonly [number, number]>) =>
+      this.sections.flatMap(q => select(q.route).map(([a,b]) => [Math.max(a+q.offsetM,q.startM),Math.min(b+q.offsetM,q.endM)] as const).filter(([a,b]) => a<b));
+    this.authoredBridges = this.sections.length ? joined(q=>q.authoredBridges) :
+      [...(rivers[data.id]??[]), ...(data.id===canyonRoute?canyonInfrastructure.decks:[])].map(d=>[d.from,d.to] as const);
+    this.addedBridges = this.sections.length ? joined(q=>q.linkBridges) : addedBridges(data.id);
   }
   /**
    * Whether the other direction's carriageway is drawn beside this one (modelled, see
@@ -371,7 +392,12 @@ export class WorldRoute {
     return { x: mixed(n, a + STATION_X, b + STATION_X, t), y: mixed(n, a + STATION_Y, b + STATION_Y, t), z: mixed(n, a + STATION_Z, b + STATION_Z, t), lat: mixed(n, a + STATION_LAT, b + STATION_LAT, t), lon: mixed(n, a + STATION_LON, b + STATION_LON, t), height: mixed(n, a + STATION_HEIGHT, b + STATION_HEIGHT, t), chainage: s, width: mixed(n, a + STATION_WIDTH, b + STATION_WIDTH, t), sourceId: stations.sourceId(low), structure: this.structureAt(stations.structure(low), s), heading: Math.atan2(dx, dz), grade: (n[b + STATION_Y]! - n[a + STATION_Y]!) / Math.max(0.001, Math.hypot(dx, dz)) };
   }
   private structureAt(own: RouteCoordinate['structure'], s: number): NonNullable<RouteCoordinate['structure']> {
-    if (own !== 'tunnel') { const spans = this.addedBridges; for (let i = 0; i < spans.length; i++) if (s <= spans[i]![1] && s >= spans[i]![0]) return 'bridge'; }
+    if (own === 'tunnel' || own === 'bridge') return own;
+    // Disjoint ordered spans: find the last one starting at or before s.
+    const spans=this.effectiveBridges;
+    let lo=0,hi=spans.length;
+    while(lo<hi){const mid=(lo+hi)>>>1;if(spans[mid]![0]<=s)lo=mid+1;else hi=mid;}
+    if(lo>0&&s<=spans[lo-1]![1])return 'bridge';
     return own ?? 'unknown';
   }
   private between(from: RoutePoint, to: RoutePoint, s: number): RouteSample {
