@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCampaign, stepCampaign } from '../src/race/campaign';
-import { decodeSave, encodeSave, validateSnapshot, SaveError } from '../src/storage/save';
+import { decodeSave, encodeSave, validateSnapshot, SaveError, assertJsonValue } from '../src/storage/save';
 import type { GameSnapshot } from '../src/storage/save';
 import { VEHICLES, createVehicleState } from '../src/vehicles';
 const carId = VEHICLES[0]!.id;
@@ -95,6 +95,15 @@ describe('save integrity, schema and compatibility', () => {
   it.each([1,2] as const)('round-trips supported road geometry version %s',async canyonVersion=>{
     const source:GameSnapshot={...snapshot(),canyonVersion};source.recovery={...snapshot(),canyonVersion};
     expect(await decodeSave(await encodeSave(source))).toEqual(source);
+  });
+  it('can decode a save at the exact same structural node limit accepted by the encoder',async()=>{
+    const source=snapshot(),budget={nodes:0};assertJsonValue(source,0,budget);
+    let remaining=100_000-budget.nodes-1;const futureData:unknown[][]=[];
+    while(remaining>0){const count=Math.min(9999,remaining-1);futureData.push(Array(count).fill(0));remaining-=count+1;}
+    Object.assign(source,{futureData});
+    const full={nodes:0};assertJsonValue(source,0,full);expect(full.nodes).toBe(100_000);
+    const encoded=await encodeSave(source);
+    expect(await decodeSave(encoded)).toEqual(source);
   });
   it('rejects unsafe object keys, giant saves and JSON coercion of unsupported data', async () => {
     await expect(decodeSave('{"__proto__":{"polluted":true}}')).rejects.toThrow(/forbidden/);

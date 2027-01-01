@@ -260,11 +260,15 @@ export async function decodeSave<TVehicle = unknown>(text: string, compatibility
   if (typeof text !== 'string' || new TextEncoder().encode(text).byteLength > MAX_SAVE_BYTES + 1024) throw new SaveError('invalid', 'Save file is too large');
   let envelope: unknown;
   try { envelope = JSON.parse(text); } catch { throw new SaveError('invalid', 'The save file is not valid JSON'); }
-  assertJsonValue(envelope);
-  if (!isRecord(envelope) || envelope.format !== 'transcanada-race-save') throw new SaveError('invalid', 'This is not a TransCanada Race save');
+  if (!isRecord(envelope)) throw new SaveError('invalid', 'This is not a TransCanada Race save');
+  // Give the snapshot exactly the same depth/node budget as encodeSave.
+  // Validate the small envelope separately, with the same forbidden-key checks.
+  const { snapshot, ...metadata } = envelope;
+  assertJsonValue(metadata);
+  if (envelope.format !== 'transcanada-race-save') throw new SaveError('invalid', 'This is not a TransCanada Race save');
   if (envelope.version !== 1) throw new SaveError('version', 'This save version is not supported; the existing save was preserved');
   if (typeof envelope.checksum !== 'string' || !/^[a-f0-9]{64}$/.test(envelope.checksum)) throw new SaveError('checksum', 'The save checksum is missing or invalid');
-  validateSnapshot(envelope.snapshot, compatibility);
-  if (await sha256(canonical(envelope.snapshot)) !== envelope.checksum) throw new SaveError('checksum', 'The save integrity check failed; no data has been loaded');
-  return structuredClone(envelope.snapshot) as GameSnapshot<TVehicle>;
+  validateSnapshot(snapshot, compatibility);
+  if (await sha256(canonical(snapshot)) !== envelope.checksum) throw new SaveError('checksum', 'The save integrity check failed; no data has been loaded');
+  return structuredClone(snapshot) as GameSnapshot<TVehicle>;
 }
