@@ -95,3 +95,18 @@ export function localClock(utcMs: number, lonDeg: number): LocalClock {
   const pad = (value: number) => String(value).padStart(2, '0');
   return { text: `${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}`, label: zone.fixed && utcMs >= zone.fixed.fromUtcMs ? zone.fixed.label ?? zone.label : zone.label, offsetMinutes, zone };
 }
+
+
+/** A minute-resolution instrument clock also changes immediately at a zone boundary. */
+export class RouteClockCache {
+  private minute = -Infinity;
+  private zone: RouteTimeZone | undefined;
+  private value: LocalClock | undefined;
+  read(utcMs: number, lonDeg: number): LocalClock {
+    const minute = Math.floor(utcMs / 60000), zone = timeZoneAt(lonDeg);
+    if (!this.value || minute !== this.minute || zone !== this.zone) {
+      this.minute = minute; this.zone = zone; this.value = localClock(utcMs, lonDeg);
+    }
+    return this.value;
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BC_PERMANENT_PACIFIC_FROM_UTC_MS, ROUTE_TIME_ZONES, localClock, offsetMinutesAt, platformOffsetMinutes, timeZoneAt } from '../src/world/time-zones';
+import { BC_PERMANENT_PACIFIC_FROM_UTC_MS, ROUTE_TIME_ZONES, RouteClockCache, localClock, offsetMinutesAt, platformOffsetMinutes, timeZoneAt } from '../src/world/time-zones';
 
 const HORSESHOE_BAY_LON = -123.272, HOPE_LON = -121.446;
 
@@ -73,4 +73,17 @@ describe('route time zones (D12, G13)', () => {
     }
     expect(ROUTE_TIME_ZONES.filter(zone => zone.status === 'sourced').map(zone => zone.id)).toEqual(['bc-pacific']);
   });
+});
+
+
+it('refreshes the cockpit clock across a time-zone border within the same UTC minute', () => {
+  const cache = new RouteClockCache(), at = Date.UTC(2027, 0, 15, 18);
+  const west = cache.read(at, -117.5);
+  expect(west.text).toBe('11:00');
+  expect(cache.read(at + 1000, -117.4)).toBe(west);
+  const east = cache.read(at + 2000, -116.966);
+  expect(east.text).toBe('12:00');
+  expect(cache.read(at + 3000, -116.95)).toBe(east);
+  expect(cache.read(at + 4000, -117.5).text).toBe('11:00');
+  expect(cache.read(at - 60000, -116.966).text).toBe('11:59');
 });

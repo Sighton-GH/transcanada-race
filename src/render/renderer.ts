@@ -11,7 +11,7 @@ import {cargoLayer,rubbleLayer} from './scene-rubble';
 import {prepareVerge,prepareVergeCards} from './prepare-verge';
 import {roomShare} from '../world/land-hours';
 import {People} from './people';
-import { localClock } from '../world/time-zones';
+import { RouteClockCache } from '../world/time-zones';
 import {prepareFarTerrain} from './prepare-far-terrain';
 import {Effect} from '@babylonjs/core/Materials/effect';
 import {trafficCarSample,trafficGlassSample} from './prepare-glass';
@@ -112,7 +112,7 @@ const carTier=(detail:number)=>detail<2?0:detail<3?1:2;
 export type CameraMode='chase'|'cockpit'|'photo'|'menu'|'replay'|'watch';
 export class GameRenderer {
  inWater=false;
- private clockMinute=-Infinity;
+ private readonly panelClock=new RouteClockCache();
  private panelTime='--:--';
  private seatMotion=new SeatMotion();
  private headOffset?:Vector3;
@@ -618,9 +618,7 @@ export class GameRenderer {
    if(this.skyOwed&&this.warming&&this.scene.environmentTexture){this.skyOwed=false;this.atmosphere.leapEnvironment(Math.min(64,this.reflectionSize));}else this.refreshEnvironment(false);}
   this.seaTime=this.replayFrame?.timeS??campaign.elapsedS;const carWeather={rain:weather.kind==='rain'?weather.intensity:0,wetness:weather.wetness,wiperActive:(weather.kind==='rain'||weather.kind==='snow')&&weather.intensity>.01,timeS:this.seaTime};player.setWeather?.(carWeather);
   const beam=this.brightness.headlights,tail=this.tailShare();
-  if(this.mode==='cockpit'&&this.clockMinute!==Math.floor(now/60000)){
-   this.clockMinute=Math.floor(now/60000);this.panelTime=localClock(now,this.route.sample(campaign.progressM).lon).text;
-  }
+  if(this.mode==='cockpit')this.panelTime=this.panelClock.read(now,roadHere.lon).text;
   player.setLights?.({...lightsOf(state,beam,this.seaTime),tail,clock:this.panelTime});this.weatherRain=weather.kind==='rain'?weather.intensity:0;this.world.update(this.seaTime,weather.wetness,look,state.position,this.warming);
   {const eye=this.scene.activeCamera?.globalPosition;this.world.parked?.update(eye?{x:eye.x+this.origin.x,y:eye.y+this.origin.y,z:eye.z+this.origin.z}:state.position,this.replayFrame?.timeS??campaign.elapsedS,this.settings.reducedMotion);}
   SurfaceArt.of(this.scene).bridges.update(this.route,campaign.progressM,this.origin);
