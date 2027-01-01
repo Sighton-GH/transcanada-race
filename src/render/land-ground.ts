@@ -205,13 +205,13 @@ function uploadLayer(engine: AbstractEngine, texture: RawTexture2DArray, layer: 
   }
 }
 
-interface Square { readonly key: string; readonly section: number; readonly size: number; readonly i: number; readonly j: number; slot: number; state: 'asked' | 'ready' | 'blank'; wanted: number }
+interface Square { readonly key: string; readonly section: number; readonly size: number; readonly i: number; readonly j: number; slot: number; state: 'asked' | 'ready' | 'blank'; wanted: number; retryAt?: number }
 /** What the squares are painted by: the worker, or the page. */
 export interface LandPainter { ask(request: SquareRequest, done: (made: PaintedSquare) => void): void; dispose(): void }
 function startPainter(): LandPainter {
   const waiting = new Map<number, (made: PaintedSquare) => void>(), pending = new Map<number, SquareRequest>();
   let stopped = false, here: SquarePainter | null = null, worker: Worker | null = null;
-  const onPage = (request: SquareRequest) => { here ??= new SquarePainter(); void here.paint(request).catch(() => ({ id: request.id, levels: null })).then(settle); };
+  const onPage = (request: SquareRequest) => { here ??= new SquarePainter(); void here.paint(request).catch(() => ({ id: request.id, levels: null, retry: true })).then(settle); };
   const settle = (made: PaintedSquare) => { const done = waiting.get(made.id); waiting.delete(made.id); pending.delete(made.id); if (!stopped) done?.(made); };
   try {
     if (typeof Worker !== 'undefined') {
@@ -241,6 +241,7 @@ export class LandGround {
   private readonly tintPosition = { x: 0, z: 0 };
   private painter: LandPainter | null = null;
   private nextId = 1; private turn = 0; private asked = 0; private disposed = false;
+  private nextRetry = Infinity;
   /** The land on the Minimum level's ground. */
   readonly corners = new LandCorners({ coarse: COARSE, at: (section, i, j, coarse) => this.table[((wrap(j) + TABLE * (section - 1)) * TABLE + wrap(i)) * 4 + (coarse ? 1 : 0)]! });
   private readonly highways = new Map<number, Float32Array>();
@@ -292,6 +293,10 @@ export class LandGround {
       const i = Math.floor(at.x / 128), j = Math.floor(at.z / 128);
       if (i !== at.i || j !== at.j) { moved = true; at.i = i; at.j = j; }
     }
+    // Stationary drivers must recover missing paint too, but never hammer the
+    // fetcher or replan every frame while a failed cell is cooling down.
+    const now = this.nextRetry < Infinity ? clock() : 0;
+    if (now >= this.nextRetry) { this.missing = true; this.nextRetry = Infinity; }
     if (!moved && (this.asked >= WAITING || !this.missing)) return;
     this.turn++;
     const wanted: { square: Square; distance: number }[] = [];
@@ -318,13 +323,15 @@ export class LandGround {
     }
     this.missing = false;
     for (const { square } of wanted) {
+      const retry = square.retryAt !== undefined;
+      if (retry && square.retryAt! > now) { this.nextRetry = Math.min(this.nextRetry, square.retryAt!); continue; }
       const again = this.stale.has(square.key) && square.state === 'ready';
-      if (this.squares.has(square.key) && !again) continue;
+      if (this.squares.has(square.key) && !again && !retry) continue;
       if (this.asked >= WAITING) { this.missing = true; break; }
-      if (again) { this.stale.delete(square.key); this.request(square); continue; }
+      if (again) { this.stale.delete(square.key); square.retryAt = undefined; this.request(square); continue; }
       if (!this.free.length) this.makeRoom(keep);
       if (!this.free.length) { this.missing = true; break; }
-      square.slot = this.free.pop()!; this.squares.set(square.key, square); this.request(square);
+      square.slot = this.free.pop()!; square.state = 'asked'; square.retryAt = undefined; this.squares.set(square.key, square); this.request(square);
     }
   }
   private missing = true;
@@ -339,6 +346,12 @@ export class LandGround {
     this.painter.ask({ id: this.nextId++, section, size, i, j, px: this.px, season, highway: this.highwayOn(section, i, j, size) }, made => {
       this.asked--; this.missing = true;
       if (this.disposed || this.squares.get(square.key) !== square) return;
+      if (made.retry) {
+        square.retryAt = clock() + 1000; this.nextRetry = Math.min(this.nextRetry, square.retryAt);
+        if (square.state === 'ready') this.stale.add(square.key);
+        else { square.state = 'blank'; this.free.push(square.slot); square.slot = -1; }
+        return;
+      }
       // The season was changed while this was being painted.
       if (season !== this.season) this.stale.add(square.key);
       if (made.levels) this.painted.push({ square, levels: made.levels });

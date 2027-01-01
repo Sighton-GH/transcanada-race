@@ -26,3 +26,23 @@ it('does not evict a newer read when an older evicted read eventually fails', as
     expect(reads).toBe(2);
   } finally { warn.mockRestore(); }
 });
+
+import { SquarePainter } from '../src/world/land-painting';
+import { LAND_CELLS } from '../src/world/generated/land-cells';
+import { RACE_SECTIONS } from '../src/race/legs';
+import { raceWorldFetch } from './support/race-world-fetch';
+
+it('distinguishes an unavailable indexed ground cell from genuinely blank unmapped land',async()=>{
+ const key=Object.keys(LAND_CELLS[RACE_SECTIONS[0]!.leg.routeId]!)[0]!;
+ const [i,j]=key.split(',').map(Number);
+ const fetcher=raceWorldFetch();let calls=0;
+ const painter=new SquarePainter(async (input,init)=>++calls===1?new Response(null,{status:503}):fetcher(input,init));
+ const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
+ try{
+  const request={id:1,section:1,size:1,i:i!*4+1,j:j!*4+1,px:'small',season:'summer'} as const;
+  expect(await painter.paint(request)).toEqual({id:1,levels:null,retry:true});
+  const recovered=await painter.paint({...request,id:2});expect(recovered.levels).not.toBeNull();
+  expect(recovered).not.toHaveProperty('retry');
+  expect(await painter.paint({...request,id:3,i:100000,j:100000})).toEqual({id:3,levels:null});
+ }finally{warn.mockRestore();}
+});

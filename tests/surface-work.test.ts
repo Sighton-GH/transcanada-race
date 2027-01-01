@@ -1,5 +1,5 @@
 /** Work and invariants of the surface plugins (G15, G16). No GPU timings are inferred from these counters. */
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -145,4 +145,41 @@ it('forgets blank land replies outside the working set even when the texture sti
   land.update({x:1e7,z:20});
   expect(land.diagnostics.squares).toBe(0);
  }finally{land.dispose();}
+});
+
+
+it('retries an incomplete ground paint while stationary without retrying immediately',()=>{
+ let now=0;const tick=vi.spyOn(performance,'now').mockImplementation(()=>now);
+ const keys:string[]=[],replies:(()=>void)[]=[];let first='';
+ const land=new LandGround(scene,'small',()=>({
+   ask(request,done){const key=[request.section,request.size,request.i,request.j].join(':');keys.push(key);first||=key;replies.push(()=>done({id:request.id,levels:null,...(key===first&&keys.filter(k=>k===first).length===1?{retry:true}:{})}));},dispose(){}
+ }));
+ try{
+  land.know({section:1,m:[1,0,0,0,0,0,1,0]});
+  const drain=()=>{for(let i=0;i<30;i++){land.update({x:0,z:20});for(const reply of replies.splice(0))reply();}};
+  drain();expect(keys.filter(k=>k===first)).toHaveLength(1);const turn=Reflect.get(land,'turn');
+  now=999;drain();expect(keys.filter(k=>k===first)).toHaveLength(1);expect(Reflect.get(land,'turn')).toBe(turn);
+  now=1001;drain();expect(keys.filter(k=>k===first)).toHaveLength(2);
+ }finally{land.dispose();tick.mockRestore();}
+});
+
+import { MAP_PX, mapLevels } from '../src/world/land-map';
+
+it('keeps the old ground texture when a seasonal repaint fails and retries it later',()=>{
+ let now=0;const tick=vi.spyOn(performance,'now').mockImplementation(()=>now);
+ const replies:(()=>void)[]=[];let first='',attempt=0;
+ const {colour,detail}=MAP_PX.small;
+ const levels={colour:mapLevels(new Uint8Array(colour*colour*4).fill(100),colour),detail:mapLevels(new Uint8Array(detail*detail*4).fill(100),detail)};
+ const land=new LandGround(scene,'small',()=>({
+   ask(request,done){const key=[request.section,request.size,request.i,request.j].join(':');first||=key;const n=key===first?++attempt:0;
+    replies.push(()=>done(n===2?{id:request.id,levels:null,retry:true}:{id:request.id,levels:n?levels:null}));},dispose(){}
+ }));
+ try{
+  land.know({section:1,m:[1,0,0,0,0,0,1,0]});
+  const drain=()=>{for(let i=0;i<30;i++){land.update({x:0,z:20});for(const reply of replies.splice(0))reply();}};
+  drain();expect(land.diagnostics.ready).toBe(1);expect(attempt).toBe(1);const version=land.version;
+  land.setLook('winter',0,0);drain();expect(attempt).toBe(2);expect(land.diagnostics.ready).toBe(1);expect(land.version).toBe(version);
+  now=999;drain();expect(attempt).toBe(2);
+  now=1001;drain();expect(attempt).toBe(3);expect(land.diagnostics.ready).toBe(1);expect(land.version).toBe(version+1);
+ }finally{land.dispose();tick.mockRestore();}
 });
