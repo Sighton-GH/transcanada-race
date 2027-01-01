@@ -61,6 +61,14 @@ describe('configuration and generated module', () => {
   it('the config is valid and names only profiles of the vegetation file', () => {
     expect(validateConfig(CONFIG, routeJson, loadJson('tools/vegetation/hope-highway-1.json'))).toEqual([]);
   });
+  it('reads as sentences in Credits: a source that ends in a URL does not swallow the next source', () => {
+    const text = HOPE_HIGHWAY_1_OSM_ROADSIDE.attribution;
+    expect(text).toContain('https://www.openstreetmap.org/copyright.');
+    expect(text).not.toMatch(/copyright\s+[A-Z]/);
+    // Licence names take an en dash, as the federal ones already do.
+    expect(text).not.toContain('Licence - ');
+    expect(text).toContain('Licence \u2013 ');
+  });
   it('generated module matches the saved responses (or says there are none)', () => {
     expect(roadsideIsCurrent()).toEqual({ ok: true, errors: [] });
   });

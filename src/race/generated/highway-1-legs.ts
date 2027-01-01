@@ -7,7 +7,7 @@ export const HIGHWAY_1_LEGS: RaceLegList = {
   "note": "The race is one stage from Horseshoe Bay to the end of the mapped road. Each section of it (a leg here) is one world package with its own chainage from zero; the game joins them in road order into one route in one shared frame (frameOrigin) and streams every package's tiles across the joins, so the drive never stops between sections. A new mapped section is a new leg at the end of this list (the previous last leg names it as next): it extends the one stage, and its finish becomes the race finish. Checkpoints come every 10 km of national chainage, plus real places: a corridor-survey junction or fuel community (placed by its survey chainage, projected onto the leg by position) or a BC Geographical Names community (projected by its coordinates); the finish of every section but the last is a place checkpoint too. Positions along the road are modelled to within a few hundred metres; see docs/DATA-PROVENANCE.md.",
   "licences": [
     "Places and junctions: tools/corridor/hope-calgary-highway-1.json (Wikipedia list of British Columbia Highway 1 intersections; National Road Network, Open Government Licence - Canada)",
-    "Community positions: BC Geographical Names (Province of British Columbia), read 2026-12, Open Government Licence - British Columbia"
+    "Community positions: BC Geographical Names (Province of British Columbia), read 2026-12, Open Government Licence – British Columbia"
   ],
   "frameOrigin": {
     "lat": 50.3,

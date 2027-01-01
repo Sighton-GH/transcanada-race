@@ -6,7 +6,7 @@ export const HWY1_HOPE_CACHE_CREEK_ROADSIDE: OsmRoadsideIndex = {
  "routeId": "hwy1-hope-cache-creek-dev-v1",
  "available": true,
  "osm": true,
- "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright Buildings from Hope into the Fraser Canyon: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright. Buildings from Hope into the Fraser Canyon: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
  "osmBase": [
   "2026-12-22T21:45:23Z",
   "2026-12-22T22:08:36Z"

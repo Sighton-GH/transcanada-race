@@ -6,7 +6,7 @@
   "frameOrigin": { "lat": 50.3, "lon": -119.45, "height": 0, "note": "Middle of the mapped road's extent (Horseshoe Bay 49.37 N 123.27 W to Banff 51.18 N 115.57 W), so no road point is more than about 294 km from it. The frame's local vertical leans away from the true vertical by about 0.9 degrees per 100 km from the origin (2.6 degrees at either end), so physics gravity, the camera and the sky follow the true vertical at the car instead (src/world/race-vertical.ts); a section much beyond about 320 km needs the origin moved or a frame change at a join (see docs/RACE-ROUTE.md)." },
   "licences": [
     "Places and junctions: tools/corridor/hope-calgary-highway-1.json (Wikipedia list of British Columbia Highway 1 intersections; National Road Network, Open Government Licence - Canada)",
-    "Community positions: BC Geographical Names (Province of British Columbia), read 2026-12, Open Government Licence - British Columbia"
+    "Community positions: BC Geographical Names (Province of British Columbia), read 2026-12, Open Government Licence – British Columbia"
   ],
   "legs": [
     {

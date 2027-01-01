@@ -417,6 +417,9 @@ export function compile(config, route, raw, extras = []) {
     ...extras.map(e => ({ name: e.name, attribution: e.attribution, licence: 'OGL-Canada-2.0', file: e.file, sha256: e.sha256, datumOperation: e.operation })),
   ];
   const attribution = sources.map(s => s.attribution).join(' ');
+  // What a player reads in Credits: a source that ends in a URL would swallow the next source's first word,
+  // and the licence names take an en dash. The roadside asset keeps the sources' own words.
+  const credit = sources.map(s => `${s.attribution.trim().replace(/\.$/, '')}.`).join(' ').replace(/Licence - /g, 'Licence – ');
   const asset = available ? {
     schema: ASSET_SCHEMA, routeId: config.routeId, attribution, licence: hasOsm ? config.licence : 'See sources.', sources,
     osmBase: osmBase.length ? [osmBase[0], osmBase.at(-1)] : null,
@@ -437,7 +440,7 @@ export function compile(config, route, raw, extras = []) {
     buildingHeights: Object.fromEntries(['lidar', 'height', 'levels', 'type', 'default'].map(k => [k, buildings.filter(b => b.heightSource === k).length])),
   };
   const report = {
-    schema: 'tcr-osm-roadside-report/1', routeId: config.routeId, attribution: available ? attribution : config.attribution, sources, summary,
+    schema: 'tcr-osm-roadside-report/1', routeId: config.routeId, attribution: available ? credit : config.attribution, sources, summary,
     rawChunks: raw.map(r => ({ file: r.name, fromM: r.fromM, toM: r.toM, requestedAt: r.requestedAt, osmBase: r.osmBase, responseSha256: r.responseSha256, elements: r.elements.length })),
     fuelStations: hasOsm ? pointsOf(elements, t => t.amenity === 'fuel', projector, config.fetch.corridorRadiusM) : [],
     motorwayJunctions: hasOsm ? pointsOf(elements, t => t.highway === 'motorway_junction', projector, 60) : [],
@@ -445,7 +448,7 @@ export function compile(config, route, raw, extras = []) {
   };
   const name = constant(config.generatedModule);
   const moduleBody = {
-    routeId: config.routeId, available, osm: hasOsm, attribution: available ? attribution : config.attribution,
+    routeId: config.routeId, available, osm: hasOsm, attribution: available ? credit : config.attribution,
     osmBase: asset?.osmBase ?? null,
     asset: assetName ? { url: `${config.assetUrlPrefix}${assetName}`, sha256: assetSha, bytes: Buffer.byteLength(assetText) } : null,
     counts: { overrides: overrides.length, waterRows: water.length, buildings: buildings.length },
