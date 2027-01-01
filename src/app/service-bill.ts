@@ -111,7 +111,7 @@ export class CarUpkeep {
     if (was !== this.phase && this.phase === 'complete') {
       const amount = `${Math.round(this.units)} ${energyPrice(vehicle, true).unit === 'L' ? 'litres' : 'kWh'}`;
       if (vehicle.service.reason !== OUT_OF_MONEY) return this.units > 0 ? `Full: ${amount} for ${formatMoney(this.paid)}.` : null;
-      if (this.free && this.units >= .5) return `You are out of money, so ${Math.round(FREE_FILL * 100)}% of a full ${energyPrice(vehicle, true).unit === 'L' ? 'tank' : 'battery'} is free. Every kilometre you drive earns more.`;
+      if (this.free && this.paid === 0 && this.units >= .5) return `You are out of money, so ${Math.round(FREE_FILL * 100)}% of a full ${energyPrice(vehicle, true).unit === 'L' ? 'tank' : 'battery'} is free. Every kilometre you drive earns more.`;
       return this.units >= .5 ? `Out of money after ${amount} for ${formatMoney(this.paid)}. Every kilometre you drive earns more.` : 'You cannot pay for more yet. Every kilometre you drive earns money.';
     }
     for (const part of WEAR_PARTS) {

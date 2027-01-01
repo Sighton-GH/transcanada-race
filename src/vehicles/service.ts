@@ -160,7 +160,8 @@ export function requestService(state: VehicleState, mode: 'mobile' | 'stationary
   const kind = resource ?? (def.propulsion === 'electric' ? 'electric' : 'fuel');
   if (state.destroyed || state.service.cooldownS > 0 || ['requested', 'approaching', 'connecting', 'transferring'].includes(state.service.phase)) return false;
   if (kind === 'electric' && def.batteryCapacityKwh <= 0 || kind === 'fuel' && def.fuelCapacityL <= 0) return false;
-  if (kind === 'fuel' && state.fuelL >= def.fuelCapacityL - 0.001 && state.batteryKwh >= def.batteryCapacityKwh * .95 || kind === 'electric' && state.batteryKwh >= def.batteryCapacityKwh - 0.001) return false;
+  // A hybrid's battery is filled along with its tank, never instead of it: a full tank is nothing to service.
+  if (kind === 'fuel' && def.fuelCapacityL - state.fuelL <= 0.001 || kind === 'electric' && state.batteryKwh >= def.batteryCapacityKwh - 0.001) return false;
   // A truck still dropping back from an earlier call turns round and comes again. One that stands ahead of a stopped
   // car after a call that failed could not back up to it, so another joins from behind.
   const truck = state.service.truck && !(state.service.truck.gapM > 8 && Math.abs(state.speedMps) < 1) ? state.service.truck : undefined;
