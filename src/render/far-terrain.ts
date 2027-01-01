@@ -20,7 +20,8 @@ import {Mountains} from './mountains';
 
 /** One coarse real elevation tile of the land beyond the streamed corridor. */
 export interface FarGrid {west:number;south:number;dLon:number;dLat:number;columns:number;rows:number;heights:Int16Array}
-export type FarTileInfo=(typeof FAR_TERRAIN_TILES.tiles)[number];
+/** A tile manifest record, rather than the union of literal values in one generated edition. */
+export interface FarTileInfo {readonly west:number;readonly south:number;readonly columns:number;readonly rows:number;readonly url:string;readonly sha256:string;readonly bytes:number;readonly maxHeightM:number}
 type Frame=WorldRoute['frame'];
 
 /**
