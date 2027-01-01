@@ -1,5 +1,5 @@
 import { footprintShape } from './building-kinds';
-import type { ThingsInput } from './land-things';
+import { ownsRoutePoint, type ThingsInput } from './land-things';
 import { coveringRectangles } from './building-shapes';
 import type { Vec3 } from './geodesy';
 import type { ThingBuilder, Rgb } from './land-things';
@@ -17,7 +17,11 @@ export function landmarkRoofs(buildings: readonly PlacedBuilding[], anchor: Vec3
     const p = project(hotel[0]!);
     if (Math.abs(p.x - anchor.x) < 2500 && Math.abs(p.z - anchor.z) < 2500) {
       const ring = hotel.map(project);
-      for (const q of coveringRectangles(ring, footprintShape(ring), 10)) {
+      // Keep the complete fallback under one footprint owner, as for the
+      // accepted mapped building, rather than duplicating individual wings.
+      const cx=ring.reduce((sum,p)=>sum+p.x,0)/ring.length,cz=ring.reduce((sum,p)=>sum+p.z,0)/ring.length;
+      const rectangles=ownsRoutePoint(route,input.interval,cx,cz)?coveringRectangles(ring, footprintShape(ring), 10):[];
+      for (const q of rectangles) {
         if (q.hw < 2 || q.hl < 3) continue;
         let low = Infinity,
           high = -Infinity;

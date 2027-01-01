@@ -602,3 +602,14 @@ it('keeps the actual Three Valley Gap fallback hotel wing colliders visible on m
   const parts=out.finish();
   expect(parts.reduce((n,p)=>n+p.firm,0)).toBe(parts.reduce((n,p)=>n+p.indices.length,0));
 });
+
+it('gives all fallback hotel wings a unique terrain owner across overlapping tiles',()=>{
+  const origin={lat:50.9339702,lon:-118.4475088,height:500},frame=new LocalFrame(origin);
+  const route=new WorldRoute({schemaVersion:1,id:'hotel-owner-fixture',title:'Fixture beside actual hotel source',fullRouteComplete:false,elevationStatus:'flat fixture',sourceIds:['fixture'],origin,points:Array.from({length:101},(_,i)=>({...frame.toGlobal({x:-100,y:0,z:-500+i*10}),chainage:i*10,width:8,sourceId:'fixture'}))});
+  const fixture=input({route,cells:[],use:new LandUse(new Map()),region:'monashee',beyondVerge:()=>100,sampler:{sample:()=>undefined,sampleHeight:()=>0},bounds:{x0:-500,z0:-500,x1:500,z1:500}});
+  const draw=(interval:readonly [number,number])=>{const out=new ThingBuilder();landmarkRoofs([],anchor,out,{...fixture,interval});return {solids:[...out.standing],indices:out.finish().reduce((n,p)=>n+p.indices.length,0)};};
+  const whole=draw([0,1000]),a=draw([0,500]),b=draw([500,1000]);
+  expect(whole.solids.length).toBeGreaterThan(0);
+  expect([...a.solids,...b.solids]).toEqual(whole.solids);
+  expect(a.indices+b.indices).toBe(whole.indices);
+});
