@@ -117,6 +117,14 @@ describe('lamps at night', () => {
     }
     expect(LAMP_LEVELS.at(-1)!.lamps).toBeLessThanOrEqual(LAMP_CAPACITY); expect(lights.update({ ...night(5, cars), headlights: 0, street: 0 })).toEqual([]); lights.dispose(); scene.dispose();
   });
+  it('dips high beams for cars ahead of the driver, not cars behind or the spectator camera', () => {
+    const scene = emptyScene(), lights = new NightLights(scene), player = car(0, { player: true });
+    const light = (other: LitCar, eyeZ = -6) => lights.update({ ...night(3, [player, other], 0), eye: { x: 0, y: 3, z: eyeZ } }).find(l => l.kind === 'head')!;
+    expect(light(car(-50)).dy).toBeGreaterThan(0);
+    expect(light(car(100)).dy).toBeLessThan(0);
+    expect(light(car(100), -300).dy).toBeLessThan(0);
+    lights.dispose(); scene.dispose();
+  });
   it('shows brake lamp glows on a clear day without turning on dipped headlights', () => {
     const scene = emptyScene(), lights = new NightLights(scene);
     const daytime = (more: Partial<LitCar>) => ({ ...night(3, [car(0, more)], 0), headlights: 0, daylight: 3 });

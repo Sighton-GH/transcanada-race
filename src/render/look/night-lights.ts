@@ -88,8 +88,15 @@ export class NightLights {
  get swarm(){return this.insectDistance<35?this.insectLight:undefined}
  /** The driver's lamps go up on a dark road, and down for other cars and under street lamps. */
  private highBeams(s:NightState):boolean{
-  for(const car of s.cars)if(!car.player&&Math.hypot(car.x-s.eye.x,car.z-s.eye.z)<DIP_M)return false;
-  if(s.street>.01)for(const {heads,anchor} of this.street.values())for(let i=0;i<heads.length;i+=4)if(Math.hypot(heads[i]!+anchor.x-s.origin.x-s.eye.x,heads[i+2]!+anchor.z-s.origin.z-s.eye.z)<85)return false;
+  const player=s.cars.find(c=>c.player);
+  if(!player||player.wrecked||s.headlights<=.02)return false;
+  // Beam direction belongs to the driver's car, not a chase/replay camera.
+  // A car wholly behind the headlights cannot be dazzled by them.
+  for(const car of s.cars)if(!car.player){
+   const dx=car.x-player.x,dz=car.z-player.z;
+   if(dx*player.forward[0]+dz*player.forward[2]>=0&&Math.hypot(dx,dz)<DIP_M)return false;
+  }
+  if(s.street>.01)for(const {heads,anchor} of this.street.values())for(let i=0;i<heads.length;i+=4)if(Math.hypot(heads[i]!+anchor.x-s.origin.x-player.x,heads[i+2]!+anchor.z-s.origin.z-player.z)<85)return false;
   return true;
  }
  update(s:NightState):Lamp[]{
