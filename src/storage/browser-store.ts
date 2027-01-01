@@ -1,4 +1,5 @@
 import { decodeSave, encodeSave, SaveError } from './save';
+import { DEFAULT_SAVE_STORE } from './save-stores';
 import type { GameSnapshot, SaveCompatibility } from './save';
 const STORE = 'snapshots';
 interface StoredPair { current: string | null; backup: string | null; aside: string | null }
@@ -17,7 +18,7 @@ export class BrowserSaveStore<TVehicle = unknown> {
   private known: string | null | undefined;
   /** A stored save that reads well but that this world refused (`accept` in load): never kept as the backup. */
   private refused: string | null = null;
-  constructor(private readonly databaseName = 'transcanada-race-saves') {}
+  constructor(readonly databaseName: string = DEFAULT_SAVE_STORE) {}
   async open(): Promise<void> {
     if (this.db) return;
     if (typeof indexedDB === 'undefined') throw new SaveError('unavailable', 'This browser does not expose IndexedDB');

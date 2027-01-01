@@ -39,6 +39,7 @@ import {defaultSettings,loadSettings,loadStoredSettings,movedBindings,saveSettin
 import type {Action,Settings} from './settings';
 import {PhysicsWorld} from './physics-world';
 import {HopePreviewFinish} from './hope-preview-finish';
+import {HOPE_PREVIEW_SAVE_STORE,STREAM_PILOT_SAVE_STORE,deleteSaves} from '../storage/save-stores';
 import {HOPE_DRIVE_SAVE_STORE,RACE_SAVE_STORE,adoptRouteHash,migrateHopeSave,raceMetadata} from './race-route';
 import {raceSectionAt} from '../race/legs';
 import {loadRaceWorld,type RaceWorld} from '../world/race-world';
@@ -180,7 +181,7 @@ export class TransCanadaGame {
  private readonly handoffReleased=new Set<string>();
  /** The resume() under way; a later one waits for it to give up. */
  private resuming:Promise<void>|null=null;
- private store=new BrowserSaveStore<VehicleState>(this.movingHandoff?RACE_SAVE_STORE:this.useStreamingPilot?'transcanada-race-stream-pilot-saves':undefined);
+ private store=new BrowserSaveStore<VehicleState>(this.movingHandoff?RACE_SAVE_STORE:this.useStreamingPilot?STREAM_PILOT_SAVE_STORE:undefined);
  /** Keeps the player's car on the ground beside the road (map-edge.ts); `nearEdge` shows the warning. */
  private mapEdge:MapEdge|null=null;private nearEdge=false;
  private readonly driveTab=new DriveTab();
@@ -252,7 +253,7 @@ export class TransCanadaGame {
    this.movingHandoff=true;
    this.useStreamingPilot=true;
    this.store.close();
-   this.store=new BrowserSaveStore<VehicleState>('transcanada-race-hope-saves');
+   this.store=new BrowserSaveStore<VehicleState>(HOPE_PREVIEW_SAVE_STORE);
   }
   if(this.openingPreview&&(this.route.id!=='horseshoe-cypress-native-opening-v1'||this.route.length!==10960||this.route.fullRouteComplete))throw new Error('This preview requires the 10.960 km Horseshoe Bay opening');
   startupMark?.('base-world-ready');
@@ -1202,7 +1203,9 @@ export class TransCanadaGame {
   let kept='',keeping:Promise<unknown>|null=null;const asked=this.otherSave,waiting=this.unfinished!==null;this.otherSave=false;this.unfinished=null;
   if(this.mode==='paused'&&!asked&&!waiting&&['racing','finale'].includes(this.campaign.status)&&raceStarted(this.campaign)){
    if(this.canSave())keeping=this.persist().catch(error=>{if(!this.otherSave)kept=`This drive could not be saved. ${error instanceof Error?error.message:String(error)}`;});
-   else if(this.saved&&this.campaign.elapsedS-this.saved.campaign.elapsedS>5)kept='The car cannot be saved where it stands. Continue goes back to your last save.';
+   // Nothing on disk at all: the drive is lost, so it is worth a word even if it has only just begun.
+   else if(!this.saved)kept='The car cannot be saved where it stands, and this drive has not been saved yet.';
+   else if(this.campaign.elapsedS-this.saved.campaign.elapsedS>5)kept='The car cannot be saved where it stands. Continue goes back to your last save.';
   }
   this.endAutopilot();
   this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);setPaused(this.campaign,true);void this.wakeLock.set(false);await this.audio.pause();this.endCrash();this.restoreReplayVisual();parkDamage(this.vehicle);this.mode='menu';this.driveTab.set(false);this.replay=null;this.replayPlaying=false;this.ui.closeModal();this.ui.setMode('menu');this.renderer.setReplayFrame(null);
@@ -1265,6 +1268,16 @@ export class TransCanadaGame {
    case 'reset-tuning':this.vehicle.tuning={...STOCK_TUNING};this.setups.keep(this.vehicle);this.ui.garage(this.vehicle);break;
    case 'save-log':this.logbook.save();break;
    case 'clear-log':this.logbook.clear();break;
+   case 'delete-saves':{
+    // Every saved drive on this device, and nothing else: settings and the diagnostics journal stay.
+    if(!window.confirm('Delete every saved drive on this device? This cannot be undone.'))break;
+    this.store.close();
+    const {failed}=await deleteSaves();
+    if(failed.length){this.ui.toast('Some saved drives could not be deleted. Close other game tabs and try again.');break;}
+    this.ui.toast('All saved drives on this device were deleted.');
+    // The drive in memory would save itself again a moment later, so start again with nothing saved.
+    window.setTimeout(()=>location.reload(),1200);
+    break;}
    case 'settings':if(this.mode==='driving')this.pause();this.ui.settings(this.settings,this.logbook.active);addTouchSettings(this.settings);if(this.race&&this.streamingPilot)roadDownload(this.streamingPilot.roads);break;
    case 'controls':if(this.mode==='driving')this.pause();this.showControls();break;
    case 'credits':this.ui.credits(this.manifest);break;

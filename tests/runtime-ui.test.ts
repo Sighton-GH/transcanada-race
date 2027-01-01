@@ -900,8 +900,17 @@ describe('leaving a drive for the menu',()=>{
   await h.call('action','home');expect(h.store.save).toHaveBeenCalledOnce();
  });
  it('says so when the car cannot be saved where it stands',async()=>{
-  const h=runtime();h.set('canSave',()=>true);await h.call('action','save');h.set('canSave',()=>false);h.game.campaign.elapsedS=90;h.game.campaign.worldUtcMs=h.game.campaign.startUtcMs+90_000;h.game.pause();
+  const h=runtime();h.set('canSave',()=>true);await h.call('action','save');
+  // The save's own message has had its time, as it does on the page before the player presses Home: toasts queue now,
+  // so the next one is shown when this one goes.
+  h.game.ui.dismissToast(document.querySelector('#toast')!.textContent!);
+  h.set('canSave',()=>false);h.game.campaign.elapsedS=90;h.game.campaign.worldUtcMs=h.game.campaign.startUtcMs+90_000;h.game.pause();
   await h.call('action','home');expect(h.store.save).toHaveBeenCalledOnce();expect(document.querySelector('#toast')!.textContent).toContain('last save');
+ });
+ it('says so when a drive with no saved copy cannot be saved where it stands',async()=>{
+  // Nothing on disk: leaving here loses the drive outright, and Continue will not be in the menu to offer it back.
+  const h=runtime();h.set('canSave',()=>false);h.game.campaign.elapsedS=90;h.game.campaign.worldUtcMs=h.game.campaign.startUtcMs+90_000;h.game.pause();
+  await h.call('action','home');expect(h.store.save).not.toHaveBeenCalled();expect(document.querySelector('#toast')!.textContent).toContain('not been saved yet');
  });
 });
 describe('two tabs and one saved drive',()=>{
