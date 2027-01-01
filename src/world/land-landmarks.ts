@@ -230,12 +230,17 @@ export function netSpan(a:Vec3,b:Vec3){
 function cutNet(input:ThingsInput,out:ThingBuilder){
   const {route,anchor,interval}=input;
   if(!route||!interval)return;
-  for(const wall of walls[route.id]??[]){
+  const cuts=walls[route.id]??[];
+  for(const wall of cuts){
     if(!wall.above||wall.to<=interval[0]||wall.from>=interval[1])continue;
     let previous:(Vec3|undefined)[]=[];
     const end=Math.min(interval[1],wall.to),start=Math.max(wall.from,interval[0]);
-    const n=Math.ceil((end-start)/1.25);
+    const n=Math.ceil((end-start)/1.25),continues=cuts.some(next=>next!==wall&&next.above&&next.id===wall.id&&next.side===wall.side&&next.from===end);
     for(let i=0;i<=n;i++){
+      // The horizontal and diagonal strands still run to the shared final
+      // row. The next tile or surveyed piece owns its vertical course and
+      // anchors, so that boundary never draws two identical lines.
+      const ownCourse=i<n||end===wall.to&&!continues;
       const at=roadside(route,start+(end-start)*i/n,wall.side),row:(Vec3|undefined)[]=[];
       const point=(d:number)=>{
         const [X,,Z]=at(d,0),x=X-anchor.x,z=Z-anchor.z,y=input.sampler.sampleHeight(x,z);
@@ -251,9 +256,9 @@ function cutNet(input:ThingsInput,out:ThingBuilder){
         const edge=(q:Vec3|undefined,r:number)=>{
           if(q&&netSpan(p,q))out.line(p,q,r,[82,85,82],true);
         };
-        edge(row[j-1],.018);edge(previous[j],j===9||!j?.03:.014);
+        if(ownCourse)edge(row[j-1],.018);edge(previous[j],j===9||!j?.03:.014);
         edge(previous[j-1],.01);edge(previous[j+1],.01);
-        if(!i||i===n||i%3===0)if(j%3===0)out.line({...p,y:p.y-.48},{...p,y:p.y+.08},.055,[119,118,111],true);
+        if(ownCourse&&(!i||i===n||i%3===0))if(j%3===0)out.line({...p,y:p.y-.48},{...p,y:p.y+.08},.055,[119,118,111],true);
       }
       previous=row;
     }

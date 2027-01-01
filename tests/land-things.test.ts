@@ -702,3 +702,31 @@ it('keeps a collidable barn door visible on Minimum, not the decorative driveway
   expect(Math.max(...firm.map(v=>v[1]!))).toBeCloseTo(8);
   expect(parts.some(p=>p.indices.length>p.firm)).toBe(true);
 });
+
+it('gives rock-cut net courses one owner at actual tile and survey-row seams',()=>{
+  const origin={lat:49.35,lon:-123.2,height:0},frame=new LocalFrame(origin);
+  const route=new WorldRoute({schemaVersion:1,id:'nrn-bc-hope-offline-v1',title:'Controlled terrain at real wall chainages',fullRouteComplete:false,elevationStatus:'flat fixture',sourceIds:['fixture'],origin,points:Array.from({length:121},(_,i)=>({...frame.toGlobal({x:0,y:0,z:i*250}),chainage:i*250,width:8,sourceId:'fixture'}))});
+  const fixture=input({route,cells:[],use:new LandUse(new Map()),beyondVerge:()=>100,sampler:{sample:()=>undefined,sampleHeight:x=>Math.abs(x)*.7},bounds:{x0:-500,z0:0,x1:500,z1:30000}});
+  const draw=(interval:readonly [number,number])=>{
+    const out=new ThingBuilder();landmarkRoofs([],anchor,out,{...fixture,interval});const lines:string[]=[];
+    for(const p of out.finish())for(let v=0;v<p.positions.length/3;v+=4){
+      if(p.colours[v*4+3]!==FACE.line)continue;
+      const end=(q:number)=>[...p.positions.slice(q*3,q*3+3)].map(x=>Math.round(x*1000)).join(',');
+      lines.push([end(v),end(v+2)].sort().join(':'));
+    }
+    return lines;
+  };
+  // The Cypress wall crosses this actual terrain tile boundary.
+  const seam=8801.215351793358,a=draw([seam-5,seam]),b=draw([seam,seam+5]);
+  expect(a.length).toBeGreaterThan(0);expect(b.length).toBeGreaterThan(0);
+  expect(a.filter(k=>b.includes(k))).toEqual([]);
+  const atSeam=(end:string)=>Math.abs(Number(end.split(',')[2])-Math.round(seam*1000))<=2;
+  const onlySeam=(line:string)=>line.split(':').every(atSeam);
+  expect(a.filter(onlySeam)).toHaveLength(0);
+  expect(b.filter(onlySeam)).toHaveLength(13); // nine vertical strands, four anchors
+  expect(a.some(k=>k.split(':').some(atSeam))).toBe(true); // adjoining strands still reach it
+
+  // Two contiguous surveyed pieces of the same Second Narrows wall.
+  const together=draw([24290,24300]);
+  expect(together.length).toBeGreaterThan(0);expect(new Set(together).size).toBe(together.length);
+});
