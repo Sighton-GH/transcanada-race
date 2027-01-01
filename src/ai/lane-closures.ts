@@ -57,8 +57,8 @@ export const CLOSURE_DRIVING = {
 export interface ClosureRoadUser { progressM: number; speedMps: number; laneOffsetM: number; direction: 1 | -1; racing: boolean;
   /** Traffic with no body in the world: it can ask for a turn but can never occupy the one open lane. */
   bodiless?: boolean }
-interface Turn { ours: boolean; sinceS: number; oursInside: boolean; theirsInside: boolean; oursBody: boolean; theirsBody: boolean }
-const FREE: Turn = { ours: true, sinceS: 0, oursInside: false, theirsInside: false, oursBody: false, theirsBody: false };
+interface Turn { ours: boolean; sinceS: number; oursInside: boolean; theirsInside: boolean; oursBody: boolean; theirsBody: boolean; oursWait: boolean }
+const FREE: Turn = { ours: true, sinceS: 0, oursInside: false, theirsInside: false, oursBody: false, theirsBody: false, oursWait: false };
 
 export class LaneClosures {
   private plan: RoadScenePlan | undefined;
@@ -222,7 +222,7 @@ export class LaneClosures {
       if (Math.abs(s.closedFromM - progressM) > 6000) { this.turns.delete(s.id); continue; }
       let turn = this.turns.get(s.id); if (!turn) this.turns.set(s.id, turn = { ...FREE, sinceS: elapsedS });
       let racer = false, oursNear = false, theirsNear = false, oursWaitingRacer = false;
-      turn.oursInside = false; turn.theirsInside = false; turn.oursBody = false; turn.theirsBody = false;
+      turn.oursInside = false; turn.theirsInside = false; turn.oursBody = false; turn.theirsBody = false; turn.oursWait = false;
       // Inside is the one open lane itself: a body over the stretch from the cones to their end. A car waiting at its line is
       // not inside, however close it stands, and a queue back along its own road is only waiting.
       for (const u of users) {
@@ -257,12 +257,12 @@ export class LaneClosures {
         }
       }
       const longS = elapsedS - turn.sinceS, wasOurs = turn.ours, empty = !turn.oursInside && !turn.theirsInside;
-      if (racer) turn.ours = true;
+      turn.oursWait = oursWaitingRacer;
+      if (racer || oursWaitingRacer) turn.ours = true;
       else if (empty) {
         // The lane is free: hand it to the side that is waiting, and to the other side once this one has had its turn.
         const mine = turn.ours ? oursNear : theirsNear, other = turn.ours ? theirsNear : oursNear;
-        if (oursWaitingRacer) turn.ours = true;
-        else if (other && (!mine || longS > D.turnS)) turn.ours = !turn.ours;
+        if (other && (!mine || longS > D.turnS)) turn.ours = !turn.ours;
       }
       if (turn.ours !== wasOurs) turn.sinceS = elapsedS;
     }
@@ -275,7 +275,8 @@ export class LaneClosures {
     // lane when it is empty. Nobody is ever left without a light, which used to stop both directions for good.
     if (t.oursBody && t.theirsBody) return { ours: t.ours, theirs: !t.ours };
     if (t.oursBody) return { ours: true, theirs: false };
-    if (t.theirsBody) return { ours: false, theirs: true };
+    // Our racer is standing at its line waiting for the lane: nobody else is let in behind the cars still clearing it.
+    if (t.theirsBody) return { ours: false, theirs: !t.oursWait };
     if (t.oursInside && t.theirsInside) return { ours: t.ours, theirs: !t.ours };
     return { ours: t.oursInside || !t.theirsInside && t.ours, theirs: t.theirsInside || !t.oursInside && !t.ours };
   }
