@@ -4,6 +4,10 @@ D37, G13, G15, G16, G24, G29. Everything that can be seen from the road between 
 
 What is **mapped** comes from OpenStreetMap (© OpenStreetMap contributors, ODbL 1.0). What is **modelled** is a rule of the game's own, listed below. Google Street View was looked at to learn what is missing and what things look like. Nothing was traced, measured or saved from it.
 
+## Supplemental measured land cover
+
+At Kicking Horse Canyon Phase 4, joined km 811, two post-construction Sentinel-2 acquisitions (21 and 26 August 2026) independently identify low-vegetation surface pixels on the hillward side. The separately attributed [source and offline checks](../tools/surroundings/phase4-sentinel/README.md) add conservative 10 m bare-ground observations only where the original mapped land is blank; mapped polygons retain precedence. Existing road geometry, grades and original OSM cells remain unchanged. The date and resolution do not certify a surveyed rock-cut outline. Contains modified Copernicus Sentinel data (2026).
+
 ## Where the pieces meet
 
 `npm run road-links:build` fits the original land cells in `tools/surroundings/land-cells.json.gz`

@@ -4,6 +4,7 @@ import { fetchVerifiedJson, loadWorldManifest, loadWorldRoute } from './route';
 import type { DevelopmentWorld, WorldManifest, WorldRoute } from './route';
 import { loadWorldTerrain } from './terrain';
 import type { TerrainGrid } from './terrain';
+import { PHASE4_OBSERVED_ATTRIBUTION, PHASE4_OBSERVED_ROUTE } from './generated/phase4-observed-cover';
 
 export interface LoadedWorld {
   manifest: WorldManifest;
@@ -42,7 +43,8 @@ function validateWorldBootstrap(manifest: WorldManifest, route: WorldRoute, terr
 }
 
 export async function loadWorld(fetcher: typeof fetch = fetch, development?: DevelopmentWorld): Promise<LoadedWorld> {
-  const manifest = await loadWorldManifest(fetcher, development);
+  const source = await loadWorldManifest(fetcher, development);
+  const manifest=source.route.id===PHASE4_OBSERVED_ROUTE?{...source,attribution:[...source.attribution,PHASE4_OBSERVED_ATTRIBUTION]}:source;
   const [route, terrain] = await Promise.all([loadWorldRoute(fetcher, manifest, development), loadWorldTerrain(fetcher, manifest, development)]);
   validateWorldBootstrap(manifest, route, terrain);
   if (!manifest.chapterIndex) return { manifest, route, terrain };
