@@ -1,6 +1,11 @@
 # Development status
 
 
+## Source-backed Three Valley shoulder barriers (1 January 2027; G02, G23)
+
+The provincial guardrail inventory confirms 690 mm concrete shoulder barriers on both sides along the Three Valley Lake south shore. In the former heuristic, an uphill shoulder without a deep drop had no barrier. Nine selected, de-duplicated, source-projected positive intervals now place the existing solid concrete barrier at its recorded height while preserving ramp openings, yard exclusions and bridge parapets. Unknown intervals retain the existing heuristic. The exact source and scope are documented in DATA-PROVENANCE.md. A source-station fixture reproduced the missing right-side barrier before the change. The actual streamed source slice at joined chainage 635.391 km also failed the expected mapped lake-side height-band probe on the baseline and passed both shoulder probes after correction.
+
+
 ## Controller handoff button edges (1 January 2027; G08)
 
 If a second controller pressed a button between polls as the first controller released the same button, the menu retained the first controller's held-button state and ignored the second press. Held edges and repeat timing now reset when the selected device changes. The menu-poll regression and an isolated Chromium simulated-controller check each observe two distinct presses instead of one; no repeat press is generated while the second controller remains held.

@@ -2,6 +2,10 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Three Valley Gap roadside fidelity (1 January 2027; G02, G23)
+
+- Nine positive concrete shoulder barrier intervals are now sourced from the BC guardrail inventory; exact profile detailing, source-to-mesh endpoint precision and the complete real-world barrier layout still require review. The separate suspended rockfall net installation bounds are not yet verified against licensed mapped data.
+
 ## Controller modal focus (1 January 2027; G08)
 
 - The inactive settings slider adjustment is fixed in the audit candidate and covered by a menu-poll regression. A native controller and browser scene acceptance check remain outstanding.

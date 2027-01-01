@@ -10,6 +10,7 @@ import { APART_M, medianAt, outsideOpenAt, type MedianProfile } from './medians'
 import { ROAD_SURFACE_RISE_M, roadRows, rowPoint, type RoadMeshSample } from './road-surface';
 import { SHOULDER_SURFACE_RISE_M } from './interchanges';
 import { railRunSteps, type RailRow } from './median-rails';
+import { threeValleyBarrierHeight } from './three-valley-barriers';
 import { appendTunnelLining, type LiningRow, tunnelSpanAt, tunnelSpans } from './tunnel-lining';
 
 /** Mapped water can lower the finished ground by this many metres after
@@ -491,14 +492,20 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   const bp: number[] = [], bu: number[] = [], bi: number[] = [];
   const shoulderBase = out.positions.length / 3;
   const wp: number[] = [], wu: number[] = [], wi: number[] = [];
-  type Foot = { edge: readonly [number, number, number]; o: readonly [number, number] } | null;
+  type Foot = { edge: readonly [number, number, number]; o: readonly [number, number]; height?: number } | null;
   const oppositeInner = (row: Row): [number, number, number] => [row.left[0] + row.outLeft[0] * row.opposite!.verge, row.opposite!.innerY - .02, row.left[2] + row.outLeft[1] * row.opposite!.verge];
   const outerLeft = (row: Row): [number, number, number] => row.opposite ? [row.left[0] + row.outLeft[0] * row.opposite.edge, row.opposite.edgeY, row.left[2] + row.outLeft[1] * row.opposite.edge] : row.left;
   const lines: Array<{ count: 'median' | 'outside' | 'twin'; foot: (row: Row, i: number) => Foot }> = [
     { count: 'median', foot: row => input.medianPavement?.(row.chainage, row.left[0], row.left[2], 4) === undefined && !row.tunnel && !row.opening && !undividedAt(row.chainage) && (!row.opposite || !wide(row) || row.bridge) ? { edge: row.left, o: row.outLeft } : null },
-    { count: 'outside', foot: (row, i) => !row.tunnel && (row.bridge || (dropBeside[1]![i]! > GUARDRAIL_DROP_M && !outsideOpen(row.chainage) && !atYard(route.id, row.chainage, 2))) && !open(row, 1) ? { edge: row.right, o: row.outRight } : null },
-    // On two-way undivided road the left edge is an outside edge too: parapets on bridges, guardrail on high fills.
-    { count: 'outside', foot: (row, i) => !row.tunnel && undividedAt(row.chainage) && (row.bridge || (dropBeside[0]![i]! > GUARDRAIL_DROP_M && !outsideOpen(row.chainage))) && !input.openings?.(row.chainage, 0) ? { edge: row.left, o: row.outLeft } : null },
+    { count: 'outside', foot: (row, i) => {
+      const height=undividedAt(row.chainage)&&!row.bridge ? threeValleyBarrierHeight(route.id,row.chainage,1) : undefined;
+      return !row.tunnel && (row.bridge || ((height!==undefined || dropBeside[1]![i]! > GUARDRAIL_DROP_M) && !outsideOpen(row.chainage) && !atYard(route.id, row.chainage, 2))) && !open(row, 1) ? { edge: row.right, o: row.outRight, height } : null;
+    } },
+    // On two-way undivided road the left edge is an outside edge too: parapets on bridges, mapped barriers and guardrail on high fills.
+    { count: 'outside', foot: (row, i) => {
+      const height=!row.bridge ? threeValleyBarrierHeight(route.id,row.chainage,0) : undefined;
+      return !row.tunnel && undividedAt(row.chainage) && (row.bridge || ((height!==undefined || dropBeside[0]![i]! > GUARDRAIL_DROP_M) && !outsideOpen(row.chainage))) && !input.openings?.(row.chainage, 0) ? { edge: row.left, o: row.outLeft, height } : null;
+    } },
     // Twin bridges: a parapet on the other deck's inside edge too, facing across the gap.
     { count: 'twin', foot: row => (!input.medianPavement || !row.opposite || input.medianPavement(row.chainage, oppositeInner(row)[0], oppositeInner(row)[2], 4) === undefined) && !row.tunnel && row.bridge && wide(row) ? { edge: oppositeInner(row), o: row.outRight } : null },
     // The other carriageway's bridge deck has a parapet on its outside edge, as ours does.
@@ -541,11 +548,11 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
       const row = rows[i]!, foot = line.foot(row, i);
       if (!foot) { previous = -1; finish(); continue; }
       if (line.count === 'median') stats.medianBarrierRows++; else if (line.count === 'outside') stats.outsideBarrierRows++; else stats.twinParapetRows++;
-      const { edge, o } = foot, at = wp.length / 3;
+      const { edge, o } = foot, at = wp.length / 3, height = foot.height ?? BARRIER_HEIGHT_M;
       const footY = edge[1] - .3;
       const corners = [
-        [edge[0], footY, edge[2]], [edge[0], edge[1] + BARRIER_HEIGHT_M, edge[2]],
-        [edge[0] + o[0] * BARRIER_WIDTH_M, edge[1] + BARRIER_HEIGHT_M, edge[2] + o[1] * BARRIER_WIDTH_M],
+        [edge[0], footY, edge[2]], [edge[0], edge[1] + height, edge[2]],
+        [edge[0] + o[0] * BARRIER_WIDTH_M, edge[1] + height, edge[2] + o[1] * BARRIER_WIDTH_M],
         [edge[0] + o[0] * BARRIER_WIDTH_M, footY, edge[2] + o[1] * BARRIER_WIDTH_M],
       ] as const;
       const end = { corners, chainage: row.chainage, row: i, o, surface: edge[1] };
