@@ -27,7 +27,7 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
     if(countFaces)ids=new Map();
     const costs=new Map<number,number>();
     if(countFaces)for(let i=0;i<f.length;i+=3)for(let j=0;j<3;j++){
-      const a=f[i+j],b=f[i+(j+1)%3],key=Math.min(a,b)*n+Math.max(a,b);
+      const a=f[i+j],b=f[i+(j+1)%3],key=Math.min(a,b)*wide+Math.max(a,b);
       costs.set(key,(costs.get(key)??0)+1);
     }
     function edge(a:number,b:number){
