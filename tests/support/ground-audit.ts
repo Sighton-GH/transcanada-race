@@ -7,6 +7,8 @@
 import type { RaceWorld } from '../../src/world/race-world';
 import { oppositeAt } from '../../src/world/medians';
 import type { DrawnTile } from './ground-tiles';
+import { SurfaceSampler } from '../../src/world/surface-sampler';
+import { drawnWater } from '../../scripts/audit-surfaces';
 
 export interface GroundAudit {
   tile: string; from: number; to: number; prepareMs: number; terrainTriangles: number;
@@ -147,13 +149,35 @@ export function auditGround(race: RaceWorld, tiles: readonly DrawnTile[], tile: 
   }
   // Flat facets: neighbouring triangles in one plane.
   const group = new Int32Array(own.count).fill(-1);
+  // Inland water is part of the terrain renderer's mesh, not a separately
+  // installed surface. Only its actually drawn portion may hide a flat bed.
+  // Keep the other ground checks unchanged: water is not a terrain repair.
+  const water = near.flatMap(t => t.ground?.inland ? [{ anchor: t.anchor, sampler: new SurfaceSampler([drawnWater(t.ground.inland)], 24) }] : []);
+  const wet = (x: number, y: number, z: number) => water.some(({anchor, sampler}) =>
+    sampler.sampleHeight(x - anchor.x, z - anchor.z, y - anchor.y - .02) !== undefined);
+  // Equal-area subtriangle centres, so a big dry area beside a lake is not
+  // dismissed on the strength of one wet centroid. Only used on large facets.
+  const exposedArea = (t: number) => {
+    if (!water.length) return area[t]!;
+    const o = t * 9, ax = p[o]!, ay = p[o + 1]!, az = p[o + 2]!,
+      bx = p[o + 3]! - ax, by = p[o + 4]! - ay, bz = p[o + 5]! - az,
+      cx = p[o + 6]! - ax, cy = p[o + 7]! - ay, cz = p[o + 8]! - az;
+    const n = Math.max(1, Math.ceil(Math.max(Math.hypot(bx, bz), Math.hypot(cx, cz), Math.hypot(bx - cx, bz - cz)) / 12));
+    let dry = 0;
+    const probe = (u: number, v: number) => { if (!wet(ax + bx * u + cx * v, ay + by * u + cy * v, az + bz * u + cz * v)) dry++; };
+    for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) {
+      probe((i + 1 / 3) / n, (j + 1 / 3) / n);
+      if (i + j < n - 1) probe((i + 2 / 3) / n, (j + 2 / 3) / n);
+    }
+    return area[t]! * dry / (n * n);
+  };
   const neighbours = new Map<number, number[]>();
   for (const uses of edges.values()) if (uses.length === 2) { const [a, b] = uses.map(c => Math.floor(c / 3)) as [number, number]; for (const [s, d] of [[a, b], [b, a]] as const) { const l = neighbours.get(s); if (l) l.push(d); else neighbours.set(s, [d]); } }
   for (let t = 0; t < own.count; t++) {
     if (group[t]! >= 0) continue;
-    const stack = [t]; group[t] = t; let sum = 0;
-    while (stack.length) { const c = stack.pop()!; sum += area[c]!; for (const d of neighbours.get(c) ?? []) if (group[d]! < 0 && normal[t * 3]! * normal[d * 3]! + normal[t * 3 + 1]! * normal[d * 3 + 1]! + normal[t * 3 + 2]! * normal[d * 3 + 2]! > .9999995) { group[d] = t; stack.push(d); } }
-    if (sum > 20000) { const x = (p[t * 9]! + p[t * 9 + 3]! + p[t * 9 + 6]!) / 3, z = (p[t * 9 + 2]! + p[t * 9 + 5]! + p[t * 9 + 8]!) / 3; if (!heights(other, x, z, h).some(v => v > p[t * 9 + 1]! - 3) && route.project(x, z, (from + to) / 2, (to - from) / 2 + 800).distance < reach) { result.flatM2 += sum; note('flat', x, z, sum); } }
+    const stack = [t], members: number[] = []; group[t] = t; let sum = 0;
+    while (stack.length) { const c = stack.pop()!; members.push(c); sum += area[c]!; for (const d of neighbours.get(c) ?? []) if (group[d]! < 0 && normal[t * 3]! * normal[d * 3]! + normal[t * 3 + 1]! * normal[d * 3 + 1]! + normal[t * 3 + 2]! * normal[d * 3 + 2]! > .9999995) { group[d] = t; stack.push(d); } }
+    if (sum > 20000) { const x = (p[t * 9]! + p[t * 9 + 3]! + p[t * 9 + 6]!) / 3, z = (p[t * 9 + 2]! + p[t * 9 + 5]! + p[t * 9 + 8]!) / 3; if (!heights(other, x, z, h).some(v => v > p[t * 9 + 1]! - 3) && route.project(x, z, (from + to) / 2, (to - from) / 2 + 800).distance < reach) { const exposed = members.reduce((total, face) => total + exposedArea(face), 0); if (exposed > 20000) { result.flatM2 += exposed; note('flat', x, z, exposed); } } }
   }
   return result;
 }
