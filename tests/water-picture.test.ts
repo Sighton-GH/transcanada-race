@@ -75,3 +75,13 @@ it('rebuilds its near-shore list immediately after the main camera relocates',as
   const eye=scene.activeCamera as FreeCamera;eye.position.set(4000,10,0);eye.setTarget(new Vector3(4000,10,60));eye.getViewMatrix(true);
   expect(drawn()).toEqual([far.name]);
 });
+
+it('reflects normal streamed building facades but excludes the expensive detail layer',async()=>{
+  const {scene,drawn}=by(0,3);
+  for(const [name,z] of [['streamed-building-tile17-brick',75],['streamed-building-detail-tile17-brick',90]] as const){
+    const mesh=CreateBox(name,{size:8},scene);mesh.position.set(0,8,z);mesh.computeWorldMatrix(true);
+  }
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(drawn()).toContain('streamed-building-tile17-brick');
+  expect(drawn()).not.toContain('streamed-building-detail-tile17-brick');
+});

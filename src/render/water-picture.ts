@@ -34,7 +34,7 @@ const SHARE:readonly number[]=[0,0,.4,.5,.5,.6];
 const SHORES_FROM=3;
 const aligned=(a:PictureView['ahead'],b:Vector3)=>a.x*b.x+a.y*b.y+a.z*b.z;
 /** What stands on a shore: ground, the trees and buildings beyond the nearest ones, bridges. */
-const ON_SHORE=/^(streamed-(terrain|structure|building-(?!detail)|road)-|forest-far|land-(cards|things)-)/;
+const ON_SHORE=/^(streamed-(?:(?:terrain|structure|road)-|building-(?!detail-))|forest-far|land-(cards|things)-)/;
 /** Shores further off than this are taken as the far view has them, metres. */
 const SHORE_REACH_M=2600;
 /** A layer of its own for the copy, so that no other camera is asked for it. */
