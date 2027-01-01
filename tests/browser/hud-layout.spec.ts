@@ -26,7 +26,7 @@ const crowded = (page: Page) => page.evaluate(panels => {
 // One drive for the touch screen and one for the keyboard, each looked at in every size: starting a drive is what takes the time.
 for (const { name, touch, sizes } of [
   { name: 'a phone held upright', touch: true, sizes: [[360, 640, 1], [360, 780, 1.4], [320, 700, 1.4], [844, 390, 1]] },
-  { name: 'a window with a keyboard', touch: false, sizes: [[360, 780, 1], [500, 900, 1.4], [1440, 900, 1]] },
+  { name: 'a window with a keyboard', touch: false, sizes: [[360, 780, 1], [360, 780, 1.4], [500, 900, 1.4], [1440, 900, 1]] },
 ] as const) test.describe(name, () => {
   test.use({ viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: touch, isMobile: touch });
   test(`G24 keeps the driving screen's panels apart on ${name}`, async ({ page, browserName }, info) => {
@@ -38,7 +38,10 @@ for (const { name, touch, sizes } of [
       await page.setViewportSize({ width, height }); await page.evaluate(scale => { document.documentElement.style.setProperty('--text-scale', String(scale)); document.documentElement.classList.toggle('large-text', scale > 1.15); }, text);
       const { shown, problems } = await crowded(page), size = `${width} by ${height} at ${text * 100}%`;
       await info.attach(size, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
-      expect.soft(shown, size).toEqual(expect.arrayContaining(['.place-card', '#toast', '#story', '#sound-caption', '.map-card', '.telemetry']));
+      // At large text the HUD sheds the story, and on a short screen the corner map as well, so that the place, the
+      // messages and the instruments stay whole and apart (style.css, the large-text rules).
+      const required = ['.place-card', '#toast', '.telemetry', ...(text > 1.15 ? [] : ['#story', '.map-card']), ...(text > 1.15 && height > 600 ? ['.map-card'] : []), ...(text > 1.15 ? [] : ['#sound-caption'])];
+      expect.soft(shown, size).toEqual(expect.arrayContaining(required));
       expect.soft(problems, size).toEqual([]);
     }
   });

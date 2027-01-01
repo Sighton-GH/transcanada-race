@@ -540,9 +540,21 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
   html:not(.touch).large-text .hud :is(.driving-shortcuts,.watch-banner){display:none}
   html:not(.touch).large-text .hud .map-card{width:72px;padding:3px}
   html:not(.touch).large-text .hud .map-card>div{display:none}
+  /* Every line at once does not fit at this size either: a message and the story keep a few lines, and the two
+     status lines the narrow layout already lets go of stay away. */
+  html:not(.touch).large-text .hud #toast{max-height:4.4em;overflow:hidden}
+  /* The story is narrative the player can read in the pause menu; while driving at this size it is the first to go. */
+  html:not(.touch).large-text .hud .story{display:none}
+  html:not(.touch).large-text .hud .systems>:is(#heat-status,#hold-status){display:none}
 }
 @media (max-width:620px) and (max-height:600px){
+  html:not(.touch).large-text .hud{gap:5px;padding:8px}
   html:not(.touch).large-text .hud .map-card{display:none}
+  html:not(.touch).large-text .hud .story{display:none}
+  html:not(.touch).large-text .hud #toast{max-height:3.2em}
+  /* A short screen holds two lines of the objective and one of the worst reason, so the place and the message stay whole. */
+  html:not(.touch).large-text .hud .objective p{max-height:2.4em;overflow:hidden}
+  html:not(.touch).large-text .hud #slow-status{max-height:1.4em;overflow:hidden}
 }
 /* Upright: the count stands on the road, below whatever is being said at the top. */
 @media (max-width:820px) and (max-aspect-ratio:1/1){.race-countdown{top:54%}}
