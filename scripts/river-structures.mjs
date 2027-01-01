@@ -22,6 +22,8 @@ const crossings = [
   ['Highway 1/93 · 269994549',[269994549,269994556]],
   ['Highway 1 · 270272512',[270272512]],
   ['Highway 1 · 298365612',[298365612]],
+  // Twin highway decks west of Lake Louise: NRN flags omit part of the mapped spans.
+  ['Highway 1 · 1028559017',[1028559017,1028559015]],
 ];
 export const output='src/world/generated/river-structures.ts';
 export function compile() {

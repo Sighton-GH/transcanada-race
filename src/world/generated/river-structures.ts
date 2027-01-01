@@ -170,6 +170,15 @@ export const rivers: Readonly<Record<string, readonly {name:string;kind:string;l
       "from": 97417,
       "to": 97443,
       "source": "OSM 269994549/269994556"
+    },
+    {
+      "name": "Highway 1 · 1028559017",
+      "kind": "girder",
+      "lat": 51.443437,
+      "lon": -116.232478,
+      "from": 73177,
+      "to": 73268,
+      "source": "OSM 1028559017/1028559015"
     }
   ],
   "hwy1-cache-creek-kamloops-dev-v1": [
