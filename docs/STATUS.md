@@ -1,5 +1,9 @@
 # Development status
 
+## Whole-source roadside consistency check (1 January 2027; G19)
+
+The four-section OSM roadside verification recompiles 84 source chunks. All four generated modules matched, but the check exceeded the generic 20-second test timeout under concurrent load. Its explicit 120-second wall-clock allowance retains every original section, source-regeneration and route-registration assertion.
+
 ## Replay sound holds with the picture (1 January 2027; G16, G32)
 
 When road streaming held the picture and replay clock, already-running audio oscillators kept sounding the last engine and surroundings. A separate playback-output hold now ramps the unlocked master bus to silence until a ready replay frame is presented; it respects normal mute/volume settings, never resumes a browser context without a gesture, and clears on pause. Controller and Web Audio graph tests cover the hold, settings changes during a hold, automatic release and subsequent drives.

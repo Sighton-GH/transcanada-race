@@ -27,7 +27,9 @@ describe('G19 OpenStreetMap roadside step for the sections to Banff', () => {
       expect(HWY1_LEG_VEGETATION[route.id]).toBeDefined();
       expect(config.assetPrefix).toBe(`hwy1-${section}`);
     }
-  });
+    // Recompiles all 84 pinned OSM chunks across four mapped sections. The
+    // ordinary test timeout is not a gameplay or offline build budget.
+  },120_000);
 
   it('turns mapped buildings and land use beside the road into buildings and planting', () => {
     const config = configOf('golden-banff'), route = JSON.parse(readFileSync(config.routeFile, 'utf8')) as RoutePackage, line = new RouteLine(route);
