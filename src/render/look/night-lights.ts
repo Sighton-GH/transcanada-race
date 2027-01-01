@@ -171,7 +171,10 @@ export class NightLights {
   if(glows.length>MOST_GLOWS)glows.sort((a,b)=>Math.hypot(a.x-eye.x,a.z-eye.z)-Math.hypot(b.x-eye.x,b.z-eye.z));
   const p=this.positions,c=this.colours;p.fill(0,this.drawn*12);
   for(let i=0;i<this.drawn;i++){
-   const g=glows[i]!,dx=eye.x-g.x,dy=eye.y-g.y,dz=eye.z-g.z,d=Math.hypot(dx,dy,dz)||1,flat=Math.hypot(dx,dz)||1,rx=dz/flat,rz=-dx/flat,ux=-dx/d*(dy/flat),uy=flat/d,uz=-dz/d*(dy/flat);
+   const g=glows[i]!,dx=eye.x-g.x,dy=eye.y-g.y,dz=eye.z-g.z,d=Math.hypot(dx,dy,dz)||1,flat=Math.hypot(dx,dz),vertical=flat<1e-8;
+   // A straight overhead/underneath camera has no horizontal bearing.
+   // Give its glowing billboard a real orthogonal basis rather than a line.
+   const rx=vertical?1:dz/flat,rz=vertical?0:-dx/flat,ux=vertical?0:-dx/d*(dy/flat),uy=vertical?(dy===0?1:0):flat/d,uz=vertical?-Math.sign(dy):-dz/d*(dy/flat);
    // A little nearer than the lamp, so its own glass does not hide it.
    const near=Math.min(.25,d*.02)/d,x=g.x+dx*near,y=g.y+dy*near,z=g.z+dz*near,h=g.size;
    [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a,b],k)=>{const o=(i*4+k)*3;p[o]=x+(rx*a!+ux*b!)*h;p[o+1]=y+uy*b!*h;p[o+2]=z+(rz*a!+uz*b!)*h;c.set([g.colour[0],g.colour[1],g.colour[2],1],(i*4+k)*4);});

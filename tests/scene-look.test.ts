@@ -150,6 +150,17 @@ describe('lamps at night', () => {
     expect(lights.update({ ...night(1, []), origin: { x: 0, y: 0, z: 2048 } })).toEqual([]); expect(lights.glows).toBe(0);
     lights.removeStreetLamps('a'); expect(lights.update(night(3, []))).toEqual([]); lights.dispose(); scene.dispose();
   });
+  it('keeps street-lamp billboard area when the photo camera looks straight down', () => {
+    const scene = emptyScene(), lights = new NightLights(scene);
+    lights.addStreetLamps('a', { heads: Float32Array.of(5, 9, 20, 1), anchor: { x: 0, y: 0, z: 0 } });
+    lights.update({ ...night(3, []), eye: { x: 5, y: 20, z: 20 } });
+    expect(lights.glows).toBe(1);
+    const p = (lights as unknown as { positions: Float32Array }).positions;
+    const xExtent = Math.max(p[0]!,p[3]!,p[6]!,p[9]!) - Math.min(p[0]!,p[3]!,p[6]!,p[9]!);
+    const zExtent = Math.max(p[2]!,p[5]!,p[8]!,p[11]!) - Math.min(p[2]!,p[5]!,p[8]!,p[11]!);
+    expect(xExtent).toBeGreaterThan(1); expect(zExtent).toBeGreaterThan(1);
+    lights.dispose(); scene.dispose();
+  });
   it('lets the lamps of roadworks and crash scenes light what is round them, as bright as they are now', () => {
     const scene = emptyScene(), lights = new NightLights(scene), lamp = (z: number, level: number, poolM: number) => ({ x: 2, y: 3, z, color: [1, .5, 0] as const, level, poolM });
     const seen = (detail: number, ...works: ReturnType<typeof lamp>[]) => lights.update({ ...night(detail, []), works });
