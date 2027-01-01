@@ -1406,7 +1406,8 @@ export class TransCanadaGame {
   if((target.dataset.cosmetic==='paint'||target.dataset.cosmetic==='wheelColor')&&/^#[a-fA-F0-9]{6}$/.test(target.value))this.vehicle.cosmetics[target.dataset.cosmetic]=target.value;
   if(target.dataset.cosmetic==='metallic'&&Number.isFinite(Number(target.value))){this.vehicle.cosmetics.metallic=Math.max(0,Math.min(1,Number(target.value)));target.parentElement?.querySelector('output')?.replaceChildren(document.createTextNode(String(this.vehicle.cosmetics.metallic)));}
   if(target.dataset.cosmetic==='stripe'&&target instanceof HTMLInputElement)this.vehicle.cosmetics.stripe=target.checked;
-  if(target.dataset.tune||target.dataset.cosmetic){this.setups.keep(this.vehicle);this.ui.garagePower(this.vehicle);}
+  // The straight-line figures are a run of the physics, so they follow the slider when it is let go, not on every pixel of the drag.
+  if(target.dataset.tune||target.dataset.cosmetic){this.setups.keep(this.vehicle);this.ui.garagePower(this.vehicle,event.type==='change');}
   if(target.id==='tuning-preset'&&target.value!=='custom'){this.vehicle.tuning={...TUNING_PRESETS[target.value]!};this.setups.keep(this.vehicle);this.ui.garage(this.vehicle);}
   if(target.id==='replay-camera'&&['replay','chase','cockpit'].includes(target.value))this.renderer.setCamera(target.value as 'replay'|'chase'|'cockpit');
   if(target.id==='replay-cursor'){this.replayTime=Number(target.value);this.replayPlaying=false;this.lifecycle++;this.audioScenes?.reset();this.lastAudioCaption='';this.nextAudioCaptionS=0;await this.audio.pause();}

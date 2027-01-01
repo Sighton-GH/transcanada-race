@@ -38,4 +38,9 @@ export const TUNING_PRESETS: Readonly<Record<string, VehicleTuning>> = {
   endurance: { ...STOCK_TUNING, power: 0.9, aero: 0.9, suspension: 0.85, tyreCompound: 'road' },
   handling: { ...STOCK_TUNING, aero: 1.25, suspension: 1.2, brakeBias: 0.64 },
   wet: { ...STOCK_TUNING, power: 0.9, suspension: 0.8, tyreCompound: 'all-weather' },
+  // The stage is long straights and gentle bends (the road never asks for less than about 100 km/h and half of it
+  // allows more than 290 km/h), so a setup that keeps the drag down beats one that adds downforce: measured on the
+  // Atlas, stock reaches 421 km/h, power 1.12 reaches 429 and aero 0.8 reaches 425, while the shortest final drive
+  // (1.15) reaches only 402. This is the one-click version of that, and the garage shows the figures.
+  speed: { ...STOCK_TUNING, power: 1.12, aero: 0.8, finalDrive: 0.85 },
 };

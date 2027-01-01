@@ -8,6 +8,7 @@ export * from './limp';
 export * from './wear';
 export * from './service';
 export * from './tuning';
+export * from './estimates';
 export * from './calibration';
 export * from './stability';
 export * from './autodrive-help';

@@ -10,7 +10,7 @@ import {isMobileDevice} from '../app/device';
 import {resolutionChoices,thisScreen} from '../render/resolution';
 import {AUTOPILOT_KMH,arrowAlternateConflict,keyLabel,QUALITY_NAMES} from '../app/settings';
 import type {Action,Settings} from '../app/settings';
-import {VEHICLES,getVehicleDefinition,TUNING_LIMITS,TUNING_PRESETS,damageScore,durabilityPercent,inHeatLimp,WEAR_WARN,worstWear} from '../vehicles';
+import {VEHICLES,getVehicleDefinition,TUNING_LIMITS,TUNING_PRESETS,STOCK_TUNING,estimateSetup,estimateVehicle,damageScore,durabilityPercent,inHeatLimp,WEAR_WARN,worstWear} from '../vehicles';
 import type {VehicleState,VehicleTuning} from '../vehicles';
 import {nitroGauge,type NitroDriverInput} from './nitro-gauge';
 import {heldBack,slowReason} from './slow-reason';
@@ -353,14 +353,21 @@ export class GameUI {
   const specs=`<section class="car-details"><h3>${esc(def.name)}</h3><p>${esc(def.description)}</p><div class="spec-pairs"><div id="garage-power">${this.powerFigure(vehicle)}</div><div><small>Mass</small><b>${def.massKg.toLocaleString()} <span>kg</span></b></div><div><small>Energy</small><b>${def.propulsion==='electric'?`${def.batteryCapacityKwh} <span>kWh</span>`:`${def.fuelCapacityL} <span>L</span>`}</b></div><div><small>Drive</small><b>${def.drivetrain.toUpperCase()}</b></div></div></section>`;
   this.showModal('garage','Garage',`${specs}<section class="car-grid" ${panel('cars')}>${cards}</section>
   <section ${panel('paint')}><label class="row"><span>Body colour</span><input type="color" data-cosmetic="paint" value="${esc(vehicle.cosmetics.paint)}"/></label>${rangeRow('data-cosmetic="metallic"','Metallic paint',0,1,.05,vehicle.cosmetics.metallic,vehicle.cosmetics.metallic.toFixed(2))}<label class="row"><span>Wheel colour</span><input type="color" data-cosmetic="wheelColor" value="${esc(vehicle.cosmetics.wheelColor)}"/></label><label class="row"><span>Racing stripe</span><input type="checkbox" data-cosmetic="stripe" ${vehicle.cosmetics.stripe?'checked':''}/></label></section>
-  <section ${panel('tuning')}><label class="row"><span>Preset</span><select id="tuning-preset">${Object.keys(TUNING_PRESETS).map(p=>`<option value="${p}">${p[0]!.toUpperCase()+p.slice(1)}</option>`).join('')}<option value="custom" selected>Current setup</option></select></label>${sliders}<label class="row"><span>Tyres</span><select data-tune="tyreCompound">${['road','sport','all-weather'].map(p=>`<option value="${p}" ${tun.tyreCompound===p?'selected':''}>${p[0]!.toUpperCase()+p.slice(1)}</option>`).join('')}</select></label><button class="secondary" data-action="reset-tuning">Reset to stock</button></section>
+  <section ${panel('tuning')}><div class="spec-pairs" id="tuning-figures">${this.figuresFigure(vehicle)}</div><label class="row"><span>Preset</span><select id="tuning-preset">${Object.keys(TUNING_PRESETS).map(p=>`<option value="${p}">${p[0]!.toUpperCase()+p.slice(1)}</option>`).join('')}<option value="custom" selected>Current setup</option></select></label>${sliders}<label class="row"><span>Tyres</span><select data-tune="tyreCompound">${['road','sport','all-weather'].map(p=>`<option value="${p}" ${tun.tyreCompound===p?'selected':''}>${p[0]!.toUpperCase()+p.slice(1)}</option>`).join('')}</select></label><button class="secondary" data-action="reset-tuning">Reset to stock</button></section>
   <p class="fine-print">Figures follow the published ${esc(def.reference.trim)}; handling is estimated and nitro is fictional.</p>`,`<span class="footer-note">${esc(def.name)}</span><button class="primary" data-action="close">Use this car ${iconArrow}</button>`,true,tabBar(GARAGE_TABS,tab,'Garage sections'));
   const details=this.overlay.querySelector<HTMLElement>('.car-details')
   if(details)garageViews(details);
  }
  /** The power the car is tuned to, with the published figure beside it once they differ. */
  private powerFigure(vehicle:VehicleState):string{const stock=getVehicleDefinition(vehicle.definitionId).peakPowerW/1000,tuned=stock*vehicle.tuning.power;return `<small>${vehicle.tuning.power===1?'Power':`Power, stock ${Math.round(stock)}`}</small><b>${Math.round(tuned)} <span>kW</span></b>`;}
- garagePower(vehicle:VehicleState){const figure=this.overlay.querySelector('#garage-power');if(figure)figure.innerHTML=this.powerFigure(vehicle);}
+ garagePower(vehicle:VehicleState,refreshFigures=false){const figure=this.overlay.querySelector('#garage-power');if(figure)figure.innerHTML=this.powerFigure(vehicle);if(refreshFigures){const figures=this.overlay.querySelector('#tuning-figures');if(figures)figures.innerHTML=this.figuresFigure(vehicle);}}
+ /**
+  * What this setup does on a straight road, from the same physics the car is driven with (src/vehicles/estimates.ts),
+  * with the stock figures beside it once they differ. The tuning sliders otherwise give the player no way to see that,
+  * say, the shortest final drive costs 19 km/h of top speed and buys no acceleration.
+  */
+ private figuresFigure(vehicle:VehicleState):string{const now=estimateVehicle(vehicle),stock=estimateSetup(vehicle.definitionId,STOCK_TUNING),beside=(value:number,base:number,unit:string)=>value===base?'':` · stock ${base}${unit}`;
+  return `<div><small>Top speed${beside(now.topSpeedKmh,stock.topSpeedKmh,'')}</small><b>${now.topSpeedKmh} <span>km/h</span></b></div><div><small>0-200${now.zeroTo200S!==null?beside(now.zeroTo200S,stock.zeroTo200S??now.zeroTo200S,' s'):''}</small><b>${now.zeroTo200S!==null?`${now.zeroTo200S.toFixed(1)} <span>s</span>`:'cannot reach'}</b></div>`;}
  private keepAnswers(){this.startAnswers=Object.fromEntries([...this.overlay.querySelectorAll<HTMLSelectElement|HTMLInputElement>('[id^="start-"]:is(select,input)')].map(field=>[field.id,field.id==='start-season'&&field.disabled?field.dataset.chosen??field.value:field.value]));}
  private giveAnswersBack(){
   const answers=this.startAnswers;this.startAnswers=null;if(!answers)return;

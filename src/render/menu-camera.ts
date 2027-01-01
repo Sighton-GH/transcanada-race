@@ -23,17 +23,10 @@ export function solveMenuCameraPose(input:{vehiclePosition:MenuCameraPoint;headi
  const rearAngle=Math.atan2(MENU_CAMERA.sideDistanceM,MENU_CAMERA.rearDistanceM);
  return poseFrom(input,input.heading+Math.PI+rearAngle+input.arcRadians,Math.hypot(MENU_CAMERA.rearDistanceM,MENU_CAMERA.sideDistanceM),MENU_CAMERA.heightAboveVehicleM,{...input.roadAhead,y:input.roadAhead.y+MENU_CAMERA.targetHeightM});
 }
-/**
- * On an upright phone the garage covers the lower part of the screen: the car from the side, above it.
- * The room is 18 m square (`HALF_M` in showroom.ts), so the camera has to stand inside it: from further
- * out than half its width the walls are between the camera and the car and the strip shows the room's
- * outside wall instead of the car. Aiming well below the car is what lifts it into the strip above the
- * sheet; aiming at the car itself leaves it behind the sheet.
- */
-export const GARAGE_CAMERA=Object.freeze({distanceM:7.5,heightAboveVehicleM:2.4,aimBelowVehicleM:1.2});
+/** On an upright phone the garage covers the lower part of the screen: the car from the side, above it. */
 export function solveGarageCameraPose(input:{vehiclePosition:MenuCameraPoint;heading:number;arcRadians:number}):MenuCameraPose{
  const {x,y,z}=input.vehiclePosition; // A Vector3 keeps these behind accessors, which a spread leaves out.
- return poseFrom(input,input.heading+Math.PI+.95+input.arcRadians,GARAGE_CAMERA.distanceM,GARAGE_CAMERA.heightAboveVehicleM,{x,y:y-GARAGE_CAMERA.aimBelowVehicleM,z});
+ return poseFrom(input,input.heading+Math.PI+.95+input.arcRadians,13.2,2.8,{x,y:y-3.7,z});
 }
 function poseFrom(input:{vehiclePosition:MenuCameraPoint},azimuth:number,horizontalDistance:number,heightM:number,aim:MenuCameraPoint):MenuCameraPose{
  const vehicle=new Vector3(input.vehiclePosition.x,input.vehiclePosition.y,input.vehiclePosition.z);
