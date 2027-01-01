@@ -50,6 +50,8 @@ interface Way { id: number; tags: Readonly<Record<string, string>>; kind: LinkKi
 // Other left branches cross a live carriageway or need more separation.
 const MEDIAN_APPROACHES=new Set<number>(rules.medianApproaches);
 const SHARED_COLLECTORS=new Set<number>(rules.sharedDeckCollectorWays);
+const SHARED_PATHS=new Set<number>(rules.sharedDeckPathWays);
+const sharedPath=(c:Chain)=>c.kind==='path'&&c.ways.some(w=>SHARED_PATHS.has(w.id));
 interface Chain { median?: boolean; id: string; kind: LinkKind; ways: Way[]; p: P[]; oneway: boolean; lanes: number; name: string; bridges: Array<[number, number]>; level: number; leaves?: LinkCarriageway; joins?: LinkCarriageway; startsOn?: string; endsOn?: string; exit?: string; meets?: 'start' | 'end' }
 
 const ROADS = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'track']);
@@ -147,6 +149,8 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   const roads = rest.filter(w => w.kind === 'road' && (w.cls !== 'track' && w.cls !== 'service' || crossers.has(w) || meeting(w))).flatMap(w => meeting(w) ? splitAt([w], mainNodes) : [w]);
   const seeds = roads.filter(w => crossers.has(w) || meeting(w) || w.p.some(q => touched.has(q.node)));
   const extra = rest.filter(w => (w.kind === 'path' || w.kind === 'rail') && crossers.has(w));
+  // Preserve existing crossing IDs; along-deck paths may never cross a vehicle lane.
+  for(const w of rest) if(w.kind==='path'&&SHARED_PATHS.has(w.id)&&!extra.includes(w))extra.push(w);
 
   // A ramp ends where it meets a road, even when another carries straight on beyond it.
   const roadNodes = new Map<number, unknown>(mainNodes); for (const w of roads) for (const q of w.p) if (q.node >= 0) roadNodes.set(q.node, w);
@@ -159,6 +163,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   // Roads reach only a little past the last thing they are here for.
   const kept: Chain[] = [];
   for (const c of chains) {
+    if (sharedPath(c)) { kept.push(c); continue; }
     if (c.kind !== 'ramp') {
       const us = distances(c.p), end = us.at(-1)!, why: Array<{ u: number; tail: number }> = [], side = SIDE_ROAD_M[c.ways[0]!.cls] ?? ROAD_TAIL_M;
       c.p.forEach((q, i) => { if (touched.has(q.node)) why.push({ u: us[i]!, tail: ROAD_TAIL_M }); });
@@ -281,7 +286,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   // What is left must hang together with something that touches or crosses the highway.
   {
     const at = new Map<number, Chain[]>(); for (const c of usable) for (const q of c.p) if (q.node >= 0) push(at, q.node, c);
-    const seen = new Set(usable.filter(c => c.leaves || c.joins || c.kind === 'road' && [c.p[0]!, c.p.at(-1)!].some(q => mainNodes.has(q.node)) || lines.some(m => crosses(c.p, m.p)))), queue = [...seen];
+    const seen = new Set(usable.filter(c => sharedPath(c) || c.leaves || c.joins || c.kind === 'road' && [c.p[0]!, c.p.at(-1)!].some(q => mainNodes.has(q.node)) || lines.some(m => crosses(c.p, m.p)))), queue = [...seen];
     while (queue.length) for (const q of queue.pop()!.p) for (const n of at.get(q.node) ?? []) if (!seen.has(n)) { seen.add(n); queue.push(n); }
     for (const c of [...usable]) if (!seen.has(c)) usable.splice(usable.indexOf(c), 1);
   }
@@ -301,7 +306,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   let along = 0;
   for (const c of [...usable]) if (c.kind === 'path' && /wildlife/i.test(c.name)) usable.splice(usable.indexOf(c), 1); // drawn as an overpass of its own (highway-structures.ts)
   // The footpath along a road that crosses by a bridge is part of that road.
-  for (const c of [...usable]) if (c.kind === 'path' && c.bridges.length) {
+  for (const c of [...usable]) if (c.kind === 'path' && c.bridges.length && !sharedPath(c)) {
     const own = c.ways[0]!.p, road = usable.find(o => o.kind === 'road' && o.bridges.length && own.filter(v => o.p.some((q, i) => i > 0 && segment(o.p[i - 1]!, q, v.x, v.z) < 11)).length > own.length * .7);
     if (road) { along++; usable.splice(usable.indexOf(c), 1); }
   }
@@ -503,7 +508,7 @@ function footpaths(crossing: readonly Way[], rest: readonly Way[], notes: string
       if (street.has(node)) { goal = node; break; }
       for (const { way, i } of at.get(node) ?? []) for (const step of [-1, 1]) {
         // On to the way's next point that the map itself names: those between only carry the height of the land.
-        let k = i + step, u = here.u; if (way === own) continue; for (; way.p[k]; k += step) { u += dist(way.p[k - step]!, way.p[k]!); if (way.p[k]!.node >= 0) break; }
+        let k = i + step, u = here.u; if (way === own || SHARED_PATHS.has(way.id)) continue; for (; way.p[k]; k += step) { u += dist(way.p[k - step]!, way.p[k]!); if (way.p[k]!.node >= 0) break; }
         const q = way.p[k]; if (!q || done.has(q.node)) continue;
         // Not back over the highway or along its edge, and not beyond the ground the game shapes.
         if (u > PATH_REACH_M || Math.abs(q.d) > OUT_M || Math.abs(tip.d) > 18 && (q.d * tip.d <= 0 || Math.abs(q.d) < 17) || (reached.get(q.node)?.u ?? Infinity) <= u) continue;
@@ -522,9 +527,24 @@ function footpaths(crossing: readonly Way[], rest: readonly Way[], notes: string
     return steps;
   };
   let joined = 0, loose = 0;
-  for (const [n, w] of crossing.entries()) {
+  for (const [n, w] of [...crossing.entries()].sort(([,a],[,b])=>Number(SHARED_PATHS.has(b.id))-Number(SHARED_PATHS.has(a.id)))) {
     if (w.kind !== 'path') { out.push(fromWays(`p${n}`, [w], w.p)); continue; }
     if (used.has(w)) continue; used.add(w);
+    if(SHARED_PATHS.has(w.id)){
+      const ways=[w];
+      for(const start of [true,false]){
+        for(;;){
+          const tip=start?ways[0]!.p[0]!:ways.at(-1)!.p.at(-1)!;
+          const next=rest.find(v=>v.kind==='path'&&SHARED_PATHS.has(v.id)&&!used.has(v)&&[v.p[0]!.node,v.p.at(-1)!.node].includes(tip.node));
+          if(!next)break;
+          used.add(next);
+          const directed=(next.p[0]!.node===tip.node)!==start?next:{...next,p:[...next.p].reverse()};
+          if(start)ways.unshift(directed);else ways.push(directed);
+        }
+      }
+      const p=ways.flatMap((v,i)=>i?v.p.slice(1):v.p);
+      out.push(fromWays(`p${n}`,ways,p));continue;
+    }
     const after = onward(w, w.p.at(-1)!, w.p.at(-2)!), before = onward(w, w.p[0]!, w.p[1]!).reverse().map(v => ({ ...v, p: [...v.p].reverse() })), ways = [...before, w, ...after], p = ways.flatMap((v, i) => i ? v.p.slice(1) : v.p);
     if (street.has(p[0]!.node) || p[0]!.node < 0) joined++; else loose++; if (street.has(p.at(-1)!.node) || p.at(-1)!.node < 0) joined++; else loose++;
     const c = fromWays(`p${n}`, ways, p); c.level = w.layer; c.ways = [w]; out.push(c);
@@ -627,11 +647,11 @@ const PLAIN = new Set(['residential', 'living_street', 'service', 'track']);
 function specOf(c: Chain): RoadLinkSpec {
   // Points a line needs: within 25 cm sideways and 40 cm in height of the mapped one, never more than 120 m apart.
   const p = thin(c.p), sharedDeck:Array<[number,number]>=[];
-  const spans=c.ways.filter(w=>SHARED_COLLECTORS.has(w.id)&&w.bridge).map(w=>[Math.floor(Math.min(...w.p.map(q=>q.s))),Math.ceil(Math.max(...w.p.map(q=>q.s)))] as const).sort((a,b)=>a[0]-b[0]);
+  const spans=c.ways.filter(w=>(SHARED_COLLECTORS.has(w.id)||SHARED_PATHS.has(w.id))&&w.bridge).map(w=>[Math.floor(Math.min(...w.p.map(q=>q.s))),Math.ceil(Math.max(...w.p.map(q=>q.s)))] as const).sort((a,b)=>a[0]-b[0]);
   // A new OSM way on the same deck is not a physical road separation.
   for(const [a,b] of spans){const last=sharedDeck.at(-1);if(last&&a<=last[1]+1)last[1]=Math.max(last[1],b);else sharedDeck.push([a,b]);}
   return {
-    id: c.id, kind: c.kind, ...(sharedDeck.length?{sharedDeck}:{}), ...(c.median ? { median: true } : {}), ...(c.name ? { name: c.name } : {}), lanes: c.lanes, oneway: c.oneway, level: c.level,
+    id: c.id, kind: c.kind, ...(sharedDeck.length?{sharedDeck}:{}), ...(sharedPath(c)?{sharedDeckPath:true}:{}), ...(c.median ? { median: true } : {}), ...(c.name ? { name: c.name } : {}), lanes: c.lanes, oneway: c.oneway, level: c.level,
     points: p.map(q => [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, r1(q.h)] as const),
     ...(c.leaves ? { leaves: c.leaves, ...(c.exit ? { exit: c.exit } : {}) } : {}), ...(c.joins ? { joins: c.joins } : {}), ...(c.meets ? { meets: c.meets } : {}), ...(c.startsOn ? { startsOn: c.startsOn } : {}), ...(c.endsOn ? { endsOn: c.endsOn } : {}),
     ...(c.kind === 'road' && c.ways.every(w => PLAIN.has(w.cls)) ? { plain: true as const } : {}),

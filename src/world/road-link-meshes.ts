@@ -468,7 +468,8 @@ export function wingsOf(route: WorldRoute, link: LinkPlan): Record<1 | -1, reado
 /** Whether another road goes on from this edge at its own level, or the highway's own pavement. */
 function edgeBlocked(route: WorldRoute, link: LinkPlan, r: LinkRow, side: 1 | -1): boolean {
   const e = side > 0 ? r.right : r.left;
-  return r.beside && (r.median ? side > 0 : side < 0) || r.hideAll || linkPavementAt(route, r.x + r.nx * (e + side * .3), r.z + r.nz * (e + side * .3), r.s, .15).some(h => h.plan !== link && Math.abs(h.y - r.y) < 1.6);
+  if(r.sharedPathInner===side)return true;
+  return r.beside && (r.median ? side > 0 : side < 0) || r.hideAll || linkPavementAt(route, r.x + r.nx * (e + side * .3), r.z + r.nz * (e + side * .3), r.s, .15).some(h => h.plan !== link && !(link.spec.sharedDeck&&!link.spec.sharedDeckPath&&h.plan.spec.sharedDeckPath&&h.row.sharedPathInner!==undefined) && Math.abs(h.y - r.y) < 1.6);
 }
 
 /** Whether the middle row of three says nothing the other two do not: both edges within 2 cm of straight, and the same kind of road. */
@@ -670,7 +671,7 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
     for (let n = 1; n <= count; n++) {
       const want = from + (to - from) * n / (count + 1);
       // The nearest place to the even spacing where the pier's foot misses every road below.
-      const clear = (row: LinkRow) => !(link.spec.sharedDeck?.some(([a,b])=>row.s>=a&&row.s<=b)&&cableSupportedSpanAt(route,row.s))&&[row.left, 0, row.right].every(o => {
+      const clear = (row: LinkRow) => !(link.spec.sharedDeckPath&&row.sharedPathInner!==undefined) && !(link.spec.sharedDeck?.some(([a,b])=>row.s>=a&&row.s<=b)&&cableSupportedSpanAt(route,row.s))&&[row.left, 0, row.right].every(o => {
         const x = row.x + row.nx * o * .8, z = row.z + row.nz * o * .8;
         if (highwayUnder(route, x, z, row)) return false;
         return !others(x, z, 1.2, row.s, row).some(h => h.y < row.y - 3);

@@ -43,6 +43,8 @@ export interface RoadLinkSpec {
   median?: boolean;
   /** Source-derived highway stations of a collector lane on the same major bridge. */
   sharedDeck?: ReadonlyArray<readonly [number,number]>;
+  /** Dedicated mapped path on the outside of the shared bridge deck. */
+  sharedDeckPath?: boolean;
   id: string;
   kind: LinkKind;
   name?: string;
@@ -107,6 +109,8 @@ export interface LinkRow {
   /** Chainage of the highway beside it. */
   s: number;
   bridge: boolean;
+  /** Inside edge of a shared-deck path, protected by the adjacent road parapet. */
+  sharedPathInner?:1|-1;
   /** Runs beside the through lanes: before the gore's nose, where the two pavements touch. */
   beside: boolean;
   median?: boolean;
@@ -155,11 +159,14 @@ export function hasRoadLinks(route: Pick<WorldRoute, 'id'>): boolean { return ro
 /** Actual fitted cross-section of a mapped collector on a shared bridge.
  * It uses existing link rows, not an independently shifted line. */
 export function sharedCollectorRowAt(route:WorldRoute,s:number,side:1|-1):LinkRow|undefined{
+ return collectorRowIn(route,s,side,linkPlans(route,s-10,s+10).flatMap(g=>g.links),true);
+}
+function collectorRowIn(route:WorldRoute,s:number,side:1|-1,links:readonly Pick<LinkPlan,'spec'|'rows'>[],requireBridge:boolean):LinkRow|undefined{
  const f=frameAt(route,s);let result:LinkRow|undefined,outer=-Infinity;
- for(const group of linkPlans(route,s-10,s+10))for(const link of group.links){
-  if(!link.spec.sharedDeck?.some(([a,b])=>s>=a&&s<=b))continue;
+ for(const link of links){
+  if(link.spec.kind==='path'||!link.spec.sharedDeck?.some(([a,b])=>s>=a&&s<=b))continue;
   for(let i=1;i<link.rows.length;i++){
-   const a=link.rows[i-1]!,b=link.rows[i]!;if(!a.bridge||!b.bridge||s<Math.min(a.s,b.s)||s>Math.max(a.s,b.s)||Math.abs(a.s-b.s)<.01)continue;
+   const a=link.rows[i-1]!,b=link.rows[i]!;if(requireBridge&&(!a.bridge||!b.bridge)||s<Math.min(a.s,b.s)||s>Math.max(a.s,b.s)||Math.abs(a.s-b.s)<.01)continue;
    const t=(s-a.s)/(b.s-a.s),mix=(x:number,y:number)=>x+(y-x)*t;
    const x=mix(a.x,b.x),z=mix(a.z,b.z),lateral=((x-f.x)*f.nx+(z-f.z)*f.nz)*side;if(lateral<=0||lateral<=outer)continue;
    const nx=mix(a.nx,b.nx),nz=mix(a.nz,b.nz),n=Math.hypot(nx,nz)||1;
@@ -529,7 +536,65 @@ const RUN_DOWN = .12;
 /** A road that meets the highway runs this far in under its edge, and none of it farther than the second. */
 const UNDER_EDGE_M = 1.6, UNDER_MOST_M = 2.9;
 /** Rows of a link before its heights are known. */
-function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Draft | null {
+/** A 3m walk, 0.3m shoulder, and the shared traffic separator. The
+ * route's mapped path is preserved on land; the fitted roadway is the
+ * reference on the span rather than the terrain under the bridge. */
+const SHARED_WALK_HALF_M=1.5,SHARED_WALK_SHOULDER_M=.3,SHARED_WALK_SEPARATOR_M=.45,SHARED_WALK_INNER_M=1.2,SHARED_WALK_OUTER_M=.35;
+function sharedPathTarget(route:WorldRoute,spec:RoadLinkSpec,point:{x:number;z:number;s:number},hosts:readonly Pick<LinkPlan,'spec'|'rows'>[],requireBridge:boolean){
+ if(!spec.sharedDeckPath||!spec.sharedDeck?.some(([a,b])=>point.s>=a&&point.s<=b))return;
+ const f=frameAt(route,point.s),d=(point.x-f.x)*f.nx+(point.z-f.z)*f.nz,side=d>0?1:-1;
+ const host=collectorRowIn(route,point.s,side,hosts,requireBridge);if(!host)return;
+ const out=(host.nx*f.nx+host.nz*f.nz)*side,edge=out>0?host.right:host.left;
+ const [x,y,z]=linkPoint(host,edge),outer=(x-f.x)*f.nx+(z-f.z)*f.nz;
+ const target=outer+side*(SHARED_WALK_HALF_M+SHARED_WALK_INNER_M+SHARED_WALK_SEPARATOR_M);
+ if(Math.abs(target-d)>18)return; // a separate winding access path, not the deck
+ return {d,target,y,f,side};
+}
+/** On land the mapped trail can still fall inside a wider game ramp's
+ * shoulder. Reserve a walkway only where the source runs along it, never
+ * turn a crossing into a parallel route. Resolve the union of adjacent
+ * road footprints so the path is not pushed into the next lane. */
+function approachPathShift(route:WorldRoute,path:readonly PathPoint[],i:number,hosts:readonly Draft[]):{x:number;z:number}|undefined{
+ const p=path[i]!,a=path[Math.max(0,i-2)]!,b=path[Math.min(path.length-1,i+2)]!,l=flatM(b.x-a.x,b.z-a.z)||1,tx=(b.x-a.x)/l,tz=(b.z-a.z)/l,f=frameAt(route,p.s),nx=f.nx,nz=f.nz;
+ const pad=SHARED_WALK_HALF_M+SHARED_WALK_SHOULDER_M+.7,intervals:Array<[number,number]>=[];
+ for(const host of hosts){
+  if(host.spec.kind!=='road'&&host.spec.kind!=='ramp')continue;
+  for(let j=1;j<host.rows.length;j++){
+   const c=host.rows[j-1]!,d=host.rows[j]!;
+   if(Math.abs(c.s-p.s)>45||flatM(c.x-p.x,c.z-p.z)>30||Math.abs(c.nz*tx-c.nx*tz)<.9||!within(c,d,p.x,p.z,20))continue;
+   const dx=d.x-c.x,dz=d.z-c.z,t=Math.max(0,Math.min(1,((p.x-c.x)*dx+(p.z-c.z)*dz)/(dx*dx+dz*dz||1))),mix=(x:number,y:number)=>x+(y-x)*t;
+   const x=mix(c.x,d.x),z=mix(c.z,d.z),rn=mix(c.nx,d.nx)*nx+mix(c.nz,d.nz)*nz,off=(x-p.x)*nx+(z-p.z)*nz;
+   const left=off+rn*mix(c.left,d.left),right=off+rn*mix(c.right,d.right);
+   intervals.push([Math.min(left,right)-pad,Math.max(left,right)+pad]);
+  }
+ }
+ let lo=0,hi=0;for(let again=true;again;){again=false;for(const [a,b] of intervals)if(a<=hi&&b>=lo&&(a<lo||b>hi)){lo=Math.min(lo,a);hi=Math.max(hi,b);again=true;}}
+ if(lo===0&&hi===0)return;
+ const shift=p.d<0?lo:hi;
+ return {x:nx*shift,z:nz*shift};
+}
+function fitSharedPath(route:WorldRoute,spec:RoadLinkSpec,path:PathPoint[],hosts:readonly Draft[]):PathPoint[]{
+ const us=[0];for(let i=1;i<path.length;i++)us.push(us[i-1]!+flatM(path[i]!.x-path[i-1]!.x,path[i]!.z-path[i-1]!.z));
+ const deck=path.map(p=>sharedPathTarget(route,spec,p,hosts,false));
+ const approach=path.map((p,i)=>{const f=frameAt(route,p.s),v=approachPathShift(route,path,i,hosts);return v?v.x*f.nx+v.z*f.nz:0;});
+ const minShift=(i:number)=>{
+   const sign=Math.sign(path[i]!.d)||1;let reach=0;
+   // Keep the same mapped side. Ease away before a widened lane starts,
+   // rather than flicking across a ramp when it gets wider at the merge.
+   for(let j=i;j>=0&&us[i]!-us[j]!<=100;j--)reach=Math.max(reach,approach[j]!*sign-(us[i]!-us[j]!)*.12);
+   for(let j=i+1;j<path.length&&us[j]!-us[i]!<=100;j++)reach=Math.max(reach,approach[j]!*sign-(us[j]!-us[i]!)*.12);
+   return sign*reach;
+ };
+ return path.map((p,i)=>{
+   const f=frameAt(route,p.s),own=deck[i];let shift=own?own.target-own.d:minShift(i);
+   if(!own){
+     let nearest:number|undefined,dist=Infinity;for(const step of [-1,1])for(let j=i+step;j>=0&&j<path.length&&Math.abs(us[j]!-us[i]!)<=100;j+=step){if(!deck[j])continue;const d=Math.abs(us[j]!-us[i]!);if(d<dist){dist=d;nearest=j;}break;}
+     if(nearest!==undefined){const q=deck[nearest]!,want=(q.target-q.d)*(1-smooth(dist/100));shift=p.d<0?Math.min(shift,want):Math.max(shift,want);}
+   }
+   return {...p,x:p.x+f.nx*shift,z:p.z+f.nz*shift,d:p.d+shift};
+ });
+}
+function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec, sharedHosts:readonly Draft[]=[]): Draft | null {
   let { points: path } = pathOf(route, group, spec);
   const { scale } = pathOf(route, group, spec);
   // At a junction on the level it runs a little under the highway's edge and no farther.
@@ -585,6 +650,17 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
   if (buried) return null;
   if (!spec.median) path = makeRoom(route, path, half + (isRamp ? RIGHT_SHOULDER_M : spec.kind === 'road' ? ROAD_SHOULDER_M : 0),
     ends.leaves ? leadM(path, ends.leaves, true) : spec.startsOn ? 8 : spec.meets === 'start' ? 5 : -40, ends.joins ? leadM(path, ends.joins, false) : spec.endsOn ? 8 : spec.meets === 'end' ? 5 : -40,spec.sharedDeck);
+  if(spec.sharedDeckPath){
+    path=fitSharedPath(route,spec,path,sharedHosts);
+    // A source-connected footpath ends on the finished centre of the
+    // access path, not a few metres short after its corner/kerb fitting.
+    for(const [id,step] of [[spec.startsOn,1],[spec.endsOn,-1]] as const){
+      const host=sharedHosts.find(h=>h.spec.id===id&&h.spec.kind==='path');if(!host)continue;
+      const k=step>0?0:path.length-1,tip=path[k]!,target=[host.path[0]!,host.path.at(-1)!].sort((a,b)=>flatM(a.x-tip.x,a.z-tip.z)-flatM(b.x-tip.x,b.z-tip.z))[0]!;
+      const dx=target.x-tip.x,dz=target.z-tip.z;if(flatM(dx,dz)>8)continue;
+      let u=0,prev=tip;for(let i=k;path[i];i+=step){const p=path[i]!;u+=flatM(p.x-prev.x,p.z-prev.z);prev=p;if(u>=22)break;const share=1-smooth(u/22),x=p.x+dx*share,z=p.z+dz*share,loc=locate(route,x,z,p.s,60);path[i]={...p,x,z,s:loc.s,d:loc.d};}
+    }
+  }
   // Even rows again; keep the chainage of each.
   const us = [0]; for (let i = 1; i < path.length; i++) us.push(us[i - 1]! + flatM(path[i]!.x - path[i - 1]!.x, path[i]!.z - path[i - 1]!.z));
   const total = us.at(-1)!, even = Math.max(2, Math.round(total / ROW_M)), rows: LinkRow[] = [], centre: PathPoint[] = [], at: number[] = [];
@@ -604,7 +680,12 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
   for (let k = 0; k <= count; k++) {
     const p = centre[k]!, a = centre[Math.max(0, k - 1)]!, b = centre[Math.min(count, k + 1)]!, l = flatM(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / l, tz = (b.z - a.z) / l;
     const shoulders = isRamp ? [LEFT_SHOULDER_M, RIGHT_SHOULDER_M] : spec.kind === 'road' ? [ROAD_SHOULDER_M, ROAD_SHOULDER_M] : [.3, .3];
-    const w = isBurnabyLakeOverpass(spec)?2.2:spec.kind === 'path' ? 1.6 : spec.kind === 'rail' ? 2.6 : half;
+    const w = isBurnabyLakeOverpass(spec)?2.2:spec.kind === 'path' ? (spec.sharedDeckPath?SHARED_WALK_HALF_M:1.6) : spec.kind === 'rail' ? 2.6 : half;
+    const shared=sharedPathTarget(route,spec,p,sharedHosts,false);
+    if(shared&&Math.abs(shared.target-shared.d)<.65){
+      const inner=(tz*shared.f.nx-tx*shared.f.nz)*shared.side>0?0:1;
+      shoulders[inner]=SHARED_WALK_INNER_M;shoulders[1-inner]=SHARED_WALK_OUTER_M;
+    }
     rows.push({ ...(spec.median ? { median: true } : {}), u: at[k]!, x: p.x, z: p.z, nx: tz, nz: -tx, y: p.ground, tilt: 0, left: -w - shoulders[0]!, right: w + shoulders[1]!, laneLeft: -w, laneRight: w, s: p.s, bridge: false, beside: false, hideLeft: false, hideRight: false, hideAll: false });
   }
   if (corner) for (const row of rows) {
@@ -744,7 +825,9 @@ function besideDeck(route: WorldRoute, row: { x: number; z: number; s: number; l
 
 export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
   const rank = (s: RoadLinkSpec) => (s.kind === 'road' ? 0 : s.kind === 'rail' ? 1 : s.kind === 'ramp' ? 2 : 3) * 10 - Math.min(9, s.lanes);
-  const drafts = group.links.map(spec => draft(route, group, spec)).filter((d): d is Draft => !!d).sort((a, b) => rank(a.spec) - rank(b.spec));
+  const regular=group.links.filter(spec=>!spec.sharedDeckPath).map(spec=>draft(route,group,spec)).filter((d):d is Draft=>!!d);
+  const shared=group.links.filter(spec=>spec.sharedDeckPath).map(spec=>draft(route,group,spec,regular)).filter((d):d is Draft=>!!d);
+  const drafts=[...regular,...shared].sort((a,b)=>rank(a.spec)-rank(b.spec));
   const byId = new Map(drafts.map(d => [d.spec.id, d])), index = new LinkIndex(), done = new Map<string, LinkPlan>(), links: LinkPlan[] = [], limits = new Map<LinkPlan, HeightRule[]>();
   const crossings = pairCrossings(route, drafts);
   const solve = (d: Draft): void => {
@@ -760,8 +843,16 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     const sides = new Set<HeightRule>();
     // On a long bridge the lanes beside the highway's own run at its height; a road on the ground below stays there.
     const below = (k: number) => kind !== 'ramp' && !d.bridges.length && d.path[k]!.ground < highwaySide(route, d.rows[k]!.s, 1).height - UNDER_BRIDGE_M;
-    const alongside = d.rows.map((row, k) => row.beside || below(k) ? undefined : besideDeck(route, row, d.rows[Math.max(0, k - 1)]!, d.rows[Math.min(d.rows.length - 1, k + 1)]!));
+    const alongside = d.rows.map((row, k) => d.spec.sharedDeckPath || row.beside || below(k) ? undefined : besideDeck(route, row, d.rows[Math.max(0, k - 1)]!, d.rows[Math.min(d.rows.length - 1, k + 1)]!));
     if (alongside.some(a => a?.longBridge)) alongside.forEach((a, k) => { if (a && (a.longBridge || a.gap < APPROACH_GAP_M)) { const rule = { from: d.us[k]!, to: d.us[k]!, min: a.height, max: a.height }; sides.add(rule); rules.push(rule); } });
+    if(d.spec.sharedDeckPath){
+      const hosts=[...done.values()];
+      for(const [k,row] of d.rows.entries()){
+        const h=sharedPathTarget(route,d.spec,row,hosts,true);if(!h||Math.abs(h.target-h.d)>.65)continue;
+        const rule={from:d.us[k]!,to:d.us[k]!,min:h.y,max:h.y};sides.add(rule);rules.push(rule);
+        row.sharedPathInner=(row.nx*h.f.nx+row.nz*h.f.nz)*h.side>0?-1:1;
+      }
+    }
     for (let i = 0; i < touching.length;) {
       if (!touching[i]) { i++; continue; }
       let j = i, crossing = false; for (; j < touching.length && touching[j]; j++) crossing ||= crosses(j);
@@ -977,7 +1068,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     if (d.spec.meets) lieAlong(route, d.rows, d.spec.meets);
     const ss = d.rows.map(r => r.s), plan: LinkPlan = { spec: d.spec, rows: d.rows, ...(d.leaves ? { leaves: d.leaves } : {}), ...(d.joins ? { joins: d.joins } : {}), grade: solved.grade, fromM: Math.min(...ss), toM: Math.max(...ss) };
     meet(route, plan, index);
-    done.set(d.spec.id, plan); index.add(plan); links.push(plan); limits.set(plan, [...rules, ...beside]);
+    done.set(d.spec.id, plan); if(!d.spec.sharedDeckPath)index.add(plan); links.push(plan); limits.set(plan, [...rules, ...beside]);
   };
   // Roads first, then ramps after the roads they end on.
   const visit = (d: Draft, stack: Set<Draft>) => {
