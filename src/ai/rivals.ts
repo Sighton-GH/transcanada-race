@@ -2,7 +2,7 @@ import {repairNeed,raceForm,repairStop,wakeShare} from './racing-craft';
 import type { RivalState, RivalTraits, RouteMetadata } from '../race/types';
 import { clamp } from '../race/random';
 import { INTERVAL_CHECKPOINT_M } from '../race/checkpoints';
-import { createVehicleState, getVehicleDefinition, requestService, stepVehicle, VEHICLE_FIXED_DT } from '../vehicles';
+import { createVehicleState, getVehicleDefinition, requestService, advanceVehicle, VEHICLE_FIXED_DT } from '../vehicles';
 import type { TrafficAgent } from './traffic';
 import { rivalCruiseSpeedMps, rivalForm, rivalFuelPace, rivalRoadLimitMps, rivalTrafficFactor, styleOf } from './rival-pace';
 
@@ -151,7 +151,7 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
       let share=0;
       for(const ahead of rivals)if(ahead.lane===rival.lane&&ahead.status==='racing')share=Math.max(share,wakeShare(ahead.progressM-rival.progressM,0,vehicle.speedMps));
       if(share)vehicle.draft=share;else delete vehicle.draft;
-      stepVehicle(vehicle, { throttle, brake, steer: 0, performanceMode: true, nitro: rivalNitro(rival, target, throttle) }, {
+      advanceVehicle(vehicle, { throttle, brake, steer: 0, performanceMode: true, nitro: rivalNitro(rival, target, throttle) }, {
         grip,
         service: rival.status === 'servicing' ? { partnerPresent: true, resource, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined,
       }, step);
