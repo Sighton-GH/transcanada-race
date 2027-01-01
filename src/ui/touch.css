@@ -141,6 +141,12 @@ html.touch .hud .speed-controls{flex-wrap:wrap;margin-top:4px;font-size:calc(12p
   html.touch .replay-overlay .dialog{max-height:72dvh}
   html.touch .replay-overlay :is(.dialog-footer .footer-note,.dialog-header){display:none}
 }
+/* A short screen on its side, at large text, has no room above the steering pad for the town's line and a sound caption:
+   they give way as the systems do, and the town, the race and any message stay (measured at 568x320, 640x360 and 568x375;
+   at 390 px tall the column still clears the pad, so nothing is hidden there). */
+@media (max-height:379px) and (min-aspect-ratio:1/1){
+  html.touch .hud .place-card .objective,html.touch .hud .sound-caption{display:none}
+}
 /* The town's sign goes over the name of the place the car is at, which says the same a moment later. */
 html.touch .place-sign{top:var(--edge-t);left:calc(var(--edge-l) + 114px);transform:none;animation:none;min-width:130px;padding:2px 14px 4px;outline-width:2px}
 html.touch .place-sign.leaving{opacity:0;transition:opacity .5s}
