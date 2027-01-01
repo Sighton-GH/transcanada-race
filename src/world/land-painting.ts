@@ -1,7 +1,7 @@
 /** Paints ground map squares for the graphics card. Runs in its own worker (src/app/land-painter.worker.ts), or on the page where there is none. */
 import { RACE_SECTIONS, legWorldFetch } from '../race/legs';
 import { LandCells } from './land-cells';
-import { stallLimited } from './steady-fetch';
+import { stallLimited } from './stall-limited';
 import type { LandSeason } from './land-seasons';
 import { mapLevels, MAP_PX, paintSquare, SQUARE_M } from './land-map';
 
