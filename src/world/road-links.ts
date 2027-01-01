@@ -851,6 +851,24 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     // A side road on the ground below a high bridge ends under it, not on its deck.
     touching.forEach((t, k) => { if (t && !d.spec.leaves && !d.spec.joins && !d.bridges.length && !crosses(k) && d.path[k]!.ground < t.height - UNDER_BRIDGE_M && highwayBridgeAt(route, d.rows[k]!.s)) { touching[k] = null; rules.push({ from: d.us[k]!, to: d.us[k]!, max: t.height - HIGHWAY_DECK_M - LINK_CLEARANCE_M }); } });
     const sides = new Set<HeightRule>();
+    // A lower road also has to stay down until it has passed the full
+    // pavement of a mapped shared-deck collector alongside the highway.
+    // Otherwise the collector is forced into a short, artificial crest
+    // even though the surrounding carriageways share the same grade.
+    if(kind==='road')for(const c of crossings){
+      const under=c.a===d&&c.over<0?{roadU:c.ua,collector:c.b,collectorU:c.ub}:c.b===d&&c.over>0?{roadU:c.ub,collector:c.a,collectorU:c.ua}:undefined;
+      if(!under||under.collector.spec.kind!=='ramp'||!under.collector.spec.sharedDeck?.length)continue;
+      const e=under.collector,k=e.rows.reduce((best,row,i)=>Math.abs(row.u-under.collectorU)<Math.abs(e.rows[best]!.u-under.collectorU)?i:best,0),row=e.rows[k]!;
+      const parallel=besideDeck(route,row,e.rows[Math.max(0,k-1)]!,e.rows[Math.min(e.rows.length-1,k+1)]!);
+      if(!parallel||parallel.gap>APPROACH_GAP_M)continue;
+      const road=d.rows.reduce((best,r)=>Math.abs(r.u-under.roadU)<Math.abs(best.u-under.roadU)?r:best);
+      const sine=Math.abs(road.nx*row.nz-road.nz*row.nx);
+      const reach=Math.min(50,Math.max(9,((row.right-row.left)/2+2+(road.right-road.left)/2*Math.sqrt(Math.max(0,1-sine*sine)))/Math.max(.15,sine)));
+      const heights=e.rows.filter(r=>Math.abs(r.u-under.collectorU)<reach).map(r=>{const f=frameAt(route,r.s),side=(r.x-f.x)*f.nx+(r.z-f.z)*f.nz>=0?1:-1;return highwaySide(route,r.s,side).height-.02;});
+      const cap=Math.min(parallel.height,...heights)-LINK_DECK_M.ramp-LINK_CLEARANCE_M;
+      rules.push({from:under.roadU-reach,to:under.roadU+reach,max:cap});
+    }
+
     // On a long bridge the lanes beside the highway's own run at its height; a road on the ground below stays there.
     const below = (k: number) => kind !== 'ramp' && !d.bridges.length && d.path[k]!.ground < highwaySide(route, d.rows[k]!.s, 1).height - UNDER_BRIDGE_M;
     const onMappedCollector=(row:LinkRow)=>kind==='ramp'&&d.spec.sharedDeck?.some(([a,b])=>row.s>=a&&row.s<=b);

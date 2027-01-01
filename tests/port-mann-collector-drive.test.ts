@@ -14,8 +14,8 @@ import { linkPath, model, nearest, pursue } from './support/link-driver';
 const folder = 'assets/geodata/hope-drive/world';
 afterEach(() => vi.unstubAllGlobals());
 
-async function drive(link: LinkPlan, route: WorldRoute, hash: string, terrainHash: string, speedMps: number, chapterIndex: Parameters<typeof WorldStreamingPilot.install>[8]) {
-  const path = linkPath(route, {...link, rows: link.rows.filter(row => row.s >= 46560 && row.s <= 46900), leaves: undefined, joins: undefined}), start = path[0]!, next = path[4]!;
+async function drive(link: LinkPlan, route: WorldRoute, hash: string, terrainHash: string, speedMps: number, chapterIndex: Parameters<typeof WorldStreamingPilot.install>[8], from=46560, to=46900) {
+  const path = linkPath(route, {...link, rows: link.rows.filter(row => row.s >= from && row.s <= to), leaves: undefined, joins: undefined}), start = path[0]!, next = path[4]!;
   const vehicle = createVehicleState(model, { x: start[0], y: start[1] + model.cogHeightM + .05, z: start[2] });
   vehicle.heading = Math.atan2(next[0] - start[0], next[2] - start[2]);
   const physics = await PhysicsWorld.create(null, null, vehicle);
@@ -23,7 +23,7 @@ async function drive(link: LinkPlan, route: WorldRoute, hash: string, terrainHas
   // Start coverage where the car is, as a restored save does, not at the start of the route.
   pilot.resetCoverage();
   try {
-    let least = '', worst = ''; let projected = route.project(start[0], start[2], 46725, 700), at = 0, required = '', worstOff = 0, worstHeight = 0, minWheels = 4;
+    let least = '', worst = ''; let projected = route.project(start[0], start[2], (from+to)/2, 700), at = 0, required = '', worstOff = 0, worstHeight = 0, minWheels = 4;
     for (let tick = 0; tick < 120 * 140 && at < path.length - 9; tick++) {
       const demand = hopePreviewPrefetch(route, { ...streamingDemand(vehicle, projected, 1, 4), actorSpans: [stoppingCollisionSpan(route, vehicle, projected, 1, 5)] });
       const readiness = pilot.readiness(demand), key = readiness.requiredTileIds.join(':');
@@ -85,4 +85,13 @@ it('keeps the mapped restricted service connection physically continuous even if
  expect(link.spec.restrictedAccess).toBe(true);
  const result=await drive(link,route,manifest.route.sha256,manifest.terrain!.sha256,7,chapterIndex);
  console.log('service',JSON.stringify(result));expect(result.reached).toBe(true);expect(result.worstOff).toBeLessThan(2.5);expect(result.worstHeight).toBeLessThan(.8);expect(result.minWheels).toBeGreaterThanOrEqual(3);
+},180000);
+
+it('drives both the north Port Mann collector and Mary Hill Bypass underpass without an artificial crest',async()=>{
+ const fetcher:typeof fetch=async input=>{const path=String(input);if(!/^\/world\/[a-zA-Z0-9_./-]+$/.test(path)||path.includes('..'))throw Error('Unexpected world URL');return new Response(Uint8Array.from(readFileSync(join(folder,path.slice('/world/'.length)))));};
+ vi.stubGlobal('fetch',fetcher);
+ const {route,manifest,chapterIndex}=await loadWorld(fetcher,'hope-preview'),links=linkPlans(route,44180,44380).find(g=>g.spec.id==='44-45279')!.links.filter(l=>['c376.1','r310'].includes(l.spec.id));
+ expect(links.map(l=>l.spec.id).sort()).toEqual(['c376.1','r310']);
+ for(const link of links){const result=await drive(link,route,manifest.route.sha256,manifest.terrain!.sha256,14,chapterIndex,44180,44380);
+  console.log(link.spec.id,JSON.stringify(result));expect(result.reached).toBe(true);expect(result.worstOff).toBeLessThan(2.5);expect(result.worstHeight).toBeLessThan(.8);expect(result.minWheels).toBeGreaterThanOrEqual(3);}
 },180000);
