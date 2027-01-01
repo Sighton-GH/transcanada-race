@@ -144,6 +144,19 @@ describe('one mesh for each rival and traffic car',()=>{
    detail.update(10,10,null);expect(refreshed.isEnabled()).toBe(false);
   }finally{car.dispose();scene.dispose();}
  });
+ it('does not bring repaired cracks back when a distant car returns to near detail',()=>{
+  const scene=makeScene(),def=getVehicleDefinition('monarch-ss'),car=createActorVisual(scene,def),skin=car.skin,detail=new ActorDetail(car.meshes,new DistantCar(car.root,car.meshes,skin),skin);
+  const cracks=()=>car.meshes.filter(mesh=>/^cracked-/.test(mesh.name)&&mesh.isEnabled(true)&&mesh.isVisible);
+  try{
+   const wreck=createVehicleState(def),whole=createVehicleState(def);Object.assign(wreck.damage,{body:1,structure:.8});WHEEL_IDS.forEach(wheel=>{wreck.damage.wheels[wheel]=1;});
+   car.update(wreck);expect(cracks().length).toBeGreaterThan(0);
+   detail.update(400,400,null);expect(cracks()).toEqual([]);
+   car.update(whole);detail.update(400,400,null);expect(cracks()).toEqual([]);
+   detail.update(10,10,null);expect(cracks()).toEqual([]);
+   car.update(whole);detail.update(10,10,null);expect(cracks()).toEqual([]);
+   car.update(wreck);expect(cracks().length).toBeGreaterThan(0);
+  }finally{car.dispose();scene.dispose();}
+ });
  it('sends each changed finish to the graphics card once a frame, and nothing while nothing changes',()=>{
   const scene=makeScene(),cars=[0,1,2].map(()=>createActorVisual(scene,getVehicleDefinition('police-sedan'))),state=createVehicleState('police-sedan');new FreeCamera('camera',Vector3.Zero(),scene);
   const textures=(CarPalette.of(scene) as unknown as {textures:Record<string,{update(data:unknown):void}>}).textures;let sent=0;for(const texture of Object.values(textures)){const update=texture.update.bind(texture);texture.update=data=>{sent++;update(data);};}

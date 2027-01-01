@@ -21,24 +21,28 @@ function sharedMaterial(scene:Scene):PBRMaterial{
 /** A car whose solid parts are already one mesh (actor-visual.ts): it gives its own copy of them and keeps its lamps lit. */
 export interface FarSource{readonly mesh:Mesh;readonly version:number;lampsOnly(on:boolean):void;appendFar(positions:number[],normals:number[],colors:number[],indices:number[]):void;}
 export class DistantCar {
- private merged:Mesh|null=null;private shape=NaN;private hidden:TransformNode[]=[];
+ private merged:Mesh|null=null;private shape=NaN;private hidden:TransformNode[]=[];private readonly hiddenVisual=new Map<Mesh,boolean>();private active=false;
  constructor(private readonly root:TransformNode,private readonly parts:readonly Mesh[],private readonly skin:FarSource|null=null){}
- get shown():boolean{return this.hidden.length>0;}
+ get shown():boolean{return this.active;}
  show():void{
   if(this.shown)return;
   // A crash bends the body's own vertices; the merged copy follows the current skin version.
   const shape=this.skin?this.skin.version:this.parts.reduce((sum,part)=>{const p=part.getVerticesData(VertexBuffer.PositionKind);if(p)for(let i=0;i<p.length;i+=7)sum+=p[i]!*(i%13+1);return sum;},0);
   if(!this.merged||shape!==this.shape){this.merged?.dispose(false,false);this.merged=this.merge();this.shape=shape;}
-  this.merged.setEnabled(true);
+  this.merged.setEnabled(true);this.active=true;
   for(const node of this.root.getChildTransformNodes(true)){
    if(node===this.skin?.mesh){this.skin.lampsOnly(true);continue;}
-   if(node===this.merged||!node.isEnabled(false)||node instanceof Mesh&&LAMPS.test(node.material?.name??''))continue;
+   if(node===this.merged||node instanceof Mesh&&LAMPS.test(node.material?.name??''))continue;
+   // The skinned actor owns the enabled state of damage overlays and fragments.
+   // LOD only hides their drawing, so repairs while distant remain repaired.
+   if(this.skin&&node instanceof Mesh){this.hiddenVisual.set(node,node.isVisible);node.isVisible=false;continue;}
+   if(!node.isEnabled(false))continue;
    node.setEnabled(false);this.hidden.push(node);
   }
  }
  /** A skinned car may be dented while it remains far away. Only rebuild on a new skin version, not each frame. */
  refresh():void{if(this.shown&&this.skin&&this.skin.version!==this.shape){this.hide();this.show();}}
- hide():void{if(!this.shown)return;this.skin?.lampsOnly(false);for(const node of this.hidden)node.setEnabled(true);this.hidden=[];this.merged?.setEnabled(false);}
+ hide():void{if(!this.shown)return;this.active=false;this.skin?.lampsOnly(false);for(const node of this.hidden)node.setEnabled(true);this.hidden=[];for(const [mesh,visible] of this.hiddenVisual)mesh.isVisible=visible;this.hiddenVisual.clear();this.merged?.setEnabled(false);}
  private merge():Mesh{
   this.root.computeWorldMatrix(true);
   const back=Matrix.Invert(this.root.getWorldMatrix()),positions:number[]=[],normals:number[]=[],colors:number[]=[],indices:number[]=[],at=new Vector3();
