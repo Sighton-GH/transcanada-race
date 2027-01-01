@@ -21,7 +21,7 @@ export class LandAnimals {
   private readonly meshes: (Mesh | null)[] = ANIMALS.flatMap(() => POSES.map(() => null));
   private readonly matrices: (Float32Array | null)[] = this.meshes.map(() => null);
   private readonly counts = new Uint16Array(ANIMALS.length * POSES.length);
-  private last: { x: number; z: number; at: number } | null = null;
+  private lastTime: number | null = null;
   private reachM = 420;
   winter = false;
   drawn = 0;
@@ -49,9 +49,11 @@ export class LandAnimals {
     const tile={herd,minX,maxX,minZ,maxZ};
     this.tiles.add(tile); return () => { this.tiles.delete(tile); };
   }
-  update(timeS: number, eye: { readonly x: number; readonly z: number }): void {
-    if (!this.reachM) { if (this.drawn) { this.drawn = 0; for (const mesh of this.meshes) mesh?.setEnabled(false); } return; }
-    const last = this.last, step = last ? Math.min(.1, Math.max(0, timeS - last.at)) : 0, speed = last && step > 0 ? Math.hypot(eye.x - last.x, eye.z - last.z) / step : 0; if (!last || step > 0 || timeS < last.at) this.last = { x: eye.x, z: eye.z, at: timeS };
+  update(timeS: number, eye: { readonly x: number; readonly z: number }, vehicleSpeedMps = 0): void {
+    if (!this.reachM) { this.lastTime = null; if (this.drawn) { this.drawn = 0; for (const mesh of this.meshes) mesh?.setEnabled(false); } return; }
+    const step = this.lastTime === null ? 0 : Math.min(.1, Math.max(0, timeS - this.lastTime)); this.lastTime = timeS;
+    // A render step is capped for animation; it is not a speed measurement. Restores and long frames may move the focus independently of the car.
+    const speed = step > 0 && Number.isFinite(vehicleSpeedMps) ? Math.abs(vehicleSpeedMps) : 0;
     this.counts.fill(0); this.drawn = 0; const ox = Math.round(eye.x / 256) * 256, oz = Math.round(eye.z / 256) * 256, reach2 = this.reachM ** 2;
     for (const tile of this.tiles) {
       // Culling still uses the spawn place, as it does for each resident.
