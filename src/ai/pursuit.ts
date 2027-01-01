@@ -145,7 +145,7 @@ function stepWanted(state: PursuitState, wanted: WantedState, dt: number, player
       wanted.offences--; wanted.fadeS = 0;
       if (wanted.offences === 0) { wanted.serial++; wanted.lastEvent = 'cleared'; }
     }
-  } else if (speeding || wrongWay || seen) wanted.fadeS = 0;
+  } else if (speeding || wrongWay || seen || severity > 0) wanted.fadeS = 0;
 }
 export function stepPursuit(state: PursuitState, dt: number, elapsedS: number, player: PlayerTelemetry, enabled: boolean, speedLimitMps?: number): void {
   if (!enabled) { state.heat = 0; state.stage = 'calm'; state.requestedGroundUnits = 0; state.helicopterRequested = false; state.captureS = 0; if (state.wanted) state.wanted = createWanted(); return; }
