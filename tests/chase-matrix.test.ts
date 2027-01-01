@@ -87,10 +87,10 @@ async function chase(c: Case) {
 const plan: Case[] | undefined = process.env.CHASE_PLAN ? JSON.parse(process.env.CHASE_PLAN) : undefined, out = process.env.CHASE_MATRIX;
 it.skipIf(!plan || !out)('measures the asked cases', async () => { for (const c of plan!) appendFileSync(out!, JSON.stringify(await chase(c)) + '\n'); }, 7_200_000);
 
-/** One pass by a patrol on the freeway at 150 km/h. */
+/** One pass by a patrol on the freeway, past the current modelled 90 km/h sign, at 150 km/h. */
 const pass = (patrol: Case['patrol'], weather: Case['weather'], seconds: number) => chase({ at: 30_000, kmh: 150, level: 'balanced', patrol, weather, seconds });
 it.each(['clear', 'rain', 'snow', 'fog'] as const)('a roadside check in %s weather catches a car as it passes, and one behind a wall does not', async weather => {
-  const open = await pass('parked', weather, 9); expect(open.passed).toBeGreaterThan(0); expect(Math.abs(open.noticed - open.passed)).toBeLessThan(.1); expect(open.messages.join()).toMatch(/Speeding · 1\d\d km\/h · Limit 100/);
+  const open = await pass('parked', weather, 9); expect(open.passed).toBeGreaterThan(0); expect(Math.abs(open.noticed - open.passed)).toBeLessThan(.1); expect(open.messages.join()).toMatch(/Speeding · 1\d\d km\/h · Limit 90/);
   const hidden = await pass('hidden', weather, 7); expect(hidden.passed).toBeGreaterThan(0); expect(hidden.noticed).toBe(0); expect(hidden.messages).toEqual([]);
 }, 120_000);
 it('a patrol on the road sees a speeding car later in snow and later still in fog, and its own driving copes with both', async () => {

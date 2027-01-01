@@ -73,14 +73,16 @@ it('tailgating is told once, not again within twelve seconds, stays on record th
   list = await told(2 * PURSUIT_PRESETS.balanced.fadeS + 5); expect(list.map(m => m.text)).toEqual(['Offence record cleared.']); expect(wanted()).toMatchObject({ offences: 0, total: 2 });
 }, 180_000);
 it('cutting in tells of it once, and so does passing on the shoulder', async () => {
+  // At km30 the current sign inventory says 90. Keep a 40 km/h closing speed
+  // but isolate these offences from the separate 1.5x speeding threshold.
   const [slow, fast] = lanesAt(FREEWAY) as [number, number]; let goal = fast;
-  await begin(FREEWAY, 140, fast); const other = car(40, 100); driver(game, 140 * KMH, () => goal);
+  await begin(FREEWAY, 130, fast); const other = car(40, 90); driver(game, 130 * KMH, () => goal);
   expect((await told(15, () => { if (other.progressM < game.campaign.progressM - 6) goal = slow; })).map(m => m.text)).toEqual(['Cutting off a driver: offence 1 of 3 before police respond.']);
   const shoulder = crossSection(game.route.sample(FREEWAY).width).pavedRightM - 1.2;
-  await begin(FREEWAY, 140, slow); car(40, 100); driver(game, 140 * KMH, () => shoulder);
+  await begin(FREEWAY, 130, slow); car(40, 90); driver(game, 130 * KMH, () => shoulder);
   expect((await told(10)).map(m => m.text)).toEqual(['Dangerous passing: offence 1 of 3 before police respond.']);
   // The same pass in the passing lane is no offence.
-  await begin(FREEWAY, 140, fast); car(40, 100); driver(game, 140 * KMH, () => fast); expect(await told(10)).toEqual([]);
+  await begin(FREEWAY, 130, fast); car(40, 90); driver(game, 130 * KMH, () => fast); expect(await told(10)).toEqual([]);
 }, 120_000);
 it('ramming a car and driving on is two offences and brings the police; stopping there is one', async () => {
   const [slow, fast] = lanesAt(FREEWAY) as [number, number];
