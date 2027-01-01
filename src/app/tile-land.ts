@@ -334,12 +334,12 @@ export function highwayFence(route: WorldRoute, [fromM, toM]: readonly [number, 
   const out: RoadFencePoint[] = [];
   for (const side of [-1, 1] as const) {
     let first = true, was = false;
-    for (let n = Math.ceil(fromM / FENCE_STEP_M); n * FENCE_STEP_M <= Math.min(toM + FENCE_STEP_M, route.length); n++) {
+    for (let n = Math.max(0,Math.floor(fromM / FENCE_STEP_M)-2); n * FENCE_STEP_M <= Math.min(toM + 3*FENCE_STEP_M, route.length); n++) {
       const s = n * FENCE_STEP_M, p = route.sample(s), game = s + raceOffsetM >= GAME_FENCE_FROM_M;
       if (p.structure === 'tunnel' || p.structure === 'bridge') { first = true; continue; }
       if (game !== was) { first = true; was = game; }
       const c = Math.cos(p.heading), sn = Math.sin(p.heading), off = side * (vergeEdgeM(route, s, p.width, side) + (game ? GAME_FENCE_OFF_M : FARM_FENCE_OFF_M));
-      out.push({ x: p.x + c * off, z: p.z - sn * off, outX: c * side, outZ: -sn * side, game, first }); first = false;
+      out.push({ x: p.x + c * off, z: p.z - sn * off, outX: c * side, outZ: -sn * side, game, first, id:side+':'+n, index:n, seam:Math.min(Math.abs(s-fromM),Math.abs(s-toM))<=6 }); first = false;
     }
   }
   return out;

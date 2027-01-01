@@ -2,7 +2,7 @@
 import { BARRIERS, LAND } from './land-classes';
 import { LAND_STEP_M } from './land-map';
 import { FACE, ownsRoutePoint, type Rgb, type ThingBuilder, type ThingsInput } from './land-things';
-import type { Ground } from './land-wires';
+import type { Ground, FenceStanding } from './land-wires';
 
 const HEIGHT_M: readonly number[] = [1.8, 1.2, 1.7, 3.6, 1.6, 1.4, 1.6];
 const POST: Rgb = [146, 150, 152], MESH: Rgb = [158, 162, 164], TIMBER: Rgb = [118, 100, 80], BRICK: Rgb = [128, 104, 86], CAP: Rgb = [150, 128, 110], CONCRETE: Rgb = [150, 148, 142], LEAF: Rgb = [62, 84, 44];
@@ -48,35 +48,54 @@ export function barriers({ cells, bounds, anchor, beyondVerge, taken, clearing, 
 }
 
 /** A place on the line of a fence beside the highway; `out` points away from the road. The first of a run starts anew. */
-export interface RoadFencePoint { readonly x: number; readonly z: number; readonly outX: number; readonly outZ: number; readonly game: boolean; readonly first: boolean }
+export interface RoadFencePoint { readonly x: number; readonly z: number; readonly outX: number; readonly outZ: number; readonly game: boolean; readonly first: boolean; readonly id?:string; readonly index?:number; readonly seam?:boolean }
 const WEATHERED: Rgb = [128, 116, 98], WIRE: Rgb = [132, 134, 134], FARMED: ReadonlySet<number> = new Set([LAND.field, LAND.pasture, LAND.orchard, LAND.vineyard, LAND.nursery, LAND.farmyard, LAND.grassland]), TOWN: ReadonlySet<number> = new Set([LAND.residential, LAND.commercial, LAND.industrial, LAND.parking, LAND.railyard, LAND.civic]);
 /** Beside the highway: the 2.4 m game fence of Banff, four strands of wire along farms and ranges, chain link along towns. */
-export function roadFences({ roadFence, use, anchor, taken }: ThingsInput, out: ThingBuilder, ground: Ground): void {
-  let last: { x: number; y: number; z: number } | null = null, wires: { x: number; y: number; z: number } | null = null, was = -1, n = 0;
-  for (const p of roadFence) {
-    if (p.first) { last = wires = null; was = -1; }
-    const here = use.at(p.x, p.z), beyond = use.at(p.x + p.outX * 9, p.z + p.outZ * 9), y = ground(p.x, p.z), kind = p.game ? 0 : FARMED.has(beyond) ? 1 : TOWN.has(beyond) ? 2 : -1;
-    if (kind < 0 || y === undefined || here === LAND.water || here === LAND.street || here === LAND.rail || taken(p.x, p.z)) { last = wires = null; was = -1; continue; }
-    if (kind !== was) { last = wires = null; was = kind; }
-    const q = { x: p.x - anchor.x, y, z: p.z - anchor.z }; if (last && Math.abs(last.y - q.y) > 4.5) last = wires = null;
-    out.begin(q.x, q.z, true, true); n++;const finish=out.post();
-    const up = (h: number) => ({ x: q.x, y: q.y + h, z: q.z }), post = (h: number, half: number, rgb: Rgb) => out.line(up(-.2), up(h), half, rgb, true);
-    if (kind === 0) post(n % 6 ? 2.45 : 2.75, .055, WEATHERED); else if (kind === 1) post(1.25, .05, WEATHERED); else post(1.85, .03, POST);
-    // Each bay moves with its post.
-    if (!wires) wires = q;
-    else {
-      const from = wires, strand = (h: number, half: number, rgb: Rgb) => out.line({ x: from.x, y: from.y + h, z: from.z }, up(h), half, rgb, true);
-      if (kind === 0) for (const h of [.12, .45, .8, 1.2, 1.65, 2.05, 2.4]) strand(h, .008, WIRE); else if (kind === 1) for (const h of [.35, .62, .9, 1.17]) strand(h, .005, WIRE); else { strand(1.83, .022, POST); for (const h of [.1, .45, .8, 1.15, 1.5]) strand(h, .008, MESH); }
+export function roadFences({ roadFence, use, anchor, taken, lines }: ThingsInput, out: ThingBuilder, ground: Ground): void {
+  type Own = {p:RoadFencePoint; at:FenceStanding; n:number; bays:{from:FenceStanding;to:FenceStanding;n:number}[]};
+  let last:{p:RoadFencePoint;at:FenceStanding;own?:Own}|undefined, n=0;
+  const own:Own[]=[];
+  for(const p of roadFence){
+    if(p.first)last=undefined;
+    const here=use.at(p.x,p.z),beyond=use.at(p.x+p.outX*9,p.z+p.outZ*9),kind=p.game?0:FARMED.has(beyond)?1:TOWN.has(beyond)?2:-1;
+    if(kind<0||here===LAND.water||here===LAND.street||here===LAND.rail||taken(p.x,p.z)){last=undefined;continue;}
+    const id=p.id,known=p.seam&&id?lines?.book.fencePost(lines.sheet,id):undefined,y=ground(p.x,p.z);
+    if((!known&&y===undefined)||(known&&known.kind!==kind)){last=undefined;continue;}
+    const at=known??{x:p.x,y:y!+anchor.y,z:p.z,kind};
+    const post:Own|undefined=known?undefined:{p,at,n:p.index??++n,bays:[]};
+    if(post){
+      own.push(post);
+      if(p.seam&&id)lines?.sheet.fencePosts.set(id,at);
+    }
+    if(last&&last.at.kind===kind&&Math.abs(last.at.y-at.y)<=4.5){
+      const bay=id&&last.p.id?last.p.id+'|'+id:undefined,owner=post??last.own;
+      if(owner&&(!bay||!lines?.book.fenceBay(lines.sheet,bay))){
+        owner.bays.push({from:last.at,to:at,n:p.index??n});
+        if(bay&&(p.seam||last.p.seam))lines?.sheet.fenceBays.add(bay);
+      }
+    }
+    last={p,at,own:post};
+  }
+  for(const {at,n,bays} of own){
+    const {kind}=at,q={x:at.x-anchor.x,y:at.y-anchor.y,z:at.z-anchor.z};
+    out.begin(q.x,q.z,true,true);const finish=out.post();
+    const up=(p:{x:number;y:number;z:number},h:number)=>({...p,y:p.y+h}),post=(h:number,half:number,rgb:Rgb)=>out.line(up(q,-.2),up(q,h),half,rgb,true);
+    if(kind===0)post(n%6?2.45:2.75,.055,WEATHERED);else if(kind===1)post(1.25,.05,WEATHERED);else post(1.85,.03,POST);
+    for(const {from,to,n} of bays){
+      const a={x:from.x-anchor.x,y:from.y-anchor.y,z:from.z-anchor.z},b={x:to.x-anchor.x,y:to.y-anchor.y,z:to.z-anchor.z};
+      const strand=(h:number,half:number,rgb:Rgb)=>out.line(up(a,h),up(b,h),half,rgb,true);
+      if(kind===0)for(const h of [.12,.45,.8,1.2,1.65,2.05,2.4])strand(h,.008,WIRE);
+      else if(kind===1)for(const h of [.35,.62,.9,1.17])strand(h,.005,WIRE);
+      else{strand(1.83,.022,POST);for(const h of [.1,.45,.8,1.15,1.5])strand(h,.008,MESH);}
       if(kind===0){
         for(let k=1;k<6;k++){
-          const t=k/6,x=from.x+t*(q.x-from.x),z=from.z+t*(q.z-from.z),y=from.y+t*(q.y-from.y);
+          const t=k/6,x=a.x+t*(b.x-a.x),z=a.z+t*(b.z-a.z),y=a.y+t*(b.y-a.y);
           out.line({x,y:y+.12,z},{x,y:y+2.4,z},.008,WIRE,true);
         }
-        if(n%6===0)out.line({...from,y:from.y+.12},up(2.4),.04,WEATHERED,true);
+        if(n%6===0)out.line(up(a,.12),up(b,2.4),.04,WEATHERED,true);
       }
-      wires = q;
     }
-    finish();last = q;
+    finish();
   }
 }
 

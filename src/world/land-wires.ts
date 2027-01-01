@@ -39,17 +39,21 @@ export interface HighwayPole { readonly x: number; readonly z: number; /** Heigh
 
 /** A pole or pylon that stands. Heights are the section's own, not a tile's. */
 export interface Standing { readonly site: Pick<Site, 'id' | 'kind' | 'kilovolts' | 'dx' | 'dz'>; readonly x: number; readonly z: number; readonly foot: number; top: number }
+export interface FenceStanding { readonly x:number; readonly y:number; readonly z:number; readonly kind:number }
 /** What one tile stands and hangs of the lines. `null`: nothing can stand there. */
-export interface LineSheet { readonly route: string; readonly poles: Map<string, Standing | null>; readonly spans: Set<string>; /** Spans that no height and no pole between could clear: their wires go under the ground, or are missing between pylons. */ readonly below: { readonly p: Standing; readonly q: Standing }[] }
+export interface LineSheet { readonly route: string; readonly poles: Map<string, Standing | null>; readonly spans: Set<string>; readonly fencePosts: Map<string,FenceStanding>; readonly fenceBays: Set<string>; /** Spans that no height and no pole between could clear: their wires go under the ground, or are missing between pylons. */ readonly below: { readonly p: Standing; readonly q: Standing }[] }
 /** The sheets of the tiles that are prepared and not yet released. */
 export class LineBook {
   private readonly sheets = new Map<string, LineSheet>();
-  open(tile: string, route: string): LineSheet { const sheet: LineSheet = { route, poles: new Map(), spans: new Set(), below: [] }; this.sheets.delete(tile); this.sheets.set(tile, sheet); return sheet; }
+  open(tile: string, route: string): LineSheet { const sheet: LineSheet = { route, poles: new Map(), spans: new Set(), fencePosts:new Map(), fenceBays:new Set(), below: [] }; this.sheets.delete(tile); this.sheets.set(tile, sheet); return sheet; }
   /** A tile that was prepared again keeps its newer sheet. */
   close(tile: string, sheet?: LineSheet): void { if (!sheet || this.sheets.get(tile) === sheet) this.sheets.delete(tile); }
   sheet(tile: string): LineSheet | undefined { return this.sheets.get(tile); }
   pole(own: LineSheet, id: string): Standing | null | undefined { let none: null | undefined; for (const sheet of this.sheets.values()) if (sheet !== own && sheet.route === own.route) { const pole = sheet.poles.get(id); if (pole) return pole; if (pole === null) none = null; } return none; }
   spans(own: LineSheet, id: string): boolean { for (const sheet of this.sheets.values()) if (sheet !== own && sheet.route === own.route && sheet.spans.has(id)) return true; return false; }
+  fencePost(own:LineSheet,id:string):FenceStanding|undefined { for(const sheet of this.sheets.values())if(sheet!==own&&sheet.route===own.route){const post=sheet.fencePosts.get(id);if(post)return post;}return undefined; }
+  fenceBay(own:LineSheet,id:string):boolean { for(const sheet of this.sheets.values())if(sheet!==own&&sheet.route===own.route&&sheet.fenceBays.has(id))return true;return false; }
+
 }
 
 /** Where the ground of this tile ends between a point on it and one that is not, and the height there; the tile beyond finds the same. */
