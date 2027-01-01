@@ -11,6 +11,8 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import { RawTexture2DArray } from '@babylonjs/core/Materials/Textures/rawTexture2DArray';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
@@ -202,6 +204,19 @@ export class LandCards {
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.shape, 'cardShape', { updatable: false, size: 4 }));
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.kind, 'cardKind', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
     mesh.setIndices(part.indices, part.positions.length / 3);
+    // Positions are only the feet. Account for the shader's full turn, rise and sway before frustum culling.
+    if (part.positions.length) {
+      const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity);
+      for (let i = 0, k = 0; i < part.positions.length; i += 3, k += 4) {
+        const x = part.positions[i]!, y = part.positions[i + 1]!, z = part.positions[i + 2]!, rise = part.shape[k + 1]!;
+        const reach = Math.abs(part.shape[k]!) + .006 * Math.abs(rise);
+        min.minimizeInPlaceFromFloats(x - reach, y + Math.min(0, rise), z - reach);
+        max.maximizeInPlaceFromFloats(x + reach, y + Math.max(0, rise), z + reach);
+      }
+      const bounds = new BoundingInfo(min, max, mesh.computeWorldMatrix());
+      mesh.setBoundingInfo(bounds);
+      for (const sub of mesh.subMeshes) sub.setBoundingInfo(bounds);
+    }
     mesh.material = this.material; mesh.isPickable = false; mesh.receiveShadows = false; mesh.useVertexColors = false;
     this.meshes.add(mesh); this.range(mesh); mesh.onDisposeObservable.addOnce(() => { this.meshes.delete(mesh); }); return mesh;
   }
