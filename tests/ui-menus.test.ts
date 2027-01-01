@@ -10,6 +10,7 @@ import { createCampaign } from '../src/race/campaign';
 import { RACE_SECTIONS } from '../src/race/legs';
 import { CAR_OUTLINES } from '../src/ui/car-outlines';
 import { VEHICLES, createVehicleState } from '../src/vehicles';
+import type { WorldManifest } from '../src/world/route';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
@@ -23,6 +24,14 @@ beforeEach(() => {
 afterEach(() => { ui.dispose(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('finding things', () => {
+  it('writes the Credits in Canadian English, with licence as the noun and License only in a licence name', () => {
+    ui.credits({ schemaVersion: 1, id: 'fixture', title: 'Fixture', fullRouteComplete: false, totalLength: 1, coverage: 'Unit fixture', route: { id: 'fixture', url: '/world/fixture.json', sha256: 'fixturehash', bytes: 0, startChainage: 0, endChainage: 1 }, attribution: ['Unit fixture attribution'], knownLimitations: ['Unit fixture limitation'] } as WorldManifest);
+    const text = $('.dialog-credits')!.textContent!;
+    expect(text).toContain('dependency and licence records');
+    expect(text).not.toContain('license records');
+    // A licence's own name keeps its spelling.
+    expect(text).toContain('Open Database License (ODbL)');
+  });
   it('keeps every setting, each in one section with a plain name', () => {
     const settings = defaultSettings(); ui.settings(settings); addTouchSettings(settings);
     const shown = all('[data-setting]').map(field => field.dataset.setting!);
