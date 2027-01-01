@@ -22,7 +22,7 @@ import { raceWorldFetch } from './support/race-world-fetch';
 const range = (process.env.TCR_SIGN_CLEARANCE ?? '').split('-').map(Number), whole = range.length === 2 && range.every(Number.isFinite);
 const out = process.env.TCR_SIGN_CLEARANCE_OUT;
 /** Horseshoe Bay, North Shore ramps, Cassiar, Burnaby, Port Mann, Langley, Hope, a canyon wall, Kamloops, a snowshed, Golden, Lake Louise. */
-const SAMPLE = [1500, 11000, 24500, 30400, 48500, 65000, 170000, 196500, 442500, 728000, 805500, 884000];
+const SAMPLE = [1500, 11000, 24500, 30400, 48500, 65000, 96100, 145153, 170000, 196500, 442500, 728000, 805500, 884000];
 
 function pilotSections(race: RaceWorld): PilotSection[] {
   return race.sections.map(section => ({ route: section.world.route, startM: section.startM, endM: section.endM, offsetM: section.offsetM,
