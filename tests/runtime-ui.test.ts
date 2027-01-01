@@ -21,7 +21,7 @@ import type { RouteMetadata } from '../src/race/types';
 import { RACE_SECTIONS } from '../src/race/legs';
 const mocks=vi.hoisted(()=>({createRenderer:vi.fn(),audioUnlock:vi.fn(async():Promise<void>=>undefined),audioPause:vi.fn(async():Promise<void>=>undefined)}));
 vi.mock('../src/render/renderer',()=>({GameRenderer:{create:mocks.createRenderer}}));
-vi.mock('../src/audio/engine',()=>({GameAudio:class{nodeCount=0;unlock=mocks.audioUnlock;pause=mocks.audioPause;update=vi.fn();playUI=vi.fn();diagnostics=vi.fn(()=>({nodes:0,spatialIds:[],state:'locked',running:false,muted:false}));updateSettings=vi.fn();dispose=vi.fn(async()=>undefined);captureStream=vi.fn();}}));
+vi.mock('../src/audio/engine',()=>({GameAudio:class{nodeCount=0;unlock=mocks.audioUnlock;pause=mocks.audioPause;setPlaybackHold=vi.fn();update=vi.fn();playUI=vi.fn();diagnostics=vi.fn(()=>({nodes:0,spatialIds:[],state:'locked',running:false,muted:false}));updateSettings=vi.fn();dispose=vi.fn(async()=>undefined);captureStream=vi.fn();}}));
 const fixtures:TransCanadaGame[]=[];
 function routeFixture(){
  const origin={lat:49.3,lon:-123.2,height:5};let chainage=0;
@@ -1245,8 +1245,10 @@ it('holds replay playback and the last drawn car until its requested road is rea
  h.set('replayPlaying',true);h.set('running',true);h.set('lastFrame',1000);
  const raf=vi.spyOn(globalThis,'requestAnimationFrame').mockReturnValue(0);
  h.renderer.update.mockClear();h.renderer.render.mockClear();
+ const audio=h.get('audio') as {setPlaybackHold:ReturnType<typeof vi.fn>};audio.setPlaybackHold.mockClear();
  try{
   h.call<void>('tick',1050);
+  expect(audio.setPlaybackHold).toHaveBeenLastCalledWith(true);
   expect(h.get('replayTime')).toBe(0);
   expect(h.renderer.update).not.toHaveBeenCalled();expect(h.renderer.render).not.toHaveBeenCalled();
   expect(document.querySelector('#replay-time')?.textContent).toContain('Loading');
@@ -1254,6 +1256,7 @@ it('holds replay playback and the last drawn car until its requested road is rea
   ready=true;finish();await (h.get('replayRoad') as {promise:Promise<void>}|null)?.promise;
   h.call<void>('tick',1150);
   expect(h.get('replayTime')).toBeCloseTo(.05);
+  expect(audio.setPlaybackHold).toHaveBeenLastCalledWith(false);
   expect(h.renderer.update).toHaveBeenCalledOnce();
   expect(document.querySelector('#replay-time')?.textContent).not.toContain('Loading');
  }finally{finish();raf.mockRestore();h.set('running',false);h.set('movingHandoff',false);}

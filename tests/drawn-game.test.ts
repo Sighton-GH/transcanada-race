@@ -8,7 +8,7 @@ import { driver, placeAt } from './support/real-game';
 
 // G15/G16/G22/G24: the real picture code in whole drives (tests/support/drawn-game.ts), on every graphics level. The other
 // game tests leave drawing out, and the browser tests on GitHub drive at Minimum only.
-vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} async dispose() {} } }));
+vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; setPlaybackHold() {} update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} async dispose() {} } }));
 const LEVELS = ['Minimum', 'Low', 'Medium', 'High', 'Ultra', 'Extreme'] as const;
 let made: Awaited<ReturnType<typeof drawnGame>>, game: any; const files: string[] = [];
 beforeEach(async () => {

@@ -22,7 +22,7 @@ const FOLDER = 'tests/fixtures/old-saves', write = process.env.TCR_WRITE_OLD_SAV
 const files = readdirSync(FOLDER), saves = files.filter(f => f.endsWith('.json.gz')), replays = files.filter(f => f.endsWith('.tcrreplay'));
 const mocks = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('../src/render/renderer', () => ({ GameRenderer: { create: mocks.create } }));
-vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} async dispose() {} } }));
+vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; setPlaybackHold() {} update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} async dispose() {} } }));
 let made: Awaited<ReturnType<typeof realGame>>, game: any;
 beforeEach(async () => {
   mocks.create.mockImplementation(async (_canvas: unknown, route: unknown) => rendererStub(route));

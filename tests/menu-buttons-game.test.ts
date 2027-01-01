@@ -9,7 +9,7 @@ import { drive, realGame, rendererStub } from './support/real-game';
 // buttons on the page itself, so a new one is tried too, and one whose name the game does not know is reported here.
 const mocks = vi.hoisted(() => ({ create: vi.fn(), sound: vi.fn() }));
 vi.mock('../src/render/renderer', () => ({ GameRenderer: { create: mocks.create } }));
-vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings(s: unknown) { mocks.sound(structuredClone(s)); } async dispose() {} } }));
+vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; setPlaybackHold() {} update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings(s: unknown) { mocks.sound(structuredClone(s)); } async dispose() {} } }));
 let made: Awaited<ReturnType<typeof realGame>>, game: any, stub: any; const files: string[] = [];
 beforeEach(async () => {
   mocks.create.mockImplementation(async (_canvas: unknown, route: unknown) => stub = rendererStub(route));

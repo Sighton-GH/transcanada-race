@@ -5,7 +5,7 @@ import {oldRoad} from '../src/world/canyon-migration';
 import {getVehicleDefinition} from '../src/vehicles';
 const mocks=vi.hoisted(()=>({create:vi.fn()}));
 vi.mock('../src/render/renderer',()=>({GameRenderer:{create:mocks.create}}));
-vi.mock('../src/audio/engine',()=>({GameAudio:class{nodeCount=0;unlock=async()=>undefined;pause=async()=>undefined;update(){}playUI(){}playImpact(){return false;}diagnostics(){return {};}updateSettings(){}async dispose(){}}}));
+vi.mock('../src/audio/engine',()=>({GameAudio:class{nodeCount=0;unlock=async()=>undefined;pause=async()=>undefined;setPlaybackHold(){}update(){}playUI(){}playImpact(){return false;}diagnostics(){return {};}updateSettings(){}async dispose(){}}}));
 it('G02/G16 restores a v2 save from the old North Vancouver road and drives through the corrected interchange',async()=>{
  mocks.create.mockImplementation(async(_canvas:unknown,route:unknown)=>rendererStub(route));
  vi.spyOn(console,'warn').mockImplementation(()=>undefined);

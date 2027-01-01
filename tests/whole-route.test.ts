@@ -18,7 +18,7 @@ const [FROM, TO] = (process.env.TCR_WHOLE_ROUTE ?? '398000:402000').split(':').m
 const STILL_S = 90, STILL_M = 60;
 const mocks = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('../src/render/renderer', () => ({ GameRenderer: { create: mocks.create } }));
-vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} dispose = async () => undefined; } }));
+vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; setPlaybackHold() {} update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} dispose = async () => undefined; } }));
 let made: Awaited<ReturnType<typeof realGame>>, game: any;
 beforeEach(async () => {
   mocks.create.mockImplementation(async (_canvas: unknown, route: unknown) => rendererStub(route)); vi.spyOn(console, 'warn').mockImplementation(() => undefined);

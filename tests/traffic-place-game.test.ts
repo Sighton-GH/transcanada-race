@@ -5,7 +5,7 @@ import { drive, driver, placeAt, realGame, rendererStub } from './support/real-g
 
 const mocks = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('../src/render/renderer', () => ({ GameRenderer: { create: mocks.create } }));
-vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} dispose = async () => undefined; } }));
+vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; setPlaybackHold() {} update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} dispose = async () => undefined; } }));
 
 // An oncoming car's place could stay behind for good where it began to be led along the road: others then queued for a car that was long gone.
 it('knows where every car on the other side is while they pass, and none of them crashes over it', async () => {

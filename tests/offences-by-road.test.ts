@@ -11,7 +11,7 @@ import { drive, driver, placeAt, realGame, rendererStub } from './support/real-g
 /** G08/G11: whole drives through every offence: what the screen says, once and in time, whose fault a crash is, and how the record clears. */
 const mocks = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('../src/render/renderer', () => ({ GameRenderer: { create: mocks.create } }));
-vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} dispose = async () => undefined; } }));
+vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; setPlaybackHold() {} update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} dispose = async () => undefined; } }));
 let made: Awaited<ReturnType<typeof realGame>>, game: any, initial: any;
 beforeEach(async () => {
   mocks.create.mockImplementation(async (_canvas: unknown, route: unknown) => rendererStub(route));

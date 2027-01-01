@@ -5,7 +5,7 @@ import { drive, placeAt, realGame, rendererStub } from './support/real-game';
 // Drives through the real game class (tests/support/real-game.ts); nothing here is drawn or heard.
 const mocks = vi.hoisted(() => ({ create: vi.fn(), unlock: vi.fn(async (): Promise<void> => undefined) }));
 vi.mock('../src/render/renderer', () => ({ GameRenderer: { create: mocks.create } }));
-vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = () => mocks.unlock(); pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} async dispose() {} } }));
+vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = () => mocks.unlock(); pause = async () => undefined; setPlaybackHold() {} update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} async dispose() {} } }));
 beforeEach(() => {
   mocks.unlock.mockReset(); mocks.unlock.mockResolvedValue(undefined);
   mocks.create.mockImplementation(async (_canvas: unknown, route: unknown) => rendererStub(route));

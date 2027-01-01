@@ -9,7 +9,7 @@ import { realGame, rendererStub } from './support/real-game';
 // with its real road, lanes and rules on where a car may stand, asked every 50 m. Only driving there is left out.
 const mocks = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('../src/render/renderer', () => ({ GameRenderer: { create: mocks.create } }));
-vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} dispose = async () => undefined; } }));
+vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; setPlaybackHold() {} update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} dispose = async () => undefined; } }));
 let made: Awaited<ReturnType<typeof realGame>>, game: any;
 beforeEach(async () => { mocks.create.mockImplementation(async (_canvas: unknown, route: unknown) => rendererStub(route)); if (!game) { localStorage.clear(); made = await realGame(); game = made.game; } }, 60_000);
 afterEach(() => { expect(made.errors).toEqual([]); vi.restoreAllMocks(); });

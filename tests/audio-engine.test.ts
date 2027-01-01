@@ -51,6 +51,18 @@ describe('bounded procedural audio scheduling and lifecycle (mock graph)',()=>{
   audio.updateSettings({...settings,muted:true});expect(master.gain.value).toBe(0);expect(master.gain.events.at(-1)?.kind).toBe('ramp');
   audio.updateSettings({...settings,musicEnabled:true});expect(category[4]!.gain.value).toBe(.56);expect(master.gain.value).toBe(.72);await audio.dispose();
  });
+ it('holds already-unlocked output during replay buffering without resuming or overriding user mute',async()=>{
+  const c=new ContextDouble(),settings={...defaultSettings(),master:.72},audio=new GameAudio(settings,()=>c.asContext());
+  const hold=(on:boolean)=>audio.setPlaybackHold(on);
+  await audio.unlock();audio.update(frame,scene(0,[actor('active')]));
+  const master=c.nodes.find(node=>node.kind==='gain'&&node.connections.some(target=>target instanceof NodeDouble&&target.kind==='compressor'))!;
+  hold(true);expect(master.gain.value).toBe(0);expect(c.suspend).not.toHaveBeenCalled();
+  audio.updateSettings({...settings,master:.51});expect(master.gain.value).toBe(0);
+  hold(false);expect(master.gain.value).toBe(.51);expect(c.resume).toHaveBeenCalledOnce();
+  hold(true);audio.updateSettings({...settings,muted:true});hold(false);expect(master.gain.value).toBe(0);
+  hold(true);await audio.pause();await audio.unlock();expect(master.gain.value).toBe(0);
+  audio.updateSettings(settings);expect(master.gain.value).toBe(.72);await audio.dispose();
+ });
  it('creates no ghost siren or rotor merely because pursuit heat is high and releases missing sources',async()=>{
   const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());await audio.unlock();audio.update({...frame,pursuit:1},scene(0,[]));expect(audio.diagnostics().spatialIds).toEqual([]);
   audio.update(frame,scene(.1,[{...actor('actual-police'),siren:true}]));expect(audio.diagnostics().spatialIds).toEqual(['actual-police']);

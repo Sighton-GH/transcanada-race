@@ -10,7 +10,7 @@ import { realGame, rendererStub } from './support/real-game';
 /** G16: a drive that could not be read when the game started is not lost to a new one, and a new one can still be saved. */
 const mocks = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('../src/render/renderer', () => ({ GameRenderer: { create: mocks.create } }));
-vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} async dispose() {} } }));
+vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; setPlaybackHold() {} update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} async dispose() {} } }));
 const old = gunzipSync(readFileSync('tests/fixtures/old-saves/f7cb7c7-canyon.json.gz')).toString();
 /** The stored save whenever the page asks for it; `down` is a storage that does not answer. */
 async function start(stored: string | null, down: boolean) {

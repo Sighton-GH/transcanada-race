@@ -8,7 +8,7 @@ import { drive, driver, placeAt, realGame, rendererStub } from './support/real-g
 
 const mocks = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('../src/render/renderer', () => ({ GameRenderer: { create: mocks.create } }));
-vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} dispose = async () => undefined; } }));
+vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; setPlaybackHold() {} update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} dispose = async () => undefined; } }));
 
 // G06/G11: a wrecked car beside a busy freeway, with the player stopped on the shoulder behind it. Police, ambulance, fire
 // engine and tow truck come through the traffic, work off the lanes, and take the wreck away; nobody is left standing behind them.

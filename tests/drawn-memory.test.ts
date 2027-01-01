@@ -6,7 +6,7 @@ import { driver, placeAt } from './support/real-game';
 
 // G16/G22: hours of play must not use up the graphics card's memory. The real picture code makes and gives back what it
 // needs (tests/support/drawn-game.ts keeps the books); doing the same thing again may not leave more behind.
-vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} async dispose() {} } }));
+vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; setPlaybackHold() {} update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} async dispose() {} } }));
 let made: Awaited<ReturnType<typeof drawnGame>>, game: any;
 beforeEach(async () => {
   vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((into: any) => into.fill(20261226));

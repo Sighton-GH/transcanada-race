@@ -7,7 +7,7 @@ import { drive, driver, MemoryStore, placeAt, realGame, rendererStub } from './s
 // Regressions found by the bug hunt of 25 December 2026, through the real game class (tests/support/real-game.ts).
 const mocks = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('../src/render/renderer', () => ({ GameRenderer: { create: mocks.create } }));
-vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} dispose = async () => undefined; } }));
+vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; setPlaybackHold() {} update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} dispose = async () => undefined; } }));
 let made: Awaited<ReturnType<typeof realGame>>, game: any;
 beforeEach(async () => {
   mocks.create.mockImplementation(async (_canvas: unknown, route: unknown) => rendererStub(route));

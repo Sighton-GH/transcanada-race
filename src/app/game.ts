@@ -787,7 +787,7 @@ export class TransCanadaGame {
   void this.loadReplayRoad(frame.progressM,player.speedMps);
   // Keep the previous complete frame and its time while the required road is
   // arriving. Playback advances only on a drawable frame, never into a hole.
-  if(!this.replayRoadIsReady){const output=document.querySelector('#replay-time');if(output&&output.textContent!=='Loading road…')output.textContent='Loading road…';return false;}
+  if(!this.replayRoadIsReady){this.audio.setPlaybackHold(true);const output=document.querySelector('#replay-time');if(output&&output.textContent!=='Loading road…')output.textContent='Loading road…';return false;}
   this.replayTime=at;
   const vehicle=replayVehicleState(player);
   const campaign={...this.campaign,elapsedS:frame.timeS,worldUtcMs:frame.worldUtcMs,weather:frame.weather,progressM:frame.progressM,season:frame.season??'summer',scenery:frame.scenery,sceneryNow:undefined,seasonNow:undefined,roadScenes:frame.roadScenes,timeOfDay:frame.skyUtcMs===undefined?undefined:{mode:'day' as const,utcMs:frame.skyUtcMs,atS:frame.timeS}};
@@ -800,6 +800,7 @@ export class TransCanadaGame {
   }
   this.renderer.setReplayFrame(frame);this.renderer.update(vehicle,campaign,dt,player.rotation);
   if(this.replayPlaying){const def=getVehicleDefinition(player.carId),sound=replayVehicleSound(player),scene=this.audioScenes.replay(frame,this.audioListener(player));this.audio.update({speedMps:player.speedMps,rpm:sound.rpm,redline:def.redlineRpm,throttle:sound.load,slip:sound.slip,nitro:sound.nitro,electric:def.propulsion==='electric',cylinders:def.cylinders,hybrid:def.propulsion==='hybrid',singleSpeed:def.gearRatios.length===1,crackle:def.turbocharged&&def.cylinders>=8,turbo:def.turbocharged?sound.turbo:0,gear:sound.gear,rain:rainOf(campaign),pursuit:(frame.pursuitHeat??0)/100,cockpit:this.renderer.cameraMode==='cockpit',...roadAudio(this.route,frame.progressM,player,def,campaign,this.renderer.world.trainM),timeS:frame.timeS},scene);this.audioCaptions(scene);}
+  this.audio.setPlaybackHold(false);
   const slider=document.querySelector<HTMLInputElement>('#replay-cursor');if(slider)slider.value=String(this.replayTime);
   const output=document.querySelector('#replay-time');if(output)output.textContent=duration(this.replayTime);return true;
  }

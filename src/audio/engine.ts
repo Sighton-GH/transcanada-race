@@ -34,7 +34,7 @@ export class GameAudio {
   private readonly nodes=new Set<AudioNode>();private readonly sources=new Set<AudioScheduledSourceNode>();
   private voices:Record<string,Voice>={};private buses:Partial<Record<Bus,GainNode>>={};private spatial:SpatialAudioMixer|null=null;
   private settings:Settings;private previousGear:number|null=null;
-  private running=false;private wantRunning=false;private generation=0;private disposed=false;
+  private running=false;private playbackHeld=false;private wantRunning=false;private generation=0;private disposed=false;
   private noiseBuffer:AudioBuffer|null=null;private recordDestination:MediaStreamAudioDestinationNode|null=null;
   // Player engine graph.
   private engineMixGain!:GainNode;private engineTone!:BiquadFilterNode;private engineCabin!:BiquadFilterNode;private environmentCabin!:BiquadFilterNode;
@@ -159,10 +159,16 @@ export class GameAudio {
   }
   private applyVolumes():void{
     if(!this.context)return;const s=this.settings;
-    this.busValue(this.master.gain,this.running&&!s.muted?s.master:0);
+    this.busValue(this.master.gain,this.running&&!this.playbackHeld&&!s.muted?s.master:0);
     for(const bus of ['engine','vehicles','environment','siren','ui'] as const)this.busValue(this.buses[bus]!.gain,s[bus]);
     this.busValue(this.buses.music!.gain,s.musicEnabled?s.music:0);
     this.compressor.threshold.setTargetAtTime(s.reducedAudio?-14:-6,this.context.currentTime,.04);this.compressor.ratio.setTargetAtTime(s.reducedAudio?8:3,this.context.currentTime,.04);
+  }
+  /** Keep the gesture-unlocked graph silent while a replay cannot advance. */
+  setPlaybackHold(held:boolean):void{
+    if(this.playbackHeld===held)return;
+    this.playbackHeld=held;
+    if(this.context)this.busValue(this.master.gain,this.running&&!held&&!this.settings.muted?this.settings.master:0);
   }
   updateSettings(settings:Settings):void{this.settings={...settings};this.applyVolumes();}
   private gain(name:string,value:number,time=.06):void{const voice=this.voices[name];if(voice&&this.context)voice.gain.gain.setTargetAtTime(Math.max(0,Math.min(.6,value)),this.context.currentTime,time);}
@@ -375,7 +381,7 @@ export class GameAudio {
     parameter.cancelScheduledValues(time);parameter.setTargetAtTime(sound.gain,time,.04);parameter.setTargetAtTime(0,time+.12,.09);
   }
   async pause():Promise<void>{
-    this.generation++;this.wantRunning=false;this.running=false;this.lastControl=-1;this.bridge=undefined;this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.musicNext=0;this.lastUpdate=null;
+    this.generation++;this.wantRunning=false;this.running=false;this.playbackHeld=false;this.lastControl=-1;this.bridge=undefined;this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.musicNext=0;this.lastUpdate=null;
     if(!this.context)return;const time=this.context.currentTime;
     this.master.gain.cancelScheduledValues(time);this.master.gain.setValueAtTime(0,time);
     for(const parameter of [...Object.values(this.voices).map(voice=>voice.gain.gain),...this.envelopes]){parameter.cancelScheduledValues(time);parameter.setValueAtTime(0,time);}

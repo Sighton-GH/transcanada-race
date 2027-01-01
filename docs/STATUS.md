@@ -1,5 +1,9 @@
 # Development status
 
+## Replay sound holds with the picture (1 January 2027; G16, G32)
+
+When road streaming held the picture and replay clock, already-running audio oscillators kept sounding the last engine and surroundings. A separate playback-output hold now ramps the unlocked master bus to silence until a ready replay frame is presented; it respects normal mute/volume settings, never resumes a browser context without a gesture, and clears on pause. Controller and Web Audio graph tests cover the hold, settings changes during a hold, automatic release and subsequent drives.
+
 ## Replay takes ownership from the live prefetch (1 January 2027; G16, G22)
 
 Opening a replay whose first road was already installed could skip the request even while a gameplay prefetch was still in progress. That generation could finish later and retire the replay road. The initial replay demand now supersedes any active gameplay generation, including when the replay tile is ready. The regression also verifies that subsequent ready replay frames do not repeat the preparation.
