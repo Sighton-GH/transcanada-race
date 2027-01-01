@@ -49,6 +49,16 @@ function moveVehicle(vehicle: VehicleState, transform: RigidFrameTransform): voi
   if (vehicle.rotation) vehicle.rotation = { ...transform.rotation(vehicle.rotation) };
   if (vehicle.angularVelocity) vehicle.angularVelocity = transform.direction(vehicle.angularVelocity);
   vehicle.heading = turnHeading(vehicle.heading, transform);
+  // Trailer centres and rotations are relative to the tractor, but both
+  // velocity triples are in world coordinates (17 scalars per unit).
+  const poses = vehicle.trailerPoses;
+  if (poses) for (let k = 0, i = 0; k + 16 < poses.length; k += 17, i++) {
+    const v = transform.direction({ x: poses[k + 7]!, y: poses[k + 8]!, z: poses[k + 9]! });
+    const w = transform.direction({ x: poses[k + 10]!, y: poses[k + 11]!, z: poses[k + 12]! });
+    poses[k + 7] = v.x; poses[k + 8] = v.y; poses[k + 9] = v.z;
+    poses[k + 10] = w.x; poses[k + 11] = w.y; poses[k + 12] = w.z;
+    if (vehicle.hitches && vehicle.hitches.length > 2 * i + 3) vehicle.hitches[2 * i + 3] = w.y;
+  }
   // The support truck beside it (stations written before it was saved have none).
   const truck = vehicle.service?.truck;
   if (truck) {
