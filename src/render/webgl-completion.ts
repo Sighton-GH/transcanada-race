@@ -1,7 +1,18 @@
+export interface WebGLCompletionOptions {
+  /**
+   * Whether the one-pixel readback nudge may be used. Off by default: the nudge is not completion evidence
+   * (the fence still has to signal), and it makes the page wait out the whole drawing in a single blocking
+   * call, which measured 16.4 s on SwiftShader and 17-33 s in WebKit at Medium. Only an explicit diagnostic
+   * action, where a person is waiting for a profile, should ask for it.
+   */
+  nudge?: boolean;
+  /** Throw when the fence never signals. A caller that can carry on without the fence passes false and gets `timed-out`. */
+  throwOnTimeout?: boolean;
+}
 export interface WebGLCompletion {
   waitMs: number;
   polls: number;
-  signal: 'already-signaled' | 'condition-satisfied';
+  signal: 'already-signaled' | 'condition-satisfied' | 'timed-out';
 }
 
 /**
@@ -14,6 +25,7 @@ export async function waitForWebGLCompletion(
   gl: WebGL2RenderingContext,
   assertValid: () => void = () => {},
   timeoutMs = 10000,
+  options: WebGLCompletionOptions = {},
 ): Promise<WebGLCompletion> {
   assertValid();
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new Error('WebGL completion timeout must be positive.');
@@ -36,9 +48,12 @@ export async function waitForWebGLCompletion(
       if (status === gl.WAIT_FAILED) throw new Error('WebGL rendering completion fence failed.');
       if (status !== gl.TIMEOUT_EXPIRED) throw new Error('WebGL returned an unknown completion fence status.');
       // Only after the fence was asked: the readback below can hold the page past the limit while a slow graphics card finishes everything.
-      if (performance.now() - start > timeoutMs) throw new Error('WebGL rendering completion timed out.');
+      if (performance.now() - start > timeoutMs) {
+        if (options.throwOnTimeout === false) return { waitMs: performance.now() - start, polls, signal: 'timed-out' };
+        throw new Error('WebGL rendering completion timed out.');
+      }
       const fallbackElapsed = performance.now() - start;
-      if (!readbackChecked && fallbackElapsed >= 250 && fallbackElapsed < timeoutMs) {
+      if (!readbackChecked && fallbackElapsed >= 250 && fallbackElapsed < timeoutMs && options.nudge === true) {
         readbackChecked = true;
         // Some ANGLE GL command streams can leave an otherwise valid fence
         // unsignaled after flush/clientWaitSync even when the presented drawing
