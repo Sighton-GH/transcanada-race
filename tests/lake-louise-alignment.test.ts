@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {expect,it} from 'vitest';
 import {raceWorld,drawnTiles} from './support/ground-tiles';
-import {oldLakeLouiseRoad,migrateCanyonSave,migrateCanyonReplay} from '../src/world/canyon-migration';
+import {oldLakeLouiseRoad,oldLakeRailRoad,migrateCanyonSave,migrateCanyonReplay} from '../src/world/canyon-migration';
 import {westboundAt} from '../src/world/westbound';
 import {WEST} from '../src/world/generated/westbound';
 import {LAKE_LOUISE_V9_WEST,LAKE_LOUISE_MIGRATION_M,LAKE_LOUISE_ROUTE_ID} from '../src/world/generated/lake-louise-v9-westbound';
@@ -37,7 +37,7 @@ it('places the eastbound highway on all three mapped Lake Louise-area bridge cen
   for(const t of [s-5,s,s+5]){
    const local=t-section.offsetM,n=r.sample(t),o=old.sample(local),before=distance(r.frame.toGlobal(o),east),after=distance(r.frame.toGlobal(n),east),w=westboundAt(r,t)!;
    errors.push({eastId,t,before,after,gapM:w.gapM});
-   expect(after,String(eastId)).toBeLessThan(1.5);expect(Math.abs(r.frame.toGlobal(n).height-r.frame.toGlobal(o).height)).toBeLessThan(.3);
+   expect(after,String(eastId)).toBeLessThan(1.5);expect(Math.abs(r.frame.toGlobal(oldLakeRailRoad(r,section.world.route.source).sample(local)).height-r.frame.toGlobal(o).height)).toBeLessThan(.3);
    improvement+=before-after;expect(w.gapM).toBeGreaterThan(2.2);
   }
   const wa=west[0]!.points[0]!,wb=west[0]!.points.at(-1)!,wp=r.frame.toLocal({lat:(wa[0]+wb[0])/2,lon:(wa[1]+wb[1])/2,height:(wa[2]+wb[2])/2});

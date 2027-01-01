@@ -1,3 +1,4 @@
+import {railOverpassGrades} from './generated/rail-overpass-grades';
 import { deckBoundaryStations, mappedDeckSides } from './directional-bridges';
 import { clipAtJoin, OVERLAP_M } from './join-clip';
 import type { SectionMeeting } from './section-meeting';
@@ -26,7 +27,7 @@ import { openingSection, UNDIVIDED_VERGE_M } from './carriageway';
 import { oppositeAt } from './medians';
 import { corridorRow, routeUndivided, sectionShare, type CorridorRow, type CorridorRowInput, DECK_DEPTH_M as BRIDGE_DECK_M } from './corridor-grading';
 import { canyonCut } from './canyon';
-import { type RockCut, BOX, CAP, COVER, DECK, type EdgePair, FLAT_END, FLAT_START, LEVEL, GroundBodies, SUPPORT } from './ground-bodies';
+import { type RockCut, BOX, CAP, COVER, DECK, type EdgePair, FLAT_END, FLAT_START, LEVEL, GroundBodies, SUPPORT, FORMATION_M } from './ground-bodies';
 import { ABUTMENT_FILL_M, crossroadCentreY, CROSSROAD_CROWN, interchangePlans, rampPoint, rampRow, SHOULDER_SURFACE_RISE_M, type Vec } from './interchanges';
 import { approachSurface, coveredSpans, overpassApproaches, overpassPlans, OVERPASS_EDGE_M, type OverpassApproach, twinPortalBoxes, twinTunnelCover } from './highway-structures';
 import { linkGroundChains } from './road-link-meshes';
@@ -332,6 +333,17 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   rows.sort((a, b) => a.chainage - b.chainage);
   addHighway(bodies, route.id, rows, anchor, openTunnels);
   addHighway(layout, route.id, plain, anchor, openTunnels, true);
+  // The source terrain resolution cannot resolve a railway cut under the
+  // highway. Fit the checked mapped railway to the offline approach grade,
+  // giving native ground cells a continuous bed and room below the deck.
+  for(const profile of railOverpassGrades[route.id]??[]){
+    if(profile.to<start-600||profile.from>end+600)continue;
+    for(const bed of profile.beds){
+      const rows=bed.map(([x,z,y],i)=>{const a=bed[Math.max(0,i-1)]!,b=bed[Math.min(bed.length-1,i+1)]!,dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,nx=dz/l*3.6,nz=-dx/l*3.6;
+        return pair([x-nx,y+FORMATION_M,z-nz],[x+nx,y+FORMATION_M,z+nz]);});
+      for(const set of [bodies,layout])set.chain(rows,SUPPORT|CAP|LEVEL|FLAT_START|FLAT_END);
+    }
+  }
   for (const road of input.roadsAcross ?? []) for (const set of [bodies, layout]) set.chain(road, SUPPORT | CAP);
   yield;
   const nearTile = (x: number, z: number, d: number) => x > x0 - d && x < x1 + d && z > z0 - d && z < z1 + d;
