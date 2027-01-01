@@ -500,3 +500,11 @@ it('emits mapped lamps once across terrain tile seams while suppressing nearby f
   expect(whole.length).toBe(2);
   expect(parts.sort()).toEqual(whole.sort());
 });
+
+it('draws solid culvert mouths even on minimum graphics',()=>{
+  const brook=new OpenCell({...data,region:'metro',land:[],streets:[],rails:[],rivers:[[20,steps([300,400],[700,400])]],power:[],barriers:[],buildings:[],things:[]});
+  const result=buildThings(input({cells:[brook],use:new LandUse(new Map(),[brook]),region:'metro'}));
+  expect(result.solids.length).toBe(16);
+  expect(result.parts.length).toBeGreaterThan(0);
+  expect(result.parts.reduce((count,p)=>count+p.firm,0)).toBeGreaterThan(0);
+});

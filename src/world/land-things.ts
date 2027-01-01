@@ -522,7 +522,8 @@ function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=
       }
       done.add(key);
       const x=p.x-input.anchor.x,z=p.z-input.anchor.z,r=Math.min(1.15,line.half*.55);
-      out.begin(x,z,true);
+      // A solid culvert must be visible at all graphics settings.
+      out.begin(x,z,true,true);
       // The mouth stands out of the bank: a car hits it.
       out.solid(x-dx,y,z-dz,1.1,r,r*1.6,1,Math.atan2(dz,dx));
       const at=(k:number,t:number,rad:number)=>{
