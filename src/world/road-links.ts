@@ -839,6 +839,35 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       const p = e.path[atStart ? 0 : e.path.length - 1]!, free = e.rows.filter(r => !r.beside).length * ROW_M, side = end.carriageway === 'with' ? 1 : -1 as 1 | -1, y = (end.median ? innerEdge : highwaySide)(route, end.noseM, side).height, give = Math.max(.3, (free - 12) * MAX_GRADE.ramp * .9);
       let best = Infinity, u = 0; d.path.forEach((q, k) => { const l = flatM(q.x - p.x, q.z - p.z); if (l < best) { best = l; u = d.us[k]!; } });
       if (best < 20) reachable.push({ from: u, to: u, min: y - give, max: y + give });
+      // A connector can touch its host shoulder immediately after the
+      // highway nose, long before the endpoint. The endpoint constraint
+      // alone lets this shared pavement fall away in one station. Bring
+      // the host within a gentle vertical-curve envelope at the first
+      // shared rows; the existing solver keeps stronger crossing rules.
+      // Never infer the grade of an elevated ramp or its bridge from this.
+      if (kind !== 'ramp' || e.spec.kind !== 'ramp' || d.spec.level!==0 || e.spec.level!==0 || d.spec.bridges?.length || e.spec.bridges?.length) continue;
+      const step=atStart?-1:1,noseIndex=atStart?e.rows.findIndex(r=>r.beside):e.rows.map(r=>r.beside).lastIndexOf(true);
+      const nose=e.rows[noseIndex],prior=e.rows[noseIndex-step];
+      if(!nose||!prior?.beside)continue;
+      const h=(r:LinkRow)=>(r.median?innerEdge:highwaySide)(route,r.s,side).height;
+      const travelGrade=(h(nose)-h(prior))/Math.abs(nose.u-prior.u);
+      for(let j=noseIndex+step;e.rows[j]&&!e.rows[j]!.beside;j+=step){
+        const row=e.rows[j]!,distance=Math.abs(row.u-nose.u);
+        if(distance>30||row.bridge||row.hideAll)break;
+        const probes=[row.left,(row.left+row.right)/2,row.right];
+        for(let k=1;k<d.rows.length;k++){
+          const a=d.rows[k-1]!,b=d.rows[k]!;
+          if(a.beside||b.beside||a.bridge||b.bridge||Math.abs(a.s-row.s)>30)continue;
+          const hit=probes.some(o=>within(a,b,row.x+row.nx*o,row.z+row.nz*o,.3));
+          if(!hit)continue;
+          // Allow the two pavements to differ by ordinary crossfall, and
+          // widen the allowed range with vertical curvature away from the nose.
+          const station=flatM(a.x-row.x,a.z-row.z)<flatM(b.x-row.x,b.z-row.z)?a:b;
+          const expected=h(nose)+travelGrade*distance,margin=.15+.0015*distance*distance;
+          reachable.push({from:station.u,to:station.u,min:expected-margin,max:expected+margin});
+          break;
+        }
+      }
     }
     // The roads still to come that dive under the highway a short way from here: this one lies as low as it takes for them to climb up to it.
     if (kind === 'road') for (const e of drafts) {
