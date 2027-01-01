@@ -67,3 +67,17 @@ it('preserves trailer articulation but turns world trailer motion for saved traf
   }
   const once=structuredClone(replay); migrateCanyonReplay(route,replay);expect(replay).toEqual(once);
 });
+
+it('rotates the legacy replay vehicle world velocity along with its visible pose',()=>{
+  const {route,save,turn,station}=fixture(), car=save.vehicle;
+  const recording:ReplayVehicle={id:'player',carId:car.definitionId,...car.position,heading:car.heading,speedMps:20,steer:0,wheelAngle:0,damage:0,velocity:{x:20,y:1,z:3}};
+  const replay={canyonVersion:1,frames:[{progressM:station,vehicles:[recording]}]} as ReplayData;
+  const expected={x:20*Math.cos(turn)+3*Math.sin(turn),y:1,z:3*Math.cos(turn)-20*Math.sin(turn)};
+  migrateCanyonReplay(route,replay);
+  expect(recording.heading).toBeCloseTo(route.sample(station).heading,6);
+  expect(recording.velocity!.x).toBeCloseTo(expected.x,8);
+  expect(recording.velocity!.y).toBe(1);
+  expect(recording.velocity!.z).toBeCloseTo(expected.z,8);
+  expect(Math.hypot(recording.velocity!.x,recording.velocity!.y,recording.velocity!.z)).toBeCloseTo(Math.hypot(20,1,3),8);
+  const once=structuredClone(replay); migrateCanyonReplay(route,replay);expect(replay).toEqual(once);
+});
