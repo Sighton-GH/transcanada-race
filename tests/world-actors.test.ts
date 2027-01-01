@@ -16,7 +16,7 @@ import { createHelicopter, stepHelicopter, HELICOPTER_LIMITS } from '../src/ai/h
 import { createCampaign, stepCampaign } from '../src/race/campaign';
 import { ReplayRecorder, sampleReplay, importReplay } from '../src/race/replay';
 import { createWeather } from '../src/race/weather';
-import { trySpawnTraffic, DEFAULT_TRAFFIC_LANES } from '../src/ai/traffic';
+import { trySpawnTraffic, DEFAULT_TRAFFIC_LANES, DIVIDED_FREEWAY_LANES } from '../src/ai/traffic';
 import { createVehicleState, getVehicleDefinition, VEHICLE_FIXED_DT, VEHICLES } from '../src/vehicles';
 import type { VehicleState } from '../src/vehicles';
 import { LocalFrame, geodesicDistance } from '../src/world/geodesy';
@@ -54,6 +54,23 @@ function tick(f:Awaited<ReturnType<typeof setup>>){
  stepCampaign(campaign,VEHICLE_FIXED_DT,{progressM:projection.chainage,speedMps:physics.state.speedMps,distanceDeltaM:0,onRoad:true,nearbyPursuers:manager.nearbyPursuers,raceIncident:manager.observedRaceIncident},{...context.routeMetadata,physicalRivalIds:coordinator.physicalRivalIds,managedTrafficIds:manager.managedTrafficIds});coordinator.synchronizeFar(campaign.rivals);
 }
 describe('actual Rapier civilian and fictional pursuit actors',()=>{
+ it('reuses the pre-physics player projection but samples the new pose after physics',async()=>{
+  const f=await setup();f.context.routeMetadata.trafficLanes=DIVIDED_FREEWAY_LANES;
+  const spy=vi.spyOn(f.route,'project');
+  try{
+   const own=()=>[f.physics.state.position.x,f.physics.state.position.z,f.context.playerProgressM,350];
+   const current=own();
+   f.manager.beforePhysics(f.campaign,f.context);
+   expect(spy.mock.calls.filter(args=>args.every((v,i)=>v===current[i]))).toHaveLength(1);
+   f.coordinator.prepare(f.campaign.rivals,f.context);
+   f.physics.step({throttle:0,brake:1,steer:0});
+   f.coordinator.finish(f.campaign.rivals,f.context);
+   spy.mockClear();const next=own();
+   f.manager.afterPhysics(f.campaign,f.context,VEHICLE_FIXED_DT);
+   expect(spy.mock.calls).toContainEqual(next);
+  }finally{spy.mockRestore();}
+ });
+
  it('converts an out-of-view civilian once and advances its real body/resources exactly once per tick',async()=>{
   const f=await setup(),traffic=trySpawnTraffic(f.campaign.traffic,DEFAULT_TRAFFIC_LANES[0]!,2850,{playerProgressM:2000,routeLengthM:f.route.length,availableLengthM:f.route.length})!;
   traffic.speedMps=5;traffic.desiredSpeedMps=20;
