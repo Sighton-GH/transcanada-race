@@ -1,5 +1,9 @@
 # Development status
 
+## Rogers Pass gallery carriageway alignment (1 January 2027; G02, G03, G16)
+
+The original line ran close to the opposing carriageway in the eastern galleries. Eleven connected pinned OpenStreetMap ways now place the eastbound line on its own road at km 728.45–731.42; 28 independent 50 m checks over km 728.91–730.26 now show at most 0.98 m eastbound and 1.99 m westbound plan error, removing twelve directional-placement flags (39 to 27). The old grade and all unrelated corrections are preserved because the covered-road ground cannot establish a replacement height; the paired westbound stretch alone was recomputed, with its width, height and structure schedule unchanged. Geometry version 4 relocates existing v3 poses on this section, including saved cars, recovery, opposing traffic and replay; v2 is migrated through the North Vancouver correction and then this stretch.
+
 ## Single Bench gallery closed downslope wall (1 January 2027; G03, G23)
 
 The [US DOT snow-shed synthesis report](https://rosap.ntl.bts.gov/view/dot/88623/dot_88623_DS1.pdf), sections 3.5 and 9, identifies the 215 m Single Bench gallery as the exception with solid downhill concrete panels. The pinned paired OSM span is 216 m. Only that gallery now has a continuous downhill wall with no sideways daylight aperture in either CPU or GPU lighting; the other seven retain their existing open-side behavior.

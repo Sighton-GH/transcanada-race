@@ -8,9 +8,10 @@ import type { GameSnapshot } from '../storage/save';
 import type { VehicleState } from '../vehicles/types';
 import type { ReplayData } from '../race/replay';
 import type { Vec3, Quaternion, LocalFrame } from './geodesy';
-import { easeLine, prepareHopeCorridor, WorldRoute } from './route';
+import { easeLine, easeCorridor, prepareHopeCorridor, WorldRoute } from './route';
 import { HOPE_ROUTE_ID } from './highway-lanes';
 import { NORTH_VAN_MIGRATION_M } from './generated/north-van-v2-westbound';
+import {ROGERS_MIGRATION_M,ROGERS_ROUTE_ID} from './generated/rogers-v3-westbound';
 
 const previous = new WeakMap<WorldRoute, WeakMap<LocalFrame, WorldRoute>>();
 
@@ -29,6 +30,19 @@ export function oldRoad(route: WorldRoute, source: WorldRoute) {
   return old;
 }
 
+const previousRogers=new WeakMap<WorldRoute,WeakMap<LocalFrame,WorldRoute>>();
+/** Rebuild the previous corrected/eased v3 road, omitting only the new Rogers patch. */
+export function oldRogersRoad(route:WorldRoute,source:WorldRoute){
+ let frames=previousRogers.get(source);if(!frames)previousRogers.set(source,frames=new WeakMap());
+ let old=frames.get(route.frame);
+ if(!old){
+  const data={...source.data,points:source.data.points.map(p=>({...p}))};
+  easeCorridor(data,true);
+  old=new WorldRoute({...data,origin:route.frame.origin});frames.set(route.frame,old);
+ }
+ return old;
+}
+
 function move(
   route: WorldRoute,
   progress: number,
@@ -41,20 +55,20 @@ function move(
   const section = route.sectionAt(progress);
   const spans = alignments[section.route.id] ?? [];
   const canyon = !version && section.route.id === 'hwy1-golden-banff-dev-v1';
-  // Version 2 already has every earlier alignment. Only the new North Vancouver
-  // correction may be applied; the original road is the exact v2 east alignment here.
-  const incremental=version===2;
-  const changed = (s: number, tolerance: number) => incremental ? section.route.id===HOPE_ROUTE_ID&&s>=NORTH_VAN_MIGRATION_M[0]-tolerance&&s<=NORTH_VAN_MIGRATION_M[1]+tolerance : (canyon && s >= 240 - tolerance && s <= 16448 + tolerance) ||
+  // Version 2 needs the North Vancouver correction; version 3 already has it
+  // and needs only the Rogers Pass correction. Older versions move directly.
+  const incremental=version===2||version===3;
+  const changed = (s: number, tolerance: number) => version===3 ? section.route.id===ROGERS_ROUTE_ID&&s>=ROGERS_MIGRATION_M[0]-tolerance&&s<=ROGERS_MIGRATION_M[1]+tolerance : version===2 ? section.route.id===HOPE_ROUTE_ID&&s>=NORTH_VAN_MIGRATION_M[0]-tolerance&&s<=NORTH_VAN_MIGRATION_M[1]+tolerance : (canyon && s >= 240 - tolerance && s <= 16448 + tolerance) ||
     spans.some(span => s >= span.from - tolerance && s <= span.to + tolerance);
   const local = progress - section.offsetM;
   const nearWest = traffic && (!incremental||changed(local,1500)) && [-1500, 0, 1500].some(d => westboundProfile(route.id, progress + d));
   if (!nearWest && !changed(local, player ? 0 : 1500)) return;
-  const old = oldRoad(route, section.route.source);
+  const old = version===3?oldRogersRoad(route,section.route.source):oldRoad(route, section.route.source);
   const projected = old.project(position.x, position.z, local, player ? 100 : 1500);
   const s = player || (incremental&&traffic&&traffic!=='replay') ? local : projected.chainage;
   if(incremental&&!changed(s,0))return;
   const a = old.sample(s), west = nearWest && westboundAt(route, section.offsetM + s);
-  const oldWest=incremental&&nearWest?westboundAt(old,s,true):undefined;
+  const oldWest=incremental&&nearWest?westboundAt(old,s,version===3?'rogers-v3':true):undefined;
   let b = route.sample(section.offsetM + s);
   const before = oppositeCarriageway(a.width, mirroredMedianGap(section.route.id, s));
   // Saved actors have a direction. Replays have only a pose, so use the old
@@ -120,23 +134,23 @@ function move(
 
 export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleState>) {
   for (const item of [save, save.recovery]) {
-    if (!item || item.canyonVersion === 3) continue;
+    if (!item || item.canyonVersion === 4) continue;
     const priorPosition={...item.vehicle.position};
-    move(route, item.campaign.progressM, item.vehicle.position, item.vehicle, true, item.canyonVersion);
-    for (const rival of item.campaign.rivals) move(route, rival.progressM, rival.vehicle.position, rival.vehicle, false, item.canyonVersion);
-    for (const actor of item.campaign.worldActors?.ground ?? []) {
-      move(route, actor.progressM, actor.vehicle.position, actor.vehicle, false, item.canyonVersion, actor);
+    for(const version of item.canyonVersion===2?[2,3]:[item.canyonVersion]){
+      move(route,item.campaign.progressM,item.vehicle.position,item.vehicle,true,version);
+      for(const rival of item.campaign.rivals)move(route,rival.progressM,rival.vehicle.position,rival.vehicle,false,version);
+      for(const actor of item.campaign.worldActors?.ground??[])move(route,actor.progressM,actor.vehicle.position,actor.vehicle,false,version,actor);
     }
     const p=item.vehicle.position;
-    if(item.canyonVersion!==2||p.x!==priorPosition.x||p.y!==priorPosition.y||p.z!==priorPosition.z)item.globalPosition = route.frame.toGlobal(p);
-    item.canyonVersion = 3;
+    if((item.canyonVersion!==2&&item.canyonVersion!==3)||p.x!==priorPosition.x||p.y!==priorPosition.y||p.z!==priorPosition.z)item.globalPosition = route.frame.toGlobal(p);
+    item.canyonVersion = 4;
   }
 }
 
 export function migrateCanyonReplay(route: WorldRoute, replay: ReplayData) {
-  if (replay.canyonVersion === 3) return;
+  if (replay.canyonVersion === 4) return;
   for (const frame of replay.frames) {
-    for (const car of frame.vehicles) move(route, frame.progressM, car, car, car.id === 'player', replay.canyonVersion, car.actorKind ? 'replay' : undefined);
+    for (const car of frame.vehicles)for(const version of replay.canyonVersion===2?[2,3]:[replay.canyonVersion])move(route,frame.progressM,car,car,car.id==='player',version,car.actorKind?'replay':undefined);
   }
-  replay.canyonVersion = 3;
+  replay.canyonVersion = 4;
 }

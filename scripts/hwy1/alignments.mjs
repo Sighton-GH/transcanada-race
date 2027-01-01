@@ -237,7 +237,9 @@ for(const [start,end,ids,options={}] of read('scripts/hwy1/alignments.json')){
   console.log(start,end,'length change', (length-len).toFixed(2),'m',((length/len-1)*100).toFixed(3)+'%');
   if(Math.abs(length/len-1)>.017)throw Error('Review stationing at '+start);
   const kinds=options.abreast&&structures(base,curve,ids);
-  const lift=options.abreast?rises(packageGround(root,data.origin),base,curve.map((q,i)=>({...q,chainage:base[i].chainage})),len):undefined;
+  // Covered galleries have no reliable bare-ground height samples; retain the
+  // existing package grade when the reviewed span explicitly says so.
+  const lift=options.abreast&&!options.keepHeight?rises(packageGround(root,data.origin),base,curve.map((q,i)=>({...q,chainage:base[i].chainage})),len):undefined;
   const rows=base.map((p,i)=>{
     // Abreast of the old line every station already has its own point on the curve.
     const s=(p.chainage-from)*length/len,q=options.abreast?curve[i]:at(curve,s);

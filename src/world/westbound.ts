@@ -1,6 +1,7 @@
 import { BARRIER_MEDIAN_GAP_M, crossSection, type CrossSection } from './carriageway';
 import { WEST, WEST_STEP_M, type WestStretch } from './generated/westbound';
 import { NORTH_VAN_V2_WEST } from './generated/north-van-v2-westbound';
+import {ROGERS_ROUTE_ID,ROGERS_V3_WEST} from './generated/rogers-v3-westbound';
 import { westWidth } from './lane-survey';
 import { levelAcross } from './race-vertical';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
@@ -45,16 +46,17 @@ const blankProfile = (): WestProfile => ({
 });
 
 /** Puts the profile of `westboundProfile` into `out`, and says whether there is one. */
-function readProfile(id: string, s: number, eastWidth: number | undefined, out: WestProfile, legacyNorthVan=false): boolean {
+function readProfile(id: string, s: number, eastWidth: number | undefined, out: WestProfile, legacy: boolean|'rogers-v3'=false): boolean {
   const section = sectionRefAt(id, s), chainage = section ? s - section.offsetM : s;
   const routeId=section?.routeId??id;
-  const stretch = legacyNorthVan ? (routeId==='nrn-bc-hope-offline-v1'&&chainage>=NORTH_VAN_V2_WEST.first&&chainage<=NORTH_VAN_V2_WEST.last?NORTH_VAN_V2_WEST:undefined) : westStretchAt(routeId, chainage);
+  const archived=legacy==='rogers-v3'?(routeId===ROGERS_ROUTE_ID?ROGERS_V3_WEST:undefined):legacy===true?(routeId==='nrn-bc-hope-offline-v1'?NORTH_VAN_V2_WEST:undefined):undefined;
+  const stretch = legacy ? (archived&&chainage>=archived.first&&chainage<=archived.last?archived:undefined) : westStretchAt(routeId, chainage);
   if (!stretch) return false;
   const station = (chainage - stretch.first) / WEST_STEP_M;
   const i = Math.min(Math.floor(station), stretch.apart.length - 2);
   const t = station - i;
   // The archival slice is deep inside the original 2–169.6 km stretch.
-  const blend = legacyNorthVan ? 1 : 1 - joinBlendWeight(Math.min(chainage - stretch.first, stretch.last - chainage), 200);
+  const blend = legacy===true ? 1 : 1 - joinBlendWeight(Math.min(chainage - stretch.first, stretch.last - chainage), 200);
   const own = eastWidth ?? metresAt(stretch.width, i, t);
   const width = own + blend * (westWidth({ id }, s, own) - own);
   const east = reach(own),
@@ -113,12 +115,12 @@ function centre(route: WorldRoute, s: number, p: WestProfile, out: { x: number; 
 
 /** East-facing tangent, route height convention (before the surface rise).
  * Chainage remains the race station even where the arc lengths differ. */
-export function westboundAt(route: WorldRoute, s: number, legacyNorthVan=false) {
+export function westboundAt(route: WorldRoute, s: number, legacy:boolean|'rogers-v3'=false) {
   const { profile: p, beside } = scratch;
-  if (!readProfile(route.id, s, undefined, p,legacyNorthVan)) return;
+  if (!readProfile(route.id, s, undefined, p,legacy)) return;
   const here = centre(route, s, p, scratch.here);
-  const a = readProfile(route.id, s - 8, undefined, beside,legacyNorthVan) ? centre(route, s - 8, beside, scratch.a) : here,
-    b = readProfile(route.id, s + 8, undefined, beside,legacyNorthVan) ? centre(route, s + 8, beside, scratch.b) : here;
+  const a = readProfile(route.id, s - 8, undefined, beside,legacy) ? centre(route, s - 8, beside, scratch.a) : here,
+    b = readProfile(route.id, s + 8, undefined, beside,legacy) ? centre(route, s + 8, beside, scratch.b) : here;
   const dx = b.x - a.x,
     dz = b.z - a.z;
   return { ...p, x: here.x, y: here.y, z: here.z, heading: Math.atan2(dx, dz), grade: (b.y - a.y) / Math.hypot(dx, dz) };

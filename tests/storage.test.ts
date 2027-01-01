@@ -102,7 +102,7 @@ describe('save integrity, schema and compatibility', () => {
     const clock = snapshot(); clock.campaign.worldUtcMs += 1000;
     expect(() => validateSnapshot(clock)).toThrow(/clock/);
   });
-  it.each([0,4,99,'2',null])('rejects an unsupported road geometry version %s in a save or recovery before migration',async version=>{
+  it.each([0,5,99,'2',null])('rejects an unsupported road geometry version %s in a save or recovery before migration',async version=>{
     const source=snapshot();Object.assign(source,{canyonVersion:version});
     expect(()=>validateSnapshot(source)).toThrow(/road geometry version/i);
     await expect(encodeSave(source)).rejects.toMatchObject({code:'version'});
@@ -111,7 +111,7 @@ describe('save integrity, schema and compatibility', () => {
     const raw=JSON.parse(await encodeSave(snapshot()));raw.snapshot.canyonVersion=version;
     await expect(decodeSave(JSON.stringify(raw))).rejects.toMatchObject({code:'version'});
   });
-  it.each([1,2,3] as const)('round-trips supported road geometry version %s',async canyonVersion=>{
+  it.each([1,2,3,4] as const)('round-trips supported road geometry version %s',async canyonVersion=>{
     const source:GameSnapshot={...snapshot(),canyonVersion};source.recovery={...snapshot(),canyonVersion};
     expect(await decodeSave(await encodeSave(source))).toEqual(source);
   });

@@ -5,6 +5,8 @@ import { expect, it } from 'vitest';
 import { compile, output } from '../scripts/pass-structures.mjs';
 import { sheds } from '../src/world/generated/pass-structures';
 import { closedSnowShed } from '../src/world/snow-shed-design';
+import {crossSection} from '../src/world/carriageway';
+import {oppositeAt} from '../src/world/medians';
 import { buildStructureTile } from '../src/world/highway-structures';
 import { tunnelSpans } from '../src/world/tunnel-lining';
 import { raceWorld } from './support/ground-tiles';
@@ -40,8 +42,12 @@ it('admits light between the columns only where the gallery has an open side',as
     const pitch=(to-from)/Math.ceil((to-from)/8);
     const p=route.sample(offset+from+7.5*pitch);
     const at=(d:number)=>tunnelLightAt(pieces,p.x+Math.cos(p.heading)*d,p.y+1,p.z-Math.sin(p.heading)*d).open;
-    if(closedSnowShed(ids))expect(at(open*p.width*.48)).toBeLessThan(.02);else expect(at(open*p.width*.48)).toBeGreaterThan(.25);
-    expect(at(-open*p.width*.48)).toBeLessThan(.02);
+    // Test the two sides of the whole gallery, not two offsets from the
+    // eastbound centre (the latter both move when the mapped lane is corrected).
+    const divided=route.hasOppositeCarriageway(p.chainage),left=divided?oppositeAt(route,p.chainage,p.width).pavedOuterM+.3:-p.width*.48,right=divided?crossSection(p.width).pavedRightM-.3:p.width*.48;
+    const valley=open>0?right:left,hill=open>0?left:right;
+    if(closedSnowShed(ids))expect(at(valley),String(from)).toBeLessThan(.02);else expect(at(valley),String(from)).toBeGreaterThan(.25);
+    expect(at(hill),String(from)).toBeLessThan(.02);
   }
 });
 
@@ -56,7 +62,6 @@ it('keeps the Single Bench gallery shut on its downslope side as the documented 
  // support below its header. The closed wall must be present even here.
  const local=race.sections.at(-2)!.world.route,pitch=(bench.to-bench.from)/Math.ceil((bench.to-bench.from)/8),s=bench.from+8.5*pitch,anchor=local.sample(s);
  const {structure}=buildStructureTile({route:local,anchor,interval:[s-.25,s+.25]});
- const {crossSection}=await import('../src/world/carriageway');
  let low=0,high=0;
  for(let i=0;i<structure.positions.length;i+=3){
   const v=structure.positions,q=local.project(anchor.x+v[i]!,anchor.z+v[i+2]!,s,20),h=anchor.y+v[i+1]!-q.sample.y;
