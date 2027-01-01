@@ -52,14 +52,19 @@ export function buildStock(kind: Stock): LandThingPart {
 /** Trains on one line follow each other this far apart, all the same way: most of the line is one track. */
 export const TRAIN_SPACING_M = 21000;
 const FREIGHT_MPS = 17.5;
+const FREIGHT_MIN_CARS=62,FREIGHT_EXTRA_CARS=40,PASSENGER_CARS=14;
+// A deliberately conservative bound: the longest possible freight train
+// has three engines and at most 101 cars, each no longer than an autorack.
+const MAX_STOCK_LENGTH_M=Math.max(...Object.values(STOCK_LENGTH_M));
+const MAX_TRAIN_LENGTH_M=Math.max(FREIGHT_MIN_CARS+FREIGHT_EXTRA_CARS-1+3,PASSENGER_CARS+1)*MAX_STOCK_LENGTH_M;
 export interface Train { readonly cars: readonly Stock[]; /** Distance of each car's middle behind the front of the train. */ readonly behind: Float32Array; readonly lengthM: number }
 const made = new Map<number, Train>();
 /** What the `n`th train of a line is made up of. */
 export function trainOf(line: number, n: number): Train {
   const key = line * 4096 + n, had = made.get(key); if (had) return had;
   const u = hash(line, n, 301), engine: Stock = hash(line, 7, 303) < .55 ? 'engine-red' : 'engine-dark', cars: Stock[] = [engine, engine];
-  if (u < .1) { cars.pop(); for (let k = 0; k < 14; k++) cars.push(k % 5 === 2 ? 'dome' : 'coach'); } else {
-    const count = 62 + Math.floor(40 * hash(line, n, 305)); let kind: Stock = 'boxcar', left = 0; const mixed: readonly Stock[] = ['boxcar', 'tank', 'hopper', 'flat', 'autorack', 'gondola'];
+  if (u < .1) { cars.pop(); for (let k = 0; k < PASSENGER_CARS; k++) cars.push(k % 5 === 2 ? 'dome' : 'coach'); } else {
+    const count = FREIGHT_MIN_CARS + Math.floor(FREIGHT_EXTRA_CARS * hash(line, n, 305)); let kind: Stock = 'boxcar', left = 0; const mixed: readonly Stock[] = ['boxcar', 'tank', 'hopper', 'flat', 'autorack', 'gondola'];
     for (let k = 0; k < count; k++) {
       const v = hash(line * 131 + n, k, 307);
       if (u < .34) cars.push('hopper'); else if (u < .56) cars.push('gondola'); else if (u < .8) cars.push((['stack-a', 'stack-b', 'stack-c'] as const)[Math.floor(v * 3)]!);
@@ -77,7 +82,10 @@ export const lineSpeed = (line: number): number => (hash(line, 11, 311) < .5 ? -
 export function trainsBetween(line: number, lengthM: number, timeS: number, fromM: number, toM: number): { n: number; frontM: number; way: 1 | -1 }[] {
   const speed = lineSpeed(line), way = speed < 0 ? -1 : 1, round = Math.ceil((lengthM + 2200) / TRAIN_SPACING_M) * TRAIN_SPACING_M, trains = round / TRAIN_SPACING_M, out: { n: number; frontM: number; way: 1 | -1 }[] = [];
   for (let n = 0; n < trains; n++) {
-    const run = ((n * TRAIN_SPACING_M + Math.abs(speed) * timeS + hash(line, 17, 315) * TRAIN_SPACING_M) % round + round) % round, frontM = way > 0 ? run : lengthM - run, backM = frontM - way * trainOf(line, n).lengthM;
+    const run = ((n * TRAIN_SPACING_M + Math.abs(speed) * timeS + hash(line, 17, 315) * TRAIN_SPACING_M) % round + round) % round, frontM = way > 0 ? run : lengthM - run;
+    // Do not construct or look up an invisible train's entire consist.
+    if(way>0?frontM<fromM||frontM-MAX_TRAIN_LENGTH_M>toM:frontM>toM||frontM+MAX_TRAIN_LENGTH_M<fromM)continue;
+    const backM = frontM - way * trainOf(line, n).lengthM;
     if (Math.max(frontM, backM) >= fromM && Math.min(frontM, backM) <= toM) out.push({ n, frontM, way });
   }
   return out;
