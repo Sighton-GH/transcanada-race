@@ -3334,7 +3334,7 @@
       "sha256": "02dc6a4e2fffc013bab08fbb44fa68f501d8303615e9afe4c7d89ad4eedda0d0"
     },
     "vitest": "5.1.2",
-    "reproduction": "UV_THREADPOOL_SIZE=1 nice -n 18 taskset -c 7 /home/bryan/.npm/_npx/3d6123f67c8f9b45/node_modules/node-linux-x64/bin/node node_modules/vitest/vitest.mjs run --config artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-rapier.config.mjs",
+    "reproduction": "UV_THREADPOOL_SIZE=1 nice -n 18 taskset -c 7 /home/user/.npm/_npx/3d6123f67c8f9b45/node_modules/node-linux-x64/bin/node node_modules/vitest/vitest.mjs run --config artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-rapier.config.mjs",
     "runnerSingleCoreAffinity": 7,
     "fixtureStartsAtCanonicalM": 15554.0,
     "terrainCapCanonicalM": 15602.0,

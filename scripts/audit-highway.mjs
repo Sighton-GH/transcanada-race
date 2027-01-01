@@ -124,7 +124,7 @@ for (const sec of await sections(m)) {
     const eastTag = same?.w.tags[same.dir > 0 ? 'lanes:forward' : 'lanes:backward'];
     rows.push({
       opening: o === 0, way: same?.w.id, count, eastTag, east: divided ? count : split.ours.length,
-      ...(wg ? {westD, westLanes, westCount:m.carriagewayLayout(other.width).lanes, westWidth:other.width, westBlend:other.blend, westTight:other.gapM < 1.11, wg, rise:wg.height-g.height} : {}),
+      ...(wg ? {westD, westLanes, westCount:m.carriagewayLayout(other.width).lanes, westWidth:other.width, westBlend:other.blend, westTight:other.gapM < 1.11, westBridged:other.bridged === true, wg, rise:wg.height-g.height} : {}),
       km: Math.round(o + s) / 1000,
       g,
       d: same?.d ?? 999,
@@ -183,7 +183,9 @@ if (process.argv.includes('--check')) {
   const checked = r => r.opening && laneSections.find(t => r.km*1000 >= t.fromM && r.km*1000 < t.toM)?.lanes;
   const expected = r => checked(r) || Number(r.lanes);
   const west = rows.filter(r=>r.wg);
-  if (rows.length !== 18885 || west.length !== 7874 || !west.some(r=>r.rise < -5) || !west.some(r=>r.rise > 1))
+  // 7,906 westbound samples: 7,874 with a stretch of their own road plus the 32 across the gap
+  // at the Highway 5 merge, bridged in src/world/westbound.ts.
+  if (rows.length !== 18885 || west.length !== 7906 || !west.some(r=>r.rise < -5) || !west.some(r=>r.rise > 1))
     throw Error('Missing highway stations or independent westbound grade');
   for(const [i,r] of rows.entries()){
     const fail = reason => {throw Error(reason+' at '+JSON.stringify(r))};
@@ -201,12 +203,18 @@ if (process.argv.includes('--check')) {
        near.every(q=>q.lanes===r.lanes&&q.eastTag===r.eastTag)) fail('Passing direction');
     if(r.wg && r.und) fail('Westbound extent');
     if(!r.wg) continue;
+    // Across the Highway 5 merge the other carriageway is bridged between two stretches, because
+    // the map has no line of its own for it there: the nearest mapped one is Highway 5, up to
+    // 300 m off. None of the westbound comparisons below can be measured against the map there.
+    if(r.km >= 435 && r.km <= 436.7) continue;
     // Each stretch ties in over 200 m. Where the map's two lines are closer than two
     // pavements and a barrier are wide, the drawn roads stand beside each other instead.
-    if(!(r.westD <= (r.westBlend<1 || r.westTight ? 14 : 3) && Math.abs(r.rise)<21))
+    // A bridged sample is interpolated between two stretches, so it is held to the tie-in
+    // tolerance rather than the 3 m of a stretch that has a mapped line of its own.
+    if(!(r.westD <= (r.westBridged || r.westBlend<1 || r.westTight ? 14 : 3) && Math.abs(r.rise)<21))
       fail('Opposing line or grade');
     const west = q => checked(q) || Number(q.westLanes);
-    if(r.westLanes && r.westBlend===1 && r.westCount!==west(r) && near.every(q=>q.westLanes===r.westLanes && west(q)===west(r) && q.westBlend===1))
+    if(!r.westBridged && r.westLanes && r.westBlend===1 && r.westCount!==west(r) && near.every(q=>q.westLanes===r.westLanes && west(q)===west(r) && q.westBlend===1))
       fail('Westbound lane count');
   }
   console.log('Checked',rows.length,'highway samples and',west.length,'westbound samples');
@@ -217,10 +225,9 @@ if (process.argv.includes('--check')) {
 // start approach at Horseshoe Bay and the handoff at Hope, where the opposite direction begins.
 if (process.argv.includes('--check')) {
   // Allowed: the start approach and the Hope handoff, where the opposite direction deliberately
-  // begins; and km 435.0 to 436.7, where the road is genuinely divided across the Highway 5 merge
-  // but the westbound line itself has a 1.6 km hole to bridge (a separate fix in the westbound
-  // model, not a lane survey one: the pavement there is right, the other direction is missing).
-  const allowed = (r) => r.km <= 1.95 || (r.km >= 169.6 && r.km <= 171.4) || (r.km >= 435 && r.km <= 436.7);
+  // begins. A gap in the middle of a divided stretch is bridged (src/world/westbound.ts), so it
+  // does not belong here.
+  const allowed = (r) => r.km <= 1.95 || (r.km >= 169.6 && r.km <= 171.4);
   for (let i = 0; i < rows.length; i++) {
     if (!(rows[i].und === false && !rows[i].wg) || allowed(rows[i])) continue;
     let j = i;

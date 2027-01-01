@@ -77,7 +77,25 @@ describe('G28 the refuelling truck (fictional mobile service)', () => {
     expect(supportTruckHud(car, fraction(car))).toBe(`TRUCK · SLOW TO ${Math.round(SUPPORT_TRUCK.adviseSpeedMps * 3.6)} KM/H`);
     runService(car, 95, () => 45);
     expect(car.service.phase).toBe('cancelled'); expect(car.fuelL).toBe(20);
-    expect(car.service.reason).toMatch(/could not reach you/);
+    // The game calls it the support truck and the place a fuel station everywhere the player can read them.
+    expect(car.service.reason).toBe(`The support truck could not reach you. Slow below ${Math.round(SUPPORT_TRUCK.topSpeedMps * 3.6)} km/h and call it again, or stop at a fuel station.`);
+  });
+
+  it('names the support truck and a fuel station when the link is lost or the call gives up', () => {
+    const stranded = createVehicleState('atlas-v16'); stranded.fuelL = 20;
+    requestService(stranded, 'stationary');
+    stepService(stranded, {}, 1);
+    stepService(stranded, {}, 91);
+    expect(stranded.service.phase).toBe('cancelled');
+    expect(stranded.service.reason).toBe('Support unavailable. Stop at a fuel station or restore your checkpoint.');
+    const car = createVehicleState('atlas-v16'); car.fuelL = 10;
+    requestService(car, 'mobile');
+    const beside = (distanceM: number) => ({ service: { partnerPresent: true, resource: 'fuel' as const, relativeSpeedMps: 0, distanceM, atStation: false } });
+    stepService(car, beside(2), dt);
+    expect(car.service.phase).toBe('connecting');
+    stepService(car, beside(12), dt);
+    expect(car.service.phase).toBe('cancelled');
+    expect(car.service.reason).toBe('The support truck lost the link. Call it again when ready.');
   });
 
   it('loses the link when the car pulls away mid-transfer, then can be called again after the cooldown', () => {

@@ -184,7 +184,7 @@ export function stepService(state: VehicleState, environment: VehicleEnvironment
   const partner = environment.service;
   if (service.phase === 'requested') { service.phase = 'approaching'; service.phaseTimeS = 0; }
   if (service.phase === 'approaching') {
-    if (service.phaseTimeS > 90) { cancelService(state, service.mode === 'mobile' ? `The service truck could not reach you. Slow below ${Math.round(SUPPORT_TRUCK.topSpeedMps * 3.6)} km/h and call it again, or stop at a station.` : 'Support unavailable. Stop at a service station or restore your checkpoint.'); return; }
+    if (service.phaseTimeS > 90) { cancelService(state, service.mode === 'mobile' ? `The support truck could not reach you. Slow below ${Math.round(SUPPORT_TRUCK.topSpeedMps * 3.6)} km/h and call it again, or stop at a fuel station.` : 'Support unavailable. Stop at a fuel station or restore your checkpoint.'); return; }
     if (!partner?.partnerPresent) return;
     if (partner.resource !== service.resource) { cancelService(state, 'Incompatible energy service'); return; }
     if (service.mode === 'stationary' && (!partner.atStation || Math.abs(state.speedMps) > 0.5)) return;
@@ -197,7 +197,7 @@ export function stepService(state: VehicleState, environment: VehicleEnvironment
       cancelService(state, truck && partner.relativeSpeedMps < -3 ? `The ${service.resource === 'electric' ? 'charging' : 'refuelling'} truck could not keep up. Stay under ${Math.round(SUPPORT_TRUCK.topSpeedMps * 3.6)} km/h until it is done.`
         : truck && state.speedMps < -.5 ? `You backed away from the ${service.resource === 'electric' ? 'charging' : 'refuelling'} truck. Call it again when ready.`
         : truck && partner.relativeSpeedMps > 3 ? `You slowed too sharply for the ${service.resource === 'electric' ? 'charging' : 'refuelling'} truck. Call it again when ready.`
-          : service.mode === 'mobile' ? 'The service truck lost the link. Call it again when ready.' : 'Station service interrupted. Stop beside the pumps.');
+          : service.mode === 'mobile' ? 'The support truck lost the link. Call it again when ready.' : 'Station service interrupted. Stop beside the pumps.');
       return;
     }
     // Nothing flows until the truck's nozzle is in the filler, nor while it is out again because the two drifted apart.
