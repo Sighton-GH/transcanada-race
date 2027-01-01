@@ -32,7 +32,7 @@ function move(
   route: WorldRoute,
   progress: number,
   position: Vec3,
-  pose: { heading: number; rotation?: Quaternion; angularVelocity?: Vec3; velocity?: Vec3; trailerPoses?: number[] },
+  pose: { heading: number; rotation?: Quaternion; angularVelocity?: Vec3; velocity?: Vec3; trailerPoses?: number[]; service?: VehicleState['service']; presentation?: { service: VehicleState['service'] } },
   player: boolean,
   version?: number,
   traffic?: WorldGroundActor | 'replay',
@@ -91,11 +91,19 @@ function move(
       trailers[i + 2] = z * c - x * d;
     }
   }
-  const q = pose.rotation;
-  if (q) {
-    const u = Math.cos(turn / 2),
-      v = Math.sin(turn / 2);
-    pose.rotation = { x: u * q.x + v * q.z, y: u * q.y + v * q.w, z: u * q.z - v * q.x, w: u * q.w - v * q.y };
+  const u = Math.cos(turn / 2), v = Math.sin(turn / 2);
+  const rotate = (q: Quaternion): Quaternion => ({ x: u * q.x + v * q.z, y: u * q.y + v * q.w, z: u * q.z - v * q.x, w: u * q.w - v * q.y });
+  if (pose.rotation) pose.rotation = rotate(pose.rotation);
+  // The mobile support truck has an absolute drawn pose, but its gap and
+  // connection are relative to this car. Move both through the same correction.
+  const truck = (pose.service ?? pose.presentation?.service)?.truck;
+  if (truck) {
+    const tx = truck.x - a.x, tz = truck.z - a.z;
+    truck.x = b.x + tx * c + tz * d;
+    truck.z = b.z + tz * c - tx * d;
+    truck.y += b.y - a.y;
+    truck.heading += turn;
+    if (truck.rotation) truck.rotation = rotate(truck.rotation);
   }
 }
 

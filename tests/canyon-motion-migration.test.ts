@@ -7,6 +7,7 @@ import { createVehicleState } from '../src/vehicles';
 import { createCampaign } from '../src/race/campaign';
 import type { GameSnapshot } from '../src/storage/save';
 import { createWorldActors, type WorldGroundActor } from '../src/ai/world-actors';
+import { captureVehiclePresentation } from '../src/render/replay-vehicle';
 import type { ReplayData, ReplayVehicle } from '../src/race/replay';
 import type { VehicleState } from '../src/vehicles/types';
 
@@ -80,4 +81,22 @@ it('rotates the legacy replay vehicle world velocity along with its visible pose
   expect(recording.velocity!.z).toBeCloseTo(expected.z,8);
   expect(Math.hypot(recording.velocity!.x,recording.velocity!.y,recording.velocity!.z)).toBeCloseTo(Math.hypot(20,1,3),8);
   const once=structuredClone(replay); migrateCanyonReplay(route,replay);expect(replay).toEqual(once);
+});
+
+
+it('moves the mobile support truck with its car in a legacy save, recovery and replay',()=>{
+  const {route,save,turn,station}=fixture(), car=save.vehicle, p={...car.position}, oldHeading=car.heading;
+  car.service.truck={gapM:-6,speedMps:18,side:1,lateralM:3,x:p.x+3,y:p.y,z:p.z-6,heading:oldHeading,boom:.2,rotation:{x:0,y:0,z:0,w:1}};
+  save.recovery=structuredClone(save);
+  const recording:ReplayVehicle={id:'player',carId:car.definitionId,...p,heading:oldHeading,speedMps:18,steer:0,wheelAngle:0,damage:0,presentation:captureVehiclePresentation(car)};
+  const replay={canyonVersion:1,frames:[{progressM:station,vehicles:[recording]}]} as ReplayData;
+  migrateCanyonSave(route,save);migrateCanyonReplay(route,replay);
+  const dx=3*Math.cos(turn)-6*Math.sin(turn), dz=-6*Math.cos(turn)-3*Math.sin(turn);
+  for(const [vehicle,truck] of [[car.position,car.service.truck],[save.recovery!.vehicle.position,save.recovery!.vehicle.service.truck],[recording,recording.presentation!.service.truck]] as const){
+    expect(truck!.x-vehicle.x).toBeCloseTo(dx,7);expect(truck!.z-vehicle.z).toBeCloseTo(dz,7);expect(truck!.y-vehicle.y).toBeCloseTo(0,7);
+    expect(truck!.heading).toBeCloseTo(oldHeading+turn,7);
+    expect(truck!.rotation!.y).toBeCloseTo(Math.sin(turn/2),7);
+    expect(truck!.rotation!.w).toBeCloseTo(Math.cos(turn/2),7);
+    expect(truck).toMatchObject({gapM:-6,speedMps:18,side:1,lateralM:3,boom:.2});
+  }
 });
