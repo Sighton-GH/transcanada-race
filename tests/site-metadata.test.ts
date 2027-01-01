@@ -55,6 +55,11 @@ describe('the pages the build ships', () => {
       expect(html, file).toContain('<html lang="en-CA">');
     }
   });
+  it('names the browsers the game actually runs in', () => {
+    const about = readFileSync('about.html', 'utf8');
+    expect(about).toContain('WebAssembly');
+    for (const engine of ['Chrome or Edge 97', 'Firefox 102', 'Safari 16']) expect(about, engine).toContain(engine);
+  });
   it('lets every page be installed to a home screen', () => {
     for (const file of files) {
       const html = readFileSync(file, 'utf8');
