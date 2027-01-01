@@ -212,8 +212,8 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
     {
       "id": "10141",
       "name": "KEITH RD UP EAST WALL 202",
-      "from": 21236,
-      "to": 21371,
+      "from": 21235,
+      "to": 21372,
       "side": 1,
       "above": true
     },
@@ -1855,7 +1855,7 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
       "id": "04421",
       "name": "ALBERT CNYN BR (EAST) WALL",
       "from": 40403,
-      "to": 40513,
+      "to": 40512,
       "side": 1,
       "above": false
     },
