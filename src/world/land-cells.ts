@@ -14,8 +14,13 @@ export class LandCells {
   has(x0: number, z0: number, x1: number, z1: number): boolean { return this.keys(x0, z0, x1, z1).length > 0; }
   /** The cells that reach into a rectangle of the section's plan. A cell that cannot be read is left out: the plain ground shows there. */
   async around(x0: number, z0: number, x1: number, z1: number): Promise<OpenCell[]> {
-    const cells = await Promise.all(this.keys(x0, z0, x1, z1).map(key => this.cell(key)));
-    return cells.filter((cell): cell is OpenCell => cell !== null);
+    return (await this.aroundWithStatus(x0, z0, x1, z1)).cells;
+  }
+  /** A blank region is complete; a failed indexed cell isn't. Consumers may cache only complete data. */
+  async aroundWithStatus(x0: number, z0: number, x1: number, z1: number): Promise<{ cells: OpenCell[]; complete: boolean }> {
+    const results = await Promise.all(this.keys(x0, z0, x1, z1).map(key => this.cell(key)));
+    const cells = results.filter((cell): cell is OpenCell => cell !== null);
+    return { cells, complete: cells.length === results.length };
   }
   private keys(x0: number, z0: number, x1: number, z1: number): string[] {
     const index = LAND_CELLS[this.routeId], out: string[] = [];

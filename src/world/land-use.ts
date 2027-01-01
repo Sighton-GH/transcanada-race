@@ -13,12 +13,14 @@ export class LandUseMap {
   async read(x0: number, z0: number, x1: number, z1: number): Promise<LandUse> {
     const own = new Map<string, LandUseSquare>();
     for (let i = Math.floor(x0 / SQUARE_M); i <= Math.floor(x1 / SQUARE_M); i++) for (let j = Math.floor(z0 / SQUARE_M); j <= Math.floor(z1 / SQUARE_M); j++) {
-      const key = `${i},${j}`; let square = this.squares.get(key);
+      const key = `${i},${j}`; let square = this.squares.get(key), complete = true;
       if (square === undefined) {
-        const cells = await this.cells.around(i * SQUARE_M - 32, j * SQUARE_M - 32, (i + 1) * SQUARE_M + 32, (j + 1) * SQUARE_M + 32);
-        square = cells.length ? useOfSquare(cells, i, j) : null;
+        const result = await this.cells.aroundWithStatus(i * SQUARE_M - 32, j * SQUARE_M - 32, (i + 1) * SQUARE_M + 32, (j + 1) * SQUARE_M + 32);
+        square = result.cells.length ? useOfSquare(result.cells, i, j) : null;
+        complete = result.complete;
       }
-      this.squares.delete(key); this.squares.set(key, square);
+      // Show what is available now, but retry an incomplete classification on the next read.
+      if (complete) { this.squares.delete(key); this.squares.set(key, square); }
       if (square) own.set(key, square);
     }
     for (const old of this.squares.keys()) { if (this.squares.size <= KEPT) break; this.squares.delete(old); }
