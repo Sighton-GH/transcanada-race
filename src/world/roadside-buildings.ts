@@ -17,7 +17,7 @@ import type { Vec3 } from './geodesy';
 import type { WorldRoute } from './route';
 import type { SurfaceSampler } from './surface-sampler';
 import type { OsmBuilding, OsmRoadside } from './osm-roadside';
-import { oppositeAt } from './medians';
+import { maximumMedianGap, oppositeAt } from './medians';
 import { besideDrawnHighway, linkPavementAt } from './road-links';
 import { insideInterchangeArea, interchangePlans } from './interchanges';
 import { onStationGround, stationsForRoute } from './fuel-stations';
@@ -61,8 +61,8 @@ const LARGEST_CANOPY_M2 = 1400, CANOPY_COMPANY_M = 30;
 /** The floor lies no higher above the lowest ground than this: uphill the slope stands against the wall, instead of the building on a blank one. */
 const HIGHEST_FOOTING_M = 1.5;
 /**
- * A building whose nearest wall is farther than this from the centreline cannot reach either
- * carriageway's verge (+ clearance) or the 30 m band beside a bridge deck, so only the
+ * With the westbound separation added on the left, a building whose nearest wall is farther
+ * than this cannot reach a carriageway's verge (+ clearance) or the 30 m band beside a bridge deck, so only the
  * interchange test can still drop it. Skipping the per-point road checks for such buildings
  * keeps placement to a few milliseconds per tile.
  */
@@ -124,6 +124,7 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
   let first = true;
   const seen:ReturnType<typeof outline>[]=[];
   const owned=new Set(Array.from(osm.buildingsIn(interval[0],interval[1]),b=>b.id));
+  const westReach = maximumMedianGap(route.id);
   for(const building of osm.buildingsIn(interval[0]-500,interval[1])){
     if (!first) yield;
     first = false;
@@ -145,7 +146,7 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
     cx /= ring.length; cz /= ring.length;
     const radius = Math.max(...ring.map(p => Math.hypot(p.x - cx, p.z - cz)));
     const centre = route.project(cx, cz, building.chainage, 400);
-    const far = centre.distance - radius > FAR_FROM_ROAD_M;
+    const far = centre.distance - radius > FAR_FROM_ROAD_M + (centre.lateral < 0 ? westReach : 0);
     const nearInterchange = interchangePlans(route).some(plan => centre.chainage + radius + 20 > plan.fromM && centre.chainage - radius - 20 < plan.toM);
     // A modelled fuel stop's forecourt, canopy and shop keep their ground.
     if (stationsForRoute(route.id).some(st => Math.abs(st.chainageM - centre.chainage) < radius + 170)
