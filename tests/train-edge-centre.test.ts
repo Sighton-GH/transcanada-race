@@ -1,0 +1,26 @@
+import {it,expect} from 'vitest';
+import {LandTrains} from '../src/render/land-trains';
+import {RAIL_LINES} from '../src/world/generated/land-cells';
+import {STOCK,trainOf,lineSpeed,TRAIN_SPACING_M} from '../src/world/rolling-stock';
+import {landHash} from '../src/world/land-map';
+import type {LandThingsMaterial} from '../src/render/land-things';
+import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
+it('does not shift a car centre toward the only available truck when a loaded rail edge omits the other',()=>{
+ const meshes:Map<string,{matrix:Float32Array|null;thinInstanceCount:number;position:{x:number;set(x:number,y:number,z:number):void};parent:unknown;alwaysSelectAsActiveMesh:boolean;thinInstanceSetBuffer(kind:string,v:Float32Array):void;setEnabled(on:boolean):void;isEnabled():boolean;thinInstanceBufferUpdated():void;dispose():void}>=new Map();
+ const material={mesh(name:string){const m={matrix:null as Float32Array|null,thinInstanceCount:0,position:{x:0,set(x:number,_y:number,_z:number){this.x=x;}},parent:null,alwaysSelectAsActiveMesh:false,thinInstanceSetBuffer(_kind:string,v:Float32Array){this.matrix=v;},setEnabled(){},isEnabled(){return true;},thinInstanceBufferUpdated(){},dispose(){}};meshes.set(name,m);return m;}} as unknown as LandThingsMaterial;
+ const trains=new LandTrains(material,{} as TransformNode);
+ const line=Number(Object.entries(RAIL_LINES).find(([i,length])=>length>100000&&lineSpeed(Number(i))>0)?.[0]),train=trainOf(line,0),kind=train.cars[0]!;
+ expect(line).toBeGreaterThanOrEqual(0);expect(STOCK.includes(kind)).toBe(true);
+ const front=1001+train.behind[0]!,time=(front-landHash(line,17,315)*TRAIN_SPACING_M)/lineSpeed(line);
+ trains.add([{main:true,line,points:Float32Array.of(1000,0,0,1100,0,0),along:Float32Array.of(1000,1100)}],{x:0,y:0,z:0});
+ trains.update(time,{x:1001,z:0});
+ const m=meshes.get('train-'+kind)!;
+ expect(m.thinInstanceCount).toBeGreaterThan(0);
+ expect(m.matrix![12]!+m.position.x).toBeCloseTo(1001,3);
+ const release=trains.add([{main:true,line,points:Float32Array.of(985,0,0,1000,0,0),along:Float32Array.of(985,1000)}],{x:0,y:0,z:0});
+ trains.update(time,{x:1001,z:0});
+ expect(m.matrix![12]!+m.position.x).toBeCloseTo(1001,3);
+ release();trains.update(time,{x:1001,z:0});
+ expect(m.matrix![12]!+m.position.x).toBeCloseTo(1001,3);
+ trains.dispose();
+});

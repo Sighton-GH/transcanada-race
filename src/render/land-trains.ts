@@ -61,7 +61,11 @@ export class LandTrains {
       const m = this.matrices[kind]!, o = i * 16, fx = dx / n, fy = dy / n, fz = dz / n, flat = Math.hypot(fx, fz) || 1, sx = -fz / flat, sz = fx / flat;
       // Rows of the matrix: forward, up, to the side, place.
       m[o] = fx; m[o + 1] = fy; m[o + 2] = fz; m[o + 3] = 0; m[o + 4] = -fx * fy / flat; m[o + 5] = flat; m[o + 6] = -fz * fy / flat; m[o + 7] = 0; m[o + 8] = sx; m[o + 9] = 0; m[o + 10] = sz; m[o + 11] = 0;
-      m[o + 12] = (a.x + b.x) / 2 - ox; m[o + 13] = (a.y + b.y) / 2; m[o + 14] = (a.z + b.z) / 2 - oz; m[o + 15] = 1;
+      // Both trucks define the rigid car's centre on a curve. If just one
+      // truck is outside a streamed track piece, keep the centre at its own
+      // chainage instead of sliding toward the other truck.
+      const x=front&&back?(a.x+b.x)/2:middle.x,y=front&&back?(a.y+b.y)/2:middle.y,z=front&&back?(a.z+b.z)/2:middle.z;
+      m[o + 12] = x - ox; m[o + 13] = y; m[o + 14] = z - oz; m[o + 15] = 1;
     };
     for (const [line, tracks] of this.lines) {
       const length = RAIL_LINES[line]; if (!length) continue; let low = Infinity, high = -Infinity; for (const track of tracks) { low = Math.min(low, track.low); high = Math.max(high, track.high); }
