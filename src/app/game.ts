@@ -235,7 +235,7 @@ export class TransCanadaGame {
   startupMark?.('begin');
   this.ui.loading('Verifying geographic source packages…');
   // The normal build joins every mapped section into one race route; the development previews load their one package.
-  if(this.handoffBuild)this.race=await loadRaceWorld();
+  if(this.handoffBuild)this.race=await loadRaceWorld(undefined,undefined,undefined,(done,total)=>this.ui.loading(`Verifying geographic source packages… ${done} of ${total}`,done/total));
   const world=this.race??await loadWorld(undefined,this.movingHandoff?'hope-preview':undefined);
   ({manifest:this.manifest,route:this.route,terrain:this.terrain}=world);
   if(world.chapterIndex){

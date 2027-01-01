@@ -160,10 +160,19 @@ export function matchJoinWidths(sections: ReadonlyArray<{ route: WorldRoute } & 
   }
 }
 
-export async function loadRaceWorld(fetcher: typeof fetch = (input, init) => fetch(input, init), sections: readonly RaceSection[] = RACE_SECTIONS, origin: Geodetic = RACE_FRAME_ORIGIN): Promise<RaceWorld> {
+/**
+ * Every section's package is read at once, so the joined route is ready before the road is drawn; `onProgress` hears
+ * how many of them have arrived, which is the only part of the wait long enough to show a bar for (about 6.6 MB of
+ * brotli route and terrain for the seven sections).
+ */
+export async function loadRaceWorld(fetcher: typeof fetch = (input, init) => fetch(input, init), sections: readonly RaceSection[] = RACE_SECTIONS, origin: Geodetic = RACE_FRAME_ORIGIN, onProgress?: (done: number, total: number) => void): Promise<RaceWorld> {
+  let done = 0;
   const worlds = await Promise.all(sections.map(section => {
     const sectionFetch = legWorldFetch(section.leg, fetcher);
-    return withRetries(() => loadWorld(stallLimited(sectionFetch), 'hope-preview')).then(world => ({ world, fetch: sectionFetch }));
+    return withRetries(() => loadWorld(stallLimited(sectionFetch), 'hope-preview')).then(world => {
+      onProgress?.(++done, sections.length);
+      return { world, fetch: sectionFetch };
+    });
   }));
   const frame = new LocalFrame(origin);
   const loaded: RaceWorldSection[] = sections.map((section, i) => {
