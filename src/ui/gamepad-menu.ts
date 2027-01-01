@@ -81,7 +81,10 @@ export class GamepadMenu {
     this.held = down;
     if (start) { this.host.start(); return; }
     if (!root) return;
-    if (move && !((move === 'left' || move === 'right') && adjustControl(document.activeElement, move === 'left' ? -1 : 1))) moveFocus(root, move);
+    // Focus can remain on a setting behind a newly opened modal. Only the
+    // active menu may consume adjustment inputs, just as for button presses.
+    const active = document.activeElement;
+    if (move && !((move === 'left' || move === 'right') && active && root.contains(active) && adjustControl(active, move === 'left' ? -1 : 1))) moveFocus(root, move);
     if (press) { const active = document.activeElement; if (active instanceof HTMLElement && root.contains(active)) active.click(); else moveFocus(root, 'down'); }
     if (back) this.host.back();
   }

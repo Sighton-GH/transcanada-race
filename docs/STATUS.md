@@ -1,6 +1,11 @@
 # Development status
 
 
+## Controller modal focus isolation (1 January 2027; G08)
+
+When a settings slider kept focus behind a newly opened dialog, the controller's left/right directions adjusted that inactive setting and dispatched a change event instead of navigating the visible dialog. The controller now only adjusts controls belonging to the active menu. The regression uses the actual menu poll and confirms focus moves into the dialog without changing the previous setting.
+
+
 ## Scoped map-audit baseline acceptance (1 January 2027; G02, G23)
 
 An explicit `audit:map --accept --leg ...` used to remove known faults belonging to every other leg; accepting a partial distance interval could also clear a rounded 250 m bucket partly outside the inspected interval. The real CLI fixture reproduced both scope risks. Baseline acceptance now preserves unselected legs and partially covered buckets, while retiring fully inspected buckets. The production known-fault list was not changed. Eight focused CLI cases passed; detailed severity/count matching remains open.

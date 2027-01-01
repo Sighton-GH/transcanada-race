@@ -61,6 +61,20 @@ describe('G08 menus from a controller', () => {
     connect(pad({}, { 9: 1 })); menu.poll(350); menu.poll(400); expect(calls).toEqual(['click', 'back', 'start']);
     menu.dispose();
   });
+  it('controller directions cannot change the focused slider behind the active dialog', () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '<div id="settings"><input type="range" min="0" max="1" step="0.1" value="0.5"></div><div id="dialog"><button>Confirm</button></div>';
+    const slider = document.querySelector('input')!, root = document.querySelector<HTMLElement>('#dialog')!, confirm = root.querySelector('button')!;
+    vi.spyOn(confirm,'getClientRects').mockReturnValue([box(10,10)] as unknown as DOMRectList);
+    const changed=vi.fn();slider.addEventListener('change',changed);slider.focus();
+    connect(pad({}, {15:1}));
+    const menu = new GamepadMenu({root:()=>root,back:()=>{},start:()=>{}});
+    try {
+      menu.poll(0);
+      expect(slider.value).toBe('0.5');expect(changed).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(confirm);
+    } finally {menu.dispose();}
+  });
   it('left and right change a slider or a list and tell the game', () => {
     document.body.innerHTML = '<input type="range" min="0" max="1" step="0.1" value="0.5"><select><option>One</option><option>Two</option></select>';
     const slider = document.querySelector('input')!, list = document.querySelector('select')!, seen: string[] = [];
