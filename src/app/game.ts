@@ -298,6 +298,7 @@ export class TransCanadaGame {
   try{
    const old=await legacy.load({datasetId:hope.world.route.id,routeHash:hope.world.manifest.route.sha256});
    if(!old)return null;
+   validateRestoreWorld(old.snapshot,hope.world.route.frame);
    const snapshot=usable(migrateHopeSave(old.snapshot,hope.world.route,{route:this.route,routeHash:this.manifest.route.sha256}));
    this.ui.toast('Your Horseshoe Bay to Hope drive carries on in the one-stage race.');
    return {snapshot,usedBackup:old.usedBackup};
@@ -308,7 +309,10 @@ export class TransCanadaGame {
  private async decodeSaveFile(text:string):Promise<GameSnapshot<VehicleState>>{
   if(!this.race)return decodeSave<VehicleState>(text,{datasetId:this.route.id,routeHash:this.manifest.route.sha256});
   const snapshot=await decodeSave<VehicleState>(text),hope=this.race.sections[0]!.world;
-  if(snapshot.datasetId===hope.route.id&&snapshot.routeHash===hope.manifest.route.sha256)return migrateHopeSave(snapshot,hope.route,{route:this.route,routeHash:this.manifest.route.sha256});
+  if(snapshot.datasetId===hope.route.id&&snapshot.routeHash===hope.manifest.route.sha256){
+   validateRestoreWorld(snapshot,hope.route.frame);
+   return migrateHopeSave(snapshot,hope.route,{route:this.route,routeHash:this.manifest.route.sha256});
+  }
   if(snapshot.datasetId!==this.route.id)throw new Error('This save is from another road.');
   return adoptRouteHash(snapshot,this.race.routeHashes);
  }
