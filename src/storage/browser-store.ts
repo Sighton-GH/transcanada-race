@@ -78,9 +78,9 @@ export class BrowserSaveStore<TVehicle = unknown> {
   }
   /** Another tab has saved since this one last read or wrote the save. */
   async changedElsewhere(): Promise<boolean> {
-    if (this.known === undefined) return false;
     const { current } = await this.pair();
-    return this.known !== undefined && current !== this.known;
+    // Startup may have failed to read storage. An existing drive is not safe to overwrite until it is read.
+    return current !== (this.known ?? null);
   }
   /** `keepOthers` refuses (SaveError 'conflict') to write over a save that another tab made since this one last read or wrote it. */
   save(snapshot: GameSnapshot<TVehicle>, { keepOthers = false }: { keepOthers?: boolean } = {}): Promise<void> {
@@ -91,7 +91,7 @@ export class BrowserSaveStore<TVehicle = unknown> {
       await this.open();
       for (let attempt = 0; attempt < 4; attempt++) {
         const pair = await this.pair();
-        if (keepOthers && this.known !== undefined && pair.current !== this.known) throw new SaveError('conflict', 'Another tab has saved a drive since. Pause to choose which one to keep.');
+        if (keepOthers && pair.current !== (this.known ?? null)) throw new SaveError('conflict', 'Another tab has saved a drive since. Pause to choose which one to keep.');
         let validPrevious: string | null = null, unreadable: string | null = null;
         if (pair.current !== null) { try { if (pair.current === this.refused) throw new Error('Refused when it was read'); await decodeSave(pair.current); validPrevious = pair.current; } catch { unreadable = pair.current; /* Keep an older valid backup. */ } }
         if (!validPrevious && pair.backup !== null) { try { await decodeSave(pair.backup); validPrevious = pair.backup; } catch { /* No valid previous snapshot. */ } }
