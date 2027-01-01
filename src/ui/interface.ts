@@ -18,7 +18,7 @@ import {getStandings,formatMoney,isRace} from '../race';
 import type {CampaignState,CountdownCue} from '../race';
 import {GamepadMenu,moveFocus,FOCUSABLE,type FocusDirection} from './gamepad-menu';
 import {HOPE_SCORING_CHAINAGE_M,type WorldRoute,type WorldManifest} from '../world/route';
-import {localClock} from '../world/time-zones';
+import {RouteClockCache} from '../world/time-zones';
 import {HOPE_HIGHWAY_1_OSM_ROADSIDE} from '../world/generated/hope-highway-1-osm-roadside';
 import {nearestPlace,raceFinish,racePlaces,raceHud,type RaceSection} from '../race/legs';
 import {JUMP_FINISH_ROOM_M} from '../race/jump';
@@ -108,6 +108,7 @@ export class GameUI {
  private hopeDrive=false;
  private race:UIRace|null=null;
  private lastGear=-1;private showUntil=0;private lastPaint='';
+ private readonly hudClock=new RouteClockCache();
  private lastHud=0;/** Where the car was at the last look, for the pause menu. */ private progressM:number|null=null;/** Price of the fill under way, and whether the car stands at the pumps; set by the game each step. */ bill:string|null=null;atStation=false;/** Next fuel or charging stop, set by the game each step. */ stationHint:string|null=null;private route:WorldRoute|null=null;private started=false;modal='';
  constructor(private readonly action:UIAction){
   this.app=document.querySelector('#app')!;
@@ -494,7 +495,7 @@ export class GameUI {
  if(pack.hud==='b'&&this.lastPaint!==vehicle.cosmetics.paint){
   this.lastPaint=vehicle.cosmetics.paint;this.hud.style.setProperty('--body-paint',this.lastPaint)
  }
- set('hud-speed',String(Math.round(Math.abs(vehicle.speedMps)*3.6)));set('hud-gear',reverse?'R':String(vehicle.gear));set('hud-car',def.name);set('hud-time',duration(campaign.elapsedS));set('hud-distance',`${((campaign.jumps?campaign.stats.distanceM:campaign.validatedProgressM)/1000).toFixed(1)} km`);const held=campaign.timeOfDay?.mode,clock=localClock(skyUtcMs(campaign),this.route?.sample(campaign.progressM).lon??GameUI.START_LON_DEG);set('hud-clock',held==='day'?'DAY':held==='night'?'NIGHT':`${clock.text} ${clock.label}`);const sky=drawnWeather(campaign).kind;set('hud-weather',sky==='clear'&&skyCover(campaign.weather)>.3?'CLOUDY':sky.toUpperCase());set('energy-label',def.propulsion==='electric'?'CHARGE':'FUEL');set('energy-value',`${Math.round(fraction*100)}%`);set('nitro-value',`${Math.round(vehicle.nitro)}%`);const nitro=nitroGauge(vehicle,{reverse,...nitroDriver});set('nitro-label',nitro.label);const gauge=this.node('#nitro-gauge');for(const name of ['active','grip','cooldown','low','hot','blocked'])this.flag(gauge,'nitro-'+name,nitro.state===name);this.flag(this.hud,'boosting',vehicle.nitroActive);set('condition-value',`${condition}%`);this.toggle('#heat-status',vehicle.temperatureC>=HOT_ENGINE_C||inHeatLimp(vehicle));this.flag(this.hud,'limp-mode',inHeatLimp(vehicle));const credits=campaign.wallet?.credits??0,cost=repairCost(vehicle,this.atStation),broken=damageScore(vehicle.damage)>0,worn=worstWear(vehicle);set('money-value',formatMoney(credits));
+ set('hud-speed',String(Math.round(Math.abs(vehicle.speedMps)*3.6)));set('hud-gear',reverse?'R':String(vehicle.gear));set('hud-car',def.name);set('hud-time',duration(campaign.elapsedS));set('hud-distance',`${((campaign.jumps?campaign.stats.distanceM:campaign.validatedProgressM)/1000).toFixed(1)} km`);const held=campaign.timeOfDay?.mode,clock=this.hudClock.read(skyUtcMs(campaign),this.route?.sample(campaign.progressM).lon??GameUI.START_LON_DEG);set('hud-clock',held==='day'?'DAY':held==='night'?'NIGHT':`${clock.text} ${clock.label}`);const sky=drawnWeather(campaign).kind;set('hud-weather',sky==='clear'&&skyCover(campaign.weather)>.3?'CLOUDY':sky.toUpperCase());set('energy-label',def.propulsion==='electric'?'CHARGE':'FUEL');set('energy-value',`${Math.round(fraction*100)}%`);set('nitro-value',`${Math.round(vehicle.nitro)}%`);const nitro=nitroGauge(vehicle,{reverse,...nitroDriver});set('nitro-label',nitro.label);const gauge=this.node('#nitro-gauge');for(const name of ['active','grip','cooldown','low','hot','blocked'])this.flag(gauge,'nitro-'+name,nitro.state===name);this.flag(this.hud,'boosting',vehicle.nitroActive);set('condition-value',`${condition}%`);this.toggle('#heat-status',vehicle.temperatureC>=HOT_ENGINE_C||inHeatLimp(vehicle));this.flag(this.hud,'limp-mode',inHeatLimp(vehicle));const credits=campaign.wallet?.credits??0,cost=repairCost(vehicle,this.atStation),broken=damageScore(vehicle.damage)>0,worn=worstWear(vehicle);set('money-value',formatMoney(credits));
  if(this.hud.querySelector('#touch-more:not([hidden])')){
   const wallet=campaign.wallet
   set('touch-wallet',`${def.name}\nEarned ${formatMoney(wallet?.earned??0)}, spent ${formatMoney(wallet?.spent??0)}`+

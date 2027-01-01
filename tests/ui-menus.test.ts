@@ -200,3 +200,20 @@ describe('cars in the garage', () => {
     expect(new Set(drawn).size).toBe(VEHICLES.length);
   });
 });
+
+
+it('does not recompute the historical time-zone offset for every HUD update', () => {
+  const v = vehicle(), c = createCampaign({ carId: VEHICLES[0]!.id, startUtcMs: Date.UTC(2025, 11, 15, 18) });
+  ui.setRace({ sections: RACE_SECTIONS }); ui.setMode('driving');
+  const format = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts');
+  for (let i = 0; i < 20; i++) {
+    c.worldUtcMs = c.startUtcMs + i * 100;
+    ui.hudUpdate(v, c, false, 1000 + i * 100);
+  }
+  expect($('#hud-clock').textContent).toBe('10:00 PT');
+  expect(format).toHaveBeenCalledTimes(1);
+  c.worldUtcMs = c.startUtcMs + 60000;
+  ui.hudUpdate(v, c, false, 4000);
+  expect($('#hud-clock').textContent).toBe('10:01 PT');
+  expect(format).toHaveBeenCalledTimes(2);
+});
