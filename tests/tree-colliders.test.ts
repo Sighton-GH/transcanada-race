@@ -294,3 +294,15 @@ it('disables every promoted support of a sign restored in its fallen pose',async
  expect(bent).toBe(true);expect(enabled()).toEqual([false,false]);
  world.trees.standAgain();expect(bent).toBe(false);expect(enabled()).toEqual([true,true]);
 });
+
+it('returns a settled trunk collider to its original vertical dimensions on repair',async()=>{
+ const world=await car(0),t=trunkFor(tree('red-alder',18,10,20))!;
+ world.trees.addTile('repair',[t]);world.trees.update(0,0);
+ const collider=()=>{let found:import('@dimforge/rapier3d-compat').Collider|undefined;world.world.forEachCollider(c=>{if(world.trees.trunkOf(c)===t)found=c;});if(!found)throw new Error('missing promoted trunk');return found;};
+ const original=collider().halfHeight();
+ world.trees.restoreFalls([['repair',0,{dx:1,dz:0,angle:Math.PI/2,rest:Math.PI/2,seconds:2}]]);
+ expect(collider().halfHeight()).not.toBeCloseTo(original);
+ world.trees.standAgain();
+ expect(collider().halfHeight()).toBeCloseTo(original,5);
+ expect(collider().rotation()).toMatchObject({x:0,y:0,z:0,w:1});
+});

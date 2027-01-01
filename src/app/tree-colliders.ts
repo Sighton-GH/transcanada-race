@@ -241,7 +241,7 @@ export class TreeColliderField {
   }
   standAgain(){
     for(const t of this.broken)this.restorePost(t);
-    for(const t of this.down.keys())falls.delete(t.source??t);
+    for(const t of this.down.keys()){falls.delete(t.source??t);this.active.get(t)?.setHalfHeight((t.heightM+BELOW_GROUND_M)/2);}
     this.down.clear();this.savedFalls.clear();this.dirty=true;changedTrees();
     for(const [trunk,collider] of this.active){collider.setEnabled(true);collider.setRotation({x:0,y:0,z:0,w:1});collider.setTranslation(this.localCentre(trunk));}
   }

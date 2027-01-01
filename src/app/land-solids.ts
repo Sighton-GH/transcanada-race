@@ -188,6 +188,7 @@ export class LandSolidField {
   }
   standAgain(): void {
     for (const tile of this.tiles.values()) { landFalls.delete(tile.forest); landFalls.delete(tile.land.close); }
+    for(const key of this.felled.keys()){const entry=this.active.get(key);if(entry)entry.collider.setHalfHeight(entry.solid.halfHeight);}
     this.felled.clear(); this.down.clear(); this.savedFalls.clear(); changedTrees();
     for (const { solid, collider } of this.active.values()) { collider.setEnabled(true); collider.setRotation(turnOf(solid)); collider.setTranslation(this.local(solid)); }
   }

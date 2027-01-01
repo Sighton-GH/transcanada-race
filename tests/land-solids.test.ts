@@ -100,3 +100,14 @@ it('immediately restores the active forest tree collider to its saved fall',asyn
  world.land.standAgain();world.land.restoreFalls([['t',0,{...fall,seconds:.2,angle:.3}]]);
  expect(collider().isEnabled()).toBe(false);
 });
+
+it('returns a settled forest trunk collider to its original vertical dimensions on repair',async()=>{
+ const world=await run([10,0,20,18,ASPEN+.3],[],[],.1);
+ const collider=()=>{let found:import('@dimforge/rapier3d-compat').Collider|undefined;world.world.forEachCollider(c=>{if(world.land.treeOf(c.handle))found=c;});if(!found)throw new Error('missing promoted trunk');return found;};
+ const original=collider().halfHeight();
+ world.land.restoreFalls([['t',0,{dx:1,dz:0,angle:Math.PI/2,rest:Math.PI/2,seconds:2}]]);
+ expect(collider().halfHeight()).not.toBeCloseTo(original);
+ world.land.standAgain();
+ expect(collider().halfHeight()).toBeCloseTo(original,5);
+ const q=collider().rotation();expect(Math.hypot(q.x,q.y,q.z)).toBeCloseTo(0,5);expect(q.w).toBeCloseTo(1,5);
+});
