@@ -277,3 +277,23 @@ it('creates high-elevation forest disturbance even when the package origin is it
   forestWork(input({ route, region: 'rockies', cells: [], use: woodland, bounds: area, beyondVerge: () => 30 }), out);
   expect(out.solidCount).toBeGreaterThan(0);
 });
+
+it('does not emit the same forest clump or close tree in both neighbouring tiles', () => {
+  const wood = new OpenCell({ ...data, region: 'valley-east', land: [[LAND.wood, box(0, 0, 1000, 1000)]], streets: [], rails: [], power: [], barriers: [] });
+  const woodland = new LandUse(new Map([['0,0', useOfSquare([wood], 0, 0)]]), [wood]);
+  const build = (x0: number, x1: number) => {
+    const close: number[] = [], parts = scatterLand({
+      use: woodland, region: 'valley-east', sampler, anchor, bounds: { x0, x1, z0: 500, z1: 800 },
+      beyondVerge: () => 250, taken: () => false, room: () => Infinity, bushTaken: () => false, trees: [],
+      cardWidthM: () => 8, broadleaf: () => false, close,
+    });
+    const cards = parts.flatMap(p => Array.from({ length: p.positions.length / 12 }, (_, i) => p.positions[i * 12] + ',' + p.positions[i * 12 + 2]));
+    const stems = Array.from({ length: close.length / 5 }, (_, i) => close[i * 5] + ',' + close[i * 5 + 2]);
+    return { cards, stems };
+  };
+  const left = build(550, 700), right = build(700, 850);
+  expect(left.cards.length).toBeGreaterThan(0);expect(right.cards.length).toBeGreaterThan(0);
+  expect(left.stems.length).toBeGreaterThan(0);expect(right.stems.length).toBeGreaterThan(0);
+  expect(left.cards.filter(x => right.cards.includes(x))).toEqual([]);
+  expect(left.stems.filter(x => right.stems.includes(x))).toEqual([]);
+});

@@ -133,6 +133,7 @@ const ORCHARD_TREES = 3, ORCHARD_TREE = FOREST_SPECIES.indexOf('bigleaf-maple');
 
 export function scatterLand(input: ScatterInput): LandCardPart[] {
   const { use, sampler, anchor, bounds, trees } = input, cards = new CardBuilder();
+  const owns = (x: number, z: number) => x >= bounds.x0 && x < bounds.x1 && z >= bounds.z0 && z < bounds.z1;
   const ground = (x: number, z: number) => sampler.sample(x - anchor.x, z - anchor.z);
   const single = (x: number, y: number, z: number, species: number, height: number, mode: number, shade: number) => {
     const q = species % 4, w = input.cardWidthM(species) * height / 20.3;
@@ -148,7 +149,7 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
     for(const p of walkStreet(line,town.trees,7)){
       const side=p.n%2?1:-1,d=(line.half+town.walk+2.6)*side;
       const x=p.x+p.dz*d,z=p.z-p.dx*d,away=input.beyondVerge(x,z);
-      if(!away||away<12||away>150||input.taken(x,z)||use.waterWithin(x,z,2))continue;
+      if(!owns(x,z)||!away||away<12||away>150||input.taken(x,z)||use.waterWithin(x,z,2))continue;
       const kind=use.at(x,z),hit=ground(x,z);
       if(!hit||hit.normal.y<.93||![LAND.lawn,LAND.civic,LAND.residential,LAND.none].some(k=>kind===k))continue;
       const height=Math.min(input.room(x,z,hit.height+anchor.y),5+4*hash(p.n,Math.floor(x),312));
@@ -164,7 +165,8 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
 
   for (let a = Math.floor(bounds.x0 / WOOD_STEP_M); a <= bounds.x1 / WOOD_STEP_M; a++) for (let b = Math.floor(bounds.z0 / WOOD_STEP_M); b <= bounds.z1 / WOOD_STEP_M; b++) {
     const x = (a + .1 + .8 * hash(a, b, 1)) * WOOD_STEP_M, z = (b + .1 + .8 * hash(a, b, 2)) * WOOD_STEP_M, away = input.beyondVerge(x, z);
-    if (away === null || away < 10 || away > REACH_M) continue;
+    // The deterministic clump and all its children belong to the same tile.
+    if (!owns(x, z) || away === null || away < 10 || away > REACH_M) continue;
     const kind = use.at(x, z), region = use.region(x, z) ?? input.region, forest = FOREST[region], pick = hash(a, b, 3), dry = region === 'thompson-canyon' || region === 'dry-thompson';
     let clump = -1, leafy = false, share = 1, lone = 0, narrow = 1;
     switch (kind) {
