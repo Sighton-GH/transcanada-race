@@ -21,20 +21,29 @@ import {joinedId} from './generated/region-ends';
 import type { RaceSection } from '../race/legs';
 import { RACE_FRAME_ORIGIN, RACE_SECTIONS, legWorldFetch } from '../race/legs';
 import { LocalFrame, type Geodetic, type Quaternion, type Vec3 } from './geodesy';
-import { loadWorld, type LoadedWorld } from './load-world';
+import { loadWorld, loadWorldShell, type LoadedWorld, type WorldShell } from './load-world';
 import { WorldRoute, type RouteCoordinate, type RoutePackage, type WorldManifest, type WorldRouteSection } from './route';
 import { JOIN_BLEND_M, joinOffset, registerJoinedRoute, type JoinBend } from './route-sections';
 import { stallLimited, withRetries } from './steady-fetch';
-import { TerrainGrid } from './terrain';
+import { TerrainGrid, loadWorldTerrain } from './terrain';
 
 /** Id of the joined race route (and of its saves and replays). */
 export const RACE_ROUTE_ID = joinedId;
 
+/** A section's package: its terrain is there from the start for the first section, and fetched on demand for the rest. */
+export type SectionWorld = Omit<LoadedWorld, 'terrain'> & { terrain?: TerrainGrid };
+
 export interface RaceWorldSection extends RaceSection {
   /** The section's own package (its route stays in the package's own frame). */
-  world: LoadedWorld;
+  world: SectionWorld;
   /** Reads `/world/...` from the section's folder. */
   fetch: typeof fetch;
+  /**
+   * The section's bootstrap terrain, fetched the first time it is asked for and kept on `world.terrain` from then on.
+   * Only the first section's comes with its package: the joined route needs every section's road before the menu, but
+   * a section's terrain only grades that section's own tiles (about 1.3 MB less to wait for at the start).
+   */
+  terrainReady: () => Promise<TerrainGrid>;
 }
 export interface RaceWorld extends LoadedWorld {
   sections: readonly RaceWorldSection[];
@@ -44,6 +53,16 @@ export interface RaceWorld extends LoadedWorld {
    * A save made before a section was added names a shorter prefix and still loads.
    */
   routeHashes: readonly string[];
+}
+
+/** Fetches every section's terrain at once: what a caller needs before it grades tiles itself (the tests' installers). */
+export async function allSectionTerrains(race: RaceWorld): Promise<void> { await Promise.all(race.sections.map(section => section.terrainReady())); }
+
+/** The joined race world with every section's terrain fetched: what a caller needs before it grades tiles itself. */
+export async function loadRaceWorldWithTerrains(fetcher?: typeof fetch, sections?: readonly RaceSection[], origin?: Geodetic): Promise<RaceWorld> {
+  const race = await loadRaceWorld(fetcher, sections, origin);
+  await allSectionTerrains(race);
+  return race;
 }
 
 /** Sea level of the first package's water plane, moved into the shared frame. */
@@ -167,25 +186,36 @@ export function matchJoinWidths(sections: ReadonlyArray<{ route: WorldRoute } & 
  */
 export async function loadRaceWorld(fetcher: typeof fetch = (input, init) => fetch(input, init), sections: readonly RaceSection[] = RACE_SECTIONS, origin: Geodetic = RACE_FRAME_ORIGIN, onProgress?: (done: number, total: number) => void): Promise<RaceWorld> {
   let done = 0;
-  const worlds = await Promise.all(sections.map(section => {
+  const worlds = await Promise.all(sections.map((section, i) => {
     const sectionFetch = legWorldFetch(section.leg, fetcher);
-    return withRetries(() => loadWorld(stallLimited(sectionFetch), 'hope-preview')).then(world => {
+    // The first section's package brings the joined route's bootstrap terrain (terrainInFrame below); the rest bring
+    // their road and fetch their terrain when their first tile is installed.
+    const load: () => Promise<LoadedWorld | WorldShell> = i === 0 ? () => loadWorld(stallLimited(sectionFetch), 'hope-preview') : () => loadWorldShell(stallLimited(sectionFetch), 'hope-preview');
+    return withRetries(load).then(world => {
       onProgress?.(++done, sections.length);
       return { world, fetch: sectionFetch };
     });
   }));
   const frame = new LocalFrame(origin);
   const loaded: RaceWorldSection[] = sections.map((section, i) => {
-    const { world, fetch: sectionFetch } = worlds[i]!;
+    const { world: packageWorld, fetch: sectionFetch } = worlds[i]!;
+    const world = packageWorld as SectionWorld;
+    let terrain: Promise<TerrainGrid> | undefined;
+    // The first section's terrain came with its package; the rest fetch theirs once, on the first ask.
+    const terrainReady = () => (terrain ??= world.terrain ? Promise.resolve(world.terrain) : withRetries(() => loadWorldTerrain(stallLimited(sectionFetch), world.manifest, 'hope-preview')).then(grid => {
+      world.terrain = grid;
+      return grid;
+    }));
     if (world.chapterIndex) throw new Error(`The ${section.leg.title} section cannot be a release chapter of the race route`);
     if (world.route.id !== section.leg.routeId) throw new Error(`The ${section.leg.title} section loaded ${world.route.id}, not ${section.leg.routeId}`);
     if (Math.abs((world.route.data.nationalChainageOffsetMetres ?? 0) - section.leg.nationalChainageOffsetM) > 1e-6) throw new Error(`The ${section.leg.title} section is not at its national chainage`);
     if (world.route.length < section.endM - section.offsetM - .01) throw new Error(`The ${section.leg.title} section ends before the next one starts`);
-    return { ...section, world, fetch: sectionFetch };
+    return { ...section, world, fetch: sectionFetch, terrainReady };
   });
   matchJoinWidths(loaded.map(s => ({ route: s.world.route, startM: s.startM, endM: s.endM, offsetM: s.offsetM })));
   const first = loaded[0]!.world;
-  const terrain = terrainInFrame(first.terrain, frame);
+  // The first section's package carries the bootstrap terrain (loadRaceWorld above).
+  const terrain = terrainInFrame(first.terrain!, frame);
   const routeSections: WorldRouteSection[] = loaded.map(s => ({ route: s.world.route, startM: s.startM, endM: s.endM, offsetM: s.offsetM }));
   const last = sections.at(-1)!.leg, title = `${sections[0]!.leg.from} to ${last.to} · race route`;
   const route = new WorldRoute(joinRoutePackages(routeSections, origin, title), undefined, routeSections);

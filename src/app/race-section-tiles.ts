@@ -33,6 +33,8 @@ export interface PilotSection {
   servedAt: string;
   /** Runtime grading inputs in the section's own frame (its package terrain's water level). */
   grading?: { waterLevelLocal?: number; ground?:(x:number,z:number)=>number|undefined };
+  /** Fetches the section's bootstrap terrain, for a section whose package came without it (src/world/race-world.ts). */
+  terrainReady?: () => Promise<unknown>;
 }
 /** Where a tile of the joined manifest comes from. */
 export interface SectionTile { section: PilotSection; descriptor: Readonly<NationalTileDescriptor>; manifest: Readonly<NationalManifest> }
@@ -78,10 +80,14 @@ export function shiftedTile(local: Readonly<NationalTileData>, descriptor: Reado
 }
 
 /** Reads a joined tile from its section's package (checked against that package's own manifest). */
-export function sectionTileReader(tiles: ReadonlyMap<string, SectionTile>, locals: WeakMap<object, { tile: Readonly<NationalTileData>; source: SectionTile }>) {
+export function sectionTileReader(tiles: ReadonlyMap<string, SectionTile>, locals: WeakMap<object, { tile: Readonly<NationalTileData>; source: SectionTile }>, sections: readonly PilotSection[] = []) {
   return async (descriptor: Readonly<NationalTileDescriptor>, _manifest: unknown, _url: string, options: { signal: AbortSignal; maximumCompressedBytes?: number; maximumContentBytes?: number }) => {
     const source = tiles.get(descriptor.id);
     if (!source) throw new Error(`Unknown race route tile ${descriptor.id}`);
+    // A section's terrain grades its own tiles; where two sections meet, the join is blended from both sides' ground
+    // (src/world/section-meeting.ts), so the sections either side are fetched too.
+    const at = sections.indexOf(source.section);
+    await Promise.all((at < 0 ? [source.section] : [sections[at - 1], source.section, sections[at + 1]]).filter(Boolean).map(section => section!.terrainReady?.()));
     const fetcher: typeof fetch = (url, init) => source.section.fetch(url, { ...init, redirect: 'error', mode: 'same-origin' });
     const local = await readNationalPackage(source.descriptor, source.manifest, '/' + source.descriptor.path, { ...options, fetcher, cacheRoad: typeof caches !== 'undefined' });
     const joined = shiftedTile(local, descriptor, source.section.offsetM);
