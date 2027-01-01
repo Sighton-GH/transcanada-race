@@ -58,8 +58,18 @@ export function clearingBeside(route: WorldRoute, near: (x: number, z: number) =
     // the entire combined footprint as one enormous slab of pavement.
     const gap = lateral < 0 ? landBetween(route, s, sample.width) : undefined;
     const between = gap !== undefined && -lateral > gap[0] + room && -lateral < gap[1] - room;
+    const mapped = lateral < 0 && route.hasOppositeCarriageway(s) && route.dividedShare(s) >= 1 ? westboundProfile(route.id, s, sample.width) : undefined;
+    const westDeck = mapped?.structure === 'bridge';
+    const onWest = mapped && lateral > (westDeck ? mapped.vergeOuterM : mapped.pavedOuterM) - room &&
+      lateral < mapped.pavedInnerM + (westDeck ? .3 : 0) + room;
+    if (onWest && mapped.structure !== 'tunnel') {
+      // A post can stand below a real deck, but not through the opposite
+      // carriageway when its height differs from the eastbound road.
+      const height = left.height + OPPOSITE_CROSSFALL * (Math.min(mapped.pavedInnerM, Math.max(mapped.pavedOuterM, lateral)) - mapped.pavedOuterM);
+      if (!westDeck || !over(height)) return false;
+    }
     // A deck reaches out to its parapets, past the pavement.
-    if (!between && tunnelTopAt(route, s) === undefined && lateral < (deck ? right.verge : right.paved) + room && lateral > (deck ? left.verge : left.paved) - room && !over(right.height)) return false;
+    if (!onWest && !between && tunnelTopAt(route, s) === undefined && lateral < (deck ? right.verge : right.paved) + room && lateral > (deck ? left.verge : left.paved) - room && !over(right.height)) return false;
     return !linkPavementAt(route, x, z, chainage, room).some(hit => !(hit.row.bridge && over(hit.y)));
   };
   return (x, z, reach, room = POST_ROOM_M, span) => {

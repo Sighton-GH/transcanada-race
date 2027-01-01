@@ -220,3 +220,19 @@ it('keeps genuinely open land between independently mapped carriageways availabl
   expect(clearing(east.x, east.z, 0, .8)).toBeNull();
   expect(clearing(west.x, west.z, 0, .8)).toBeNull();
 });
+
+it('does not allow a post through a lower westbound roadway merely because the eastbound road is above it', async () => {
+  const { clearingBeside } = await import('../src/world/clear-of-pavement');
+  const { highwaySide } = await import('../src/world/road-links');
+  let checked = 0;
+  for (let s = 120000; s <= 124000; s += 50) {
+    const west = westboundAt(route, s);
+    if (!west || west.gapM < 40 || west.structure === 'tunnel') continue;
+    const edge = highwaySide(route, s, -1), y = edge.height + .02 * (west.centreM - edge.paved);
+    if (highwaySide(route, s, 1).height - y < 3) continue;
+    const clearing = clearingBeside(route, () => ({ chainage: s, lateral: west.centreM }));
+    expect(clearing(west.x, west.z, 0, .8, { foot: y - 2, top: y + .5 }), 'site ' + s).toBeNull();
+    checked++;
+  }
+  expect(checked).toBeGreaterThan(0);
+});
