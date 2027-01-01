@@ -465,3 +465,17 @@ it('does not extend the solid wall of a mapped tank or silo above its drawn cyli
   expect(result.solids.length).toBe(24);
   expect([result.solids[5],result.solids[13],result.solids[21]]).toEqual([4,18,38]);
 });
+
+it('gives mapped standalone industrial structures one owner across overlapping terrain tiles',()=>{
+  const mapped=new OpenCell({...data,region:'metro',land:[],streets:[],rails:[],rivers:[],power:[],barriers:[],buildings:[],things:[[THINGS.tank,600,990,40,100],[THINGS.silo,600,1010,180,60],[THINGS.chimney,650,1600,380,32]]});
+  const origin={lat:49.3,lon:-123.1,height:0},frame=new LocalFrame(origin);
+  const route=new WorldRoute({schemaVersion:1,id:'mapped-industrial-ownership-fixture',title:'Fixture road',fullRouteComplete:false,elevationStatus:'flat fixture',sourceIds:['fixture'],origin,points:Array.from({length:101},(_,i)=>({...frame.toGlobal({x:500,y:0,z:i*10}),chainage:i*10,width:8,sourceId:'fixture'}))});
+  const fixture=input({route,cells:[mapped],use:new LandUse(new Map(),[mapped]),region:'metro',beyondVerge:()=>100});
+  const structures=(interval:readonly [number,number])=>{
+    const s=buildThings({...fixture,interval});return Array.from({length:s.solids.length/8},(_,i)=>[...s.solids.slice(i*8,(i+1)*8)]).map(p=>p[0]+','+p[2]);
+  };
+  const whole=structures([0,1000]),parts=[...structures([0,500]),...structures([500,1000])];
+  expect(whole.length).toBe(3);
+  expect(new Set(parts).size).toBe(parts.length);
+  expect(parts.sort()).toEqual(whole.sort());
+});

@@ -366,6 +366,8 @@ export function buildThings(input: ThingsInput): LandThings {
       const X = x - anchor.x, Z = z - anchor.z, high = tall / 10, size = across / 10, seed = hash(u, v, 83);
       if (kind === THINGS.lamp && away < 7) { if (beside(x, y, z, high || 12, (px, py, pz) => { const to = input.toRoad(px, pz); lamp(px, py, pz, high || 12, to.x, to.z, 2.6, true); })) mappedLamps.push(x, z); continue; }
       if (kind === THINGS.lamp) { if (away < SMALL_REACH_M) beside(x, y, z, high || 8, (px, py, pz) => { const back = Math.hypot(x - px, z - pz), a = seed * Math.PI * 2; lamp(px, py, pz, high || 8, back ? (x - px) / back : Math.cos(a), back ? (z - pz) / back : Math.sin(a), 1.4, false); }); continue; }
+      // Standalone mapped industrial structures share the same centre ownership as buildings.
+      if(!ownsRoutePoint(input.route,input.interval,x,z))continue;
       const firm = away < CAR_REACH_M; let foot = -1.5; const post = (radius: number, wallHeight = 12) => { foot = -Math.max(1.5, slope(x, z, radius * 2, radius * 2, 0).falls + .6); if (firm) out.solid(X, y, Z, 0, radius, wallHeight, -foot); return radius; }; out.begin(X, Z, false, firm);
       if (kind === THINGS.silo) { const wall = high || 11 + 8 * seed; out.drum(X, y, Z, post(Math.max(1.6, Math.min(4.5, size / 2 || 2.6)), wall), wall, seed < .5 ? [176, 180, 184] : [58, 84, 118], [206, 208, 210], 1.8, 10, foot); }
       else if (kind === THINGS.tank) { const wall = high || Math.min(14, 5 + size * .3); out.drum(X, y, Z, post(Math.max(2, size / 2 || 6), wall), wall, [214, 214, 208], [196, 196, 190], .6, 14, foot); }
