@@ -479,3 +479,11 @@ it('gives mapped standalone industrial structures one owner across overlapping t
   expect(new Set(parts).size).toBe(parts.length);
   expect(parts.sort()).toEqual(whole.sort());
 });
+
+it('keeps a mapped standalone tank clear of pavement using its full radius',()=>{
+  const mapped=new OpenCell({...data,region:'metro',land:[],streets:[],rails:[],rivers:[],power:[],barriers:[],buildings:[],things:[[THINGS.tank,400,400,60,240]]});
+  const fixture=input({cells:[mapped],use:new LandUse(new Map(),[mapped]),region:'metro',beyondVerge:()=>8});
+  expect(buildThings(fixture).solids.length).toBe(8);
+  // Its centre is 8m from the pavement but the tank radius is 12m.
+  expect(buildThings({...fixture,clearing:(x,z,_reach,room=0)=>x+room>208?null:{x,z}}).solids.length).toBe(0);
+});

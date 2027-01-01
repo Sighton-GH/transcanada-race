@@ -368,10 +368,12 @@ export function buildThings(input: ThingsInput): LandThings {
       if (kind === THINGS.lamp) { if (away < SMALL_REACH_M) beside(x, y, z, high || 8, (px, py, pz) => { const back = Math.hypot(x - px, z - pz), a = seed * Math.PI * 2; lamp(px, py, pz, high || 8, back ? (x - px) / back : Math.cos(a), back ? (z - pz) / back : Math.sin(a), 1.4, false); }); continue; }
       // Standalone mapped industrial structures share the same centre ownership as buildings.
       if(!ownsRoutePoint(input.route,input.interval,x,z))continue;
+      const radius = kind === THINGS.silo ? Math.max(1.6, Math.min(4.5, size / 2 || 2.6)) : kind === THINGS.tank ? Math.max(2, size / 2 || 6) : kind === THINGS.chimney ? Math.max(1, size / 2 || 1.6) : undefined;
+      if(radius !== undefined && !input.clearing(x,z,0,radius + .3))continue;
       const firm = away < CAR_REACH_M; let foot = -1.5; const post = (radius: number, wallHeight = 12) => { foot = -Math.max(1.5, slope(x, z, radius * 2, radius * 2, 0).falls + .6); if (firm) out.solid(X, y, Z, 0, radius, wallHeight, -foot); return radius; }; out.begin(X, Z, false, firm);
-      if (kind === THINGS.silo) { const wall = high || 11 + 8 * seed; out.drum(X, y, Z, post(Math.max(1.6, Math.min(4.5, size / 2 || 2.6)), wall), wall, seed < .5 ? [176, 180, 184] : [58, 84, 118], [206, 208, 210], 1.8, 10, foot); }
-      else if (kind === THINGS.tank) { const wall = high || Math.min(14, 5 + size * .3); out.drum(X, y, Z, post(Math.max(2, size / 2 || 6), wall), wall, [214, 214, 208], [196, 196, 190], .6, 14, foot); }
-      else if (kind === THINGS.waterTower) { out.drum(X, y, Z, post(1.6), 22, STEEL, STEEL, 0, 8, foot); out.drum(X, y + 22, Z, 6, 8, [206, 214, 218], [190, 198, 202], 3, 14, 0); } else if (kind === THINGS.chimney) { const wall = high || 38; out.drum(X, y, Z, post(Math.max(1, size / 2 || 1.6), wall), wall, [168, 158, 148], [120, 112, 104], .2, 9, foot); }
+      if (kind === THINGS.silo) { const wall = high || 11 + 8 * seed; out.drum(X, y, Z, post(radius!, wall), wall, seed < .5 ? [176, 180, 184] : [58, 84, 118], [206, 208, 210], 1.8, 10, foot); }
+      else if (kind === THINGS.tank) { const wall = high || Math.min(14, 5 + size * .3); out.drum(X, y, Z, post(radius!, wall), wall, [214, 214, 208], [196, 196, 190], .6, 14, foot); }
+      else if (kind === THINGS.waterTower) { out.drum(X, y, Z, post(1.6), 22, STEEL, STEEL, 0, 8, foot); out.drum(X, y + 22, Z, 6, 8, [206, 214, 218], [190, 198, 202], 3, 14, 0); } else if (kind === THINGS.chimney) { const wall = high || 38; out.drum(X, y, Z, post(radius!, wall), wall, [168, 158, 148], [120, 112, 104], .2, 9, foot); }
       else if (kind === THINGS.mast) { const top = high || 34 + 26 * seed; post(.95); for (const [a, b] of [[0, 1], [.87, -.5], [-.87, -.5]] as const) out.line({ x: X + a * 1.1, y, z: Z + b * 1.1 }, { x: X + a * .3, y: y + top, z: Z + b * .3 }, .06, seed < .4 ? [168, 60, 52] : POLE); out.box(X, y + top - 4, Z, 1.6, 1.6, 2.4, 0, [206, 206, 204], [206, 206, 204], FACE.plain, 0, 0, 0); }
     }
   }
