@@ -1,5 +1,8 @@
 # Development status
 
+## A visible page rides out a long gap in slow motion instead of pausing
+
+A frame gap longer than `MAX_HITCH_MS` on a page on screen is recorded and then ridden out: `FixedClock` drops the excess time and steps on in slow motion, and the two `MAX_UNSEEN_MS` holds are skipped on screen. A hidden page still pauses exactly as before, and every stall is still recorded (`lastStall`, `riddenOut`). A ride-out longer than `MAX_RIDE_OUT_MS` (five minutes) pauses as it used to. This is what keeps a software-drawn browser (WebKit in CI, 2 to 3 fps) from pausing itself mid-drive. Code: `src/app/timing.ts`, `src/app/game.ts`; tests `tests/slow-frames.test.ts`.
 ## A save file that opened onto a road standing still (G16)
 
 A save opened through Import save could stay on the road with its clock standing still and no menu, when the graphics card took over 10 seconds to finish the first picture (seen once in a software drawing check; the live version has it too). It now opens the pause menu, which says what happened, and Continue driving goes on. Test: `tests/import-save-late-graphics.test.ts`.

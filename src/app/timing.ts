@@ -6,12 +6,31 @@ export type StallSource = 'simulation-clock' | 'timer-presentation-age' | 'raf-p
  * and driving goes on. Longer than this the page was really suspended, and the race pauses.
  */
 export const MAX_HITCH_MS = 2000;
+/**
+ * The longest gap a page on screen rides out before it counts as a suspension after all. A frame that
+ * takes tens of seconds (a synchronous shader compile or texture upload in a software-rendered
+ * browser) is a hitch, not a pause; an hour of nothing is a suspension whatever the page says.
+ */
+export const MAX_RIDE_OUT_MS = 5 * 60 * 1000;
 /** Time beyond this is never simulated in one go. */
 export const MAX_CATCH_UP_MS = 250;
 /** After a hitch this much is still driven, so a computer that is slow on every frame keeps moving, in slow motion. */
 export const HITCH_KEPT_MS = 100;
 /** The car waits once the display has shown no new frame for this long. */
 export const MAX_UNSEEN_MS = 1000;
+/**
+ * Whether the page is on screen. A visible page that draws only a frame every few seconds is slow,
+ * not suspended: its drive goes on in slow motion, as it already does for a gap under MAX_HITCH_MS,
+ * and the gap is recorded for the pause menu and the logs (FixedClock.rideOut). A hidden page (a
+ * background tab, a locked phone) really was suspended, and still pauses.
+ *
+ * A slow display cannot be told from a suspension by the clock alone: the compositor holds back the
+ * frame callbacks while it draws, so the gaps look the same either way. Being on screen is the one
+ * thing that means the player is there to see the drive.
+ */
+export function pageOnScreen(visibility: string | undefined): boolean {
+  return visibility !== 'hidden';
+}
 /** Shortest time one task may spend stepping the simulation before the page may draw. */
 export const SIMULATION_SLICE_MS = 12;
 /** Longest, however slow the frames are. */
@@ -63,6 +82,10 @@ export class FixedClock {
   private lastMs: number | null = null;
   private accumulator = 0;
   paused = true;
+  /** Set from `slowFramesOnly`: the display is slow but the page is running, so a long gap is ridden out, not a suspension. */
+  slowFrames = false;
+  /** Long gaps ridden out in slow motion, kept apart from `stalls` so a pause still means a pause. */
+  riddenOut = 0;
   totalSteps = 0;
   stalls = 0;
   /** Hitches ridden out and the time dropped for them. */
@@ -90,9 +113,14 @@ export class FixedClock {
     this.hitches++; this.droppedMs += dropped;
     this.onDropped(dropped);
   }
+  /** Records a long gap for the pause menu and the logs without pausing: a slow display is not a suspension. */
+  rideOut(previousMs: number, nowMs: number, source: StallSource = 'simulation-clock'): void {
+    this.lastStall = { elapsedMs: nowMs - previousMs, previousMs, nowMs, source };
+    this.riddenOut++;
+  }
   /** Stands still for this moment (nothing can be drawn), unless the page itself was suspended. */
   hold(nowMs: number): void {
-    if (!this.paused && this.lastMs !== null && nowMs - this.lastMs > MAX_HITCH_MS) this.reportStall(this.lastMs, nowMs);
+    if (!this.paused && this.lastMs !== null && nowMs - this.lastMs > (this.slowFrames ? MAX_RIDE_OUT_MS : MAX_HITCH_MS)) this.reportStall(this.lastMs, nowMs);
     else this.drop(nowMs, 0);
   }
   advance(nowMs: number, shouldYield?: () => boolean): number {
@@ -101,10 +129,12 @@ export class FixedClock {
     if (this.lastMs === null) { this.lastMs = nowMs; return 0; }
     const previousMs = this.lastMs;
     const elapsed = (nowMs - previousMs) / 1000;
-    if (elapsed < 0 || elapsed * 1000 > MAX_HITCH_MS) {
+    const longest = this.slowFrames ? MAX_RIDE_OUT_MS : MAX_HITCH_MS;
+    if (elapsed < 0 || elapsed * 1000 > longest) {
       this.reportStall(previousMs, nowMs);
       return 0;
     }
+    if (elapsed * 1000 > MAX_HITCH_MS) this.rideOut(previousMs, nowMs);
     if (elapsed * 1000 > MAX_CATCH_UP_MS) this.drop(nowMs);
     else {
       this.lastMs = nowMs;

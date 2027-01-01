@@ -20,6 +20,10 @@ export async function ready(page:Page,quality='Low',url='/?diagnostics'){
  await page.goto(url);await expect(page.getByRole('button',{name:/Start driving/})).toBeEnabled();
  await started(page);
 }
+/** How long the drive may take in real time. A browser that draws in software (Firefox and WebKit with no graphics card) covers far less road in the same seconds, so the cross-browser checks give it longer. */
+const DRIVE_TIMEOUT_MS=Number(process.env.TCR_DRIVE_TIMEOUT_MS??0)||null;
+/** The stretch of road the drive asks for, in simulated seconds; the same checks ask for a shorter one where drawing is slow. */
+const DRIVE_SIM_SECONDS=Number(process.env.TCR_DRIVE_SIM_SECONDS??8.5);
 /** The game has started. Drawn by the processor, the first shaders alone can take most of a minute, after a reload too. */
 export const started=(page:Page)=>expect.poll(()=>page.evaluate(()=>typeof window.__tcr==='object').catch(()=>false),{timeout:100_000}).toBe(true);
 export async function readBrowserSave(page: Page, databaseName: string, datasetId: string, routeHash: string) {
@@ -75,7 +79,7 @@ export async function driveAlongProductionRoad(page:Page,options?:DriveOptions){
  expect((await page.evaluate(()=>window.__tcr.driveTelemetry())).limiterEnabled).toBe(true);
  // The short default drive is timed in simulated seconds: a renderer that cannot keep up plays in slow motion (src/app/timing.ts).
  const start=performance.now();let braking=false,driven=0;const direction=options?.direction??1;
- try{while(performance.now()-start<(options?.driveTimeoutMs??(options?20000:45000))&&driven<8.5){
+ try{while(performance.now()-start<(options?.driveTimeoutMs??DRIVE_TIMEOUT_MS??(options?20000:45000))&&driven<DRIVE_SIM_SECONDS){
   const elapsed=performance.now()-start,state=await page.evaluate(()=>window.__tcr.driveTelemetry());
   if(!options)driven=state.elapsedS-initial.elapsedS;
   if(state.paused&&options?.stopOnPause)break;
