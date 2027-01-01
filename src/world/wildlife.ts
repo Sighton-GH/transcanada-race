@@ -110,7 +110,22 @@ export function placeAnimals({ use, bounds, beyondVerge, toRoad, taken, region: 
       const turn = n * 2.4 + 6.28 * hash(a, b, 408), off = spread * Math.sqrt(n) * (.8 + .4 * hash(a * 31 + n, b, 409)), px = x + Math.cos(turn) * off, pz = z + Math.sin(turn) * off, y = ground(px, pz); if (y === undefined || beyondVerge(px, pz) < from - 1.5 || taken(px, pz)) continue;
       const here = use.at(px, pz); if (here === LAND.water || here === LAND.street || here === LAND.rail) continue;
       const which: Animal = typeof herd.kind === 'string' ? herd.kind : herd.kind[Math.floor(hash(a * 17 + n, b, 410) * herd.kind.length)]!, to = toRoad(px, pz), lean = (hash(a * 13 + n, b, 411) - .5) * 1.1, c = Math.cos(lean), s = Math.sin(lean), dx = -(to.x * c - to.z * s), dz = -(to.x * s + to.z * c), way = [px, y, pz];
-      for (let k = 1; k < FLIGHT_POINTS; k++) { const qx = px + dx * k * 13, qz = pz + dz * k * 13, qy = ground(qx, qz), on = use.at(qx, qz), i = way.length - 3; if (qy === undefined || taken(qx, qz) || on === LAND.water || on === LAND.street || on === LAND.rail) way.push(way[i]!, way[i + 1]!, way[i + 2]!); else way.push(qx, qy, qz); }
+      // Test the whole segment, not just its next 13 m waypoint. Once a
+      // path is blocked it ends there: a later clear point must not let the
+      // animal jump across the obstruction.
+      let stopped = false;
+      for (let k = 1; k < FLIGHT_POINTS; k++) {
+        const qx = px + dx * k * 13, qz = pz + dz * k * 13, i = way.length - 3;
+        let qy: number | undefined;
+        if (!stopped) for (let sample = 1; sample <= 7; sample++) {
+          const t = sample / 7, xx = way[i]! + (qx - way[i]!) * t, zz = way[i + 2]! + (qz - way[i + 2]!) * t, on = use.at(xx, zz);
+          if (on === LAND.water || on === LAND.street || on === LAND.rail || beyondVerge(xx, zz) < from - 1.5 || taken(xx, zz)) { stopped = true; break; }
+          qy = ground(xx, zz);
+          if (qy === undefined) { stopped = true; break; }
+        }
+        if (stopped) way.push(way[i]!, way[i + 1]!, way[i + 2]!);
+        else way.push(qx, qy!, qz);
+      }
       out.push(ANIMALS.indexOf(which), hash(a * 7 + n, b, 412)); for (let k = 0; k < FLIGHT_POINTS; k++) out.push(way[k * 3]! - anchor.x, way[k * 3 + 1]!, way[k * 3 + 2]! - anchor.z);
     }
   }
