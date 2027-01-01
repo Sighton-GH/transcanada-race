@@ -403,3 +403,14 @@ it('checks a modeled round tank against roads using its actual minimum diameter'
   // Its drawn tank has a 1.5m radius even though the map rectangle is .5m wide.
   expect(blocked.solids).toHaveLength(0);
 });
+
+it('does not fill a residential street with a house whose walls cross mapped pavement',()=>{
+  const residential=new OpenCell({...data,region:'metro',land:[[LAND.residential,box(0,0,1000,1000)]],rails:[],rivers:[],power:[],barriers:[],buildings:[],things:[]});
+  const fixture=input({cells:[residential],use:new LandUse(new Map([['0,0',useOfSquare([residential],0,0)]]),[residential]),region:'metro',beyondVerge:()=>100});
+  const solids=(s:ReturnType<typeof buildThings>)=>Array.from({length:s.solids.length/8},(_,i)=>[...s.solids.slice(i*8,(i+1)*8)]);
+  const house=solids(buildThings(fixture)).find(s=>s[3]!>4&&s[4]!>4)!;
+  expect(house).toBeDefined();
+  const [cx,,cz]=house;
+  const blocked=buildThings({...fixture,clearing:(x,z)=>x>cx!+1&&x<cx!+10&&Math.abs(z-cz!)<10?null:{x,z}});
+  expect(solids(blocked).some(s=>s[0]===cx&&s[2]===cz&&s[3]!>4&&s[4]!>4)).toBe(false);
+});

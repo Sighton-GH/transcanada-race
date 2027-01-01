@@ -405,7 +405,7 @@ function freeOfRoads(x: number, z: number, long: number, wide: number, angle: nu
 /** Houses that the map does not give stand this far apart along the streets of its residential land. */
 const FILL_STEP_M = 21, FILL_FROM_M = 60;
 /** In some towns the map has the streets and marks the land residential, but nobody has drawn the houses: these are the game's own. */
-function fillStreets({ cells, use, bounds, beyondVerge, taken, anchor }: ThingsInput, out: ThingBuilder, ground: (x: number, z: number) => number | undefined, slope: (x: number, z: number, long: number, wide: number, angle: number) => { falls: number; rises: number }, pick: <T>(list: readonly T[], u: number) => T): void {
+function fillStreets({ cells, use, bounds, beyondVerge, taken, clearing, anchor }: ThingsInput, out: ThingBuilder, ground: (x: number, z: number) => number | undefined, slope: (x: number, z: number, long: number, wide: number, angle: number) => { falls: number; rises: number }, pick: <T>(list: readonly T[], u: number) => T): void {
   const G = 18, held = new Set<string>(), key = (x: number, z: number) => `${Math.floor(x / G)},${Math.floor(z / G)}`;
   const free = (x: number, z: number) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (held.has(key(x + a * G, z + b * G))) return false; return true; };
   for (const cell of cells) for (const [u, v, long, wide] of cell.data.buildings) { const x = cell.x + u * LAND_STEP_M, z = cell.z + v * LAND_STEP_M; if (long * wide < 220) { if (long * wide > 100) held.add(key(x, z)); continue; } const r = long * LAND_STEP_M / 2; for (let a = -r; a <= r; a += G / 2) for (let b = -r; b <= r; b += G / 2) held.add(key(x + a, z + b)); }
@@ -415,7 +415,11 @@ function fillStreets({ cells, use, bounds, beyondVerge, taken, anchor }: ThingsI
       const seed = hash(Math.round(p.x), Math.round(p.z), 211 + side), off = street.half + 13 + 3 * seed, x = p.x + p.dz * side * off, z = p.z - p.dx * side * off;
       if (x < cell.x || x >= cell.x + 4096 || z < cell.z || z >= cell.z + 4096 || seed < .08 || use.at(x, z) !== LAND.residential || !free(x, z)) continue;
       if (beyondVerge(x, z) < FILL_FROM_M || taken(x, z)) continue; const y = ground(x, z); if (y === undefined) continue;
-      held.add(key(x, z)); const X = x - anchor.x, Z = z - anchor.z, long = 11 + 5 * hash(Math.round(x), Math.round(z), 221), wide = 8.5 + 2.5 * seed, high = seed < .5 ? 3 : 5.7, turn = Math.atan2(p.dz, p.dx), firm = beyondVerge(x, z) < CAR_REACH_M, { falls, rises } = slope(x, z, long, wide, turn), sink = Math.max(2.5, falls + .6); out.begin(X, Z, false, firm);
+      const long = 11 + 5 * hash(Math.round(x), Math.round(z), 221), wide = 8.5 + 2.5 * seed, turn = Math.atan2(p.dz, p.dx);
+      // The centre can be on free residential land while a wall crosses
+      // another street or ramp. Check the actual authored footprint.
+      if(!freeOfRoads(x,z,long,wide,turn,clearing))continue;
+      held.add(key(x, z)); const X = x - anchor.x, Z = z - anchor.z, high = seed < .5 ? 3 : 5.7, firm = beyondVerge(x, z) < CAR_REACH_M, { falls, rises } = slope(x, z, long, wide, turn), sink = Math.max(2.5, falls + .6); out.begin(X, Z, false, firm);
       if (firm) out.solid(X, y, Z, long / 2, wide / 2, Math.max(high, rises + 1.6), sink, turn);
       out.wall('wood');
       out.box(X, y, Z, long, wide, high, turn, pick(HOUSE_WALLS, hash(Math.round(x), Math.round(z), 223)), pick(HOUSE_ROOFS, hash(Math.round(x), Math.round(z), 227)), FACE.house, seed, 2.3, sink, .5);
