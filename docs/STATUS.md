@@ -1,5 +1,9 @@
 # Development status
 
+## Single Bench gallery closed downslope wall (1 January 2027; G03, G23)
+
+The [US DOT snow-shed synthesis report](https://rosap.ntl.bts.gov/view/dot/88623/dot_88623_DS1.pdf), sections 3.5 and 9, identifies the 215 m Single Bench gallery as the exception with solid downhill concrete panels. The pinned paired OSM span is 216 m. Only that gallery now has a continuous downhill wall with no sideways daylight aperture in either CPU or GPU lighting; the other seven retain their existing open-side behavior.
+
 ## Central supports in the Rogers Pass snow galleries (1 January 2027; G02, G03)
 
 The real five eastern Parks Canada galleries have central columns separating their two traffic directions; the three western BC MoTI galleries do not. The [US DOT snow-shed synthesis report](https://rosap.ntl.bts.gov/view/dot/88623/dot_88623_DS1.pdf), section 7.3, establishes this distinction. The shared roof is unchanged but the five eastern galleries now have a continuous bay-aligned row of physical concrete supports within the modelled median; the western galleries are untouched. Column dimensions are illustrative and checked against both paved carriageways, not surveyed construction dimensions.

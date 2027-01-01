@@ -26,7 +26,7 @@ it('G03 keeps all five divided Rogers Pass sheds roofed over both roads', async 
     expect(Math.max(...roof)).toBeGreaterThan(width / 2);
     // Both directions are inside it, and it is lit as one shed.
     expect(insideTunnel(race.route, s + pass.offsetM, -far - 2, 3, race.route.sample(s + pass.offsetM).y)).toBe(true);
-    const lit = pieces.filter(q => q.length === to - from && q.lining === 'shed' && q.openSide);
+    const lit = pieces.filter(q => q.length === to - from && q.lining === 'shed' && q.openSide!==undefined);
     expect(lit.length).toBeGreaterThan(0);
     for (const q of lit) expect(q.halfWidthM).toBeGreaterThan((width / 2 - far) / 2);
   }

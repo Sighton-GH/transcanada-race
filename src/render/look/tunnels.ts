@@ -6,6 +6,7 @@
  * signs in the Cassiar Tunnel, sodium lamps every 14 m in the Fraser Canyon, sparse ones in the mountain snow sheds.
  */
 import {passRoute,sheds} from '../../world/generated/pass-structures';
+import {closedSnowShed} from '../../world/snow-shed-design';
 import {crossSection,UNDIVIDED_SHOULDER_M} from '../../world/carriageway';
 import {coveredSpans,TUNNEL_CEILING_M} from '../../world/highway-structures';
 import {oppositeAt} from '../../world/medians';
@@ -52,7 +53,7 @@ export function tunnelPieces(route:WorldRoute):TunnelPiece[]{
    const steps=Math.max(1,Math.round((b-a)/STEP_M)),line:Point[]=[];let half=0;
    for(let i=0;i<=steps;i++){const s=a+(b-a)*i/steps,p=route.sample(s),[l,r]=bores(s)[k]!,mid=(l+r)/2;half=Math.max(half,Math.abs(r-l)/2);line.push({x:p.x+Math.cos(p.heading)*mid,y:p.y+ROAD_SURFACE_RISE_M,z:p.z-Math.sin(p.heading)*mid,s:s-a});}
    const kept=straighten(line);
-   for(let i=1;i<kept.length;i++){const p=kept[i-1]!,q=kept[i]!;pieces.push({ax:p.x,ay:p.y,az:p.z,bx:q.x,by:q.y,bz:q.z,halfWidthM:half,heightM:gallery?6.35:twin?TUNNEL_CEILING_M:TUNNEL_CROWN_M,from:p.s,to:q.s,length:b-a,lining,...(gallery?{openSide:gallery.open}:{})});}
+   for(let i=1;i<kept.length;i++){const p=kept[i-1]!,q=kept[i]!;pieces.push({ax:p.x,ay:p.y,az:p.z,bx:q.x,by:q.y,bz:q.z,halfWidthM:half,heightM:gallery?6.35:twin?TUNNEL_CEILING_M:TUNNEL_CROWN_M,from:p.s,to:q.s,length:b-a,lining,...(gallery?{openSide:closedSnowShed(gallery.ids)?0:gallery.open}:{})});}
   });
  }
  return pieces;
@@ -76,7 +77,7 @@ export function tunnelLightAt(pieces:readonly TunnelPiece[],x:number,y:number,z:
   const up=y-(p.ay+(p.by-p.ay)*t),side=Math.hypot(x-p.ax-dx*t,z-p.az-dz*t);if(side>p.halfWidthM||up<-1.5||up>p.heightM)continue;
   const along=p.from+(p.to-p.from)*t,inside=Math.max(0,Math.min(along,p.length-along)),row=TUNNEL_LAMPS[p.lining];
   let sky=Math.exp(-inside*.11);
-  if(p.lining==='shed'){
+  if(p.lining==='shed'&&p.openSide!==0){
    const across=((x-p.ax)*dz-(z-p.az)*dx)*(p.openSide??-1)/Math.hypot(dx,p.by-p.ay,dz);
    const phase=(along-.4)*Math.ceil(p.length/8)/p.length;
    const smooth=(v:number)=>{const u=Math.min(1,Math.max(0,v));return u*u*(3-2*u);};

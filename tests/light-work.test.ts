@@ -132,3 +132,15 @@ it('keeps the glow of a town on the night sky through a gap in its street lights
   light.setLamps([]); expect(light.townGlow).toBe(0);
   engine.dispose();
 });
+
+it('packs a distinct closed-gallery code and both shader languages suppress its side aperture',()=>{
+ const scene=fixture(),light=SceneLight.of(scene),material=new StandardMaterial('asphalt',scene);
+ const piece={ax:1,ay:2,az:3,bx:4,by:5,bz:6,halfWidthM:5,heightM:6,from:0,to:20,length:100,lining:'shed' as const};
+ light.setTunnels([{...piece,openSide:-1},{...piece,openSide:1},{...piece,openSide:0}]);
+ const data:Float32Array=Reflect.get(light,'data'),base=6*LAMP_CAPACITY*4;
+ expect([data[base+3],data[base+7],data[base+11]]).toEqual([3,4,5]);
+ for(const language of [0,1] as const){
+  const code=Object.values(material.pluginManager!.getPlugin('SceneLight')!.getCustomCode('fragment',language)!).join('\n');
+  expect(code).toMatch(/s\.w\s*>\s*2\.5\s*&&\s*s\.w\s*<\s*4\.5/);
+ }
+});

@@ -1,6 +1,7 @@
 import { frameAt, type MeshBuilder, type Vec } from './interchanges';
 import { crossSection } from './carriageway';
 import { oppositeAt } from './medians';
+import { closedSnowShed } from './snow-shed-design';
 import type { WorldRoute } from './route';
 import { passRoute, sheds } from './generated/active-inventory';
 import { roadside, strip } from './canyon';
@@ -30,9 +31,9 @@ function medianSupport(route:WorldRoute,mesh:MeshBuilder,from:number,to:number,s
  * separate columns, leaving daylight between them. All pieces use concrete. */
 export function buildSheds(route: WorldRoute,start:number,end:number,mesh:MeshBuilder) {
   if(route.id!==passRoute) return;
-  for(const {from,to,open} of sheds) {
+  for(const {from,to,open,ids} of sheds) {
     if(to<=start || from>=end) continue;
-    const count=Math.ceil((to-from)/8), step=(to-from)/count;
+    const closed=closedSnowShed(ids),count=Math.ceil((to-from)/8), step=(to-from)/count;
     for(let i=0;i<count;i++){
       const a=from+i*step, b=from+(i+1)*step;
       if(a>=end || b<=start) continue;
@@ -49,15 +50,17 @@ export function buildSheds(route: WorldRoute,start:number,end:number,mesh:MeshBu
         strip(mesh,l,m,1,2.1,-1.8,.8);
         strip(mesh,l,m,.55,1.28,8.24,8.45);
       }
-      if(a>=start){
+      if(!closed&&a>=start){
         const cap=roadside(route,Math.min(t,a+.9),open);
         strip(mesh,r,cap,.06,1.04,-1.35,.48);
         strip(mesh,r,cap,.06,1.04,5.35,5.69);
       }
-      strip(mesh,r,n,.1,1,5.65,6.35);
+      // Unlike the other seven galleries, Single Bench closes the downhill wall.
+      if(closed)mesh.box([r(.1,-1),n(.1,-1),n(1,-1),r(1,-1),r(.1,6.35),n(.1,6.35),n(1,6.35),r(1,6.35)],{near:s>from,far:t<to});
+      else strip(mesh,r,n,.1,1,5.65,6.35);
       if(from>=PARKS_GALLERIES_FROM_M)for(const x of i===count-1?[a,b-SUPPORT_LENGTH_M]:[a])
         medianSupport(route,mesh,x,x+SUPPORT_LENGTH_M,start,end);
-      for(const x of i===count-1?[a,b-.8]:[a]) {
+      if(!closed)for(const x of i===count-1?[a,b-.8]:[a]) {
         if(x>=start && x<end) strip(mesh,roadside(route,x,open),roadside(route,x+.8,open),.15,.95,-1,5.65);
       }
     }
