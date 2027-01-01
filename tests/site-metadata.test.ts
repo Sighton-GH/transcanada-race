@@ -60,6 +60,11 @@ describe('the pages the build ships', () => {
     expect(about).toContain('WebAssembly');
     for (const engine of ['Chrome or Edge 97', 'Firefox 102', 'Safari 16']) expect(about, engine).toContain(engine);
   });
+  it('gives a browser that cannot read an SVG icon a raster one', () => {
+    for (const file of files) {
+      expect(readFileSync(file, 'utf8'), file).toContain('rel="icon" href="/icons/icon-192.png"');
+    }
+  });
   it('lets every page be installed to a home screen', () => {
     for (const file of files) {
       const html = readFileSync(file, 'utf8');
