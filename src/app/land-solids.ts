@@ -11,7 +11,7 @@ import {onBreach} from '../world/roadside-damage';
  */
 import RAPIER, { type Collider, type RigidBody, type World } from '@dimforge/rapier3d-compat';
 import { itemsAround, THING_STRIDE, TREE_STRIDE, trunkOf, type SolidLand } from '../world/solid-land';
-import { changedTrees, landFalls, type Fall } from '../world/tree-fall';
+import { changedTrees, landFalls, fallHasPlace, fallPlaceDistance, FALL_POSITION_TOLERANCE_M, type Fall } from '../world/tree-fall';
 import type { Vec3, VehicleState } from '../vehicles';
 import { SMOOTH_WALL, TREE_COLLISION_GROUPS, type SolidTrunk } from './tree-colliders';
 import { fallOn, fell, layDown, meetsTrunk, type InTheWay, type restingAngle } from './tree-landing';
@@ -164,14 +164,23 @@ export class LandSolidField {
   private readFalls(id:string){
     const records=this.savedFalls.get(id);
     if(records){
-      const tile=this.tiles.get(id)!;
-      for(const [i,fall] of records){
-        const tree=this.read(tile,i)?.tree;if(!tree)continue;
-        this.felled.set(tile.number*TILE+i,tree);this.down.set(tree,fall);
+      const tile=this.tiles.get(id)!,resolved=new Map<number,Fall>();
+      for(const [index,fall] of records){
+        let i=index,tree=this.read(tile,i)?.tree;
+        if(fallHasPlace(fall)&&(!tree||fallPlaceDistance(fall,tree)>FALL_POSITION_TOLERANCE_M)){
+          let best=FALL_POSITION_TOLERANCE_M;tree=undefined;
+          itemsAround(tile.land.treeCells,fall.atX,fall.atZ,FALL_POSITION_TOLERANCE_M,k=>{
+            const candidate=this.read(tile,k)?.tree;if(!candidate)return;
+            const distance=fallPlaceDistance(fall,candidate);if(distance<best){best=distance;i=k;tree=candidate;}
+          });
+        }
+        if(!tree||resolved.has(i))continue;
+        resolved.set(i,fall);this.felled.set(tile.number*TILE+i,tree);this.down.set(tree,fall);
         const list=i<tile.forestCount?tile.forest:tile.land.close;
         let map=landFalls.get(list);if(!map)landFalls.set(list,map=new Map());
         map.set(i<tile.forestCount?i:i-tile.forestCount,fall);
       }
+      this.savedFalls.set(id,resolved);
       changedTrees();
     }
   }

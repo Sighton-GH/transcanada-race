@@ -1,7 +1,7 @@
 import {keepFalls} from '../race/surroundings';
 import {frameSupports,postBends} from '../world/roadside-damage';
 import { fallOn, fell, layDown, meetsTrunk, type InTheWay, type restingAngle } from './tree-landing';
-import { changedTrees, falls, type Fall, type BreakableTree } from '../world/tree-fall';
+import { changedTrees, falls, fallHasPlace, fallPlaceDistance, FALL_POSITION_TOLERANCE_M, type Fall, type BreakableTree } from '../world/tree-fall';
 import type { VehicleState } from '../vehicles';
 import type { RigidBody } from '@dimforge/rapier3d-compat';
 /**
@@ -222,7 +222,12 @@ export class TreeColliderField {
     const saved=this.savedFalls.get(id);
     if(saved)changedTrees();
     if(saved)for(const [i,f] of saved){
-      const t=list[i];if(!t)continue;
+      let t:SolidTrunk|undefined=list[i];
+      if(fallHasPlace(f)&&(!t||fallPlaceDistance(f,t)>FALL_POSITION_TOLERANCE_M)){
+        let best=FALL_POSITION_TOLERANCE_M; t=undefined;
+        for(const candidate of list){const distance=fallPlaceDistance(f,candidate);if(distance<best){best=distance;t=candidate;}}
+      }
+      if(!t)continue;
       this.down.set(t,f);
       if(postBends.has(t)){
         for(const other of frameSupports.get(t)??[t])this.broken.add(other);

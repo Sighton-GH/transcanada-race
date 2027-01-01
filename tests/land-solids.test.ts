@@ -72,3 +72,20 @@ describe('the land beside the road is solid (G06/G08)', () => {
     expect(standsIn(car, wall(.5))).toBe(true); expect(standsIn(car, wall(1.2))).toBe(false);
   });
 });
+
+it('restores a fallen forest tree by position when forest or close-tree indices change',async()=>{
+ const world=await run([30,0,70,8,ASPEN+.3],[10,0,50,8,ASPEN+.3],[],.1);
+ const fall={atX:10,atZ:50,dx:1,dz:0,seconds:1,angle:1,rest:1};
+ world.land.restoreFalls([['t',0,fall]]);
+ expect([...world.land.down.keys()].map(t=>[t.x,t.z])).toEqual([[10,50]]);
+ expect(world.land.saveFalls({x:10,z:50})[0]?.[1]).toBe(1);
+ expect([...landFalls.values()].map(m=>[...m.keys()])).toEqual([[0]]);
+ world.land.removeTile('t');
+ const forest=Float32Array.from([30,0,70,8,ASPEN+.3]),close=Float32Array.from([10,0,50,8,ASPEN+.3]);
+ world.land.addTile('t',forest,solidLand(forest,close));
+ expect([...world.land.down.keys()].map(t=>[t.x,t.z])).toEqual([[10,50]]);
+ world.land.standAgain();world.land.restoreFalls([['t',0,{...fall,atX:100,atZ:100}]]);
+ expect(world.land.down.size).toBe(0);
+ world.land.standAgain();world.land.restoreFalls([['t',0,{dx:1,dz:0,seconds:1,angle:1}]]);
+ expect([...world.land.down.keys()].map(t=>[t.x,t.z])).toEqual([[30,70]]);
+});

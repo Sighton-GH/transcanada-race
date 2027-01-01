@@ -256,3 +256,16 @@ it.each([['light','boreal-absolut'],['heavy','aurora-e']] as const)('felling a t
  expect(Math.min(...fast)).toBeGreaterThan(.02);expect(fast[2]!).toBeGreaterThan(fast[0]!*.8);expect(Math.max(...fast)).toBeLessThan(.2);
  expect(await harm(200,.06,6)).toBeLessThan(.01);
 });
+
+it('restores fallen planted trunks by recorded position when tile tree indices change',async()=>{
+ const world=await car(0);
+ const target=trunkFor(tree('red-alder',8,10,50))!, other=trunkFor(tree('red-alder',8,30,70))!;
+ const fall={atX:10,atZ:50,dx:1,dz:0,seconds:1,angle:1,rest:1};
+ world.trees.addTile('changed',[other,target]);world.trees.restoreFalls([['changed',0,fall]]);
+ expect([...world.trees.down.keys()].map(t=>[t.x,t.z])).toEqual([[10,50]]);
+ expect(world.trees.saveFalls({x:10,z:50})[0]?.[1]).toBe(1);
+ world.trees.standAgain();world.trees.restoreFalls([['changed',0,{...fall,atX:100,atZ:100}]]);
+ expect(world.trees.down.size).toBe(0);
+ world.trees.standAgain();world.trees.restoreFalls([['changed',0,{dx:1,dz:0,seconds:1,angle:1}]]);
+ expect([...world.trees.down.keys()].map(t=>[t.x,t.z])).toEqual([[30,70]]);
+});

@@ -5,6 +5,11 @@ export interface BreakableTree {
   source?:object;
 }
 export interface Fall { atX?:number; atZ?:number; rest?:number; dx:number; dz:number; seconds:number; angle:number }
+/** Saved positions survive a tile's planting list changing. Prefer a verified
+ * original index; never apply a positioned fall to unrelated replacement scenery. */
+export const FALL_POSITION_TOLERANCE_M=.15;
+export const fallHasPlace=(fall:Fall):fall is Fall&{atX:number;atZ:number}=>Number.isFinite(fall.atX)&&Number.isFinite(fall.atZ);
+export const fallPlaceDistance=(fall:Fall&{atX:number;atZ:number},tree:{x:number;z:number})=>Math.hypot(tree.x-fall.atX,tree.z-fall.atZ);
 export const falls=new WeakMap<object,Fall>();
 /** The same for the forest beyond the planted trees: by the list of its tile (solid-land.ts), then by number in it. */
 export const landFalls=new Map<Float32Array,Map<number,Fall>>();
