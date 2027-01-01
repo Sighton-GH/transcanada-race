@@ -59,6 +59,7 @@ import {rivalRoadShape} from '../ai/rival-road';
 import {lineUpField,migrateQueuedStart} from '../ai/start-grid';
 import {raceStarted,raceStartView,restartCount} from '../race/race-start';
 import {firstDriveHint} from './first-drive-hint';
+import {CheckpointNotice} from './checkpoint-notice';
 import {StartCountdown,heldAtStart} from './start-countdown';
 import {FuelStop} from './fuel-stop';
 import {MapEdge,outwardSpeedAtEdge} from './map-edge';
@@ -153,6 +154,7 @@ export class TransCanadaGame {
  readonly ui:GameUI;settings:Settings=loadSettings();renderer!:GameRenderer;physics!:PhysicsWorld;private physicalAgents!:PhysicalAgentCoordinator;private worldActors!:WorldActorManager;
  route!:WorldRoute;manifest!:WorldManifest;terrain!:TerrainGrid;vehicle=createVehicleState(VEHICLES[0]!);campaign:CampaignState;
  /** The first-drive nudge (src/app/first-drive-hint.ts): whether the driving controls have been used, and whether it has been said. */private hintUsed=false;private hintShown=false;
+ /** The one notice a drive gives when its first checkpoint is on disk (src/app/checkpoint-notice.ts). */private readonly savedNotice=new CheckpointNotice();
  private readonly drivePresentation=new DrivePresentation();
  private readonly simulationRate=new SimulationRate();private readonly processorBusy=new ProcessorBusy();/** Auto changed its graphics level in this frame. */private levelChanged=false;
  /** The display's usual frame interval, and when a frame was last really drawn. */
@@ -636,8 +638,8 @@ export class TransCanadaGame {
   if(this.worldActors.speedNotice)this.ui.toast(this.worldActors.speedNotice);
   this.lastDistance=this.vehicle.distanceM;this.lastEnergy=energy;
   // Reached in the air or sideways off the road, a checkpoint is kept as soon as the car is somewhere safe to come back to.
-  if(drainCheckpointEvents(this.campaign).length)this.checkpointDue=true;
-  if(this.checkpointDue&&this.canSave()){this.checkpointDue=false;this.checkpoint=this.snapshot();void this.persist(this.checkpoint).catch(e=>this.ui.toast(e instanceof SaveError?`Not saved. ${e.message}`:String(e)));}
+  const checkpointEvents=drainCheckpointEvents(this.campaign);if(checkpointEvents.length)this.checkpointDue=true;
+  if(this.checkpointDue&&this.canSave()){this.checkpointDue=false;this.checkpoint=this.snapshot();const savedAtM=checkpointEvents.at(-1)?.progressM??this.campaign.checkpointM;void this.persist(this.checkpoint).then(()=>{const said=this.savedNotice.saved(savedAtM);if(said)this.ui.toast(said);}).catch(e=>this.ui.toast(e instanceof SaveError?`Not saved. ${e.message}`:String(e)));}
   const needsRecovery=this.campaign.status==='restart-required';
   if(this.hopeFinish?.afterStep(this.campaign,this.vehicle,recovered?projected:p,projected,this.physicalAgents.physicalRivalIds)){
    if(this.recorder.shouldRecord(this.campaign.elapsedS))this.recordReplayFrame(input);
@@ -1216,7 +1218,7 @@ export class TransCanadaGame {
   const audioReady=startsAudio?this.unlockAudioGesture():undefined;
   try{switch(action){
    case 'new':if(this.mode==='driving')this.pause();this.ui.startOptions(this.vehicle);await this.readOtherSave();if(await this.driveTab.another())this.ui.otherTabNotice();break;
-   case 'begin':this.hintUsed=false;this.hintShown=false;{const val=(id:string)=>(document.querySelector('#'+id) as HTMLSelectElement).value;const police=val('start-difficulty'),freeplay=val('start-mode')==='free-drive';if(!freeplay)this.endAutopilot();const options:CampaignOptions={...(freeplay?{police:police!=='off',rivals:val('start-rivals')==='on'}:{}),weatherModel:'regional',canonicalChainageOffsetM:this.route.data.nationalChainageOffsetMetres,carId:this.vehicle.definitionId,mode:val('start-mode') as CampaignOptions['mode'],season:val('start-season') as CampaignOptions['season'],difficulty:police==='off'?undefined:police as CampaignOptions['difficulty'],initialWeather:val('start-weather') as CampaignOptions['initialWeather'],scenery:val('start-scenery')==='christmas'?'christmas':undefined,timeOfDay:val('start-time') as CampaignOptions['timeOfDay'],seed:crypto.getRandomValues(new Uint32Array(1))[0],vehicleIds:fieldVehicleIds(this.vehicle.definitionId)};const month={spring:3,summer:6,autumn:9,winter:11}[options.season!];options.startUtcMs=options.scenery==='christmas'?CHRISTMAS_START_UTC_MS:Date.UTC(2026,month,15,18);this.worldActors.reset();this.physicalAgents.clear(this.campaign.rivals);this.crash.reset();this.ui.crashBanner(null);this.spawnVehicle(options.carId);this.setSpeedLimit(val('start-speed'));if(this.autopilotOn)this.setLimiterAside();
+   case 'begin':this.hintUsed=false;this.hintShown=false;this.savedNotice.reset();{const val=(id:string)=>(document.querySelector('#'+id) as HTMLSelectElement).value;const police=val('start-difficulty'),freeplay=val('start-mode')==='free-drive';if(!freeplay)this.endAutopilot();const options:CampaignOptions={...(freeplay?{police:police!=='off',rivals:val('start-rivals')==='on'}:{}),weatherModel:'regional',canonicalChainageOffsetM:this.route.data.nationalChainageOffsetMetres,carId:this.vehicle.definitionId,mode:val('start-mode') as CampaignOptions['mode'],season:val('start-season') as CampaignOptions['season'],difficulty:police==='off'?undefined:police as CampaignOptions['difficulty'],initialWeather:val('start-weather') as CampaignOptions['initialWeather'],scenery:val('start-scenery')==='christmas'?'christmas':undefined,timeOfDay:val('start-time') as CampaignOptions['timeOfDay'],seed:crypto.getRandomValues(new Uint32Array(1))[0],vehicleIds:fieldVehicleIds(this.vehicle.definitionId)};const month={spring:3,summer:6,autumn:9,winter:11}[options.season!];options.startUtcMs=options.scenery==='christmas'?CHRISTMAS_START_UTC_MS:Date.UTC(2026,month,15,18);this.worldActors.reset();this.physicalAgents.clear(this.campaign.rivals);this.crash.reset();this.ui.crashBanner(null);this.spawnVehicle(options.carId);this.setSpeedLimit(val('start-speed'));if(this.autopilotOn)this.setLimiterAside();
     this.physics.mendSurroundings();
     this.campaign=createCampaign(options);setPaused(this.campaign,true);if(this.race)this.campaign.roadScenes=newScenePlan(this.campaign.seed);this.routeMetadata=this.raceRouteMetadata(0);if(this.campaign.rivals.length)lineUpField(this.campaign,this.route,this.campaign.progressM);
     this.performanceMode=false;this.drivingCamera='chase';this.clearTransientInput();this.damageTime=-10;this.damageSeen='';this.recorder.clear();this.replay=null;this.replayPlaying=false;this.renderer.setReplayFrame(null);this.lastDistance=0;this.lastEnergy=0;this.checkpointDue=false;this.unfinished=null;this.audioScenes?.reset();this.lastAudioCaption='';this.nextAudioCaptionS=0;
@@ -1280,7 +1282,7 @@ export class TransCanadaGame {
     try{await this.persist(this.canSave()||this.campaign.status==='finished'||!this.checkpoint?undefined:this.checkpoint,true);this.showPause();this.ui.toast('This drive is saved. The other tab asks before it saves over it.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;
    case 'save-other':{if(this.mode!=='paused')break;const own=this.saved;let found=false;try{found=await this.readSave();}catch(error){this.saved=own;this.ui.toast(`The other tab's drive could not be opened. ${error instanceof Error?error.message:String(error)}`);break;}
     if(found){await this.restore(this.saved!,false,audioReady);}break;}
-   case 'restart':this.hintUsed=false;this.hintShown=false;if(this.recoveryAvailable()){await this.restore(this.checkpoint!,true,audioReady);try{await this.persist();}catch(error){this.ui.toast(`Recovery restored in memory, but browser storage is unavailable: ${error instanceof Error?error.message:String(error)}`);}}else this.ui.toast('This drive has no stored recovery checkpoint. A manual save is not a checkpoint.');break;
+   case 'restart':this.hintUsed=false;this.hintShown=false;this.savedNotice.reset();if(this.recoveryAvailable()){await this.restore(this.checkpoint!,true,audioReady);try{await this.persist();}catch(error){this.ui.toast(`Recovery restored in memory, but browser storage is unavailable: ${error instanceof Error?error.message:String(error)}`);}}else this.ui.toast('This drive has no stored recovery checkpoint. A manual save is not a checkpoint.');break;
    case 'map':if(this.mode==='paused'&&this.canJump())this.ui.showMap({progressM:this.campaign.progressM,heading:this.vehicle.heading},this.campaign.rivals.length>0,this.terrain);break;
    case 'jump':await this.jump(Number(value),audioReady);break;
    case 'export':try{download(await encodeSave(this.mode==='menu'&&this.saved?this.saved:withRecovery(this.snapshot(),this.checkpoint)),'transcanada-race-save.json');}catch(error){console.warn('Export failed',error);this.ui.toast(`The save could not be exported. ${error instanceof Error?error.message:String(error)}`);}break;
