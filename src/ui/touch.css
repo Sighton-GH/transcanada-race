@@ -240,7 +240,7 @@ html.touch input[type=range]{height:44px}
   html.touch .hud .telemetry{--speed-w:calc(96px*var(--text-scale,1))}
   /* Watching: the strip is pushed up to clear the watch banner and Take control, and the autopilot instruction
      then wraps under it. The banner carries the same instruction, so only that one message gives way. */
-  html.touch .hud.watching #toast.watch-hint{display:none}
+  html.touch .hud.watching ~ #toast.watch-hint{display:none}
   .touch-top{gap:4px}.touch-top button{width:44px}
   html.touch .hud .place-card{grid-column:2/4}
   html.touch .hud .race-position{display:flex;align-items:baseline;gap:10px;grid-column:2/4;grid-row:2;justify-self:end}
