@@ -41,16 +41,16 @@ function findZones(route: WorldRoute): PassingZones {
   const ours = new Uint8Array(n), theirs = new Uint8Array(n);
   for (let i = 0; i + ahead < n; i++) {
     const j = i + ahead;
-    if (!plain[i] || !plain[j]) continue;
+    if (plain[i] !== 2 || plain[j] !== 2) continue;
     const dx = x[j]! - x[i]!, dz = z[j]! - z[i]!, l = Math.hypot(dx, dz) || 1;
     let clear = true;
     for (let k = i + 1; k < j && clear; k++) {
       const t = (k - i) / ahead;
-      clear = !!plain[k] && y[k]! - (y[i]! + (y[j]! - y[i]!) * t) < SIGHT_HEIGHT_M && Math.abs((x[k]! - x[i]!) * dz - (z[k]! - z[i]!) * dx) / l < SIGHT_CLEAR_M;
+      clear = plain[k] === 2 && y[k]! - (y[i]! + (y[j]! - y[i]!) * t) < SIGHT_HEIGHT_M && Math.abs((x[k]! - x[i]!) * dz - (z[k]! - z[i]!) * dx) / l < SIGHT_CLEAR_M;
     }
     if (!clear) continue;
-    if (plain[i] === 2) ours[i] = 1;
-    if (plain[j] === 2) theirs[j] = 1;
+    ours[i] = 1;
+    theirs[j] = 1;
   }
   for (const side of [ours, theirs]) for (let i = 0; i < n;) {
     let j = i; while (j < n && side[j]) j++;
