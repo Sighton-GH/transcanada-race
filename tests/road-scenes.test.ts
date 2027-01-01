@@ -178,6 +178,17 @@ describe('how drivers take them', () => {
     // The lateral matters: our own lane centre, not the open lane's, or the stop adds its roll-back allowance.
     expect(c.stopM(s.taperFromM - CLOSURE_DRIVING.ownWaitM - 20, 1, 6, own, true)).toBe(s.taperFromM - CLOSURE_DRIVING.ownWaitM);
   });
+  it('gives the lane back to a racer standing at its line once the stretch is empty', () => {
+    const c = closuresFor(SEEDS[1]!), s = c.scenes.find(item => item.shared)!, own = twoWayLaneCentres(route.sample(s.closedFromM).width).ours[0]!;
+    const theirs = (progressM: number): ClosureRoadUser => ({ progressM, speedMps: 25, laneOffsetM: s.openLaneM, direction: -1, racing: false }), theirLine = s.endM + CLOSURE_DRIVING.oncomingWaitM + 2;
+    const waiting: ClosureRoadUser = { progressM: s.taperFromM - CLOSURE_DRIVING.ownWaitM - 3, speedMps: 0, laneOffsetM: own, direction: 1, racing: true };
+    // The turn has gone to the oncoming side while our racer was still far back.
+    c.updateTurns([theirs(theirLine)], s.closedFromM, .1);
+    expect(c.signals(s)).toEqual({ ours: false, theirs: true });
+    // The racer stops at its line; the next oncoming car is already at its own line, so the lane never sits empty for a whole turn.
+    c.updateTurns([theirs(theirLine), waiting], s.closedFromM, .2);
+    expect(c.signals(s)).toEqual({ ours: true, theirs: false });
+  });
   it('lets one direction at a time through a shared lane, racers first', () => {
     const c = closuresFor(SEEDS[1]!), s = c.scenes.find(item => item.shared)!; let t = 0;
     const own = twoWayLaneCentres(route.sample(s.closedFromM).width).ours[0]!, step = (users: ClosureRoadUser[]) => { t += .1; c.updateTurns(users, s.closedFromM, t); return c.signals(s); };

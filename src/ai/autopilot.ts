@@ -378,7 +378,7 @@ export class Autopilot {
     const waiting = waitM !== undefined && waitM - context.progressM < 320 && route.twoWayAt(context.progressM), ownM = waiting ? twoWayLaneCentres(here.width, eastHasExtra(route, context.progressM)).ours.reduce((best, m) => Math.abs(m - lateral) < Math.abs(best - lateral) ? m : best) : 0;
     const over = waiting && Math.abs(lateral - ownM) > 1, beside = over && others.some(o => o.standOffM === undefined && overlaps(o, ownM) && Math.abs(o.progressM - context.progressM) < halfLengths(o) + 2);
     const control = waiting && !leave ? routeFollowingControl(state, route, { progressM: context.progressM, laneOffsetM: beside ? lateral : ownM, endM: context.endM, grip: context.grip, obstacles: others.filter(o => o.standOffM === undefined),
-      targetSpeedMps: over && !beside && context.progressM < waitM ? Math.max(3, Math.min(sceneMps, Math.sqrt(10 * Math.max(0, waitM - 15 - context.progressM)))) : sceneMps })
+      targetSpeedMps: !beside && context.progressM < waitM ? Math.max(3, Math.min(sceneMps, Math.sqrt(10 * Math.max(0, waitM - 15 - context.progressM)))) : sceneMps })
       : leave ? routeFollowingControl(state, route, { progressM: context.progressM, laneOffsetM: leave.laneM, targetSpeedMps: leave.free ? CLOSURE_DRIVING.leaveMps : 0, endM: context.endM, grip: context.grip, obstacles: others.filter(other => other.standOffM === undefined) })
       : !laneDriving ? this.flatOut(state, route, context, lateral, others, Math.min(slowToMps, sceneMps),bypass) : routeFollowingControl(state, route, {
       progressM: context.progressM, laneOffsetM: lane.offsetM, laneLimitsM, stopM,

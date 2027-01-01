@@ -219,7 +219,7 @@ export class LaneClosures {
       if (!s.shared) continue;
       if (Math.abs(s.closedFromM - progressM) > 6000) { this.turns.delete(s.id); continue; }
       let turn = this.turns.get(s.id); if (!turn) this.turns.set(s.id, turn = { ...FREE, sinceS: elapsedS });
-      let racer = false, oursNear = false, theirsNear = false;
+      let racer = false, oursNear = false, theirsNear = false, oursWaitingRacer = false;
       turn.oursInside = false; turn.theirsInside = false; turn.oursBody = false; turn.theirsBody = false;
       // Inside is the one open lane itself: a body over the stretch from the cones to their end. A car waiting at its line is
       // not inside, however close it stands, and a queue back along its own road is only waiting.
@@ -241,6 +241,9 @@ export class LaneClosures {
           // A racer holds the lane from 250 m out, or from as far as it covers in racerHoldS at its own speed: a fast one needs
           // the longer notice to have the lane clear when it arrives, a slow one does not hold it for a minute.
           if (u.racing) racer ||= u.speedMps > 2 && u.progressM < s.endM + 40 && (s.taperFromM - D.ownWaitM - u.progressM < 60 || s.taperFromM - D.ownWaitM - u.progressM < Math.max(D.racerNoticeM, u.speedMps * D.racerHoldS));
+          // A racer standing at its line waiting for the light still gets the lane next: with a steady oncoming stream the lane is never
+          // empty for a whole turn, so a waiting racer that gives up its priority would wait for good.
+          if (u.racing && u.speedMps <= 2) { const w = s.taperFromM - D.ownWaitM - u.progressM; oursWaitingRacer ||= u.progressM < s.endM + 40 && w > -D.ownWaitM && w < 60; }
         }
       }
       const longS = elapsedS - turn.sinceS, wasOurs = turn.ours, empty = !turn.oursInside && !turn.theirsInside;
@@ -248,7 +251,8 @@ export class LaneClosures {
       else if (empty) {
         // The lane is free: hand it to the side that is waiting, and to the other side once this one has had its turn.
         const mine = turn.ours ? oursNear : theirsNear, other = turn.ours ? theirsNear : oursNear;
-        if (other && (!mine || longS > D.turnS)) turn.ours = !turn.ours;
+        if (oursWaitingRacer) turn.ours = true;
+        else if (other && (!mine || longS > D.turnS)) turn.ours = !turn.ours;
       }
       if (turn.ours !== wasOurs) turn.sinceS = elapsedS;
     }
