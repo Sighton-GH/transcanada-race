@@ -1,6 +1,11 @@
 # Development status
 
 
+## Controller handoff button edges (1 January 2027; G08)
+
+If a second controller pressed a button between polls as the first controller released the same button, the menu retained the first controller's held-button state and ignored the second press. Held edges and repeat timing now reset when the selected device changes. The menu-poll regression and an isolated Chromium simulated-controller check each observe two distinct presses instead of one; no repeat press is generated while the second controller remains held.
+
+
 ## Already-connected controller menus (1 January 2027; G08)
 
 The menu polling timer previously depended on a new browser connection event, leaving an already-connected controller unable to navigate if the event preceded menu construction. It now starts polling immediately when a controller is already present, continues to handle connection events without duplicate timers, and stops when disposed. The timer regression exercises a button press before any new connection event.
