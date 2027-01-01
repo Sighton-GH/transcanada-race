@@ -3,7 +3,8 @@
  * The whole game headless for tests: the real race route, streamed collision, Rapier, rivals, traffic and saves;
  * only drawing, sound and the timer are stubs. The test mocks '../src/render/renderer' and '../src/audio/engine'.
  */
-import { vi } from 'vitest';
+import { afterAll, vi } from 'vitest';
+import { FixtureScope } from './fixture-lifecycle';
 import { TransCanadaGame } from '../../src/app/game';
 import { decodeSave, encodeSave } from '../../src/storage/save';
 import { raceWorldFetch } from './race-world-fetch';
@@ -48,11 +49,17 @@ export class MemoryStore {
   async changedElsewhere() { return false; }
   close() {}
 }
+// Register at module scope (before tests run), not in individual tests. A
+// timed-out road load or failed assertion must not leave an active game behind.
+const fixtures=new FixtureScope();
+afterAll(()=>fixtures.close());
 /** The whole game: real race route, streamed collision, Rapier, rivals, traffic and police; only drawing, sound and the timer are stubs. */
 export async function realGame(store = new MemoryStore(), files: typeof fetch = raceWorldFetch()) {
   vi.stubEnv('VITE_TCR_ENABLE_WORLD_PILOT', 'handoff'); vi.stubGlobal('fetch', files);
   document.body.innerHTML = '<div id="app"></div>';
-  const game = new TransCanadaGame() as any; game.store.close(); game.store = store;
+  const game = new TransCanadaGame() as any;
+  game.dispose=fixtures.track(game.dispose.bind(game));
+  game.store.close(); game.store = store;
   const errors: string[] = []; const toasts: string[] = [];
   const fail = game.fail.bind(game); game.fail = (e: unknown) => { errors.push(String(e)); fail(e); };
   const toast = game.ui.toast.bind(game.ui); game.ui.toast = (m: string) => { toasts.push(m); toast(m); };
