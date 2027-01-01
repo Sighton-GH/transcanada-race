@@ -47,6 +47,14 @@ const REACH_M=96;
 const BANK_RISE=.7,BANK_FOOT_M=.35,BANK_FULL_M=12,BANK_M=40;
 /** A bank as high as a gorge is deep can't come down in that distance: from the first metres on it rises at most this steeply, as far as HIGH_BANK_M. */
 const GORGE_RISE=1.4,HIGH_BANK_M=95;
+/** Meet the unmodified survey at the outer edge of the high-bank correction.
+ * The ordinary near-shore bank is unchanged. A hard cutoff at 95 m used to
+ * produce metre-high cliffs between adjacent vertices of dry hillside. */
+const GORGE_FADE_M=25;
+export function highBankFade(distance:number){
+  const t=Math.max(0,Math.min(1,(HIGH_BANK_M-distance)/GORGE_FADE_M));
+  return t*t*(3-2*t);
+}
 /** A railway beside a river runs on a bench so far over the water, a little more for each metre from it: not on top of the coarse land's cliff. Past TRACK_FAR_M it stays with its land. */
 const TRACK_UP_M=9,TRACK_RISE=.35,TRACK_NEAR_M=15,TRACK_FAR_M=50;
 /** Banks lower than this keep their land and their railway. */
@@ -220,7 +228,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const share=Math.min(1,(high-HIGH_M)/10);
     if(share>0){
       const {far,near:close}=track(x,z),side=gorgeSide(d),limit=close?side+(trackBench(far)-side)*close:side;
-      down=Math.max(down,(high-limit)*share*room(x,z,false));
+      down=Math.max(down,(high-limit)*share*room(x,z,false)*highBankFade(d));
       if(down>1)down=Math.min(down,spur(x,z));
     }
     p[i+1]!-=down;
