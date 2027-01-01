@@ -12,7 +12,7 @@ import { RAIL_LINES } from '../world/generated/land-cells';
 import { buildStock, parkedCars, STOCK, STOCK_LENGTH_M, trainOf, trainsBetween, type Stock } from '../world/rolling-stock';
 import type { LandThingsMaterial } from './land-things';
 
-interface Track { readonly points: Float64Array; readonly along: Float32Array; readonly low: number; readonly high: number }
+interface Track { readonly points: Float64Array; readonly along: Float32Array; readonly low: number; readonly high: number; readonly minX:number; readonly maxX:number; readonly minZ:number; readonly maxZ:number }
 interface Spot { x: number; y: number; z: number }
 const MOST = 160;
 
@@ -39,7 +39,9 @@ export class LandTrains {
     const own: [number, Track][] = [];
     for (const piece of pieces) {
       const points = Float64Array.from(piece.points, (v, k) => v + (k % 3 === 0 ? anchor.x : k % 3 === 1 ? anchor.y : anchor.z)), n = piece.along.length, rising = piece.along[n - 1]! >= piece.along[0]!;
-      const track: Track = { points, along: piece.along, low: rising ? piece.along[0]! : piece.along[n - 1]!, high: rising ? piece.along[n - 1]! : piece.along[0]! };
+      let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+      for(let k=0;k<points.length;k+=3){const x=points[k]!,z=points[k+2]!;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);}
+      const track: Track = { points,minX,maxX,minZ,maxZ, along: piece.along, low: rising ? piece.along[0]! : piece.along[n - 1]!, high: rising ? piece.along[n - 1]! : piece.along[0]! };
       if (piece.main) { if (piece.line < 0) continue; const list = this.lines.get(piece.line); if (list) list.push(track); else this.lines.set(piece.line, [track]); own.push([piece.line, track]); }
       else { const cars = parkedCars(Math.round(points[0]! / 40) * 31 + Math.round(points[2]! / 40), track.high - track.low); if (cars.length) { this.parked.set(track, cars); own.push([-1, track]); } }
     }
@@ -52,6 +54,8 @@ export class LandTrains {
     this.counts.fill(0); this.drawn = 0;
     // Coordinates near the eye: a matrix holds only seven digits.
     const ox = Math.round(eye.x / 256) * 256, oz = Math.round(eye.z / 256) * 256, reach2 = this.reachM ** 2;
+    // If no loaded track can contain a visible centre, skip the schedule/parked-car scan outright.
+    const inReach=(track:Track)=>{const x=Math.max(0,track.minX-eye.x,eye.x-track.maxX),z=Math.max(0,track.minZ-eye.z,eye.z-track.maxZ);return x*x+z*z<=reach2;};
     const put = (car: Stock, tracks: readonly Track[], atM: number, way: 1 | -1) => {
       const middle = spotOf(tracks, atM); if (!middle || (middle.x - eye.x) ** 2 + (middle.z - eye.z) ** 2 > reach2) return;
       const reach = STOCK_LENGTH_M[car] * .36, front = spotOf(tracks, atM + way * reach) ?? null, back = spotOf(tracks, atM - way * reach) ?? null; if (!front && !back) return;
@@ -68,11 +72,11 @@ export class LandTrains {
       m[o + 12] = x - ox; m[o + 13] = y; m[o + 14] = z - oz; m[o + 15] = 1;
     };
     for (const [line, tracks] of this.lines) {
-      const length = RAIL_LINES[line]; if (!length) continue; let low = Infinity, high = -Infinity; for (const track of tracks) { low = Math.min(low, track.low); high = Math.max(high, track.high); }
+      const length = RAIL_LINES[line]; if (!length || !tracks.some(inReach)) continue; let low = Infinity, high = -Infinity; for (const track of tracks) { low = Math.min(low, track.low); high = Math.max(high, track.high); }
       for (const { n, frontM, way } of trainsBetween(line, length, timeS, low, high)) { const { cars, behind } = trainOf(line, n); cars.forEach((car, k) => { const at = frontM - way * behind[k]!; if (at > low && at < high) put(car, tracks, at, way); }); }
     }
     this.nearestMovingM = Math.sqrt(closest2);
-    for (const [track, cars] of this.parked) { const one = [track]; for (const { car, atM } of cars) put(car, one, track.low + atM, 1); }
+    for (const [track, cars] of this.parked) { if(!inReach(track))continue;const one = [track]; for (const { car, atM } of cars) put(car, one, track.low + atM, 1); }
     this.meshes.forEach((mesh, k) => {
       const count = this.counts[k]!; if (!count) { if (mesh.isEnabled(false)) mesh.setEnabled(false); return; }
       mesh.position.set(ox, 0, oz); mesh.setEnabled(true); mesh.thinInstanceCount = count; mesh.thinInstanceBufferUpdated('matrix');
