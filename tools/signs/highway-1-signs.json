@@ -41,7 +41,7 @@
       {"km":10.01,"side":"R","mount":"ground","faces":[{"kind":"km-post","km":12}]}
      ]},
     {"id": "0514", "title": "TAYLOR WAY - RTE 7 (LOUGHEED HWY)", "twoWay": false, "lengthKm": 14.41,
-     "exits": [{"km":1.6,"exit":"14"},{"km":3.34,"exit":"17"},{"km":4.36,"exit":"18"},{"km":6.34,"exit":"19"},{"km":7.68,"exit":"21"},{"km":9.38,"exit":"23A"},{"km":11.48,"exit":"25"},{"km":13.59,"exit":"27"}],
+     "exits": [{"km":1.6,"exit":"14"},{"km":3.34,"exit":"17"},{"km":4.36,"exit":"18"},{"km":6.34,"exit":"19"},{"km":7.68,"exit":"21"},{"km":8.43,"exit":"22"},{"km":9.38,"exit":"23A"},{"km":10.37,"exit":"24"},{"km":11.48,"exit":"25"},{"km":12.47,"exit":"26"},{"km":13.59,"exit":"27"}],
      "signs": [
       {"km":0.93,"side":"R","mount":"ground","faces":[{"kind":"km-post","km":14}]},
       {"km":1.12,"side":"R","mount":"ground","faces":[{"kind":"community","name":"North Vancouver","detail":"District · next exit"}]},
@@ -129,7 +129,7 @@
       {"km":25.65,"side":"R","mount":"ground","faces":[{"kind":"km-post","km":53}]}
      ]},
     {"id": "0518", "title": "176 ST (HWY 15) - 264 ST (HWY 13)", "twoWay": false, "lengthKm": 19.84,
-     "exits": [{"km":2.93,"exit":"57"},{"km":4.45,"exit":"58"},{"km":5.43,"exit":"59"},{"km":8.37,"exit":"61"},{"km":11.85,"exit":"66"}],
+     "exits": [{"km":2.93,"exit":"57"},{"km":4.45,"exit":"58"},{"km":5.43,"exit":"59"},{"km":8.37,"exit":"61"},{"km":11.85,"exit":"66"},{"km":19.03,"exit":"73"}],
      "signs": [
       {"km":0.73,"side":"R","mount":"ground","faces":[{"kind":"km-post","km":54}]},
       {"km":1.01,"side":"R","mount":"overhead","faces":[{"kind":"next-exits","rows":[["192 St","1.7 km"],["200 St","3.3 km"],["202 St (HOV)","4.1 km"]]}]},
@@ -168,7 +168,7 @@
       {"km":19.53,"side":"R","mount":"bridge","faces":[{"kind":"panel","colour":"green","lines":["Hope"],"shields":[{"network":"tch","number":"1","direction":"E"}],"arrow":"down"},{"kind":"exit-direction","exit":"73","shields":[{"network":"bc","number":"13","direction":"S"}],"lines":["264 St","USA"]}]}
      ]},
     {"id": "0520", "title": "264 ST (HWY 13) - SUMAS WAY (HWY 11)", "twoWay": false, "lengthKm": 18.66,
-     "exits": [{"km":13.48,"exit":"87"},{"km":16.21,"exit":"90"}],
+     "exits": [{"km":9.4,"exit":"83"},{"km":13.48,"exit":"87"},{"km":16.21,"exit":"90"}],
      "signs": [
       {"km":1.1,"side":"R","mount":"ground","faces":[{"kind":"destinations","rows":[["Abbotsford","15"],["Hope","96"]]}]},
       {"km":2.88,"side":"R","mount":"ground","faces":[{"kind":"community","name":"Abbotsford","detail":"City"}]},
@@ -189,7 +189,7 @@
       {"km":18.13,"side":"R","mount":"ground","faces":[{"kind":"exit-advance","exit":"92","shields":[{"network":"bc","number":"11"}],"lines":["Mission","USA border"],"distance":"600 m"}]}
      ]},
     {"id": "0522", "title": "SUMAS WAY (HWY 11) - BRIDAL FALLS U/P (HWY 9)", "twoWay": false, "lengthKm": 43.22,
-     "exits": [{"km":0.13,"exit":"92"},{"km":3.13,"exit":"95"},{"km":6.66,"exit":"99"},{"km":12.39,"exit":"104"},{"km":17.89,"exit":"109"},{"km":23.76,"exit":"116"},{"km":25.8,"exit":"118"},{"km":26.93,"exit":"119"},{"km":30.42,"exit":"123"},{"km":36.87,"exit":"129"},{"km":42.75,"exit":"135"}],
+     "exits": [{"km":0.13,"exit":"92"},{"km":3.13,"exit":"95"},{"km":6.66,"exit":"99"},{"km":12.39,"exit":"104"},{"km":17.89,"exit":"109"},{"km":23.76,"exit":"116"},{"km":25.8,"exit":"118"},{"km":26.93,"exit":"119"},{"km":27.88,"exit":"120"},{"km":30.42,"exit":"123"},{"km":36.87,"exit":"129"},{"km":42.75,"exit":"135"}],
      "signs": [
       {"km":0.95,"side":"R","mount":"ground","faces":[{"kind":"destinations","rows":[["Chilliwack","31"],["Hope","78"]]}]},
       {"km":1.72,"side":"R","mount":"ground","faces":[{"kind":"exit-advance","exit":"95","lines":["Whatcom Rd"],"distance":"1200 m"}]},
@@ -723,7 +723,7 @@
       {"km":54.5,"side":"L","mount":"overhead","faces":[{"kind":"vms","lines":["ROAD REPORTS","DRIVEBC.CA"]}]}
      ]},
     {"id": "1822", "title": "GOLDEN - YOHO PARK", "twoWay": true, "lengthKm": 25.27,
-     "exits": [],
+     "exits": [{"km":1.59,"exit":"780"}],
      "avalanchePaths": [4.23,4.45,4.87,5.17,5.89,6.61,7.71,8.11,8.45,8.82,9.44,9.81,10.22,11.17,11.86,12.23,12.47,12.68,13.48,13.71,14.15,14.38,14.77,22.49,22.7,23.38],
      "signs": [
       {"km":0.19,"side":"R","mount":"ground","faces":[{"kind":"speed","kmh":60}]},

@@ -93,6 +93,7 @@ export const HOPE_EASTBOUND_EXITS: readonly SignedExit[] = [
   { exit: '116', km: 116.05, lines: ['Lickman Rd'] },
   { exit: '118', km: 118.19, lines: ['Evans Rd'] },
   { exit: '119', km: 119.36, lines: ['Vedder Rd', 'Sardis'] },
+  { exit: '120', km: 119.9, lines: ['Young Rd', 'Chilliwack Airport'] },
   { exit: '123', km: 122.79, lines: ['Prest Rd', 'Rosedale'] },
   { exit: '129', km: 129.21, lines: ['Annis Rd'] },
   { exit: '135', km: 135.29, shields: [bc('9', 'N')], lines: ['Agassiz', 'Harrison Hot Springs'] },
