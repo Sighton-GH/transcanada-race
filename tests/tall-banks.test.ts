@@ -2,6 +2,16 @@ import { expect, it } from 'vitest';
 import { downhill } from '../src/app/inland-water';
 import { drawnTiles } from './support/ground-tiles';
 import { SurfaceSampler } from '../src/world/surface-sampler';
+import type { Vec3 } from '../src/world/geodesy';
+
+const heightAt = (parts:readonly {anchor:Vec3;land:SurfaceSampler}[],p:Vec3) => {
+  let highest=-Infinity;
+  for(const {anchor,land} of parts){
+    const h=land.sampleHeight(p.x-anchor.x,p.z-anchor.z);
+    if(h!==undefined)highest=Math.max(highest,h+anchor.y-p.y);
+  }
+  return highest===-Infinity?undefined:highest;
+};
 
 /** Height over the highway beside a chainage of the race, so far to a side. */
 async function across(at: number) {
@@ -9,8 +19,7 @@ async function across(at: number) {
   const parts = tiles.map(t => ({ anchor: t.anchor, land: new SurfaceSampler(t.surfaces.filter(s => s.kind === 'terrain' || s.kind === 'shoulder'), 16) }));
   return (s: number, lateral: number) => {
     const c = route.sample(s - section.offsetM), p = move.point({ x: c.x + Math.cos(c.heading) * lateral, y: c.y, z: c.z - Math.sin(c.heading) * lateral });
-    const found = parts.map(t => t.land.sampleHeight(p.x - t.anchor.x, p.z - t.anchor.z)).filter(h => h !== undefined).map((h, i) => h + parts[i]!.anchor.y - p.y);
-    return found.length ? Math.max(...found) : undefined;
+    return heightAt(parts,p);
   };
 }
 
@@ -34,4 +43,11 @@ it('lets the water of a fall run down it, not along the mapped course', () => {
   const p = [0, 10, 0, 0, 10, 9, 10, 10, 0, 10, 10, 9, 20, 0, 0, 20, 0, 9], faces = [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4], flow = Array.from({ length: 6 }, () => [-1, 0]).flat();
   downhill(p, faces, flow);
   expect(flow[0]).toBe(-1); expect(flow[8]).toBeGreaterThan(2); expect(flow[10]).toBeGreaterThan(2); expect(Math.abs(flow[9]!)).toBeLessThan(1e-6);
+});
+
+it('keeps a ground sample paired with its own anchor after a nearby tile misses',()=>{
+ const mesh={positions:[0,4,0,0,4,10,10,4,0],indices:[0,1,2]}, land=new SurfaceSampler([mesh],8);
+ const parts=[{anchor:{x:1000,y:500,z:1000},land},{anchor:{x:0,y:100,z:0},land}];
+ expect(heightAt(parts,{x:1,y:90,z:1})).toBe(14);
+ expect(heightAt(parts,{x:-100,y:90,z:1})).toBeUndefined();
 });
