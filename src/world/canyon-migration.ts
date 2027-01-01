@@ -19,7 +19,8 @@ export function oldRoad(route: WorldRoute, source: WorldRoute) {
   if(!frames)previous.set(source,frames=new WeakMap());
   let old = frames.get(route.frame);
   if (!old) {
-    const data = { ...source.data, points: source.data.points.map(p => ({ ...p })) };
+    const data = { ...source.data, points: source.data.points.map(p => ({ ...p })),
+      ...(source.data.startApproach && { startApproach: source.data.startApproach.map(p=>({...p})) }) };
     if (data.id === HOPE_ROUTE_ID) prepareHopeCorridor(data, false);
     old = new WorldRoute({ ...data, points: easeLine(data).points, eased: true, origin: route.frame.origin });
     frames.set(route.frame, old);

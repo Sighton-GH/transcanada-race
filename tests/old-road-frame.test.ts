@@ -20,3 +20,11 @@ it('builds the legacy road in the actual target frame even if a package is share
  const c=next.sample(500),q=one.frame.transformTo(two.frame).point(a);
  expect(Math.hypot(q.x-c.x,q.y-c.y,q.z-c.z)).toBeLessThan(.01);
 });
+
+it('does not change the verified package start approach while constructing a legacy road',()=>{
+ const data=JSON.parse(readFileSync('assets/geodata/hope-drive/world/route-b49a78331277f987.json','utf8')) as RoutePackage;
+ const source=new WorldRoute(data),target=new WorldRoute(data,source);
+ const before=structuredClone(source.data.startApproach);
+ oldRoad(target,source);
+ expect(source.data.startApproach).toEqual(before);
+});
