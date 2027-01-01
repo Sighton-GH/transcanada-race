@@ -1,5 +1,9 @@
 # Development status
 
+## Source-backed Three Valley centreline rumble strips (1 January 2027; G02, G23)
+
+Five positive provincial inventory intervals previously had no visible centreline groove pattern. A small repeated texture over a narrow draped ribbon adds their standard proportions and keeps paint above the grooves, including at streamed tile seams and extra-lane transitions. Bridge, divided-road and known access exclusions are retained; no change to collision, sound or handling is made. The real joined-route NullEngine streamed scene installs and releases groove meshes, and a separate SwiftShader WebGL2 flat-pavement material check shows dark periodic marks beneath the existing yellow paint. This does not validate the native scene or hardware GPU. See DATA-PROVENANCE.md.
+
 
 ## Source-backed Three Valley shoulder barriers (1 January 2027; G02, G23)
 

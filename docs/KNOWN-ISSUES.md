@@ -4,6 +4,8 @@
 
 ## Three Valley Gap roadside fidelity (1 January 2027; G02, G23)
 
+- Five positive mapped centreline rumble intervals have a visual-only representation. Exact milling geometry, full driveway clearance, native rendered appearance, audio and vibration remain unverified or unimplemented.
+
 - Nine positive concrete shoulder barrier intervals are now sourced from the BC guardrail inventory; exact profile detailing, source-to-mesh endpoint precision and the complete real-world barrier layout still require review. The separate suspended rockfall net installation bounds are not yet verified against licensed mapped data.
 
 ## Controller modal focus (1 January 2027; G08)

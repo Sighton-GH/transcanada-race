@@ -248,7 +248,7 @@ function residentSurfaceBytes(mesh: SurfaceMesh, uvs: number): number {
 }
 /** The road's paint: its numbers on the page, once more on the graphics device, and its meshes. */
 function markingBytes(paint: PreparedRoadMarkings): number {
-  return [...paint.center, ...paint.edges, ...(paint.interchange?.white ?? []), ...(paint.interchange?.yellow ?? [])].reduce((sum, part) => sum + ACCOUNTING_OBJECT_BYTES_PER_SURFACE +
+  return [...paint.center, ...paint.edges, ...(paint.rumble ?? []), ...(paint.interchange?.white ?? []), ...(paint.interchange?.yellow ?? [])].reduce((sum, part) => sum + ACCOUNTING_OBJECT_BYTES_PER_SURFACE +
     [part.positions, part.normals, part.indices, part.uvs, part.colors].reduce((bytes, list) => bytes + (ArrayBuffer.isView(list) ? list.byteLength * 2 : list.length * 12), 0), 0);
 }
 function checkChapterTile(tile: Readonly<NationalTileData>, route: WorldRoute): void {

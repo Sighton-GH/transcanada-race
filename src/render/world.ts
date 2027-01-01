@@ -24,9 +24,10 @@ import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
 import {flatSurfaceNormals,groundNormals,THIN_PARTITION,partitionSolidSurface,partitionStreamedSurface,partitionSurface,visualIndices,type RenderPartition} from './mesh-geometry';
 import {eastHasExtra} from '../world/lane-survey';
-import {carriagewayMarkingLines,featherStrip,markingStrips,mixedMarkingLines,tileMarkingSamples,tileMarkingSurround,twoWayMarkingLines,type Lay,type MarkingLine} from './road-markings';
+import {carriagewayMarkingLines,featherStrip,markingStrips,mixedMarkingLines,rumbleMarkingLines,rumbleStrip,tileMarkingSamples,tileMarkingSurround,twoWayMarkingLines,type Lay,type MarkingLine} from './road-markings';
 import {laidPaint,type PreparedRoadMarkings} from './pavement-paint';
-import {paintTexture} from './paint-texture';
+import {paintTexture,rumbleTexture} from './paint-texture';
+import {threeValleyRumbleSpans} from '../world/three-valley-rumble';
 import {passingZones} from '../world/passing-zones';
 import {ROADSIDE_M} from '../world/carriageway';
 import {westboundProfile} from '../world/westbound';
@@ -175,6 +176,9 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  // The lines are feathered ribbons: coverage comes from the paint texture (paint-texture.ts).
  const coverage=paintTexture(scene);textures.push(coverage);
  for(const line of [white,yellow]){line.zOffset=-2;line.zOffsetUnits=-4;line.opacityTexture=coverage;}
+ const grooves=threeValleyRumbleSpans(route);
+ const rumble=grooves.length?new StandardMaterial('centreline-rumble-strips',scene):undefined;
+ if(rumble){rumble.diffuseColor=new Color3(.095,.095,.09);rumble.specularColor=Color3.Black();rumble.zOffset=-1.8;rumble.zOffsetUnits=-3.6;materials.push(rumble);const texture=rumbleTexture(scene);textures.push(texture);rumble.opacityTexture=texture;}
  const {samples,positions:rpos,indices:ridx,uvs:ruv}=buildRoadGeometry(route);
  // Streamed surfaces supply their own checked shoulders. The Hope drive also streams tree placement.
  const groundGeometry=buildGroundGeometry(terrainGrid,samples,surfaceMode==='legacy'),{positions:spos,indices:sidx}=groundGeometry.shoulder;
@@ -192,6 +196,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  function installPartitions(name:string,partitions:readonly RenderPartition[],material:PBRMaterial|StandardMaterial,surface?:ScannedSurface,reclaim?:Array<()=>void>){
   return partitions.map(chunk=>{
    const mesh=new Mesh(name+'-'+chunk.key,scene),data=new VertexData();
+   // The transparent grooves are below the painted line, even when the alpha-sorted meshes overlap.
+   if(name==='road-marking-rumble')mesh.alphaIndex=0;
    let released=false;
    reclaim?.push(()=>{if(released)return;released=true;unbindScannedMesh(mesh);mesh.dispose(false,false);});
    try{
@@ -227,17 +233,18 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // A leg that is undivided except in its divided spans paints each run its own way.
   const west=(s:number)=>westboundProfile(route.id,s);
   const gap=(chainage:number)=>medianAt(route.id,chainage).gapM,opposite=(chainage:number)=>route.hasOppositeCarriageway(chainage),hov=(chainage:number)=>hovLineAt(route.id,chainage);
-  return route.undivided
+  const lines=route.undivided
    ?(route.data.dividedSpans?.length?mixedMarkingLines(rows,c=>route.undividedAt(c),opposite,lay,around,gap,c=>route.dividedShare(c),passingZones(route),hov,c=>eastHasExtra(route,c),west):twoWayMarkingLines(rows,lay,passingZones(route),c=>eastHasExtra(route,c)))
    :carriagewayMarkingLines(rows,opposite,lay,around,gap,undefined,hov,west);
+  return grooves.length?[...lines,...rumbleMarkingLines(rows,grooves,lay,c=>eastHasExtra(route,c))]:lines;
  }
  function wholeRouteMarkings():PreparedRoadMarkings{
-  const strips=markingStrips(planMarkings(samples)),center=featherStrip(strips.center),edges=featherStrip(strips.edges);
-  return {center:partitionSurface(center.positions,center.indices,center.uvs,[]),edges:partitionSurface(edges.positions,edges.indices,edges.uvs,[])};
+  const lines=planMarkings(samples),strips=markingStrips(lines),center=featherStrip(strips.center),edges=featherStrip(strips.edges),r=rumbleStrip(lines);
+  return {center:partitionSurface(center.positions,center.indices,center.uvs,[]),edges:partitionSurface(edges.positions,edges.indices,edges.uvs,[]),...(r.indices.length?{rumble:partitionSurface(r.positions,r.indices,r.uvs,[])}:{})};
  }
  function installMarkings(markings:PreparedRoadMarkings,reclaim?:Array<()=>void>){
   return [...installPartitions('road-marking-median-line',markings.center,yellow,undefined,reclaim),
-   ...installPartitions('road-marking-white-lines',markings.edges,white,undefined,reclaim)];
+   ...installPartitions('road-marking-white-lines',markings.edges,white,undefined,reclaim),...(rumble?installPartitions('road-marking-rumble',markings.rumble??[],rumble,undefined,reclaim):[])];
  }
  /** The main line's paint of a road tile, still to be laid on its pavement (pavement-paint.ts). */
  function planStreamedRoadMarkings(interval:readonly [number,number],anchor:Readonly<Vec3>):MarkingLine[]|undefined{
@@ -520,6 +527,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     laid??=prepareStreamedRoadMarkings(surface,anchor)!;
     yield* paint('road-marking-median-line',laid.center,yellow)
     yield* paint('road-marking-white-lines',laid.edges,white)
+    if(rumble&&laid.rumble?.length)yield* paint('road-marking-rumble',laid.rumble,rumble)
    }
    if(kind==='road'&&surface.overlays?.paint?.length){
     // Ramp, gore, lane-drop and crossroad paint, draped on the tile's pavement at its own level (a ramp under the highway keeps its lines).

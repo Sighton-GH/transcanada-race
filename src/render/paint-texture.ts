@@ -1,7 +1,7 @@
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
-import { PAINT_FEATHER } from './road-markings';
+import { PAINT_FEATHER, RUMBLE_CUT_M, RUMBLE_PERIOD_M } from './road-markings';
 
 const ACROSS = 32, ALONG = 256;
 /** Metres of line one texture covers. */
@@ -39,5 +39,23 @@ export function paintTexture(scene: Scene): RawTexture {
   texture.wrapU = Texture.CLAMP_ADDRESSMODE; texture.wrapV = Texture.WRAP_ADDRESSMODE;
   texture.anisotropicFilteringLevel = 8;
   texture.vScale = 1 / PAINT_REPEAT_M;
+  return texture;
+}
+
+/** Small periodic visual groove texture: the clear part is the untouched road.
+ * Mipmaps average the pattern over distance rather than generating thousands
+ * of separate groove meshes. */
+export function rumbleCoverage():Uint8Array{
+  const n=64,data=new Uint8Array(n*n*4),half=RUMBLE_CUT_M/RUMBLE_PERIOD_M/2;
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const v=Math.abs((y+.5)/n-.5),u=Math.abs((x+.5)/n-.5),i=(y*n+x)*4;
+    const along=Math.max(0,Math.min(1,(half-v)*n)),across=Math.min(1,Math.max(0,(.5-u)*n/3));
+    data[i]=data[i+1]=data[i+2]=255;data[i+3]=Math.round(190*along*across);
+  }
+  return data;
+}
+export function rumbleTexture(scene:Scene):RawTexture{
+  const texture=RawTexture.CreateRGBATexture(rumbleCoverage(),64,64,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);
+  texture.name='centreline-rumble-coverage';texture.hasAlpha=true;texture.wrapU=Texture.CLAMP_ADDRESSMODE;texture.wrapV=Texture.WRAP_ADDRESSMODE;texture.anisotropicFilteringLevel=8;
   return texture;
 }

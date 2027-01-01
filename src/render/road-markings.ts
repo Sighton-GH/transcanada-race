@@ -37,7 +37,7 @@ export interface RibbonRow { left: Point; right: Point; v: number }
  * dash of a white lane line (`lane` is the divider number, counted from the median side).
  * `hov` is the wide line beside an HOV lane and the diamonds in it.
  * `mirrored` lines belong to the modelled opposite carriageway. */
-export interface MarkingLine { kind: 'median' | 'edge' | 'dash' | 'hov'; mirrored: boolean; lane?: number; rows: RibbonRow[]; /** The far edge line of a two-way road, which is the other direction's. */ far?: boolean; /** Drawn `later`: to be cut to the tile's own pavement once laid. */ clip?: boolean }
+export interface MarkingLine { kind: 'median' | 'edge' | 'dash' | 'hov' | 'rumble'; mirrored: boolean; lane?: number; rows: RibbonRow[]; /** The far edge line of a two-way road, which is the other direction's. */ far?: boolean; /** Drawn `later`: to be cut to the tile's own pavement once laid. */ clip?: boolean }
 
 /** The pavement to lay paint on, or `later`: the lines come out as planned, for `layLine` to lay (in the tile worker, or a few at a time). */
 export type Lay = MarkingDrape | 'later';
@@ -137,6 +137,31 @@ function rowsOver(samples: readonly RoadMeshSample[], from: number, to: number):
     out.push(b.chainage > to ? at(to) : b);
   }
   return out;
+}
+
+/** BC 2019 TAC figure 650.G: a 300 mm transverse groove, 140 mm
+ * longitudinal cut, repeated at 300 mm centres. This ribbon is a visual
+ * representation, not a raised bump or a change to collision pavement. */
+export const RUMBLE_WIDTH_M=.3, RUMBLE_CUT_M=.14, RUMBLE_PERIOD_M=.3;
+export function rumbleMarkingLines(samples:readonly RoadMeshSample[],spans:readonly (readonly [number,number])[],drape?:Lay,eastExtra?:(s:number)=>boolean):MarkingLine[]{
+  if(samples.length<2)return [];
+  const from=samples[0]!.chainage,to=samples.at(-1)!.chainage;
+  return spans.filter(([a,b])=>b>from&&a<to).flatMap(([a,b])=>{
+    const rows=rowsOver(samples,Math.max(a,from),Math.min(b,to));
+    if(rows.length<2)return [];
+    const line:MarkingLine={kind:'rumble',mirrored:false,rows:laidRows(rows.map(r=>ribbonRow(r,twoWayLayout(r.width,eastExtra?.(r.chainage)).centreLineM,RUMBLE_WIDTH_M)),drape)};
+    return drape?clipToPavement(line,drape):[line];
+  });
+}
+/** Use one repeat per 0.3 m and keep the phase at every tile boundary.
+ * Subtract a whole number of repeats before uploading Float32 UVs. */
+export function rumbleStrip(lines:readonly MarkingLine[]):Strip{
+  const strip:Strip={positions:[],indices:[],uvs:[]};
+  for(const line of lines)if(line.kind==='rumble'){
+    const base=Math.floor(line.rows[0]!.v/RUMBLE_PERIOD_M);
+    appendRibbon(strip,line.rows.map(r=>({left:[r.left[0],r.left[1]-.007,r.left[2]],right:[r.right[0],r.right[1]-.007,r.right[2]],v:r.v/RUMBLE_PERIOD_M-base})));
+  }
+  return strip;
 }
 
 /** One strip for each dash, following every mesh row inside it. Dashes stand at fixed chainages, so
