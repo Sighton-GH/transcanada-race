@@ -99,13 +99,21 @@ describe('Hope corridor preparation', () => {
     const before = load(), after = load();
     prepareHopeCorridor(before, false); prepareHopeCorridor(after);
     const old = new WorldRoute(before), route = new WorldRoute(after);
+    let northVanMoved=0;
     after.points.forEach((p, i) => {
       const q = before.points[i]!, moved = geodesicDistance(p, q);
       expect(p.chainage).toBe(q.chainage);
-      // The start, the first leg to the Cassiar Tunnel and the finish on Water Avenue stay where they were.
-      if (p.chainage < 24_100 || p.chainage > 170_500) expect(moved, String(p.chainage)).toBe(0);
+      // The reviewed North Vancouver correction (19.60–21.75 km) is a
+      // deliberate exception to the original fixed approach. All other
+      // pre-Cassiar and Water Avenue positions must still match exactly.
+      const northVan=p.chainage>=19_600&&p.chainage<=21_750;
+      if (northVan){
+        expect(moved,String(p.chainage)).toBeLessThan(20);
+        if(moved>.01)northVanMoved++;
+      }else if (p.chainage < 24_100 || p.chainage > 170_500) expect(moved, String(p.chainage)).toBe(0);
       expect(Math.abs(p.height - q.height), String(p.chainage)).toBeLessThan(20);
     });
+    expect(northVanMoved).toBeGreaterThan(50);
     // The other carriageway lies on the left: the road moved right, by a median and more.
     for (let s = 28_000; s < 169_000; s += 1000) {
       const p = route.sample(s), at = old.project(p.x, p.z, s, 400);
