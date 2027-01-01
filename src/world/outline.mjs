@@ -41,3 +41,31 @@ export function overlap(a,b){
   return common/Math.min(left,right)||0;
 }
 export const duplicates=(a,b)=>overlap(a,b)>.5;
+
+/** Index already considered outlines without changing duplicate ownership.
+ * Every pair with positive intersection shares a cell. Visit a candidate
+ * only at the first shared cell, so large footprints do not repeat work. */
+export class OutlineIndex {
+  #cells = new Map();
+  #size = 64;
+  add(q){
+    const size=this.#size;
+    for(let x=Math.floor(q.l/size);x<=Math.floor(q.r/size);x++)for(let z=Math.floor(q.b/size);z<=Math.floor(q.t/size);z++){
+      const key=x+','+z;
+      let list=this.#cells.get(key);if(!list)this.#cells.set(key,list=[]);
+      list.push(q);
+    }
+  }
+  *candidates(q){
+    const size=this.#size,minX=Math.floor(q.l/size),minZ=Math.floor(q.b/size);
+    for(let x=minX;x<=Math.floor(q.r/size);x++)for(let z=minZ;z<=Math.floor(q.t/size);z++)
+      for(const p of this.#cells.get(x+','+z)??[]){
+        if(x!==Math.max(minX,Math.floor(p.l/size))||z!==Math.max(minZ,Math.floor(p.b/size)))continue;
+        yield p;
+      }
+  }
+  hasDuplicate(q){
+    for(const p of this.candidates(q))if(duplicates(p,q))return true;
+    return false;
+  }
+}

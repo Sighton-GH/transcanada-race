@@ -46,3 +46,19 @@ describe('building clearance at actual separated carriageways',()=>{
   expect(drops.pavement).toBe(1);
  });
 });
+
+import {outline,duplicates,OutlineIndex} from '../src/world/outline.mjs';
+it('reduces duplicate comparisons on real Lower Mainland building footprints without changing ownership',()=>{
+  const osm=new OsmRoadside(raw),orders=osm.buildingsIn(30000,35000).map(b=>({id:b.id,outline:outline(footprintOf(route,b))}));
+  expect(orders.length).toBeGreaterThan(100);
+  const seen:ReturnType<typeof outline>[]=[],index=new OutlineIndex();
+  let brute=0,near=0,accepted=0;
+  for(const {outline:q} of orders){
+    const duplicate=seen.some(p=>{brute++;return duplicates(p,q);});
+    const selected=[...index.candidates(q)].some(p=>{near++;return duplicates(p,q);});
+    expect(selected).toBe(duplicate);
+    if(!duplicate){seen.push(q);index.add(q);accepted++;}
+  }
+  expect(accepted).toBeGreaterThan(100);
+  expect(near).toBeLessThan(brute*.2);
+});

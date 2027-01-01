@@ -9,3 +9,15 @@ it('integrates thin diagonal intersections',()=>{
  expect(overlap(a,a)).toBeCloseTo(1);
  expect(overlap(box(0),box(4))).toBeCloseTo(.6);
 });
+
+import {OutlineIndex} from '../src/world/outline.mjs';
+it('retains exact duplicate decisions including outlines spanning multiple negative grid cells',()=>{
+ const index=new OutlineIndex(), seen:ReturnType<typeof outline>[]=[];
+ const rectangle=(x:number,z:number,w:number,h:number)=>outline([{x,z},{x:x+w,z},{x:x+w,z:z+h},{x,z:z+h}]);
+ for(const p of [rectangle(-80,-80,150,150),rectangle(-82,-82,150,150),rectangle(-300,-300,80,80),rectangle(70,70,20,20),rectangle(-3,63,4,8),rectangle(300,300,2,2),rectangle(301,300,2,2)]){
+   const expected=seen.some(q=>duplicates(p,q));
+   expect(index.hasDuplicate(p)).toBe(expected);
+   const candidates=[...index.candidates(p)];expect(new Set(candidates).size).toBe(candidates.length);
+   if(!expected){seen.push(p);index.add(p);}
+ }
+});

@@ -1,5 +1,5 @@
 import {townAt} from "./town-look";
-import {outline,duplicates} from "./outline.mjs";
+import {outline,OutlineIndex} from "./outline.mjs";
 /**
  * Buildings beside the Hope drive from mapped footprints (src/world/osm-roadside.ts):
  * OpenStreetMap, and NRCan's LiDAR-extracted footprints in West Vancouver.
@@ -123,7 +123,7 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
   const { route, osm, sampler, anchor, interval } = options, out: PlacedBuilding[] = [];
   const drop = (rule: BuildingDrop) => { if (options.drops) options.drops[rule] = (options.drops[rule] ?? 0) + 1; };
   let first = true;
-  const seen:ReturnType<typeof outline>[]=[];
+  const seen=new OutlineIndex();
   const owned=new Set(Array.from(osm.buildingsIn(interval[0],interval[1]),b=>b.id));
   const westReach = maximumMedianGap(route.id);
   for(const building of osm.buildingsIn(interval[0]-500,interval[1])){
@@ -131,8 +131,8 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
     first = false;
     const ring = footprintOf(route, building);
     const boundary=outline(ring);
-    if(seen.some(q=>duplicates(q,boundary)))continue;
-    seen.push(boundary);if(!owned.has(building.id))continue;
+    if(seen.hasDuplicate(boundary))continue;
+    seen.add(boundary);if(!owned.has(building.id))continue;
     let low = Infinity, high = -Infinity, missing = false;
     for (const p of ring) {
       const hit = sampler.sample(p.x - anchor.x, p.z - anchor.z);
