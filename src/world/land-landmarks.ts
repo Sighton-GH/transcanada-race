@@ -5,6 +5,36 @@ import type { Vec3 } from './geodesy';
 import type { ThingBuilder, Rgb } from './land-things';
 import type { PlacedBuilding } from './roadside-buildings';
 
+type Wing=ReturnType<typeof coveringRectangles>[number];
+/** Strict plan overlap, including roofs extending across the top of another wing. */
+function overlaps(a:Wing,b:Wing):boolean{
+  for(const [x,z] of [[a.ux,a.uz],[-a.uz,a.ux],[b.ux,b.uz],[-b.uz,b.ux]] as const){
+    const extent=(q:Wing)=>q.hl*Math.abs(q.ux*x+q.uz*z)+q.hw*Math.abs(-q.uz*x+q.ux*z);
+    if(Math.abs((a.cx-b.cx)*x+(a.cz-b.cz)*z)>=extent(a)+extent(b)+.1)return false;
+  }
+  return true;
+}
+/** The chateau has distinctive rows of cream gabled dormers with red
+ * roofs (Shuswap Tourism's exterior photos). Fit modelled dormers on
+ * the roofs of the fallback wings without inventing separate buildings
+ * or putting them into another wing's roof valley. */
+function fallbackHotelDormers(q:Wing,all:readonly Wing[],y:number,rise:number,anchor:Vec3,out:ThingBuilder){
+  if(q.hl<9||q.hw<3)return;
+  const roof:Rgb=[163,43,36],wall:Rgb=[236,217,182],glass:Rgb=[76,100,107],n=Math.floor(q.hl/3.6);
+  for(let i=0;i<n;i++)for(const side of [-1,1]){
+    const a=q.hl*((2*i+1)/n-1),d=side*q.hw*.62,candidate={cx:q.cx+a*q.ux-d*q.uz,cz:q.cz+a*q.uz+d*q.ux,ux:q.ux,uz:q.uz,hl:1.1,hw:q.hw*.22};
+    if(all.some(other=>other!==q&&overlaps(candidate,other)))continue;
+    const x=candidate.cx-anchor.x,z=candidate.cz-anchor.z,base=y+rise*.15,high=rise*.56,angle=Math.atan2(q.uz,q.ux)+Math.PI/2;
+    out.begin(x,z,false);
+    out.box(x,base,z,2*candidate.hw,2*candidate.hl,high,angle,wall,roof,0,0,Math.min(1.1,rise*.38),0,.06);
+    // A glazed vertical face at the lower end of each cross-gable. It
+    // sits just forward of the wall, not coplanar with it.
+    const at=(u:number,h:number)=>[x+q.ux*u-side*q.uz*(candidate.hw+.014),base+h,z+q.uz*u+side*q.ux*(candidate.hw+.014)] as const;
+    const corners=[at(-.66,high*.22),at(.66,high*.22),at(.66,high*.83),at(-.66,high*.83)];
+    out.face(side>0?corners:corners.reverse(),glass);
+  }
+}
+
 /** OSM way ids in the packaged roadside footprints. The ridges, pitches and colours
  * are modelled. Rogers Pass uses the accepted footprint. Three Valley can also be fitted wing by wing. */
 export function landmarkRoofs(buildings: readonly PlacedBuilding[], anchor: Vec3, out: ThingBuilder, input: ThingsInput) {
@@ -68,6 +98,7 @@ export function landmarkRoofs(buildings: readonly PlacedBuilding[], anchor: Vec3
           0.55,
         );
         out.solid(x, low, z, q.hl, q.hw, 11, 3, Math.atan2(q.uz, q.ux));
+        fallbackHotelDormers(q,rectangles,low+11,3,anchor,out);
       }
     }
   }

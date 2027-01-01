@@ -600,7 +600,17 @@ it('keeps the actual Three Valley Gap fallback hotel wing colliders visible on m
   landmarkRoofs([],anchor,out,fixture);
   expect(out.standing.length).toBeGreaterThan(0);
   const parts=out.finish();
-  expect(parts.reduce((n,p)=>n+p.firm,0)).toBe(parts.reduce((n,p)=>n+p.indices.length,0));
+  // Every fixed wing keeps all 42 body/roof indices on Minimum; roof
+  // detailing is separate, visible at the higher scenery settings.
+  expect(parts.reduce((n,p)=>n+p.firm,0)).toBe(42*out.solidCount);
+  const details=parts.flatMap(p=>Array.from(p.indices.slice(p.firm),i=>[p.positions[3*i]!,p.positions[3*i+1]!,p.positions[3*i+2]!]));
+  expect(details.length).toBeGreaterThan(0);
+  expect(details.every(v=>v[1]!>11)).toBe(true);
+  // Dark window faces on cream dormer fronts, not a plain red ridge.
+  const glass=parts.flatMap(p=>Array.from(p.indices.slice(p.firm),i=>[...p.colours.slice(4*i,4*i+3)]));
+  expect(glass.some(c=>c[0]===76&&c[1]===100&&c[2]===107)).toBe(true);
+  const loose=parts.map(p=>({...p,indices:p.indices.slice(p.firm)}));
+  expect(fightingFaces(facesOf(loose,'dormers'),{nearM:.002,leastM2:.005,cellM:4})).toEqual([]);
 });
 
 it('gives all fallback hotel wings a unique terrain owner across overlapping tiles',()=>{
