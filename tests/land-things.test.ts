@@ -313,3 +313,21 @@ it('owns each undergrowth card on only one side of a tile boundary', () => {
   expect(left.length).toBeGreaterThan(0);expect(right.length).toBeGreaterThan(0);
   expect(left.filter(x => right.includes(x))).toEqual([]);
 });
+
+it('does not render duplicate agricultural rows across neighbouring tiles', () => {
+  const build = (x0: number, x1: number) => {
+    const parts = scatterLand({
+      use, region: 'valley', sampler, anchor, bounds: { x0, x1, z0: 100, z1: 400 },
+      beyondVerge: () => 30, taken: () => false, room: () => Infinity, bushTaken: () => false, trees: [],
+      cardWidthM: () => 8, broadleaf: () => false,
+    });
+    return parts.flatMap(p => Array.from({ length: p.positions.length / 12 }, (_, i) => {
+      if (p.kind[i * 16 + 1] !== CARD_MODE.row) return '';
+      return Array.from(p.positions.subarray(i * 12, i * 12 + 12)).join(',');
+    }).filter(Boolean));
+  };
+  const left = build(550, 680), right = build(680, 790);
+  expect(left.length).toBeGreaterThan(0);expect(right.length).toBeGreaterThan(0);
+  expect(left.filter(x => right.includes(x))).toEqual([]);
+  expect([...left, ...right].sort()).toEqual(build(550, 790).sort());
+});

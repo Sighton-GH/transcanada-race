@@ -325,7 +325,8 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
 /** Rows of what grows on the fields nearest the road, snapped to the rows painted on the ground. */
 function plantRows(input: ScatterInput, cards: CardBuilder, ground: (x: number, z: number) => { height: number } | undefined): void {
   const { use, anchor, bounds } = input, step = ROW_CARD_M / 2, done = new Set<string>();
-  for (let a = Math.floor(bounds.x0 / step); a <= bounds.x1 / step; a++) for (let b = Math.floor(bounds.z0 / step); b <= bounds.z1 / step; b++) {
+  // Look slightly past the rectangle so the owner finds rows whose seed lies across a boundary.
+  for (let a = Math.floor((bounds.x0 - ROW_CARD_M) / step); a <= (bounds.x1 + ROW_CARD_M) / step; a++) for (let b = Math.floor((bounds.z0 - ROW_CARD_M) / step); b <= (bounds.z1 + ROW_CARD_M) / step; b++) {
     const px = (a + .5) * step, pz = (b + .5) * step, kind = use.at(px, pz);
     if (kind !== LAND.field && kind !== LAND.orchard && kind !== LAND.vineyard && kind !== LAND.nursery) continue;
     const field = use.field(px, pz), look = field && ROWS[field.crop]; if (!field || !look) continue;
@@ -341,6 +342,8 @@ function plantRows(input: ScatterInput, cards: CardBuilder, ground: (x: number, 
       const spans=cropSpans(p.x,p.z,q.x,q.z,field.boundary,(x,z)=>!!same(x,z)&&!input.taken(x,z)&&!use.waterWithin(x,z,.6));
       for(let k=0;k<spans.length;k+=2){
       const lo=spans[k],hi=spans[k+1],p=end((i+lo)*ROW_CARD_M),q=end((i+hi)*ROW_CARD_M);
+      const mx=(p.x+q.x)/2,mz=(p.z+q.z)/2;
+      if(mx<bounds.x0||mx>=bounds.x1||mz<bounds.z0||mz>=bounds.z1)continue;
       const g = ground(p.x, p.z), h = ground(q.x, q.z); if (!g || !h) continue;
       if(Math.abs(g.height-h.height)>ROW_CARD_M*(hi-lo)*.24)continue;
       const flip = hash(i, Math.round(v), 31), size = look.heightM * (.9 + .2 * hash(i, Math.round(v), 33));
