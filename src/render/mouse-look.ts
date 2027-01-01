@@ -68,17 +68,20 @@ export class MouseLook {
 export function followMouse(canvas: HTMLElement, look: MouseLook, seat: () => boolean | null): () => void {
   const stopTouches=drivingTouches(canvas,look,seat);
   let pointer: number | null = null, x = 0, y = 0;
-  const end = () => { pointer = null; look.release(); };
+  const end = () => { if (pointer !== null) { pointer = null; look.release(); } };
   const on: Record<string, (event: PointerEvent) => void> = {
     pointerdown: event => {
-      if (event.pointerType === 'touch' || event.button !== 0 || pointer !== null || seat() === null) return;
+      if (event.pointerType === 'touch' || event.button !== 0 || seat() === null) return;
+      // A game-side reset can occur without another pointer event.
+      if (!look.holding) pointer = null;
+      if (pointer !== null || look.holding) return;
       pointer = event.pointerId; x = event.clientX; y = event.clientY; look.hold();
-      try { canvas.setPointerCapture(pointer); } catch { /* the pointer has already gone */ }
+      try { canvas.setPointerCapture(pointer); } catch { end(); /* the pointer has already gone */ }
     },
     pointermove: event => {
       if (event.pointerId !== pointer) return;
       // The button was let go where no event reached the page, or the game itself ended the look.
-      if (!event.buttons || seat() === null || !look.holding) { end(); return; }
+      if (!(event.buttons & 1) || seat() === null || !look.holding) { end(); return; }
       look.drag(event.clientX - x, event.clientY - y, seat()!); x = event.clientX; y = event.clientY;
     },
     pointerup: event => { if (event.pointerId === pointer) end(); },
@@ -92,5 +95,7 @@ export function followMouse(canvas: HTMLElement, look: MouseLook, seat: () => bo
   };
   for (const [type, listener] of Object.entries(on)) canvas.addEventListener(type, listener as EventListener);
   canvas.addEventListener('wheel', wheel, { passive: false });
-  return () => { stopTouches(); end(); canvas.removeEventListener('wheel', wheel); for (const [type, listener] of Object.entries(on)) canvas.removeEventListener(type, listener as EventListener); };
+  const focus = typeof window !== 'undefined' ? window : undefined;
+  focus?.addEventListener('blur', end);
+  return () => { stopTouches(); end(); focus?.removeEventListener('blur', end); canvas.removeEventListener('wheel', wheel); for (const [type, listener] of Object.entries(on)) canvas.removeEventListener(type, listener as EventListener); };
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DRIVE_ZOOM, MOUSE_LOOK, MouseLook, followMouse } from '../src/render/mouse-look';
 
 const run = (look: MouseLook, seconds: number, speed: number, reduced = false) => { for (let t = 0; t < seconds; t += 1 / 60) look.update(1 / 60, speed, reduced); };
@@ -87,4 +87,52 @@ describe('looking around with the mouse while driving', () => {
     seat = true; expect(wheel(-100)).toBe(true); expect(look.zoom.seat).toBeCloseTo(Math.exp(-.1));
     stop(); expect(wheel(-100)).toBe(false);
   });
+});
+
+it('can immediately start a new drag after a reset, without waiting for the old pointer to move', () => {
+  const canvas = new Canvas(), look = new MouseLook(), stop = followMouse(canvas as unknown as HTMLElement, look, () => false);
+  try {
+    canvas.send('pointerdown', 0);
+    canvas.send('pointermove', 50);
+    look.reset(); // a pause, crash or camera change cancels the game-side look
+    canvas.send('pointerdown', 100, 0, { pointerId: 2 });
+    canvas.send('pointermove', 150, 0, { pointerId: 2 });
+    expect(look.holding).toBe(true);
+    expect(look.yaw).toBeCloseTo(.3);
+  } finally { stop(); }
+});
+
+it('stops the drag when the left button is released while the right is still held', () => {
+  const canvas = new Canvas(), look = new MouseLook(), stop = followMouse(canvas as unknown as HTMLElement, look, () => false);
+  try {
+    canvas.send('pointerdown', 0);
+    canvas.send('pointermove', 50);
+    canvas.send('pointermove', 80, 0, { buttons: 2 });
+    expect(look.holding).toBe(false);
+    expect(look.yaw).toBeCloseTo(.3);
+  } finally { stop(); }
+});
+
+it('does not leave a held camera drag when pointer capture fails', () => {
+  const canvas = new Canvas(), look = new MouseLook(), stop = followMouse(canvas as unknown as HTMLElement, look, () => false);
+  try {
+    canvas.setPointerCapture = () => { throw new Error('pointer inactive'); };
+    canvas.send('pointerdown', 0);
+    expect(look.holding).toBe(false);
+  } finally { stop(); }
+});
+
+it('releases a mouse drag on window blur and permits a fresh drag on return', () => {
+  const focus = new EventTarget();
+  vi.stubGlobal('window', focus);
+  const canvas = new Canvas(), look = new MouseLook(), stop = followMouse(canvas as unknown as HTMLElement, look, () => false);
+  try {
+    canvas.send('pointerdown', 0);
+    canvas.send('pointermove', 50);
+    focus.dispatchEvent(new Event('blur'));
+    expect(look.holding).toBe(false);
+    canvas.send('pointerdown', 100);
+    canvas.send('pointermove', 150);
+    expect(look.yaw).toBeCloseTo(.6);
+  } finally { stop(); vi.unstubAllGlobals(); }
 });
