@@ -3,7 +3,7 @@ import { roadFences, type RoadFencePoint } from '../src/world/land-barriers';
 import { RAIL_LINES } from '../src/world/generated/land-cells';
 import { BARRIERS, LAND, STREETS } from '../src/world/land-classes';
 import { LAND_STEP_M, OpenCell, useOfSquare, type LandCell } from '../src/world/land-map';
-import { CARD, CARD_MODE, scatterLand, type LandCardPart } from '../src/world/land-scatter';
+import { CARD, CARD_MODE, TREES_BY_LOOK_M, scatterLand, type LandCardPart } from '../src/world/land-scatter';
 import { buildThings, FACE, ThingBuilder, type LandThingPart, type ThingsInput } from '../src/world/land-things';
 import { frontage as buildFrontage } from '../src/world/land-homes';
 import { footprintShape } from '../src/world/building-kinds';
@@ -13,6 +13,7 @@ import { LandUse } from '../src/world/land-use';
 import { parkedCars, STOCK, STOCK_LENGTH_M, TRAIN_SPACING_M, buildStock, trainOf, trainsBetween } from '../src/world/rolling-stock';
 import { fightingFaces, type Face } from './support/fighting-faces';
 import { SurfaceSampler } from '../src/world/surface-sampler';
+import { CAR_REACH_M } from '../src/world/solid-land';
 import { ANIMALS, ANIMAL_STRIDE, buildAnimal, POSES } from '../src/world/wildlife';
 
 /** Points as a land cell stores them: steps from the one before. */
@@ -59,6 +60,21 @@ describe('what grows on the land (D37, G29)', () => {
   it('stands corn in rows on the corn field alone, and woods in the wood', () => {
     const parts = cards(), corn = feet(parts, layer => layer === CARD.corn); expect(corn.length).toBeGreaterThan(50); expect(corn.every(([x, , z]) => x >= 520 && x <= 800 && z >= 0 && z <= 500)).toBe(true);
     const woods = feet(parts, (layer, mode) => layer <= CARD.aspen && mode !== CARD_MODE.low && layer !== CARD.pine); expect(woods.filter(([x, , z]) => x > 520 && z > 500).length).toBeGreaterThan(20);
+  });
+  it('keeps individually scattered outer forest trees beyond the near forest boundary', () => {
+    // Dry mapped woodland takes the individual-tree path, where the parent
+    // grid point can be beyond the boundary but a jittered child is not.
+    const dry = new OpenCell({ ...data, region: 'dry-thompson', land: [[LAND.wood, box(0, 0, 1000, 1000)]], streets: [], rails: [], rivers: [], power: [], barriers: [] });
+    const close: number[] = [], mapped = new LandUse(new Map([['0,0', useOfSquare([dry], 0, 0)]]), [dry]);
+    const result = scatterLand({ use: mapped, region: 'dry-thompson', sampler, anchor, bounds, beyondVerge: x => x, taken: () => false, room: () => Infinity, bushTaken: () => false, trees: [], close, cardWidthM: () => 8, broadleaf: () => false });
+    const trees = feet(result, (layer,mode)=>layer >= CARD.species && mode!==CARD_MODE.low);
+    expect(trees.length).toBeGreaterThan(100);
+    expect(trees.filter(([x])=>x < TREES_BY_LOOK_M)).toEqual([]);
+    const solid = [];
+    for(let i=0;i<close.length;i+=5)solid.push(close[i]!);
+    expect(solid.length).toBeGreaterThan(20);
+    expect(solid.filter(x=>x < TREES_BY_LOOK_M || x >= CAR_REACH_M)).toEqual([]);
+    expect(feet(result,(layer,mode)=>layer >= CARD.species && mode===CARD_MODE.beyondClose).every(([x])=>x>=TREES_BY_LOOK_M&&x<CAR_REACH_M)).toBe(true);
   });
   it('plants nothing in water, on streets or on the tracks', () => {
     for (const [x, , z] of feet(cards(), () => true)) expect([LAND.water, LAND.street, LAND.rail]).not.toContain(use.at(x, z));
