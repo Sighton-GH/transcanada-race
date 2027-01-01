@@ -44,7 +44,7 @@ import {dressPlanted,Forest,GroundMix,type ForestGround,type ForestTree} from '.
 import type {EdgeBreak} from './interchange-markings';
 import type {InterchangePaint} from '../world/interchanges';
 import {localTreeWater,placeTileTrees,treeInstances,vegetationForRoute,type PlacedTree,type TreeInstance} from './roadside-trees';
-import {bridgeConcreteSurface,concreteBarrierSurface,galvanisedSignSurface,riverWaterSurfaces,steelRailSurface,thinSteelSurface} from './roadside-materials';
+import {bridgeConcreteSurface,concreteBarrierSurface,galvanisedSignSurface,riverWaterSurfaces,steelRailSurface,thinSteelSurface,weatheringSteelSurface} from './roadside-materials';
 import {lightPlainly} from './plain-light';
 import {DrawRanges,rangedKind} from './draw-range';
 import {FACADE_DETAIL_RANGES_M,FACADE_LAYER_PX,FACADE_LAYER_PX_MINIMUM,facadeMesh,facadeSurface} from './facades';
@@ -114,9 +114,9 @@ import {buildFuelStations,type StaticSolid} from './fuel-stations';
 import {DrawCandidates} from './draw-candidates';
 import {stationsForRoute} from '../world/fuel-stations';
 /** Streamed surface kinds: the package's three, plus the barriers, rails, bridge structure, water and roadside buildings (walls and roofs) graded at runtime. */
-export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'structure'|'water-silty'|'water-clear'|'water-sea'|'building'|'roof'|'sign'|'sign-metal';
+export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'structure'|'weathering-steel'|'water-silty'|'water-clear'|'water-sea'|'building'|'roof'|'sign'|'sign-metal';
 /** Streamed surfaces that stand up from the ground and cast a shadow. */
-const CASTING_KINDS:ReadonlySet<StreamedSurfaceKind>=new Set(['barrier','rail','structure','building','sign','sign-metal']);
+const CASTING_KINDS:ReadonlySet<StreamedSurfaceKind>=new Set(['barrier','rail','structure','weathering-steel','building','sign','sign-metal']);
 export type {PreparedRoadMarkings} from './pavement-paint';
 export interface WorldVisual {/** Distance to the nearest moving train, for its sound. */readonly trainM?:number;rehearseAnimals?():Mesh|undefined;readonly parked?:ParkedCars|null;/** Scenery that casts shadows. */readonly casters:SceneryCasters;/** Trees (look/forest.ts); the renderer moves them with the camera. */readonly forest:Forest;/** Street lights and the lamps seen as glows (look/night-lights.ts). */readonly lamps:NightLights;root:TransformNode;readonly land:LandGround|null;/** How high the water near the camera stands. */readonly waterLevels:WaterLevels|null;/** Finishes the hillside forest at once instead of a little each frame. */finishPlanting():void;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;planStreamedRoadMarkings(interval:readonly [number,number],anchor:Readonly<Vec3>):MarkingLine[]|undefined;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;stageParts(pace:()=>Promise<void>,...surface:Parameters<WorldVisual['installStreamedSurface']>):Promise<{meshes:Mesh[];show():void;dispose():void}>;stageStreamedSurface(...surface:Parameters<WorldVisual['installStreamedSurface']>):{show():void;dispose():void};/** The world root was moved (floating origin). */originMoved():void;/** Lying snow: by height, and what a shower has left (snow-cover.ts). */readonly snow:SnowCover;setQuality:(profile:QualityProfile)=>number;/** Sun height (sine) and look for the buildings' lit windows and snowy roofs. */setAmbience:(sunY:number,look:SceneryLook,rooms?:number)=>void;update:(timeS:number,wetness:number,look:SceneryLook,focus?:VegetationPosition,warming?:boolean)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
@@ -131,7 +131,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  /** A box of a roadside object, from its centre and size in a frame turned to a heading. */
  const solidAt=(name:string,x:number,y:number,z:number,heading:number,w:number,h:number,d:number)=>solids.push({name,center:{x,y,z},halfExtents:{x:w/2,y:h/2,z:d/2},headingRad:heading});
  const asphaltSurface=scannedSurface(scene,'asphalt','clean_asphalt',3,profile.detail>1),groundSurface=scannedSurface(scene,'coastal-earth','forrest_ground_01',600,profile.detail>1),shoulderSurface=scannedSurface(scene,'gravel','gravel_ground_01',1,profile.detail>1);
-  const barrierSurface=concreteBarrierSurface(scene),railSurface=steelRailSurface(scene),thinSteel=thinSteelSurface(scene),structureSurface=bridgeConcreteSurface(scene),waterSurfaces=riverWaterSurfaces(scene),buildings=facadeSurface(scene,profile.detail<2?FACADE_LAYER_PX_MINIMUM:FACADE_LAYER_PX);
+  const barrierSurface=concreteBarrierSurface(scene),railSurface=steelRailSurface(scene),thinSteel=thinSteelSurface(scene),structureSurface=bridgeConcreteSurface(scene),weatheringSteel=weatheringSteelSurface(scene),waterSurfaces=riverWaterSurfaces(scene),buildings=facadeSurface(scene,profile.detail<2?FACADE_LAYER_PX_MINIMUM:FACADE_LAYER_PX);
   // Canyon legs (tools/scenery): rock, talus, dry grass and forest floor by zone, slope and aspect.
   // A joined race route (route.sections) has the canyon materials of every section that has scenery.
   const scenery=surfaceMode==='streamed'?sceneryFor(route.id):undefined;
@@ -142,7 +142,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // Its outer part is left to the far mountains wherever those are drawn.
   const wideHills=new Set<Mesh>();let farLand=profile.farView>0&&profile.farTerrainStep>0;
  weatherConcrete(barrierSurface);weatherConcrete(structureSurface);
-  const scanned=[asphaltSurface,groundSurface,shoulderSurface,barrierSurface,railSurface,thinSteel,structureSurface,buildings,...Object.values(waterSurfaces),...Object.values(canyonGround)],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
+  const scanned=[asphaltSurface,groundSurface,shoulderSurface,barrierSurface,railSurface,thinSteel,structureSurface,weatheringSteel,buildings,...Object.values(waterSurfaces),...Object.values(canyonGround)],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
  // What each surface is made of up close: worn lanes, long grass, streaked concrete (look/surface-look.ts).
  const surfaceArt=SurfaceArt.of(scene),looks=(kind:Parameters<typeof lookLike>[1],...surfaces:readonly ScannedSurface[])=>{for(const surface of surfaces)lookLike(scene,kind,surface.material,surface.minimumMaterial);};
  looks('road',asphaltSurface);looks('land',groundSurface,...Object.values(canyonGround));looks('stone',shoulderSurface);looks('barrier',barrierSurface);waterOn(scene,'sheet',...Object.values(waterSurfaces).flatMap(s=>[s.material,s.minimumMaterial]));looks('concrete',structureSurface);
@@ -155,7 +155,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const waterLevels=land?new WaterLevels(land.corners):null;
  const snow=new SnowCover(),lights=new ChristmasLights(scene,root),lamps=new NightLights(scene);
  const snowOn=(kind:Parameters<SnowCover['on']>[0],...surfaces:readonly ScannedSurface[])=>{for(const surface of surfaces)snow.on(kind,surface.material,surface.minimumMaterial);};
- snowOn('ground',groundSurface,shoulderSurface,...Object.values(canyonGround));snowOn('road',asphaltSurface);snowOn('object',barrierSurface,railSurface,structureSurface);
+ snowOn('ground',groundSurface,shoulderSurface,...Object.values(canyonGround));snowOn('road',asphaltSurface);snowOn('object',barrierSurface,railSurface,structureSurface,weatheringSteel);
  snow.on('object',...scene.materials.filter(m=>m.name.startsWith('fuel-station-')));
  for(const mesh of scene.meshes.slice())if(mesh instanceof Mesh&&mesh.name.endsWith('-canopy-fascia'))lights.addCanopy(mesh);
  const scannedMeshBindings:{mesh:Mesh;sourceMaterial:PBRMaterial;surface:ScannedSurface}[]=[];
@@ -380,7 +380,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  };
  // Sign backs, posts and cantilevers: galvanised, drawn from outside only (the lettered face is in front of the back plate).
  const signMetalSurface=galvanisedSignSurface(scene);scanned.push(signMetalSurface);snowOn('object',signMetalSurface);
- const streamedScanned:Record<StreamedSurfaceKind,ScannedSurface>={road:asphaltSurface,terrain:groundSurface,shoulder:shoulderSurface,barrier:barrierSurface,rail:railSurface,structure:structureSurface,'water-silty':waterSurfaces.silty,'water-clear':waterSurfaces.clear,'water-sea':waterSurfaces.sea,building:buildings,roof:buildings,sign:signMetalSurface,'sign-metal':signMetalSurface};
+ const streamedScanned:Record<StreamedSurfaceKind,ScannedSurface>={road:asphaltSurface,terrain:groundSurface,shoulder:shoulderSurface,barrier:barrierSurface,rail:railSurface,structure:structureSurface,'weathering-steel':weatheringSteel,'water-silty':waterSurfaces.silty,'water-clear':waterSurfaces.clear,'water-sea':waterSurfaces.sea,building:buildings,roof:buildings,sign:signMetalSurface,'sign-metal':signMetalSurface};
  /** Sign faces of a tile: each panel's uvs mapped onto its atlas slot, one mesh set per atlas page. */
  const installSignFaces=(id:string,surface:SurfaceMesh,uvs:readonly number[],reclaim:Array<()=>void>):Mesh[]=>{
   const mapped=uvs.slice(),byPage=new Map<number,number[]>(),vertexPage=new Int32Array(surface.positions.length/3).fill(-1);

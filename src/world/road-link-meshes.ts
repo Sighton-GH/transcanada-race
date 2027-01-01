@@ -1,3 +1,4 @@
+import {burnabyArches,burnabyRails,isBurnabyLakeOverpass} from './burnaby-overpass';
 import {supportFor,needsBarrier} from './link-support';
 import type {BankRail} from './bank-rails';
 import {laneTexture} from './lane-paving';
@@ -90,7 +91,7 @@ const MOST_RAILS=30;
 export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
   const { route, anchor } = input, [start, end] = input.interval;
   const plans = linkPlans(route, start, end);
-  const road = new MeshBuilder(anchor), skirts = new MeshBuilder(anchor), structure = new MeshBuilder(anchor), paint: InterchangePaint[] = [];
+  const road = new MeshBuilder(anchor), skirts = new MeshBuilder(anchor), structure = new MeshBuilder(anchor), weatheringSteel=new MeshBuilder(anchor),pedestrianRail=new MeshBuilder(anchor), paint: InterchangePaint[] = [];
   const rails:BankRail[]=[];
   const stats = { ramps: 0, crossroads: 0, rampRows: 0 };
   const settled = input.terrain?.positions instanceof Float32Array && input.groundCoordinates ? settle(route, input.interval, anchor, input.terrain.positions, input.terrain.indices, input.groundCoordinates) : null;
@@ -104,13 +105,15 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
     pavement(route, link, mine, road, skirts, structure, groundAt,rails);
     if(trials.roads!=="now"&&link.spec.kind==="path")guardPath(route,link,mine,structure);
     bridge(route, plan, link, mine, structure, groundAt);
+    burnabyArches(link,input.interval,weatheringSteel);
+    burnabyRails(link,input.interval,pedestrianRail);
     paintLink(route,link, mine, anchor, paint);
     stats.rampRows += rows.length;
   }
   highwayWalls(route, input.interval, structure);
   if (end >= route.length - 1) barrierBeyond(route, structure);
   paint.push(...finishLine(route, input.interval, anchor, PAINT_LIFT_M), ...ferryPaint(route, input.interval, anchor, PAINT_LIFT_M));
-  return { road: road.surface(), skirts: settled ? clearOf(route, settled, skirts.surface(), anchor, (start + end) / 2) : skirts.surface(), structure: structure.surface(), paint, stats, rails };
+  return { road: road.surface(), skirts: settled ? clearOf(route, settled, skirts.surface(), anchor, (start + end) / 2) : skirts.surface(), structure: structure.surface(), ...(weatheringSteel.indices.length&&{weatheringSteel:weatheringSteel.surface()}),...(pedestrianRail.indices.length&&{pedestrianRail:pedestrianRail.surface()}), paint, stats, rails };
 }
 
 /** Pavement of the ramps and crossroads near a tile, and the highway's beside them: points about every metre with their height. */
@@ -630,6 +633,7 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
       slab("body",a,b,edge(a),edge(b),(r,o)=>top(r,o)-depth(r),under);
     }
     for (const side of [-1, 1] as const) {
+      if(on&&isBurnabyLakeOverpass(link.spec))continue;
       const e = (r: LinkRow) => side > 0 ? r.right : r.left; if (edgeBlocked(route, link, a, side) || edgeBlocked(route, link, b, side)) continue;
       const span = (r: LinkRow): [number, number] => side > 0 ? [r.right, r.right + PARAPET_WIDTH_M] : [r.left - PARAPET_WIDTH_M, r.left];
       slab(`parapet${side}`, a, b, span(a), span(b), (r, o) => top(r, o) - .1, (r, o) => top(r, o) + wall, { bottom: true });
@@ -661,7 +665,7 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
       const foot = Math.min(...[row.left - 1, row.left, (row.left + row.right) / 2, row.right, row.right + 1].flatMap(o => [-.6, .3, 1, 1.9].map(d => groundAt(row.x + row.nx * o + tx * d, row.z + row.nz * o + tz * d) ?? row.y - 6))) - .8;
       if (row.y - deck - foot > .4) slab(`abutment${k}`, back, row, [row.left - 1, row.right + 1], [row.left - 1, row.right + 1], () => foot - WATER_BED_M, (r, o) => top(r, o) - deck + .02);
     }
-    const from = rows[first]!.u, to = rows[last]!.u, count = Math.floor((to - from) / PIER_SPACING_M);
+    const from = rows[first]!.u, to = rows[last]!.u, count = isBurnabyLakeOverpass(link.spec)?0:Math.floor((to - from) / PIER_SPACING_M);
     for (let n = 1; n <= count; n++) {
       const want = from + (to - from) * n / (count + 1);
       // The nearest place to the even spacing where the pier's foot misses every road below.

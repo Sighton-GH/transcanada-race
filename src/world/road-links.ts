@@ -1,3 +1,4 @@
+import {isBurnabyLakeOverpass} from './burnaby-overpass';
 import {bridgeHollows} from './link-support';
 import {blockedBay,clearReturns,widenSpans} from "./bridge-return";
 import {trials} from "../trials/pack-3";
@@ -512,7 +513,7 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
     if (spec.meets === 'start') path.reverse();
   }
   if (path.length < 3) return null;
-  const half = spec.lanes * LINK_LANE_M / 2, isRamp = spec.kind === 'ramp';
+  const half = isBurnabyLakeOverpass(spec)?2.5:spec.lanes * LINK_LANE_M / 2, isRamp = spec.kind === 'ramp';
   const lead = { start: 0, end: 0 };
   const ends: { leaves?: HighwayEnd; joins?: HighwayEnd } = {};
   /** Takes the part beside the highway off the path's start and puts the painted taper, lane and gore there. Works on a path that starts at the highway. */
@@ -572,7 +573,7 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
   for (let k = 0; k <= count; k++) {
     const p = centre[k]!, a = centre[Math.max(0, k - 1)]!, b = centre[Math.min(count, k + 1)]!, l = flatM(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / l, tz = (b.z - a.z) / l;
     const shoulders = isRamp ? [LEFT_SHOULDER_M, RIGHT_SHOULDER_M] : spec.kind === 'road' ? [ROAD_SHOULDER_M, ROAD_SHOULDER_M] : [.3, .3];
-    const w = spec.kind === 'path' ? 1.6 : spec.kind === 'rail' ? 2.6 : half;
+    const w = isBurnabyLakeOverpass(spec)?2.2:spec.kind === 'path' ? 1.6 : spec.kind === 'rail' ? 2.6 : half;
     rows.push({ ...(spec.median ? { median: true } : {}), u: at[k]!, x: p.x, z: p.z, nx: tz, nz: -tx, y: p.ground, tilt: 0, left: -w - shoulders[0]!, right: w + shoulders[1]!, laneLeft: -w, laneRight: w, s: p.s, bridge: false, beside: false, hideLeft: false, hideRight: false, hideAll: false });
   }
   if (corner) for (const row of rows) {

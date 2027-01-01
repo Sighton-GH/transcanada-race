@@ -87,7 +87,7 @@ export interface PilotGrading {
   ground?: (x: number, z: number) => number | undefined;
 }
 /** Surfaces graded at runtime beside the package's road, terrain and shoulder. */
-type RuntimeSurfaceKind = 'barrier' | 'rail' | 'structure' | 'water-silty' | 'water-clear' | 'water-sea' | 'building' | 'roof' | 'sign' | 'sign-metal';
+type RuntimeSurfaceKind = 'barrier' | 'rail' | 'structure' | 'weathering-steel' | 'water-silty' | 'water-clear' | 'water-sea' | 'building' | 'roof' | 'sign' | 'sign-metal';
 /** What an outside camera looks over or through (camera-solids.ts). */
 const LOW_KINDS: ReadonlySet<string> = new Set<RuntimeSurfaceKind>(['barrier', 'rail', 'sign', 'sign-metal']);
 interface PilotSurfaceLease {
@@ -372,7 +372,8 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
     road.accountedBytes = surfaceAccounting(positions.length, indices.length, road.uvs.length).totalBytes;
   }
   yield;
-  const interchangeStructure = plans.length || linkPlans(route, interval[0], interval[1]).length ? addInterchanges(route, anchor, interval, plans, road, terrain, shoulder) : null;
+  const interchange = plans.length || linkPlans(route, interval[0], interval[1]).length ? addInterchanges(route, anchor, interval, plans, road, terrain, shoulder) : null;
+  const interchangeStructure=interchange?.structure;
   mark?.('structure:end');
   yield;
   // Overpasses and the covered tunnel (highway-structures.ts): deck pavement joins the road,
@@ -391,11 +392,13 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   if (extra?.structure.indices.length) structure = joinSurfaces(structure, extra.structure);
   if (structure.positions.length > 24000) structure = compactSurface(structure);
   cutStructureBed(terrain.mesh.positions,structure);
-  const rail = extra?.steel.indices.length ? joinSurfaces(graded.rail, extra.steel) : graded.rail;
+  let rail = extra?.steel.indices.length ? joinSurfaces(graded.rail, extra.steel) : graded.rail;
+  if(interchange?.pedestrianRail)rail=joinSurfaces(rail,interchange.pedestrianRail);
   const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[]; solid?: Uint32Array }, boolean]> = [
     ['barrier', graded.barrier, false], ['rail', rail, false], ['structure', structure, false],
     ...waterSurfacesOfTile(route, crossings, frame, anchor, [tile.startChainage, tile.endChainage], berth).map(w => [`water-${w.tone}`, w, true] as [RuntimeSurfaceKind, typeof w, boolean]),
   ];
+  if(interchange?.weatheringSteel)runtime.push(['weathering-steel',interchange.weatheringSteel,false]);
   for (const [kind, surface, visualOnly] of runtime) {
     if (!surface.indices.length || leases.some(lease => lease.kind === kind)) continue;
     if (!surface.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error(`Corridor ${kind} exceeds the installed coordinate bounds`);
@@ -447,11 +450,11 @@ function roadsideOpenings(route: WorldRoute, plans: ReturnType<typeof interchang
  * paint rides along as road overlays. Returns the bridge concrete, which joins the tile's
  * structure surface (drawn and collided with it).
  */
-function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], plans: Parameters<typeof buildInterchangeTile>[0]['plans'], road: PilotSurfaceLease, terrain: PilotSurfaceLease, shoulder: PilotSurfaceLease): { positions: Float32Array; indices: Uint32Array; uvs: number[] } | null {
+function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], plans: Parameters<typeof buildInterchangeTile>[0]['plans'], road: PilotSurfaceLease, terrain: PilotSurfaceLease, shoulder: PilotSurfaceLease): {structure:ReturnType<typeof buildLinkTile>['structure']|null;weatheringSteel?:ReturnType<typeof buildLinkTile>['weatheringSteel'];pedestrianRail?:ReturnType<typeof buildLinkTile>['pedestrianRail']} {
   // Real ramps and roads where they are mapped (road-links.ts), the modelled diamonds elsewhere.
   const pieces = (plans?.length ? buildInterchangeTile : buildLinkTile)({ route, anchor, interval, plans, ...(terrain.groundCoordinates ? { groundCoordinates: terrain.groundCoordinates } : {}), terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices } });
   const finite = (p: Float32Array) => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES);
-  if (![pieces.road, pieces.skirts, pieces.structure].every(piece => finite(piece.positions)) || !pieces.paint.every(line => line.rows.every(r => [...r.left, ...r.right].every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)))) throw new Error('Interchange geometry exceeds the installed coordinate bounds');
+  if (![pieces.road, pieces.skirts, pieces.structure,...(pieces.weatheringSteel?[pieces.weatheringSteel]:[]),...(pieces.pedestrianRail?[pieces.pedestrianRail]:[])].every(piece => finite(piece.positions)) || !pieces.paint.every(line => line.rows.every(r => [...r.left, ...r.right].every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)))) throw new Error('Interchange geometry exceeds the installed coordinate bounds');
   const append = (lease: PilotSurfaceLease, extra: { positions: Float32Array; indices: Uint32Array }, uvs: readonly number[]) => {
     if (!extra.indices.length) return;
     const base = lease.mesh.positions.length / 3, positions = new Float32Array(lease.mesh.positions.length + extra.positions.length);
@@ -492,7 +495,7 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
   const overlayBytes = paintRows * ACCOUNTING_PAINT_ROW_BYTES + strips.renderConversionBytes + strips.renderResidentBytes + strips.renderIntermediateBytes;
   road.accountedBytes = surfaceAccounting(road.mesh.positions.length, road.mesh.indices.length, road.uvs.length).totalBytes + overlayBytes;
   terrain.accountedBytes = surfaceAccounting(terrain.mesh.positions.length, terrain.mesh.indices.length, terrain.uvs.length).totalBytes;
-  return pieces.structure.indices.length ? pieces.structure : null;
+  return {structure:pieces.structure.indices.length?pieces.structure:null,weatheringSteel:pieces.weatheringSteel,pedestrianRail:pieces.pedestrianRail};
 }
 
 /**

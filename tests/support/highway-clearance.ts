@@ -8,7 +8,7 @@ import { SurfaceSampler } from '../../src/world/surface-sampler';
 import { drawnTiles, type DrawnTile } from './ground-tiles';
 import { placed } from './link-clearance';
 
-const SOLID = ['terrain', 'shoulder', 'road', 'barrier', 'structure', 'building'] as const;
+const SOLID = ['terrain', 'shoulder', 'road', 'barrier', 'structure', 'weathering-steel', 'building'] as const;
 export interface InLane { km: number; lateral: number; what: string; heightM: number }
 
 /** Findings are kept to one for each kind and 20 m. Both directions, where the other is drawn. */

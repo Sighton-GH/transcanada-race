@@ -320,6 +320,9 @@ export interface InterchangeTile {
   skirts: TileSurface;
   /** Concrete: bridge deck, parapets, median pier, abutments. Collides. */
   structure: TileSurface;
+  /** Independent weathering-steel structure, with identical render and collision mesh. */
+  weatheringSteel?: TileSurface;
+  pedestrianRail?:TileSurface;
   /** Ramp, gore, lane-drop and crossroad paint, to drape on the tile's pavement. */
   paint: InterchangePaint[];
   /** Rails that high banks call for. They stand only once the land is known: nothing may begin behind them (bank-rails.ts). */

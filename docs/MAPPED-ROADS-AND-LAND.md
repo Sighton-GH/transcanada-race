@@ -52,3 +52,20 @@ them per tile and `src/world/corridor-ground.ts` shapes the ground under them.
 - **Climate and seasons**: `src/world/climate.ts` (coast, dry interior, wet interior, Rockies, by longitude and
   latitude), `src/world/snow-line.ts` (one snow line for everything, by season) and `src/world/land-cover.ts` (tree lines).
 - **Cost**: squares of a quadtree in four step sizes with skirts; the far step follows the render distance and level.
+
+### Burnaby Lake Overpass (km 33.65)
+
+The OSM path named Burnaby Lake Overpass is styled as the actual 2026 crossing,
+rather than the default narrow concrete footbridge. The [City of Burnaby opening announcement](https://www.burnaby.ca/our-city/news/2026-04-27/burnaby-lake-overpass-officially-opens-providing-safe-new-crossing-over)
+confirms a 72 m clear span, 5.7 m highway clearance, and weathering steel. [EXP's
+engineering project description](https://www.exp.com/experience/burnaby-lake-overpass/)
+identifies a 5 m width and two intersecting parabolic arches spanning 62 m.
+[KWH's construction description](https://www.kwhconstructors.com/burnaby-pedestrian-bridge)
+confirms the suspended deck and steel cable network. The existing OSM plan is
+retained, the path widened to 5 m, no generic intermediate piers are added, and
+the two arch intersections, central cross-braces and cable network form one solid streamed weathering-steel mesh. Open galvanised rails replace the opaque concrete parapets on the span. The arch rise,
+cross-sections, cable spacing and connection details are illustrative estimates,
+not surveyed fabrication dimensions. The mapped path and graded deck elevations
+are still game approximations; this does not assert an exact 72 m deck geometry.
+At the inspected Highway 1 panorama, the latest available September 2025 imagery
+predates installation; no Google imagery or derived geometry is used.

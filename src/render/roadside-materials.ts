@@ -33,6 +33,12 @@ export function steelRailSurface(scene:Scene):ScannedSurface {
  return flatSurface(scene,'galvanised-steel-rail',GALVANISED_ALBEDO,.55);
 }
 
+/** Warm oxidised weathering steel, as used for the Burnaby Lake Overpass.
+ * The matte oxide layer is brown, not the grey of galvanised guardrail. */
+export function weatheringSteelSurface(scene:Scene):ScannedSurface {
+ return flatSurface(scene,'weathering-steel',{r:.27,g:.082,b:.034},.83);
+}
+
 /** The same steel for bridge cables, which keep a steady line from far off (thin-lines.ts). */
 export function thinSteelSurface(scene:Scene):ScannedSurface {
  const surface=flatSurface(scene,'galvanised-steel-cable',GALVANISED_ALBEDO,.55);
