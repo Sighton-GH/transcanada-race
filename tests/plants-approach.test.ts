@@ -165,3 +165,27 @@ it('warms both forest index widths even when the opening is treeless',()=>{
  mesh.dispose();
  forest.dispose();
 });
+
+it('draws the occupied close-tree buffer prefix rather than all reserved slots',async()=>{
+ const {CloseTrees}=await import('../src/render/look/close-trees');
+ const {StandardMaterial}=await import('@babylonjs/core/Materials/standardMaterial');
+ const scene=new Scene(new NullEngine());scenes.push(scene);
+ const trees=new CloseTrees(scene,new TransformNode('close-root',scene),new StandardMaterial('tree',scene));
+ const own=FOREST_SPECIES.indexOf('trembling-aspen')+.25;
+ const list=Float32Array.from([0,0,0,12,own,0,0,30,12,own,0,0,70,12,own]);
+ trees.addTile('t',{forest:list,solid:solidLand(list),ground,drawn:()=>0});
+ const check=(z:number,count:number,slots:number)=>{
+  trees.update(0,z,0,'summer');
+  expect(trees.count).toBe(count);
+  const mesh=scene.meshes.find(c=>c.name==='forest-close')!;
+  expect(mesh.subMeshes[0]!.indexCount).toBe(slots*6);
+  const data=mesh.getVerticesData('treeSize')!;
+  expect(Array.from({length:slots},(_,i)=>data[i*16]).filter(Boolean)).toHaveLength(count);
+ };
+ check(0,3,3);
+ check(-30,2,2);
+ check(75,3,3);
+ check(100,2,3); // First slot is now empty but the last occupied slot must still render.
+ check(300,0,0);
+ trees.dispose();
+});

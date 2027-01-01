@@ -89,6 +89,10 @@ export class CloseTrees {
    const engine=this.scene.getEngine(),indices=new Uint32Array(this.room*6);for(let i=0;i<this.room;i++)indices.set([i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3],i*6);
    KINDS.forEach(([kind,n],k)=>mesh!.setVerticesBuffer(new VertexBuffer(engine,this.data[k]!,kind,true,false,n)));mesh.setIndices(indices);
   }else KINDS.forEach(([kind],k)=>mesh!.updateVerticesData(kind,this.data[k]!));
+  // Slots are stable and may have holes. Draw only through the highest live
+  // slot (not the whole doubled capacity, and not simply the active count).
+  let end=0;for(const {slot} of this.trees.values())end=Math.max(end,slot+1);
+  mesh.subMeshes[0]!.indexCount=end*6;
   mesh.position.set(this.anchor.x,this.anchor.y,this.anchor.z);mesh.setEnabled(this.trees.size>0);
  }
  dispose():void{this.mesh?.dispose();this.mesh=null;this.tiles.clear();this.trees.clear();}
