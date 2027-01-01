@@ -24,20 +24,20 @@
     ],
     "elements": 866,
     "landAreas": 445,
-    "cellsClassified": 2664,
+    "cellsClassified": 2662,
     "cells": 2974,
     "cellsByClass": {
       "water": 69,
-      "wetland": 62,
+      "wetland": 61,
       "built": 23,
       "residential": 8,
       "farmland": 7,
       "grass": 14,
       "scrub": 1,
-      "forest": 2480
+      "forest": 2479
     },
     "overrides": 114,
-    "waterRows": 6951,
+    "waterRows": 6947,
     "buildings": 139,
     "buildingUses": {
       "canopy": 10,

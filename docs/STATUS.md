@@ -1,5 +1,10 @@
 # Development status
 
+
+## Western Rogers Pass directional carriageways (1 January 2027; G02, G03, G16, G19)
+
+Four connected pinned OSM ways correct the eastbound alignment over global km 697.00–699.95 while retaining original grade and unrelated route rows. Eleven consecutive 50 m source checks across km 698.21–698.71 show worst eastbound map-line distance 9.477→0.130 m and westbound 7.880→0.237 m; at km 698.46 eastbound improves 9.477→0.100 m. The remaining directional-placement flags fall from eleven to eight. Only the local paired westbound separation changes. Recompiled roadside retains all 139 buildings unchanged; changed water groups are confined to local station indices 3940–4204. Geometry v6 migrates v5 poses only in this window; earlier modern versions apply each prior correction in sequence. These are source-map comparisons and simulated lane/drive tests, not a surveyed cross-section or hardware-rendered visual acceptance.
+
 ## Yoho divided highway alignment near Field Brake Check (1 January 2027; G02, G03, G16, G19)
 
 Five connected pinned OSM ways correct the eastbound alignment between km 870.45 and 874.97; original grade and unrelated route rows are preserved. 77 50 m plan checks across km 871.036–874.836 show worst eastbound error 8.19 to 2.49 m and westbound 8.83 to 2.07 m, removing sixteen directional-placement flags (27 to 11). Only the local paired profile's horizontal separation was updated. Recompiling Golden–Banff roadside source data adjusts 104 local water stations and one building station while preserving all 123 building identities, footprints, heights and the remaining water stations. Geometry v5 moves old v4 poses only in the changed region, and earlier modern versions migrate each previous correction in sequence.

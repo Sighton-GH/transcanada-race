@@ -2,6 +2,7 @@ import { applyLaneSurvey } from './lane-survey';
 import { alignments } from './generated/alignments';
 import {ROGERS_ALIGNMENT_FROM_M,ROGERS_ROUTE_ID} from './generated/rogers-v3-westbound';
 import {YOHO_ALIGNMENT_FROM_M,YOHO_ROUTE_ID} from './generated/yoho-v4-westbound';
+import {WEST_PASS_ALIGNMENT_FROM_M,WEST_PASS_ROUTE_ID} from './generated/west-pass-v5-westbound';
 import { canyon } from './generated/canyon';
 import { carriagewayWidthForLanes } from './carriageway';
 import { addedBridges } from './road-link-data';
@@ -535,10 +536,10 @@ export function prepareHopeCorridor(data: RoutePackage, aligned = true): Smoothi
 
 /** Moves a package's stations onto the mapped through road (scripts/hwy1/alignments.mjs), in place.
  * Every station keeps its chainage. The fifth number, where there is one, is a change of height in mm. */
-type PreviousAlignment='rogers-v3'|'yoho-v4';
+export type PreviousAlignment='rogers-v3'|'yoho-v4'|'west-pass-v5';
 function applyAlignments(data: RoutePackage,legacy?:PreviousAlignment): void {
   for (const patch of alignments[data.id] ?? []) {
-    if(legacy==='rogers-v3'&&data.id===ROGERS_ROUTE_ID&&patch.from===ROGERS_ALIGNMENT_FROM_M||legacy==='yoho-v4'&&data.id===YOHO_ROUTE_ID&&patch.from===YOHO_ALIGNMENT_FROM_M)continue;
+    if(legacy==='rogers-v3'&&data.id===ROGERS_ROUTE_ID&&patch.from===ROGERS_ALIGNMENT_FROM_M||legacy==='yoho-v4'&&data.id===YOHO_ROUTE_ID&&patch.from===YOHO_ALIGNMENT_FROM_M||legacy==='west-pass-v5'&&data.id===WEST_PASS_ROUTE_ID&&patch.from===WEST_PASS_ALIGNMENT_FROM_M)continue;
     data.moved = true;
     if (data.points[patch.first]?.chainage !== patch.from || data.points[patch.first + patch.rows.length - 1]?.chainage !== patch.to) {
       throw Error('Rebuild Highway 1 alignments for ' + data.id);

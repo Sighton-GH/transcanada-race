@@ -15,11 +15,11 @@ describe('bounded compressed replay transfer', () => {
     expect(encoded.byteLength).toBeLessThan(new TextEncoder().encode(JSON.stringify(source)).byteLength / 2);
     expect(await decodeReplayFile(encoded, source.datasetId, source.routeHash)).toEqual(source); expect(source).toEqual(before);
   });
-  it.each([0,6,99,'2',null])('rejects unsupported replay road geometry version %s before migration',async canyonVersion=>{
+  it.each([0,7,99,'2',null])('rejects unsupported replay road geometry version %s before migration',async canyonVersion=>{
     const source=Object.assign(fixture(),{canyonVersion});
     await expect(decodeReplayFile(new TextEncoder().encode(JSON.stringify(source)),source.datasetId,source.routeHash)).rejects.toThrow(/road geometry version/i);
   });
-  it.each([1,2,3,4,5] as const)('round-trips supported replay road geometry version %s',async canyonVersion=>{
+  it.each([1,2,3,4,5,6] as const)('round-trips supported replay road geometry version %s',async canyonVersion=>{
     const source={...fixture(),canyonVersion};
     expect(await decodeReplayFile(await encodeReplayFile(source),source.datasetId,source.routeHash)).toEqual(source);
   });
