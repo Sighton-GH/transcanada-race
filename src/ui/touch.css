@@ -160,6 +160,8 @@ html.touch .dialog{padding-left:env(safe-area-inset-left);padding-bottom:env(saf
 html.touch :is(.row,.bindings-grid label){min-height:52px}
 html.touch .segments button{min-height:44px}
 html.touch .menu-footer :is(button,a){min-height:44px}
+/* A short window shrinks the dialog's close button to 40 px (style.css); on a touch screen it is the only way out of a dialog. */
+html.touch .close{width:44px;height:44px}
 /* A thumb needs 44 px to land on a slider, not the 24 px track a mouse uses. */
 html.touch input[type=range]{height:44px}
 
