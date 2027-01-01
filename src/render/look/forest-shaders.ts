@@ -179,6 +179,9 @@ const CULL=(form:ForestForm)=>`
 /** Lets a tree or tuft come in over the ground behind it: by the share of a pixel's samples where there are several, dot by dot where there is one. */
 const COME_IN=(there:string)=>`
  float trArrived=${there};
+ // Several samples a pixel soften the edge. One sample a pixel cannot: a share between none and all is a frozen stipple of dots with the ground
+ // showing through it, which reads as a ghost tree standing in the woods. Such a tree arrives whole, at the middle of its band.
+ if(treeEdge.x<.5){trArrived=step(.5,trArrived);}
  if(trArrived<.999){if(treeEdge.x>.5){trEdge=trEdge*clamp(trArrived+(trDither-.5)*.25,0.,1.);if(trEdge<.1){discard;}}else{if(trDither>=trArrived){discard;}}}
 `;
 /** Cuts the leaves out of their card. With several samples a pixel the edge is as soft as a pixel is wide, not a stair. */
