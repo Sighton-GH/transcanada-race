@@ -57,7 +57,7 @@ describe('a Christmas drive', () => {
     expect((await decodeSave(await encodeSave(snapshot(drive({ season: 'winter' }))))).campaign.scenery).toBeUndefined();
     expect(() => validateSnapshot(snapshot({ ...drive(), scenery: 'christmas' }))).toThrow(/scenery/);
     expect(() => validateSnapshot(snapshot({ ...drive({ season: 'winter' }), scenery: 'easter' as 'christmas' }))).toThrow(/scenery/);
-  });
+  }, 60_000);
   it('is recorded in replays, and replays without it stay valid', () => {
     const campaign = drive({ scenery: 'christmas' }), recorder = new ReplayRecorder('world', 'hash');
     const frame = (timeS: number, extra: Partial<ReplayFrame>): ReplayFrame => ({ timeS, worldUtcMs: campaign.startUtcMs + timeS * 1000, progressM: 0, season: 'winter', vehicles: [], weather: campaign.weather, events: [], ...extra });

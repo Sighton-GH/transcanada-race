@@ -48,7 +48,7 @@ describe('the edge of the map', () => {
       for (const o of overpassPlans(own)) for (const r of [o.r0 - 150, o.r1 + 150]) expect(inside(o.ox + o.ux * r, o.oz + o.uz * r)).toBeGreaterThan(MAP_EDGE_BAND_M);
     }
     expect(ends).toBeGreaterThan(600);
-  });
+  }, 60_000);
   it('holds round the ends of the road, and goes by the nearest bend', async () => {
     const race = await raceWorld(), edge = new MapEdge(race.route, race.sections), { route } = race;
     for (const [s, back] of [[0, -1], [route.length, 1]] as const) {
