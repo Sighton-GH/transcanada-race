@@ -7,7 +7,7 @@ import { FuelStop } from '../src/app/fuel-stop';
 import { raceMetadata, twoWayLanes } from '../src/app/race-route';
 import { createCampaign, stepCampaign, drainCheckpointEvents, type RouteMetadata } from '../src/race';
 import { CHAPTERS } from '../src/race/story';
-import { FIRST_LEG_ID, RACE_FRAME_ORIGIN, RACE_LEGS, RACE_SECTIONS, legById, legWorldFetch, nextLeg, raceFinish, raceHud, racePlaces, raceSectionAt, raceSections } from '../src/race/legs';
+import { FIRST_LEG_ID, RACE_FRAME_ORIGIN, RACE_LEGS, RACE_SECTIONS, legById, legWorldFetch, nextLeg, raceFinish, raceHud, racePlaces, nearestPlace, raceSectionAt, raceSections } from '../src/race/legs';
 import { DIVIDED_FREEWAY_LANES } from '../src/ai/traffic';
 import { createVehicleState } from '../src/vehicles';
 import { twoWayLaneCentres, twoWayLayout, undividedSection } from '../src/world/carriageway';
@@ -132,6 +132,16 @@ describe('G08/G14/G19 the race as one stage along Highway 1', () => {
     expect(legWorldFetch(legById('hope')!, inner)).toBe(inner);
   });
 
+  it('names the town the car is nearest, so the place card agrees with the position message', () => {
+    // Between two towns the card used to keep the one already passed (Yale at km 235), while the jump message and the
+    // objective line named the one ahead (Boston Bar). Both now come from nearestPlace().
+    for (const place of racePlaces(RACE_SECTIONS).slice(0, -1)) {
+      const next = racePlaces(RACE_SECTIONS).find(other => other.startM > place.startM)!;
+      const between = place.startM + (next.startM - place.startM) * .75;
+      expect(raceHud(between).place, `at km ${Math.round(between / 1000)}`).toBe(nearestPlace(between, RACE_SECTIONS).name);
+      expect(raceHud(between).place).not.toBe(place.name);
+    }
+  });
   it('shows the place passed, the next checkpoint (a 10 km mark or a place) and the finish on the HUD', () => {
     const hopeM = RACE_SECTIONS[1]!.startM;
     expect(raceHud(200)).toMatchObject({ place: 'Horseshoe Bay', checkpoint: 'NEXT · HOPE 171.1 KM' });

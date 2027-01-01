@@ -132,7 +132,8 @@ export function raceHud(progressM: number, finished = false, sections: readonly 
   }
   const first = sections[0]!.leg;
   const eyebrow = (passed?.area ?? section.leg.region).toUpperCase();
-  const place = progressM < 1000 ? first.from : passed?.name ?? road;
+  // The town the car is nearest, not the last one it passed: the place card and the position message must agree.
+  const place = progressM < 1000 ? first.from : nearestPlace(progressM, sections).name;
   const target = ahead ? `${km(ahead.startM - progressM)} km to ${ahead.name}` : `${km(finish.chainageM - progressM)} km to the finish at ${finish.name}`;
   const interval = nextIntervalM !== undefined && nextIntervalM > progressM && nextIntervalM < finish.chainageM && (!ahead || nextIntervalM < ahead.startM) ? nextIntervalM : null;
   return {
