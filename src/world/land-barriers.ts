@@ -14,7 +14,13 @@ const WALL_M: Readonly<Record<number, number | undefined>> = { [BARRIERS.noiseWa
 export function barriers({ cells, bounds, anchor, beyondVerge, taken, clearing }: ThingsInput, out: ThingBuilder, ground: Ground): void {
   for (const cell of cells) for (const [kind, tall, flat] of cell.data.barriers ?? []) {
     let a = 0, b = 0; const at: { x: number; z: number }[] = [];
-    for (let k = 0; k < flat.length; k += 2) { a += flat[k]!; b += flat[k + 1]!; at.push({ x: cell.x + a * LAND_STEP_M, z: cell.z + b * LAND_STEP_M }); }
+    for (let k = 0; k < flat.length; k += 2) {
+      a += flat[k]!; b += flat[k + 1]!;
+      const x = cell.x + a * LAND_STEP_M, z = cell.z + b * LAND_STEP_M, previous = at.at(-1);
+      // Rounded map vertices can coincide. No panel is drawn for them, and
+      // a zero-length fixed wall would otherwise become an invisible post.
+      if (!previous || Math.hypot(x - previous.x, z - previous.z) >= .3) at.push({ x, z });
+    }
     const high = tall ? Math.min(7, Math.max(.8, tall / 10)) : HEIGHT_M[kind]!; let last: { x: number; y: number; z: number } | null = null; const thick = WALL_M[kind];
     for (let k = 1; k < at.length; k++) {
       const p = at[k - 1]!, q = at[k]!, length = Math.hypot(q.x - p.x, q.z - p.z), steps = Math.max(1, flexible(kind) ? Math.ceil(length / 1.55) : Math.round(length / STEP_M));

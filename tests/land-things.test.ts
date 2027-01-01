@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roadFences, type RoadFencePoint } from '../src/world/land-barriers';
+import { barriers, roadFences, type RoadFencePoint } from '../src/world/land-barriers';
 import { RAIL_LINES } from '../src/world/generated/land-cells';
 import { BARRIERS, LAND, STREETS } from '../src/world/land-classes';
 import { LAND_STEP_M, OpenCell, useOfSquare, type LandCell } from '../src/world/land-map';
@@ -231,4 +231,17 @@ it('gives a drawn house canopy and its structural supports matching colliders an
   const firm = out.finish().filter(part=>part.firm).map(part=>({...part,indices:part.indices.slice(0,part.firm)}));
   expect(firm.reduce((sum, part) => sum + part.firm, 0)).toBeGreaterThan(36);
   expect(fightingFaces(facesOf(firm, 'canopy'), {nearM:.002,leastM2:.002,cellM:2})).toEqual([]);
+});
+
+
+it('does not build an invisible solid cylinder from duplicate mapped wall vertices', () => {
+  const run = (...points: readonly (readonly [number, number])[]) => {
+    const out = new ThingBuilder(), source = new OpenCell({ ...data, barriers: [[BARRIERS.wall, 0, steps(...points)]] });
+    barriers(input({ cells: [source] }), out, (x, z) => sampler.sampleHeight(x, z));
+    return { solids: Array.from(out.standing), indices: out.finish().reduce((n, part) => n + part.indices.length, 0) };
+  };
+  expect(run([482, 100], [482, 100])).toEqual({ solids: [], indices: 0 });
+  const valid = run([482, 100], [482, 160]);
+  expect(valid.indices).toBeGreaterThan(0);
+  expect(run([482, 100], [482, 100], [482, 160], [482, 160])).toEqual(valid);
 });
