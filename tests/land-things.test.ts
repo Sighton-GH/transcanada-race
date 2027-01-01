@@ -613,3 +613,16 @@ it('gives all fallback hotel wings a unique terrain owner across overlapping til
   expect([...a.solids,...b.solids]).toEqual(whole.solids);
   expect(a.indices+b.indices).toBe(whole.indices);
 });
+
+it('supports a modelled retail canopy on both sides or omits it where a support cannot stand',()=>{
+  const ring=[{x:194,z:196},{x:206,z:196},{x:206,z:204},{x:194,z:204}];
+  const shop:import('../src/world/roadside-buildings').PlacedBuilding={id:'mapped-shop',ring,baseY:5,topY:10,bbox:[194,196,206,204],shape:footprintShape(ring),kind:'retail',facing:{x:0,z:1}};
+  const draw=(clearing:ThingsInput['clearing'])=>{const out=new ThingBuilder();buildFrontage(input({buildings:[shop],beyondVerge:()=>20,clearing}),out);return out;};
+  const free=draw((x,z)=>({x,z}));expect(free.solidCount).toBe(3);
+  const rows=Array.from({length:free.solidCount},(_,i)=>[...free.standing.slice(i*8,(i+1)*8)]);
+  const roof=rows.find(r=>r[3]!>2)!;const feet=rows.filter(r=>r!==roof);
+  expect(roof[1]).toBeCloseTo(7.48,4);
+  for(const p of feet){expect(p[1]).toBeCloseTo(5);expect(p[1]!+p[5]!).toBeCloseTo(roof[1]!,4);}
+  const blocked=draw((x,z)=>Math.abs(x-197.55)<.15&&Math.abs(z-206.15)<.15?null:{x,z});
+  expect(blocked.solidCount).toBe(0);
+});

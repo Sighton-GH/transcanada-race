@@ -143,6 +143,10 @@ export function frontage(input: ThingsInput, out: ThingBuilder) {
             ? [107, 78, 56]
             : [205, 200, 181];
       const retail = b.kind === 'retail';
+      const supports=[-1,1].map(s=>at(2.45*s,2.15));
+      // A retail awning is not cantilevered from a wall: its rear edge
+      // stands .35m away. Require two grounded supports or leave it out.
+      if(retail&&supports.some(p=>!p||Math.abs(p[1]-y)>.55))continue;
       const canopy: Rgb = retail ? [137, 60, 49] : lodging ? [47, 87, 83] : [67, 74, 73];
       const rise = retail ? 0.05 : alpine ? 0.81 : ranch ? 0.13 : 0.42;
       // A roof and tall structural supports are solid parts of the frontage, including at Minimum.
@@ -186,16 +190,15 @@ export function frontage(input: ThingsInput, out: ThingBuilder) {
           0,
           0,
         );
-        continue;
       }
-      for (const s of [-1, 1]) {
-        const p = at(2.45 * s, 2.15);
+      for (const [index,s] of [-1, 1].entries()) {
+        const p = supports[index];
         if (!p) continue;
-        const size = alpine ? .31 : .16;
+        const size = alpine ? .31 : .16, base=retail?p[1]:y, high=y+2.48-base;
         out.begin(p[0], p[2], true, true);
-        out.solid(p[0], y, p[2], size / 2, size / 2, 2.48, .28, angle);
+        out.solid(p[0], base, p[2], size / 2, size / 2, high, .28, angle);
         // The roof underside closes these posts: do not put a second coplanar cap there.
-        out.box(p[0], y, p[2], size, size, 2.48, angle, rail, rail, 0, 0, 0, .28, 0, false);
+        out.box(p[0], base, p[2], size, size, high, angle, rail, rail, 0, 0, 0, .28, 0, false);
         if (b.kind === 'house') {
           out.begin(p[0], p[2], true); // Small decorative railings are not structural supports.
           const end = at(2 * s, 5.8);
