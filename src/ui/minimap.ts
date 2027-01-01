@@ -5,7 +5,7 @@
  * zooms out with speed; "area" and "stage" are north-up views of about 25 km and the whole
  * stage. Works before the map data has loaded (race road, markers and car only).
  */
-import { MapPlane, ROAD_CLASSES, type Box, type MapArea, type MinimapData } from './minimap-data';
+import { MapPlane, ROAD_CLASSES, type Box, type MapArea, type MinimapData , type MapWater } from './minimap-data';
 
 export type MinimapZoom = 'near' | 'area' | 'stage';
 export const MINIMAP_ZOOMS: readonly MinimapZoom[] = ['near', 'area', 'stage'];
@@ -42,7 +42,7 @@ export interface RoutePlace { chainageM: number; x: number; y: number; offM: num
 export interface MinimapCanvas { width: number; height: number; getContext(kind: '2d'): CanvasRenderingContext2D | null }
 
 const COLOURS = {
-  ground: '#14191c', area: '#1f272b', current: '#29343a', boundary: '#69767b', label: '#f5f6f3', minorLabel: '#b3bbbe', halo: '#0c0f11',
+  ground: '#14191c', water: '#1d3d4d', area: '#1f272b', current: '#29343a', boundary: '#69767b', label: '#f5f6f3', minorLabel: '#b3bbbe', halo: '#0c0f11',
   road: ['#3a454a', '#4a565c', '#66737a', '#8b979c', '#c2c9cb', '#dde1e1'],
   route: '#f4b942', driven: '#f4b94266', casing: '#0c0f11', police: ['#4d8df5', '#ff5a48'], player: '#ffffff',
 };
@@ -159,6 +159,12 @@ export class Minimap {
       for (const area of data.areas) {
         if (!overlapsBox(area.box, view)) continue;
         ctx.fillStyle = area === currentArea ? COLOURS.current : COLOURS.area; ctx.fill(this.areaPath(area), 'evenodd');
+      }
+      // Water over the municipal fills and under the boundaries and roads: the lakes, rivers and reservoirs the map
+      // data carries (scripts/minimap.mjs). Under the fills it would be hidden wherever a municipality covers it.
+      if (data.water.length) {
+        ctx.fillStyle = COLOURS.water;
+        for (const body of data.water) if (overlapsBox(body.box, view)) ctx.fill(this.waterPath(body));
       }
       ctx.lineWidth = 1 / s; ctx.strokeStyle = COLOURS.boundary; ctx.globalAlpha = zoom === 'near' ? .35 : .55; ctx.setLineDash([4 / s, 3 / s]);
       for (const area of data.areas) if (overlapsBox(area.box, view)) ctx.stroke(this.areaPath(area));
@@ -288,6 +294,11 @@ export class Minimap {
   private chunkPath(chunk: RouteChunk): Path2D {
     const key = `route:${chunk.from}`; let path = this.paths.get(key);
     if (!path) { path = polyline(this.makePath(), chunk.xy); this.paths.set(key, path); }
+    return path;
+  }
+  private waterPath(body: MapWater): Path2D {
+    const key = `water:${body.rings[0]!.length},${body.rings[0]![0]},${body.rings[0]![1]}`; let path = this.paths.get(key);
+    if (!path) { path = this.makePath(); for (const ring of body.rings) { polyline(path, ring); path.closePath(); } this.paths.set(key, path); }
     return path;
   }
   private areaPath(area: MapArea): Path2D {

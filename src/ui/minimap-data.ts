@@ -9,12 +9,12 @@ import { fetchVerifiedJson } from '../world/route';
 export interface MapAssetDescriptor {
   url: string; sha256: string; bytes: number;
   attribution: readonly string[];
-  counts: { roads: number; roadVertices: number; areas: number; places: number };
+  counts: { water?: number; waterVertices?: number; roads: number; roadVertices: number; areas: number; places: number };
 }
 interface RawArea { id: string; name: string; kind: string; official: string; label: number[]; rings: number[][] }
 interface RawMap {
-  schemaVersion: 1; id: string; quantum: number; bbox: [number, number, number, number];
-  roadClasses: string[]; attribution: string[]; roads: number[][]; areas: RawArea[]; places: { name: string; at: number[] }[];
+  schemaVersion: 1 | 2; id: string; quantum: number; bbox: [number, number, number, number];
+  roadClasses: string[]; attribution: string[]; water?: number[][]; roads: number[][]; areas: RawArea[]; places: { name: string; at: number[] }[];
 }
 
 /** Road classes in drawing order; index = class code in the asset. */
@@ -45,6 +45,8 @@ export interface MapArea {
 }
 export interface MapRoad { cls: number; xy: Float32Array; box: Box }
 export interface MapPlace { name: string; x: number; y: number }
+/** Water (lakes, rivers and reservoirs) as closed rings in metres on the plane, drawn under the roads. */
+export interface MapWater { rings: Float32Array[]; box: Box }
 
 /** Roads binned by grid cell so a view only touches the cells it can see. */
 export interface RoadCell { box: Box; byClass: MapRoad[][] }
@@ -53,12 +55,13 @@ export const ROAD_CELL_M = 4000;
 export class MinimapData {
   readonly plane: MapPlane;
   readonly areas: MapArea[];
+  readonly water: MapWater[];
   readonly places: MapPlace[];
   readonly cells = new Map<string, RoadCell>();
   readonly attribution: readonly string[];
   readonly roadCount: number;
   constructor(raw: RawMap) {
-    if (raw?.schemaVersion !== 1 || !Array.isArray(raw.roads) || !Array.isArray(raw.areas) || !Array.isArray(raw.places) || !(raw.quantum > 0) ||
+    if ((raw?.schemaVersion !== 1 && raw?.schemaVersion !== 2) || !Array.isArray(raw.roads) || !Array.isArray(raw.areas) || !Array.isArray(raw.places) || !(raw.quantum > 0) ||
         !Array.isArray(raw.bbox) || raw.bbox.length !== 4 || !raw.bbox.every(Number.isFinite)) throw new Error('Invalid map data');
     if (raw.roadClasses.join() !== ROAD_CLASSES.join()) throw new Error('Unknown map road classes');
     const [w, s, e, n] = raw.bbox, q = raw.quantum;
@@ -86,6 +89,7 @@ export class MinimapData {
       const areaKm2 = Math.abs(rings.reduce((sum, r) => sum + signedArea(r), 0)) / 1e6;
       return { id: a.id, name: a.name, kind: a.kind, official: a.official, rings, box, label: [label[0]!, label[1]!], areaKm2 };
     });
+    this.water = (raw.water ?? []).map(ring => { const xy = decode(ring); return { rings: [xy], box: boxOf(xy) }; });
     this.places = raw.places.map(p => { const at = decode(p.at); return { name: p.name, x: at[0]!, y: at[1]! }; });
     this.attribution = raw.attribution;
   }
