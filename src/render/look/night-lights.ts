@@ -99,7 +99,7 @@ export class NightLights {
   const at=(c:LitCar,ahead:number,across:number,up:number)=>({x:c.x+c.forward[0]*ahead+c.right[0]*across+c.up[0]*up,y:c.y+c.forward[1]*ahead+c.right[1]*across+c.up[1]*up,z:c.z+c.forward[2]*ahead+c.right[2]*across+c.up[2]*up});
   const cars=[...s.cars].sort((a,b)=>(a.player?-1:away(a.x,a.y,a.z))-(b.player?-1:away(b.x,b.y,b.z)));
   let heads=0;const most=Math.max(1,level.lamps-(s.street>0?level.street:0));
-  if(s.headlights>.02||cars.some(c=>c.beaconS!==undefined))for(const c of cars){
+  if(s.headlights>.02||cars.some(c=>c.beaconS!==undefined||c.braking&&!c.wrecked))for(const c of cars){
    const d=away(c.x,c.y,c.z),on=c.wrecked?0:s.headlights,headX=c.head?.across??c.halfWidthM*.72,headY=c.head?.up??.62,tailX=c.tail?.across??c.halfWidthM*.7,tailY=c.tail?.up??.72,two=c.player&&s.detail>=3;
    if(on>.02){
     // One lamp stands for both where the pair can't be told apart.
@@ -108,12 +108,14 @@ export class NightLights {
      for(const side of two?[-1,1]:[0]){lamps.push({...at(c,c.halfLengthM+.05,side*headX,headY),kind:'head',range:c.player?240:130,colour:scale(HEAD,HEAD_POWER*(1-.7*Math.min(1,(s.daylight??0)/.3))*lit(on)*(two?.62:1)),dx:dir[0],dy:dir[1],dz:dir[2],inner:.12,outer:1.12});heads++;}
      if(heads<most&&s.detail>=2&&d<70){lamps.push({...at(c,-c.halfLengthM-.25,0,.7),kind:'point',range:13,colour:scale(TAIL,(c.braking?.78:.14)*on*(s.tail??1))});heads++;}
     }
-    if(d<level.glowM)for(const side of [-1,1]){
-     const seen=(c.forward[0]*(eye.x-c.x)+c.forward[1]*(eye.y-c.y)+c.forward[2]*(eye.z-c.z))/Math.max(1,d);
-     if(!(c.player&&s.fromInside)){
-      if(seen>.04)glows.push({...at(c,c.halfLengthM+.12,side*headX,headY),size:Math.max(.34,d*.0062)*(.6+.7*seen**4),colour:scale(HEAD,on*(.25+.55*seen**6))});
-      else if(seen<-.04)glows.push({...at(c,-c.halfLengthM-.1,side*tailX,tailY),size:Math.max(c.braking?.55:.36,d*(c.braking?.0056:.004)),colour:scale(TAIL,on*(c.braking?1.1:.42)*(s.tail??1))});
-     }
+   }
+   // Brake signals remain visible in daylight, independent of the dipped beam.
+   const rear=c.wrecked?0:c.braking?1:on;
+   if(d<level.glowM&&!(c.player&&s.fromInside)){
+    const seen=(c.forward[0]*(eye.x-c.x)+c.forward[1]*(eye.y-c.y)+c.forward[2]*(eye.z-c.z))/Math.max(1,d);
+    for(const side of [-1,1]){
+     if(seen>.04&&on>.02)glows.push({...at(c,c.halfLengthM+.12,side*headX,headY),size:Math.max(.34,d*.0062)*(.6+.7*seen**4),colour:scale(HEAD,on*(.25+.55*seen**6))});
+     else if(seen<-.04&&rear>.02)glows.push({...at(c,-c.halfLengthM-.1,side*tailX,tailY),size:Math.max(c.braking?.55:.36,d*(c.braking?.0056:.004)),colour:scale(TAIL,rear*(c.braking?1.1:.42)*(s.tail??1))});
     }
    }
    if(c.beaconS!==undefined&&d<700){

@@ -117,6 +117,18 @@ describe('lamps at night', () => {
     }
     expect(LAMP_LEVELS.at(-1)!.lamps).toBeLessThanOrEqual(LAMP_CAPACITY); expect(lights.update({ ...night(5, cars), headlights: 0, street: 0 })).toEqual([]); lights.dispose(); scene.dispose();
   });
+  it('shows brake lamp glows on a clear day without turning on dipped headlights', () => {
+    const scene = emptyScene(), lights = new NightLights(scene);
+    const daytime = (more: Partial<LitCar>) => ({ ...night(3, [car(0, more)], 0), headlights: 0, daylight: 3 });
+    const lamps = lights.update(daytime({ braking: true }));
+    expect(lamps).toEqual([]);
+    expect(lights.glows).toBe(2);
+    const rgb = (lights as unknown as { colours: Float32Array }).colours;
+    expect(rgb[0]).toBeGreaterThan(.5); expect(rgb[1]).toBeLessThan(.1);
+    lights.update(daytime({ braking: false })); expect(lights.glows).toBe(0);
+    lights.update(daytime({ braking: true, wrecked: true })); expect(lights.glows).toBe(0);
+    lights.dispose(); scene.dispose();
+  });
   it('keeps tail lamps red where each surface gets its display colours by itself', () => {
     expect(tailShare(9.5, true)).toBe(1); expect(tailShare(.8, false)).toBe(1); expect(tailShare(9.5, false) * 9.5).toBeCloseTo(1);
     const scene = emptyScene(), lights = new NightLights(scene), glow = (tail?: number) => { lights.update({ ...night(1, [car(0, { player: true })], 0), ...(tail === undefined ? {} : { tail }) }); return [...(lights as unknown as { colours: Float32Array }).colours.slice(0, 3)]; };
