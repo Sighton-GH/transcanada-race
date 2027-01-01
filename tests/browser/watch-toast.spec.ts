@@ -21,6 +21,10 @@ const show = (page: Page, kind: 'watch-hint' | '') => page.evaluate(kind => {
   return { display: getComputedStyle(toast).display, inColumn: notices.contains(toast) };
 }, kind);
 
+// The rule lives inside the touch media block, so the page has to be a touch device for it to apply at all: a plain
+// desktop Chromium context has no html.touch class and the instruction is correctly shown, which is what this spec caught.
+test.use({ hasTouch: true });
+
 test('hides the autopilot instruction while watching on an upright phone, and only that message', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'The layout check uses Chromium.');
   const errors: string[] = [];
@@ -36,6 +40,11 @@ test('hides the autopilot instruction while watching on an upright phone, and on
     return page.evaluate(() => window.__tcr.driveTelemetry().autopilot);
   }, { timeout: 45_000 }).toBe(true);
   await expect(page.locator('#watch-banner')).toBeVisible();
+  // The rule lives in the touch block, and the game turns `html.touch` on from a touch pointer (touch-controls.ts:94), not from
+  // the device alone: pressing the autopilot key hides the touch layout again (input.ts:69). One synthetic touch pointer puts the
+  // page in the state the rule is written for, with no gameplay effect.
+  await page.evaluate(() => { window.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true })); });
+  expect(await page.evaluate(() => document.documentElement.classList.contains('touch')), 'the touch layout is on, so the touch rules apply').toBe(true);
 
   for (const scale of [1, 1.4]) {
     await page.evaluate(value => document.documentElement.style.setProperty('--text-scale', String(value)), scale);
