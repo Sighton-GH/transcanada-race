@@ -4,6 +4,8 @@
  * 25 km across), read as the drive comes near. The far land and the hillsides both ask here.
  */
 import {MOUNTAIN_TILES} from '../render/generated/mountain-tiles';
+import {readBoundedBytes} from './bounded-bytes';
+import {sha256} from './route';
 
 export const MOUNTAIN_ZOOM=10,MOUNTAIN_SAMPLES=257,MOUNTAIN_CELLS=MOUNTAIN_SAMPLES-1;
 const UNIT_M=2,WORLD=256*2**MOUNTAIN_ZOOM;
@@ -45,8 +47,10 @@ export class MountainTiles {
   const key=`${info[0]}/${info[1]}`,have=this.get(info[0],info[1]);if(have)return Promise.resolve(have);
   let p=this.asked.get(key);
   if(!p){p=(async()=>{try{
-    const res=await this.fetcher(mountainTileUrl(info));if(!res.ok||!canUnpackMountains())return null;const packed=await res.arrayBuffer();if(packed.byteLength!==info[3])return null;
-    const bytes=new Uint8Array(await new Response(new Response(packed).body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),tile=unpackMountainTile(info,bytes);
+    const res=await this.fetcher(mountainTileUrl(info));if(!res.ok||!res.body||!canUnpackMountains())return null;
+    const packed=await readBoundedBytes(res.body,info[3]);if((await sha256(packed.buffer)).slice(0,12)!==info[2])return null;
+    const stream=new Response(packed).body!.pipeThrough(new DecompressionStream('gzip'));
+    const bytes=await readBoundedBytes(stream,MOUNTAIN_SAMPLES*MOUNTAIN_SAMPLES*3),tile=unpackMountainTile(info,bytes);
     this.held.set(key,tile);for(const k of this.held.keys()){if(this.held.size<=this.room)break;this.held.delete(k);}return tile;
    }catch{return null;}finally{this.asked.delete(key);}})();this.asked.set(key,p);}
   return p;
