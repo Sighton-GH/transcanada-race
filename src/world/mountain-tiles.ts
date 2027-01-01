@@ -6,6 +6,7 @@
 import {MOUNTAIN_TILES} from '../render/generated/mountain-tiles';
 import {readBoundedBytes} from './bounded-bytes';
 import {sha256} from './route';
+import {stallLimited} from './steady-fetch';
 
 export const MOUNTAIN_ZOOM=10,MOUNTAIN_SAMPLES=257,MOUNTAIN_CELLS=MOUNTAIN_SAMPLES-1;
 const UNIT_M=2,WORLD=256*2**MOUNTAIN_ZOOM;
@@ -47,7 +48,7 @@ export class MountainTiles {
   const key=`${info[0]}/${info[1]}`,have=this.get(info[0],info[1]);if(have)return Promise.resolve(have);
   let p=this.asked.get(key);
   if(!p){p=(async()=>{try{
-    const res=await this.fetcher(mountainTileUrl(info));if(!res.ok||!res.body||!canUnpackMountains())return null;
+    const res=await stallLimited(this.fetcher)(mountainTileUrl(info));if(!res.ok||!res.body||!canUnpackMountains())return null;
     const packed=await readBoundedBytes(res.body,info[3]);if((await sha256(packed.buffer)).slice(0,12)!==info[2])return null;
     const stream=new Response(packed).body!.pipeThrough(new DecompressionStream('gzip'));
     const bytes=await readBoundedBytes(stream,MOUNTAIN_SAMPLES*MOUNTAIN_SAMPLES*3),tile=unpackMountainTile(info,bytes);

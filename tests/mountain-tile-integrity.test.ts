@@ -22,3 +22,11 @@ it('cancels an oversized packed response before buffering all chunks',async()=>{
 it('rejects a correctly named gzip tile whose decoded size is not exact',async()=>{
   const bytes=pack(0,1),info=await infoFor(bytes);expect(await new MountainTiles(async()=>new Response(bytes)).load(info)).toBeNull();
 });
+it('releases a silent mountain request so a later demand can retry',async()=>{
+  const bytes=pack(0),info=await infoFor(bytes),fetcher=vi.fn(async()=>new Response(bytes));fetcher.mockImplementationOnce(()=>new Promise<Response>(()=>undefined));
+  const tiles=new MountainTiles(fetcher);
+  vi.useFakeTimers();
+  try{const missing=tiles.load(info);await vi.advanceTimersByTimeAsync(20_100);expect(await Promise.race([missing,Promise.resolve('still waiting')])).toBeNull();}
+  finally{vi.useRealTimers();}
+  expect((await tiles.load(info))?.cover[0]).toBe(0);expect(fetcher).toHaveBeenCalledTimes(2);
+});
