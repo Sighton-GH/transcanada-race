@@ -61,7 +61,7 @@ import {raceStarted,raceStartView,restartCount} from '../race/race-start';
 import {firstDriveHint} from './first-drive-hint';
 import {CheckpointNotice} from './checkpoint-notice';
 import {StartCountdown,heldAtStart} from './start-countdown';
-import {FuelStop} from './fuel-stop';
+import {FuelStop,NO_CHARGER_AHEAD} from './fuel-stop';
 import {MapEdge,outwardSpeedAtEdge} from './map-edge';
 import {CrashSequence} from './crash-sequence';
 import {requestRepair,repairTick} from './repair';
@@ -604,7 +604,7 @@ export class TransCanadaGame {
   let projected=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350);
   const impact=this.physics.impactCount!==this.lastImpact;this.lastImpact=this.physics.impactCount;
   if(this.logbook.active){this.logbook.lateral=projected.lateral;this.logbook.width=projected.sample.width;}
-  const pulledIn=this.fuelStop.update(this.vehicle,projected,dt);if(pulledIn){this.audio.playUI('service');this.ui.toast(pulledIn);}this.ui.stationHint=(this.autopilotOn?this.autopilotLast?.energyNote:null)??this.fuelStop.hint(this.vehicle,projected.chainage);
+  const pulledIn=this.fuelStop.update(this.vehicle,projected,dt);if(pulledIn){this.audio.playUI('service');this.ui.toast(pulledIn);}this.ui.stationHint=(this.autopilotOn?this.autopilotLast?.energyNote:null)??this.fuelStop.hint(this.vehicle,projected.chainage);this.ui.stationHintTruck=!this.autopilotOn&&this.ui.stationHint===NO_CHARGER_AHEAD;
   if(impact&&this.physics.lastImpact){const hit=this.physics.lastImpact;this.impactSound(hit);this.crash.impact(hit.deltaVMps,hit.side,hit.position,this.vehicle.heading);}
   const rub=this.physics.scrape;
   if(rub&&rub.elapsedS>this.lastScrapeS+.065||rub&&rub.elapsedS<this.lastScrapeS){this.lastScrapeS=rub.elapsedS;this.crash.scrape(rub.at,rub.side,rub.slideMps,rub.pushMps2,this.vehicle.heading);}
@@ -1265,7 +1265,7 @@ export class TransCanadaGame {
     break;
    }
    case 'service':this.audio.playUI('service');if(activeServicePhases.has(this.vehicle.service.phase)){const truck=this.vehicle.service.mode==='mobile';cancelService(this.vehicle,'Cancelled by driver');this.ui.toast(truck?'Truck call cancelled. It drops back and leaves.':'Station service cancelled.');}else if(this.isAtStation(this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350)))this.ui.toast(requestService(this.vehicle,'stationary')?`Station service started: ${fillPriceText(this.vehicle,false)}. Stay stopped until it is full.`:this.vehicle.service.cooldownS>0?'The pump is resetting. Try again in a moment.':'Your energy is already full.');else this.ui.toast(requestService(this.vehicle,'mobile')?`${this.vehicle.service.resource==='electric'?'Charging':'Refuelling'} truck called. Hold a steady speed under ${Math.round(SUPPORT_TRUCK.topSpeedMps*3.6)} km/h: it pulls up beside you and ${this.vehicle.service.resource==='electric'?'charges':'refuels'} you on the move for ${fillPriceText(this.vehicle,true)}. ${this.touch.active?'Tap Support truck':`Press ${keyLabel(this.settings.bindings.service)}`} again to cancel.`:this.vehicle.service.cooldownS>0?'The service truck is turning round. Try again in a moment.':'Your energy is already full.');break;
-   case 'station-service':{const position=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350),atStation=this.isAtStation(position);if(!atStation){this.ui.toast(this.fuelStop.stations.length?'Pull onto the shoulder beside a fuel stop and stop to fill up. The HUD shows the next one.':'Stop at a marked fictional service point to use stationary replenishment.');break;}this.ui.toast(requestService(this.vehicle,'stationary')?'Station service requested. Resume the drive to complete replenishment.':'No compatible replenishment needed, or another support request is active.');break;}
+   case 'station-service':{const position=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350),atStation=this.isAtStation(position);if(!atStation){this.ui.toast(this.fuelStop.stations.length?'Pull onto the shoulder beside a fuel stop and stop to fill up. The HUD shows the next one.':'Stop at a marked fictional service point to use stationary replenishment.');break;}if(this.fuelStop.hint(this.vehicle,position.chainage)===NO_CHARGER_AHEAD&&this.vehicle.service.resource==='electric'){this.ui.toast('This stop sells no charge for this car. Call the charging truck with the Support key.');break;}this.ui.toast(requestService(this.vehicle,'stationary')?'Station service requested. Resume the drive to complete replenishment.':'No compatible replenishment needed, or another support request is active.');break;}
    case 'skip-story':skipStory(this.campaign);break;
    case 'repair':{if(this.mode!=='driving'||this.campaign.paused||this.crash.totalledActive)break;
     if(this.repairing===this.vehicle){this.repairing=null;this.repairRefused=this.autopilotRepairs;this.ui.toast('Repair stopped.');break;}

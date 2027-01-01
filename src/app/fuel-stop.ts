@@ -8,6 +8,9 @@ import { fillPriceText } from './service-bill';
 import { stationAt, stationHint, stationLabel, stationSection, type FuelStation } from '../world/fuel-stations';
 import type { RouteSample } from '../world/route';
 
+/** What the HUD says when no stop ahead sells a charge: the truck brings one. It carries no price, so the interface
+ * keeps it out of the "· $X TO FILL" suffix it adds to a station line. */
+export const NO_CHARGER_AHEAD = 'NO CHARGER AHEAD · CALL THE CHARGING TRUCK';
 /** Seconds stopped beside the pumps before the transfer starts by itself. */
 export const AUTO_SERVICE_DELAY_S = 1;
 const ACTIVE = ['requested', 'approaching', 'connecting', 'transferring'];
@@ -52,8 +55,10 @@ export class FuelStop {
     return filling || this.lastStationId === null || pedals.brake < .05;
   }
   /** HUD text about the next stop for this car, e.g. "FUEL 12.4 KM · EXIT 58". */
+  /** The next stop that sells this car's energy; an electric car with none ahead is told about the truck instead (D33). */
   hint(vehicle: Readonly<VehicleState>, chainageM: number): string | null {
-    const def = getVehicleDefinition(vehicle.definitionId);
-    return stationHint(this.stations, chainageM, def.propulsion === 'electric' ? 'electric' : 'fuel');
+    const def = getVehicleDefinition(vehicle.definitionId), electric = def.propulsion === 'electric';
+    const next = stationHint(this.stations, chainageM, electric ? 'electric' : 'fuel');
+    return next ?? (electric ? NO_CHARGER_AHEAD : null);
   }
 }
