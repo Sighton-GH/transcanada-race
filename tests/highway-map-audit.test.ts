@@ -155,8 +155,9 @@ it('checks Highway 1 in both directions against every mainline bridge, cover and
   // split its long ways at every viaduct, or tag each of these gullies.
   const names=['SHEEP','BIGHORN','FRENCHMANS','BLACKWALL',
     ...['BIGHORN','LYNX','FRENCHMANS','ELK','WOLF','GRIZZLY','HEDGEHOG','MARMOT','CARIBOU'].map(n=>n+' VIADUCT')];
-  const bc: {properties:{BMIS_STRUCTURE_NAME:string};geometry:{coordinates:[number,number][]}}[]=
+  const bc: {properties:{BMIS_STRUCTURE_NAME:string;BMIS_STRUCTURE_NUMBER:string};geometry:{coordinates:[number,number][]}}[]=
     read('assets/geodata/bc-mot-east-structures.geojson.gz').features;
+  const verifiedSurvey:Span[]=[];
   for(const name of names){
     const expected=bc.filter(f=>f.properties.BMIS_STRUCTURE_NAME?.replace(/ (EAST|WEST)$/,'')===name)
       .flatMap(({geometry:{coordinates:c}})=>[c[0]!,c.at(-1)!])
@@ -167,6 +168,21 @@ it('checks Highway 1 in both directions against every mainline bridge, cover and
     expect(matches,name).toHaveLength(1);
     expect(matches[0]!.from,name).toBeLessThan(centre);
     expect(matches[0]!.to,name).toBeGreaterThan(centre);
+    verifiedSurvey.push(matches[0]!);
+  }
+  // Authored route semantics now expose survey-backed spans in `base`,
+  // including viaduct runs the OSM mainline does not individually tag.
+  // Verify the numbered provincial records independently before allowing
+  // those spans, rather than adding a chainage exception.
+  for(const d of Object.values(rivers).flat()){
+    if(!d.source.startsWith('BC '))continue;
+    const records=bc.filter(f=>String(f.properties.BMIS_STRUCTURE_NUMBER)===d.source.slice(3));
+    expect(records.length,d.source).toBeGreaterThan(0);
+    const geographic=records.flatMap(f=>[f.geometry.coordinates[0]!,f.geometry.coordinates.at(-1)!]).map(([lon,lat])=>project(route,lat,lon).chainage);
+    const centre=geographic.reduce((a,b)=>a+b)/geographic.length;
+    const detail=details.find(f=>f.label===d.name);expect(detail,d.source).toBeDefined();
+    expect(detail!.from-30,d.source).toBeLessThan(centre);expect(detail!.to+30,d.source).toBeGreaterThan(centre);
+    verifiedSurvey.push(detail!);
   }
   const mapped=ways.filter(w=>w.type==='bridge');
   const unpaired=base.filter(d=>!mapped.some(w=>overlap(d,w)>0));
@@ -176,7 +192,19 @@ it('checks Highway 1 in both directions against every mainline bridge, cover and
     const p=points[i-1]; if(!p || Math.min(Math.abs(p.lateral),Math.abs(q.lateral))>60 || Math.sign(p.lateral)===Math.sign(q.lateral))return false;
     const at=p.chainage+(q.chainage-p.chainage)*p.lateral/(p.lateral-q.lateral); return at>=d.from && at<=d.to;
   }));
-  for(const d of unpaired)expect(packageOnly.some(([lat,lon])=>Math.abs(project(route,lat,lon).chainage-mid(d))<12) || passesUnder(d),String(mid(d))).toBe(true);
+  const coveredBySurvey=(d:Span)=>{
+    // Base rows are sampled at source stations, so allow one row at only
+    // the two outer ends. Any unsupported gap between adjacent surveyed
+    // decks still fails.
+    let until=d.from+12;
+    for(const f of [...verifiedSurvey].sort((a,b)=>a.from-b.from)){
+      if(f.to<until)continue;
+      if(f.from>until+.001)break;
+      until=Math.max(until,f.to);
+    }
+    return until>=d.to-12&&verifiedSurvey.some(f=>overlap(d,f)>0);
+  };
+  for(const d of unpaired)expect(coveredBySurvey(d)||packageOnly.some(([lat,lon])=>Math.abs(project(route,lat,lon).chainage-mid(d))<12) || passesUnder(d),String(mid(d))).toBe(true);
   for(const [lat,lon] of packageOnly){
     const s=project(route,lat,lon).chainage;
     expect(base.some(d=>d.from<=s&&s<=d.to),lat+','+lon).toBe(true);
@@ -191,6 +219,7 @@ it('checks Highway 1 in both directions against every mainline bridge, cover and
     'Highway 1 · 208347273':208347273,'Highway 1 · 270272512':270272512,
     Yoho:154714220, 'Kicking Horse cantilever':1364242352, Park:154721986,
     'Highway 1/93 · 269994549':269994549, SAVONA:42432149,
+    'Highway 1 · 1028559017':1028559017,
   };
   for(const [name,id] of Object.entries(reference)){
     const matches=details.filter(d=>d.label===name);
