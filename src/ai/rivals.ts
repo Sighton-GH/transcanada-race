@@ -1,5 +1,5 @@
 import {repairNeed,raceForm,repairStop,wakeShare} from './racing-craft';
-import type { RivalState, RivalTraits, RouteMetadata } from '../race/types';
+import type { PursuitDifficulty, RivalState, RivalTraits, RouteMetadata } from '../race/types';
 import { clamp } from '../race/random';
 import { INTERVAL_CHECKPOINT_M } from '../race/checkpoints';
 import { createVehicleState, getVehicleDefinition, requestService, stepVehicle, VEHICLE_FIXED_DT } from '../vehicles';
@@ -28,13 +28,27 @@ export function addRivalHistory(rival: RivalState, kind: string, detail: string)
   rival.history.push({ kind, detail, elapsedS: rival.elapsedS, progressM: rival.progressM });
   if (rival.history.length > RIVAL_HISTORY_LIMIT) rival.history.splice(0, rival.history.length - RIVAL_HISTORY_LIMIT);
 }
-export function createRivals(vehicleIds: readonly string[]): RivalState[] {
+/**
+ * How hard the field is to beat, by the run's difficulty preset (07-POLICE-AI: the presets are challenge
+ * parameters, not only police tuning). Applied once when the field is created and then kept in the
+ * campaign state, so it is a static field: no catch-up, no rubber-banding, and a restored save races the
+ * same field it was saved with. A maxed driver finishes the stage in about 13,150 s, so at 1 the quickest
+ * rival is within half a percent of that ceiling and the player must be near-perfect for four hours.
+ */
+export const FIELD_PACE_SCALE: Readonly<Record<PursuitDifficulty, number>> = { relaxed: .88, balanced: 1, relentless: 1 };
+/**
+ * The preset a new race starts on is Rival (`balanced`), and it keeps a scale of exactly 1, so every race
+ * that exists today is paced exactly as it was: the multiplication is by 1 and the traits are unchanged.
+ * The scale only adds an easier option: Touring (`relaxed`) now eases the field as well as the pursuit.
+ */
+export function createRivals(vehicleIds: readonly string[], paceScale = 1): RivalState[] {
   if (vehicleIds.length === 0 || vehicleIds.some(id => !id)) throw new Error('At least one valid vehicle identifier is required');
+  if (!Number.isFinite(paceScale) || paceScale <= 0 || paceScale > 1) throw new Error('The field pace scale must be above zero and at most one');
   return CAST.map(([id, name, bio, colour, traits], index) => {
     const vehicle = createVehicleState(vehicleIds[index % vehicleIds.length]!);
     vehicle.cosmetics.paint = colour;
     return ({
-    id, name, bio, colour, traits: { ...traits }, carId: vehicleIds[index % vehicleIds.length]!,
+    id, name, bio, colour, traits: { ...traits, pace: traits.pace * paceScale }, carId: vehicleIds[index % vehicleIds.length]!,
     progressM: 0, speedMps: 0, lane: index % 2, energy: 1, energyUsed: 0,
     damage: 0, nitro: 100, elapsedS: 0, releaseS: 1.5 + index * 2.25,
     status: 'queued', maxSpeedMps: 75, accelerationMps2: 5.5,

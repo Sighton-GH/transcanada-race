@@ -1,5 +1,5 @@
 import { createTraffic, fillRoad, stepTraffic, type TrafficEnvironment } from '../ai/traffic';
-import { createRivals, stepRivals } from '../ai/rivals';
+import { createRivals, FIELD_PACE_SCALE, stepRivals } from '../ai/rivals';
 import { createPursuit, createWanted, stepPursuit } from '../ai/pursuit';
 import { createDirector, stepDirector } from './director';
 import { assertFinite, assertStep, clamp } from './random';
@@ -54,7 +54,7 @@ export function createCampaign(options: CampaignOptions): CampaignState {
     carId: options.carId, mode, seed, season, startUtcMs, elapsedS: 0, worldUtcMs: startUtcMs,
     paused: false, status: 'racing', progressM: 0, validatedProgressM: 0,
     checkpointM: 0, nextCheckpointM: INTERVAL_CHECKPOINT_M - ((options.canonicalChainageOffsetM ?? 0) % INTERVAL_CHECKPOINT_M), checkpointEvents: [],
-    rivals: mode === 'campaign' || options.rivals ? createRivals(options.vehicleIds ?? [options.carId]) : [],
+    rivals: mode === 'campaign' || options.rivals ? createRivals(options.vehicleIds ?? [options.carId], FIELD_PACE_SCALE[options.difficulty ?? 'balanced']) : [],
     traffic: createTraffic(seed), pursuit: createPursuit(options.difficulty ?? 'balanced'), weather: regionalWeather(seed, season, initialWeather, options.weatherModel),
     director: createDirector(seed), story: createStory(mode === 'campaign'),
     stats: { distanceM: 0, peakSpeedMps: 0, energyUsed: 0, energyUnit: 'MJ', collisions: 0, retries: 0, objectivesCompleted: 0 },

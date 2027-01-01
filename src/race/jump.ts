@@ -9,7 +9,7 @@
  */
 import { createTraffic } from '../ai/traffic';
 import { createPursuit } from '../ai/pursuit';
-import { createRivals } from '../ai/rivals';
+import { createRivals, FIELD_PACE_SCALE } from '../ai/rivals';
 import { GRID_ROW_M, GRID_SIZE, gridPose, lineUpField, startGridSlots, type GridRoute } from '../ai/start-grid';
 import { createVehicleState, getVehicleDefinition, WHEEL_IDS } from '../vehicles';
 import type { VehicleState } from '../vehicles';
@@ -66,7 +66,7 @@ export function jumpTo(from: Readonly<CampaignState>, car: Readonly<VehicleState
     if (campaign.timeOfDay) campaign.timeOfDay = { ...campaign.timeOfDay, utcMs: skyMs, atS: 0 };
     campaign.weather.nextChangeS -= from.elapsedS; campaign.startUtcMs = campaign.worldUtcMs = from.worldUtcMs; campaign.elapsedS = 0;
     campaign.director.nextEventS = Math.max(0, campaign.director.nextEventS - from.elapsedS);
-    campaign.rivals = createRivals(from.rivals.map(rival => rival.carId));
+    campaign.rivals = createRivals(from.rivals.map(rival => rival.carId), FIELD_PACE_SCALE[from.pursuit.difficulty]);
     lineUpField(campaign, route, progressM);
     for (const rival of campaign.rivals) rival.checkpointM = Math.floor(rival.progressM / INTERVAL_CHECKPOINT_M) * INTERVAL_CHECKPOINT_M;
   } else { campaign.traffic.elapsedS = campaign.traffic.nextSpawnS = from.elapsedS; }
