@@ -6,6 +6,7 @@ import {m,fetcher} from './map-source.mjs';
 import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
 import {outline,duplicates} from '../src/world/outline.mjs';
 import {parseArgs} from 'node:util';
+import {parse,join} from 'node:path';
 const {values:{leg,trial='',from='0',to='Infinity',all=false,accept=false,out='audit-map.json'}}=parseArgs({options:{/** Where the full list goes. */out:{type:'string'},/** Print the known ones too. */all:{type:'boolean'},/** Write what is found down as known. */accept:{type:'boolean'},trial:{type:'string'},leg:{type:'string'},from:{type:'string'},to:{type:'string'}}});
 const selected=packages.find(p=>p.id===leg||p.routeId===leg||p.world.split('/').at(-2)===leg);
 Object.assign(m.trials,m.select('?try='+trial));
@@ -59,7 +60,10 @@ for(const [id,row] of Object.entries(legs)){
   row.fraction=row.mapped?row.drawn/row.mapped:null;
   console.log(id,'2 m water coverage',row.drawn,'/',row.mapped,row.fraction);
 }
-writeFileSync(out.replace('map','water'),JSON.stringify({stepM:2,legs,tiles:Object.fromEntries(m.coverage)},null,2));
+// Keep the water report beside the requested map report, not in a renamed directory.
+const {dir,name:stem,ext}=parse(out);
+const waterOut=join(dir,(stem.endsWith('-map')?stem.slice(0,-4):stem)+'-water'+ext);
+writeFileSync(waterOut,JSON.stringify({stepM:2,legs,tiles:Object.fromEntries(m.coverage)},null,2));
 writeFileSync(out,JSON.stringify(faults,null,2));
 // What is known and not mended yet. Anything beyond it is new and fails the check.
 const KNOWN='tools/audit/known-faults.json',name=f=>[f.leg,f.fault.replace(/ (forward|reverse|-?1)$/,''),f.side,Math.round(f.km*4)/4].join('|');
