@@ -42,6 +42,21 @@ describe('route time zones (D12, G13)', () => {
     // Glacier National Park remains in the existing Pacific time band.
     expect(localClock(Date.UTC(2027, 0, 15, 18), -117.5)).toMatchObject({ text: '11:00', offsetMinutes: -420 });
   });
+  it('shows official Alberta Time after the November 2026 transition on old devices', () => {
+    const calgary = -114.07;
+    expect(localClock(Date.UTC(2026, 0, 15, 18), calgary)).toMatchObject({ text: '11:00', label: 'MT', offsetMinutes: -420 });
+    expect(localClock(Date.UTC(2026, 10, 1, 7, 59), calgary)).toMatchObject({ text: '01:59', label: 'MT' });
+    const oldDatabase = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts').mockReturnValue([
+      { type: 'year', value: '2027' }, { type: 'month', value: '1' }, { type: 'day', value: '15' },
+      { type: 'hour', value: '11' }, { type: 'minute', value: '00' }, { type: 'second', value: '00' },
+    ]);
+    try {
+      expect(localClock(Date.UTC(2027, 0, 15, 18), calgary)).toMatchObject({ text: '12:00', label: 'ABT', offsetMinutes: -360 });
+      expect(oldDatabase).not.toHaveBeenCalled();
+    } finally { oldDatabase.mockRestore(); }
+    expect(localClock(Date.UTC(2026, 10, 1, 8), calgary)).toMatchObject({ text: '02:00', label: 'ABT', offsetMinutes: -360 });
+    expect(localClock(Date.UTC(2027, 6, 15, 18), calgary)).toMatchObject({ text: '12:00', label: 'ABT', offsetMinutes: -360 });
+  });
   it('reads platform offsets for the modelled zones further east', () => {
     expect(platformOffsetMinutes('America/Regina', Date.UTC(2026, 6, 1, 12))).toBe(-360);
     expect(platformOffsetMinutes('America/Regina', Date.UTC(2026, 0, 1, 12))).toBe(-360);

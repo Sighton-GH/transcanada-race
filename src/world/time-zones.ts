@@ -14,14 +14,13 @@
  * - Glacier National Park is on Pacific time (Parks Canada, Glacier "Hours of operation" page).
  *   Golden and Area A stayed on UTC-6 at the November 2026 change (Town of Golden, 29 October). Where exactly the
  *   line crosses Highway 1 between Glacier's east edge and Golden is not sourced: `modelled`.
- * - Everything east of the British Columbia boundary is `modelled` from provincial boundaries and
- *   general knowledge of the IANA zones. It is not used by the Horseshoe Bay to Hope release and
- *   must be checked against a sourced boundary file before the route is extended.
+ * - Alberta adopted year-round UTC-6 from November 2026 (Government of Alberta, Alberta Time).
+ *   The province and other eastern time-zone boundaries are still approximate longitude bands.
  */
 export type TimeZoneStatus = 'sourced' | 'modelled';
 
 /** A law that fixes a zone's offset from a given instant, regardless of the browser's database. */
-export interface FixedOffsetRule { readonly fromUtcMs: number; readonly offsetMinutes: number }
+export interface FixedOffsetRule { readonly fromUtcMs: number; readonly offsetMinutes: number; readonly label?: string }
 
 export interface RouteTimeZone {
   readonly id: string;
@@ -29,7 +28,7 @@ export interface RouteTimeZone {
   readonly fromLonDeg: number;
   /** IANA zone used for dates before any fixed rule, and for daylight-saving rules. */
   readonly iana: string;
-  /** Generic label shown on the HUD (PT, MT, CT, ET, AT). */
+  /** Generic label shown on the HUD before any new fixed-rule label takes effect. */
   readonly label: string;
   readonly fixed?: FixedOffsetRule;
   readonly status: TimeZoneStatus;
@@ -40,6 +39,8 @@ export interface RouteTimeZone {
 export const BC_PERMANENT_PACIFIC_FROM_UTC_MS = Date.UTC(2026, 2, 8, 10, 0, 0);
 /** 1 November 2026, 02:00 MDT = 08:00 UTC: Golden did not turn its clocks back. */
 export const GOLDEN_PERMANENT_MOUNTAIN_FROM_UTC_MS = Date.UTC(2026, 10, 1, 8, 0, 0);
+/** 1 November 2026, 02:00 MDT = 08:00 UTC: Alberta Time replaces seasonal changes. */
+export const ALBERTA_TIME_FROM_UTC_MS = Date.UTC(2026, 10, 1, 8, 0, 0);
 
 /** Ordered west to east. The first entry also covers anything west of it. */
 export const ROUTE_TIME_ZONES: readonly RouteTimeZone[] = [
@@ -47,8 +48,8 @@ export const ROUTE_TIME_ZONES: readonly RouteTimeZone[] = [
     note: 'Province of British Columbia: permanent Pacific time at UTC-7 from 8 March 2026. Covers Horseshoe Bay to Hope and on through Glacier National Park.' },
   { id: 'bc-southeast-mountain', fromLonDeg: -117.25, iana: 'America/Edmonton', label: 'MT', fixed: { fromUtcMs: GOLDEN_PERMANENT_MOUNTAIN_FROM_UTC_MS, offsetMinutes: -6 * 60 }, status: 'modelled',
     note: 'Town of Golden (29 October 2026): Golden and Area A keep UTC-6 year-round from the cancelled November clock change. The longitude where Highway 1 crosses the line east of Glacier remains modelled.' },
-  { id: 'alberta-mountain', fromLonDeg: -116.29, iana: 'America/Edmonton', label: 'MT', status: 'modelled',
-    note: 'Alberta, from the Kicking Horse Pass boundary. Modelled longitude.' },
+  { id: 'alberta-mountain', fromLonDeg: -116.29, iana: 'America/Edmonton', label: 'MT', fixed: { fromUtcMs: ALBERTA_TIME_FROM_UTC_MS, offsetMinutes: -6 * 60, label: 'ABT' }, status: 'modelled',
+    note: 'Government of Alberta: permanent Alberta Time (ABT), UTC-6 from November 2026. Kicking Horse Pass boundary longitude remains modelled.' },
   { id: 'saskatchewan-central', fromLonDeg: -110.0, iana: 'America/Regina', label: 'CT', status: 'modelled',
     note: 'Saskatchewan keeps Central standard time all year. Provincial boundary at 110 degrees west.' },
   { id: 'manitoba-central', fromLonDeg: -101.45, iana: 'America/Winnipeg', label: 'CT', status: 'modelled',
@@ -92,5 +93,5 @@ export function localClock(utcMs: number, lonDeg: number): LocalClock {
   const zone = timeZoneAt(lonDeg), offsetMinutes = offsetMinutesAt(zone, utcMs);
   const local = new Date(utcMs + offsetMinutes * 60000);
   const pad = (value: number) => String(value).padStart(2, '0');
-  return { text: `${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}`, label: zone.label, offsetMinutes, zone };
+  return { text: `${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}`, label: zone.fixed && utcMs >= zone.fixed.fromUtcMs ? zone.fixed.label ?? zone.label : zone.label, offsetMinutes, zone };
 }

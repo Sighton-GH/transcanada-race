@@ -722,7 +722,12 @@ longitude (D12, G13; 08-GRAPHICS asks for time-zone labels).
   on 1 November. The module fixes the offset from 2026-11-01 08:00 UTC,
   including on devices with obsolete time-zone databases. The exact
   Highway 1 boundary east of Glacier National Park remains modelled.
-- **Further east — modelled boundaries.** Alberta, Saskatchewan's all-year
+- **Alberta — sourced time rule, modelled boundary.** The [Government of
+  Alberta](https://www.alberta.ca/albertas-new-time-system-abt) confirms
+  that the province uses year-round UTC-6, officially Alberta Time (ABT),
+  starting 1 November 2026. Apply the offset and HUD label from the
+  cancelled 02:00 MDT change (08:00 UTC) regardless of device tzdata.
+- **Further east — modelled boundaries.** Saskatchewan's all-year
   Central standard time, Manitoba, the Ontario Central/Eastern line on
   Highway 17 and Atlantic time still need exact boundary sources. The
   current longitude bands remain estimates.
