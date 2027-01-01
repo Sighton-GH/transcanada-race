@@ -1,5 +1,10 @@
 # Development status
 
+
+## Scoped map-audit baseline acceptance (1 January 2027; G02, G23)
+
+An explicit `audit:map --accept --leg ...` used to remove known faults belonging to every other leg; accepting a partial distance interval could also clear a rounded 250 m bucket partly outside the inspected interval. The real CLI fixture reproduced both scope risks. Baseline acceptance now preserves unselected legs and partially covered buckets, while retiring fully inspected buckets. The production known-fault list was not changed. Eight focused CLI cases passed; detailed severity/count matching remains open.
+
 ## Old arrow keys, a drive that could not be read, lighter traffic steps (G08, G09, G15, G16)
 
 - **Keys:** older settings could give an arrow key a second job, so that Arrow Up drove and boosted at once. Loading now gives back only that action its usual key.

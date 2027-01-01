@@ -8,7 +8,7 @@
 
 ## Comprehensive audit continuation, 31 December 2026 (G02, G09, G15, G16, G23)
 
-- **Map report integrity:** custom filenames could destroy the separate water report. Focused CLI fixtures pass. The known-fault gate still keys only a kind, side and 250 m bucket, so it may miss a more severe or additional fault in a known bucket; detailed baseline and strict comparison are needed.
+- **Map report integrity:** custom filenames could destroy the separate water report. Focused CLI fixtures pass. Scoped `--accept` now preserves unrelated legs and partially inspected buckets; the existing known-fault list is unchanged. The known-fault gate still keys only a kind, side and 250 m bucket, so it may miss a more severe or additional fault in a known bucket; detailed baseline and strict comparison are needed.
 - **Posted limit consistency:** gameplay was enforcing a leg-wide constant despite changing inventory signs. Candidate uses the local posted zone and tests a real limit boundary. Independently verify sign placement, traffic speed behaviour, road geometry and real rendered views.
 - **Streaming landscape after transient faults:** incomplete cell classifications were cached and an evicted failed promise could delete a replacement. Both focused regressions pass; real streaming and graphics regression checks remain pending.
 - **Rendering settings:** unrelated sliders rebuilt rendering passes repeatedly; candidate avoids that work, preserves full layout changes and explicit Auto warmup. Measure actual GPU stalls and rendering results. Compatible far-view target recreation, device pixel ratio/display changes and stalled road cache writes warrant separate review.

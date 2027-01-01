@@ -69,7 +69,13 @@ writeFileSync(out,JSON.stringify(faults,null,2));
 // What is known and not mended yet. Anything beyond it is new and fails the check.
 const KNOWN='tools/audit/known-faults.json',name=f=>[f.leg,f.fault.replace(/ (forward|reverse|-?1)$/,''),f.side,Math.round(f.km*4)/4].join('|');
 if(accept){
-  const old=existsSync(KNOWN)?JSON.parse(readFileSync(KNOWN,'utf8')).filter(k=>{const km=Number(k.split('|')[3]);return km<Number(from)||km>Number(to);}):[];
+  const auditedLegs=new Set(sections.map(s=>s.world.route.id));
+  // A known bucket can cover 125 m on either side of its rounded station.
+  // Only retire buckets wholly re-audited, and never touch unselected legs.
+  const old=existsSync(KNOWN)?JSON.parse(readFileSync(KNOWN,'utf8')).filter(k=>{
+    const [legId,,,station]=k.split('|'),km=Number(station);
+    return !auditedLegs.has(legId)||!Number.isFinite(km)||Math.max(0,km-.125)<Number(from)||km+.125>Number(to);
+  }):[];
   mkdirSync('tools/audit',{recursive:true});
   writeFileSync(KNOWN,JSON.stringify([...new Set([...old,...faults.map(name)])].sort(),null,1)+'\n');
 }
