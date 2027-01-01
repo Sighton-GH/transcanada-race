@@ -7,26 +7,37 @@ const entries:Entry[]=[];
 const detail:{entry:Entry;key:number}[]=[];
 let db:IDBDatabase|undefined;
 let serial=0;
+/** Diagnostics must remain downloadable even if IndexedDB is blocked or stops answering. */
 const ready=new Promise<void>(resolve=>{
-  const request=indexedDB.open('tcr-flight-v1',1);
-  request.onupgradeneeded=()=>request.result.createObjectStore('journal');
-  request.onerror=()=>{postMessage('volatile');resolve();};
-  request.onsuccess=()=>{
-    db=request.result;
-    const store=db.transaction('journal').objectStore('journal');
-    const read=store.openCursor();
-    read.onerror=()=>{postMessage('volatile');resolve();};
-    read.onsuccess=()=>{
-      const cursor=read.result;
-      if(!cursor){resolve();return;}
-      serial=Number(cursor.key);
-      const entry:Entry=cursor.value;
-      entries.push(entry);
-      if(entry.summary&&entry.rows)detail.push({entry,key:serial});
-      cursor.continue();
+  let settled=false;
+  const finish=()=>{if(settled)return;settled=true;clearTimeout(timer);resolve();};
+  const memoryOnly=()=>{if(settled)return;db?.close();db=undefined;postMessage('volatile');finish();};
+  const timer=setTimeout(memoryOnly,4000);
+  try{
+    const request=indexedDB.open('tcr-flight-v1',1);
+    request.onupgradeneeded=()=>{if(settled)request.transaction?.abort();else request.result.createObjectStore('journal');};
+    request.onerror=memoryOnly;request.onblocked=memoryOnly;
+    request.onsuccess=()=>{
+      // A late success after our fallback cannot replace or reorder new in-memory events.
+      if(settled){request.result.close();return;}
+      db=request.result;
+      try{
+        const read=db.transaction('journal').objectStore('journal').openCursor();
+        read.onerror=memoryOnly;
+        read.onsuccess=()=>{
+          if(settled)return;
+          const cursor=read.result;
+          if(!cursor){finish();return;}
+          serial=Number(cursor.key);
+          const entry:Entry=cursor.value;
+          entries.push(entry);
+          if(entry.summary&&entry.rows)detail.push({entry,key:serial});
+          cursor.continue();
+        };
+      }catch{memoryOnly();}
     };
-  };
-}).catch(()=>{postMessage("volatile");});
+  }catch{memoryOnly();}
+});
 function persist(entry:Entry){
   entries.push(entry);
   if(entries.length>12000)entries.shift();
