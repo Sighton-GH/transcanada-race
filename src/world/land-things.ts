@@ -209,6 +209,7 @@ export interface ThingsInput {
   interval?:readonly [number,number];
   route?: import("./route").WorldRoute;
   buildings?: readonly import('./roadside-buildings').PlacedBuilding[];
+  buildingMasks?:readonly import('./roadside-buildings').BuildingFootprint[];
   routeId?: string;
   cells: readonly OpenCell[]; use: LandUse; region: Region; sampler: Pick<SurfaceSampler, 'sample' | 'sampleHeight'>; anchor: Readonly<Vec3>;
   bounds: { x0: number; z0: number; x1: number; z1: number };
@@ -265,7 +266,8 @@ export function ownsRoutePoint(route: ThingsInput['route'], interval: ThingsInpu
 
 export function buildThings(input: ThingsInput): LandThings {
   const footprints=new OutlineIndex();
-  for(const building of input.buildings??[])footprints.add(outline(building.ring));
+  const buildingMasks=input.buildingMasks??input.buildings;
+  for(const building of buildingMasks??[])footprints.add(outline(building.ring));
   const { cells, use, sampler, anchor, bounds } = input, out = new ThingBuilder(), lamps: number[] = [], mappedLamps: number[] = [], rails: RailPiece[] = [];
   const pick = <T>(list: readonly T[], u: number): T => list[Math.min(list.length - 1, Math.floor(u * list.length))]!;
   const inside = (x: number, z: number) => x >= bounds.x0 && x < bounds.x1 && z >= bounds.z0 && z < bounds.z1;
@@ -330,7 +332,7 @@ export function buildThings(input: ThingsInput): LandThings {
     for (const [u, v, long, wide, turn, tall, kind] of cell.data.buildings) {
       const x = ox + u * LAND_STEP_M, z = oz + v * LAND_STEP_M; if (!inside(x, z)) continue;
       if(kind>=THINGS.hydrant)continue;
-      if(input.buildings&&nearBuilding(input.buildings,x,z,0))continue;
+      if(buildingMasks&&nearBuilding(buildingMasks,x,z,0))continue;
       const l=long*LAND_STEP_M,w=Math.max(2.5,wide*LAND_STEP_M),angle=turn/100;
       // A round tank is drawn and collided as a circle of at least 1.5m
       // radius, even when its source rectangle is smaller or elongated.
@@ -368,7 +370,7 @@ export function buildThings(input: ThingsInput): LandThings {
     for (const [kind, u, v, tall, across] of cell.data.things) {
       const x = ox + u * LAND_STEP_M, z = oz + v * LAND_STEP_M; if (!inside(x, z)) continue;
       if(kind>=THINGS.hydrant)continue;
-      if(input.buildings&&nearBuilding(input.buildings,x,z,0))continue;
+      if(buildingMasks&&nearBuilding(buildingMasks,x,z,0))continue;
       const away = input.beyondVerge(x, z), y = ground(x, z); if (y === undefined || away < (kind === THINGS.lamp ? -9 : 6) || (kind !== THINGS.lamp && input.taken(x, z))) continue;
       const X = x - anchor.x, Z = z - anchor.z, high = tall / 10, size = across / 10, seed = hash(u, v, 83);
       if (kind === THINGS.lamp && away < 7) {

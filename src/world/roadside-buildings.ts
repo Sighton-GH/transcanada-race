@@ -121,6 +121,63 @@ export function groundBuildingFoundations(buildings:readonly PlacedBuilding[],sa
   return next.value;
 }
 
+/** The sampled mesh ends at an interior terrain boundary. Complete only
+ * small missing parts of an otherwise grounded footprint; this is
+ * deterministic, regardless of which neighbouring tile loads first. */
+const SEAM_NEAR_M=25,SEAM_EXTENSION_M=20,SEAM_BASE_RESERVE_M=1.25;
+export interface SeamGround {
+  readonly boundaries:readonly number[];
+  /** Coarse source terrain, in the section frame; it may have no sample. */
+  readonly coarse?:(x:number,z:number)=>number|undefined;
+}
+function estimateSeamGround(
+  point:{x:number;z:number},known:readonly {x:number;z:number;height:number}[],
+  sampler:SurfaceSampler,anchor:Readonly<Vec3>,route:WorldRoute,chainage:number,seam:SeamGround,
+):number|undefined{
+  if(!seam.boundaries.some(s=>Math.abs(s-chainage)<=SEAM_NEAR_M))return;
+  const projected=route.project(point.x,point.z,chainage,120);
+  if(!seam.boundaries.some(s=>Math.abs(s-projected.chainage)<=SEAM_NEAR_M))return;
+  const sample=(x:number,z:number)=>sampler.sample(x-anchor.x,z-anchor.z)?.height;
+  const near=known.reduce<typeof known[number]|undefined>((best,p)=>!best||Math.hypot(p.x-point.x,p.z-point.z)<Math.hypot(best.x-point.x,best.z-point.z)?p:best,undefined);
+  if(!near||Math.hypot(near.x-point.x,near.z-point.z)>60)return;
+  // Locate the nearest grounded point on the segment towards the closest
+  // known corner, then use the local slope and (when present) source DEM.
+  let lo=0,hi=1;
+  const dx=near.x-point.x,dz=near.z-point.z;
+  for(let i=0;i<12;i++){const t=(lo+hi)/2;if(sample(point.x+dx*t,point.z+dz*t)===undefined)lo=t;else hi=t;}
+  const x=point.x+dx*hi,z=point.z+dz*hi,distance=Math.hypot(x-point.x,z-point.z),edge=sample(x,z);
+  if(edge===undefined||distance>SEAM_EXTENSION_M)return;
+  const inward=Math.hypot(near.x-x,near.z-z),length=Math.min(2,inward);
+  const inner=length>.05?sample(x+(near.x-x)*length/inward,z+(near.z-z)*length/inward):undefined;
+  const slope=inner===undefined?undefined:(edge-inner)/length;
+  const linear=slope!==undefined&&Math.abs(slope)<=1.5?edge+slope*distance:undefined;
+  const raw=seam.coarse?.(point.x,point.z),rawEdge=seam.coarse?.(x,z);
+  const coarse=raw!==undefined&&rawEdge!==undefined&&Math.abs(edge+anchor.y-rawEdge)<3?raw+edge-rawEdge:undefined;
+  if(coarse!==undefined&&linear!==undefined&&Math.abs(coarse-linear)>2.5)return;
+  const y=coarse??linear;
+  return y!==undefined&&Number.isFinite(y)&&Math.abs(y-edge)<=Math.max(2,distance*.75+.5)?y:undefined;
+}
+
+/** A neighbouring mapped footprint is a planting/placement mask only.
+ * Reserve the portion that reaches this tile; the centroid owner alone
+ * may emit the building. This prevents trees or fallback houses inside a
+ * restored seam building without depending on tile preparation order. */
+export type BuildingFootprint=Pick<PlacedBuilding,'id'|'ring'|'bbox'>;
+export function adjacentBuildingMasks(route:WorldRoute,osm:OsmRoadside,sampler:Pick<SurfaceSampler,'sampleHeight'>,anchor:Readonly<Vec3>,interval:readonly [number,number],boundaries:readonly number[]):BuildingFootprint[]{
+ const masks:BuildingFootprint[]=[],seen=new Set<string>();
+ for(const seam of boundaries){
+  const candidates=seam===interval[0]?osm.buildingsIn(seam-SEAM_NEAR_M,seam):osm.buildingsIn(seam,seam+SEAM_NEAR_M);
+  for(const b of candidates){
+   if(seen.has(b.id)||b.chainage>=interval[0]&&b.chainage<interval[1])continue;seen.add(b.id);
+   const ring=footprintOf(route,b);
+   if(!edgePoints(ring,4).some(p=>sampler.sampleHeight(p.x-anchor.x,p.z-anchor.z)!==undefined))continue;
+   const xs=ring.map(p=>p.x),zs=ring.map(p=>p.z);
+   masks.push({id:b.id,ring,bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)]});
+  }
+ }
+ return masks;
+}
+
 export interface TileBuildingOptions {
   route: WorldRoute;
   osm: OsmRoadside;
@@ -128,6 +185,7 @@ export interface TileBuildingOptions {
   anchor: Readonly<Vec3>;
   interval: readonly [number, number];
   drops?: Partial<Record<BuildingDrop, number>>;
+  seamGround?:SeamGround;
 }
 
 /** The buildings of one streamed tile (centroid chainage inside its interval) that pass the checks. */
@@ -156,11 +214,24 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
     const boundary=outline(ring);
     if(seen.hasDuplicate(boundary))continue;
     seen.add(boundary);if(!owned.has(building.id))continue;
-    let low = Infinity, high = -Infinity, missing = false;
+    let low = Infinity, high = -Infinity, missing = false, extended=false;
+    // Only buildings near an interior boundary need an extra corner list.
+    // The ordinary placement path retains its early no-ground exit.
+    const seam=options.seamGround?.boundaries.some(s=>Math.abs(s-building.chainage)<=SEAM_NEAR_M)?options.seamGround:undefined;
+    const known=seam?[] as {x:number;z:number;height:number}[]:undefined,absent=seam?[] as {x:number;z:number}[]:undefined;
     for (const p of ring) {
       const hit = sampler.sample(p.x - anchor.x, p.z - anchor.z);
-      if (!hit) { missing = true; break; }
+      if (!hit) {if(!absent){missing=true;break;}absent.push(p);continue;}
+      known?.push({...p,height:hit.height});
       low = Math.min(low, hit.height); high = Math.max(high, hit.height);
+    }
+    if(absent?.length){
+      if(!seam||!known?.length){drop('no-ground');continue;}
+      for(const p of absent){
+        const h=estimateSeamGround(p,known,sampler,anchor,route,building.chainage,seam);
+        if(h===undefined){missing=true;break;}
+        low=Math.min(low,h);high=Math.max(high,h);extended=true;
+      }
     }
     if (missing) { drop('no-ground'); continue; }
     if (high - low > MAX_FOOTPRINT_RELIEF_M) { drop('slope'); continue; }
@@ -204,7 +275,7 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
     const road = route.sample(centre.chainage), dx = road.x - cx, dz = road.z - cz, distance = Math.hypot(dx, dz) || 1;
     const town=townAt(building.ring[0].lat,building.ring[0].lon,undefined,centre.distance);
     const heightFactor=town&&building.modelledHeight&&["apartment","hotel","office","retail"].includes(kind)?town.height:1;
-    out.push({ service:building.service,fabric:building.fabric,wallMaterial:wallMaterial(kind,building.fabric),town,id: building.id, ring, baseY: low + anchor.y - SINK_M, topY: Math.max(low + heightFactor*plausibleHeightM(building, kind, shape), high + uphill) + anchor.y,
+    out.push({ service:building.service,fabric:building.fabric,wallMaterial:wallMaterial(kind,building.fabric),town,id: building.id, ring, baseY: low + anchor.y - SINK_M - (extended?SEAM_BASE_RESERVE_M:0), topY: Math.max(low + heightFactor*plausibleHeightM(building, kind, shape), high + uphill) + anchor.y,
       bbox: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], kind, shape, floorY: Math.min(high + FLOOR_ABOVE_GROUND_M, low + HIGHEST_FOOTING_M) + anchor.y, facing: { x: dx / distance, z: dz / distance }, roadM: distance });
   }
   // A roof on posts belongs to something: one that stands by itself in the grass is left out.
@@ -227,9 +298,9 @@ function edgeDistance(ring: readonly { x: number; z: number }[], x: number, z: n
 }
 
 const GRID_M = 32;
-const buildingGrids = new WeakMap<readonly PlacedBuilding[], Map<string, PlacedBuilding[]>>();
+const buildingGrids = new WeakMap<readonly BuildingFootprint[], Map<string, BuildingFootprint[]>>();
 /** Buildings by 32 m grid cell of their bounding box, built once per tile's list. */
-function gridOf(buildings: readonly PlacedBuilding[]) {
+function gridOf(buildings: readonly BuildingFootprint[]) {
   let grid = buildingGrids.get(buildings);
   if (grid) return grid;
   grid = new Map();
@@ -244,9 +315,9 @@ function gridOf(buildings: readonly PlacedBuilding[]) {
 }
 
 /** Whether a point is inside a building or within `marginM` (up to 32 m) of its walls (keeps trees out of houses). */
-export function nearBuilding(buildings: readonly PlacedBuilding[], x: number, z: number, marginM: number): boolean {
+export function nearBuilding(buildings: readonly BuildingFootprint[], x: number, z: number, marginM: number): boolean {
   if (!buildings.length) return false;
-  const grid = gridOf(buildings), seen = new Set<PlacedBuilding>();
+  const grid = gridOf(buildings), seen = new Set<BuildingFootprint>();
   for (let gx = Math.floor((x - marginM) / GRID_M); gx <= Math.floor((x + marginM) / GRID_M); gx++) for (let gz = Math.floor((z - marginM) / GRID_M); gz <= Math.floor((z + marginM) / GRID_M); gz++) {
     for (const b of grid.get(`${gx},${gz}`) ?? []) {
       if (seen.has(b)) continue; seen.add(b);

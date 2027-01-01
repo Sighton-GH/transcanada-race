@@ -28,7 +28,7 @@ import {CARD_TREE_HEIGHT_M,FOLIAGE_SPECIES} from './coastal-foliage';
 import {HOPE_HIGHWAY_1_OSM_ROADSIDE} from '../world/generated/hope-highway-1-osm-roadside';
 import type {OsmRoadside} from '../world/osm-roadside';
 import {OSM_ROADSIDE_BY_ROUTE} from '../world/osm-roadside-routes';
-import {nearBuilding,type PlacedBuilding} from '../world/roadside-buildings';
+import {nearBuilding,type BuildingFootprint} from '../world/roadside-buildings';
 
 export interface TreeInstance {x:number;z:number;variant:number;leaves:Float32Array;trunk:Float32Array|number[];
  /** Planted trees: distance beyond the verge and height, metres. */
@@ -52,7 +52,7 @@ export interface TilePlanting {
  /** Mapped water and buildings beside the road (OpenStreetMap), when loaded. */
  osm?:OsmRoadside|null;
  /** Buildings placed on this tile; no tree stands in or against one. */
- buildings?:readonly PlacedBuilding[];
+ buildings?:readonly BuildingFootprint[];
  /** Counts trees dropped by each rule (for tests and surveys). */
  drops?:Partial<Record<TreeDrop,number>>;
 }
@@ -161,7 +161,7 @@ export function plantTileTrees(options:TilePlanting):TreeInstance[]{
  return treeInstances(placeTileTrees(options),options.cardsPerTree);
 }
 
-export function placeTree(route:WorldRoute,spec:VegetationSpec,sampler:SurfaceSampler,anchor:Readonly<Vec3>,tree:PlannedTree,inLocalWater?:TilePlanting['inLocalWater'],osm?:OsmRoadside|null,buildings?:readonly PlacedBuilding[]):TreeDrop|{x:number;y:number;z:number}{
+export function placeTree(route:WorldRoute,spec:VegetationSpec,sampler:SurfaceSampler,anchor:Readonly<Vec3>,tree:PlannedTree,inLocalWater?:TilePlanting['inLocalWater'],osm?:OsmRoadside|null,buildings?:readonly BuildingFootprint[]):TreeDrop|{x:number;y:number;z:number}{
  const p=route.sample(tree.station),lateral=tree.side*(vergeEdgeM(route,tree.station,p.width,tree.side)+tree.offsetM);
  const x=p.x+Math.cos(p.heading)*lateral,z=p.z-Math.sin(p.heading)*lateral;
  const hit=sampler.sample(x-anchor.x,z-anchor.z);

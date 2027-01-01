@@ -31,7 +31,7 @@ import type { LandUse } from '../world/land-use';
 import { insideRing } from '../world/building-kinds';
 import type { OsmRoadside } from '../world/osm-roadside';
 import { driveways, onDriveway } from '../world/street-detail';
-import { footprintOf, nearBuilding, type PlacedBuilding } from '../world/roadside-buildings';
+import { footprintOf, nearBuilding, type PlacedBuilding, type BuildingFootprint } from '../world/roadside-buildings';
 import { landBetween } from '../world/medians';
 import { westboundAt } from '../world/westbound';
 import type { WorldRoute } from '../world/route';
@@ -267,7 +267,7 @@ const WOOD_TREE_STEP_M = 9.5, WOOD_FROM_M = 13, WOOD_TO_M = 72;
  * They are drawn like the other roadside trees and counted in the same budget, from Medium up, but they are never solid:
  * how a car drives must not depend on them (they stand at least ten metres beyond the verge).
  */
-export function growWoods(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number, joins: SectionJoins = {}): PlacedTree[] {
+export function growWoods(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly BuildingFootprint[], interval: readonly [number, number], raceOffsetM: number, joins: SectionJoins = {}): PlacedTree[] {
   if (TREES_BY_LOOK_M > 0) return [];
   const near = roadside(route, Math.max(0, interval[0] - 300), Math.min(route.length, interval[1] + 300)), sampler = ownGround(route, terrain, near, joins), { anchor } = terrain, { x0, x1, z0, z1 } = boundsAlong(route, interval, WOOD_TO_M + 40), home = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
   const sea = seaLevel(route, interval[0]), planted = new Set((terrain.mesh.trees ?? []).map(tree => `${Math.round(tree.x / 7)},${Math.round(tree.z / 7)}`)), out: PlacedTree[] = [], step = WOOD_TREE_STEP_M;
@@ -374,7 +374,7 @@ export function clearPastJoins(route: WorldRoute, terrain: { mesh: SurfaceMesh }
 }
 
 /** On a ramp, a fuel station, a building or a structure of the highway, or within a margin of one. */
-export function takenBeside(route: WorldRoute, near: ReturnType<typeof roadside>, buildings: readonly PlacedBuilding[]): (x: number, z: number, margin?: number, banks?: boolean) => boolean {
+export function takenBeside(route: WorldRoute, near: ReturnType<typeof roadside>, buildings: readonly BuildingFootprint[]): (x: number, z: number, margin?: number, banks?: boolean) => boolean {
   return (x, z, margin = 6, banks = false) => {
     const { chainage, lateral } = near(x, z);
     return nearBuilding(buildings, x, z, margin) || (banks ? nearRampPavement(route, chainage, lateral, 3) : insideInterchangeArea(route, chainage, lateral, 14)) || onStationGround(route, chainage, lateral, 10) || nearHighwayStructure(route, x, z, 12);
@@ -395,7 +395,7 @@ export async function growLandPasses(...args:Parameters<typeof landSteps>){
     args[8]?.throwIfAborted();
   }
 }
-function* landSteps(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number, joins: SectionJoins = {}, lines?: { readonly book: LineBook; readonly sheet: LineSheet },signal?:AbortSignal):Generator<void> {
+function* landSteps(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number, joins: SectionJoins = {}, lines?: { readonly book: LineBook; readonly sheet: LineSheet },signal?:AbortSignal,buildingMasks:readonly BuildingFootprint[]=buildings):Generator<void> {
   const near = roadside(route, Math.max(0, interval[0] - 500), Math.min(route.length, interval[1] + 500));
   const sampler = ownGround(route, terrain, near, joins), bounds = boundsAlong(route, interval, LAND_REACH_M), region = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
   const sea = seaLevel(route, interval[0]);
@@ -407,8 +407,8 @@ function* landSteps(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec
     for (let i=0; i<forest.length; i+=5) if (!excluded(forest[i]!,forest[i+2]!)) clear.push(forest[i]!,forest[i+1]!,forest[i+2]!,forest[i+3]!,forest[i+4]!);
     terrain.mesh = { ...terrain.mesh, forest: Float32Array.from(clear) };
   }
-  const free = takenBeside(route, near, buildings), taken = (x: number, z: number, margin = 6, banks = false) => !!excluded?.(x, z) || free(x, z, margin, banks);
-  terrain.mesh.things = buildThings({ route, interval, routeId: route.id, ...(lines ? { lines } : {}), past: pastJoins(route, near, joins), plan: wholeRoad(route, terrain.anchor), ...(service ? { serviceLane: service } : {}), buildings, cells: use.cells, use, region, sampler, anchor: terrain.anchor, bounds, beyondVerge: (x, z) => near(x, z).beyond, offMiddle: (x, z) => Math.abs(near(x, z).lateral), taken: (x, z) => taken(x, z, 7), clearing: clearingBeside(route, near), lowWire: aboveAnchor(lowWireBeside(route, near), terrain.anchor), railDeck: (deck => (x: number, z: number) => { const d = deck(x, z); return d && { ...d, y: d.y - terrain.anchor.y }; })(railDeckBeside(route, near)), built: (x, z) => { const { chainage, lateral } = near(x, z); return nearBuilding(buildings, x, z, 2) || onStationGround(route, chainage, lateral, 4) || nearHighwayStructure(route, x, z, 2); },
+  const free = takenBeside(route, near, buildingMasks), taken = (x: number, z: number, margin = 6, banks = false) => !!excluded?.(x, z) || free(x, z, margin, banks);
+  terrain.mesh.things = buildThings({ route, interval, routeId: route.id, ...(lines ? { lines } : {}), past: pastJoins(route, near, joins), plan: wholeRoad(route, terrain.anchor), ...(service ? { serviceLane: service } : {}), buildings,buildingMasks, cells: use.cells, use, region, sampler, anchor: terrain.anchor, bounds, beyondVerge: (x, z) => near(x, z).beyond, offMiddle: (x, z) => Math.abs(near(x, z).lateral), taken: (x, z) => taken(x, z, 7), clearing: clearingBeside(route, near), lowWire: aboveAnchor(lowWireBeside(route, near), terrain.anchor), railDeck: (deck => (x: number, z: number) => { const d = deck(x, z); return d && { ...d, y: d.y - terrain.anchor.y }; })(railDeckBeside(route, near)), built: (x, z) => { const { chainage, lateral } = near(x, z); return nearBuilding(buildingMasks, x, z, 2) || onStationGround(route, chainage, lateral, 4) || nearHighwayStructure(route, x, z, 2); },
     toRoad: (x, z) => { const { chainage, lateral } = near(x, z), heading = route.sample(chainage).heading, side = lateral < 0 ? 1 : -1; return { x: Math.cos(heading) * side, z: -Math.sin(heading) * side }; },
     highwayLamps: highwayLamps(route, interval), highwayPoles: plannedPoles(route, interval, terrain.anchor), roadFence: highwayFence(route, interval, raceOffsetM),
     ...(interval[0] < 1 && raceOffsetM < 1 ? { own: (out: ThingBuilder) => buildFerryTerminal(route, terrain.anchor, out) } : {}) });

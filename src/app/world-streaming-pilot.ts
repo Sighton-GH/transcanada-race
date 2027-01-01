@@ -44,7 +44,7 @@ import { solidLand } from '../world/solid-land';
 import { loadOsmRoadside, type OsmRoadside } from '../world/osm-roadside';
 import { HOPE_HIGHWAY_1_OSM_ROADSIDE } from '../world/generated/hope-highway-1-osm-roadside';
 import { OSM_ROADSIDE_BY_ROUTE } from '../world/osm-roadside-routes';
-import { buildingMeshes, groundBuildingFoundationSteps, tileBuildingSteps, type PlacedBuilding } from '../world/roadside-buildings';
+import { buildingMeshes, groundBuildingFoundationSteps, tileBuildingSteps, adjacentBuildingMasks, type BuildingFootprint, type PlacedBuilding } from '../world/roadside-buildings';
 import { facadeSteps } from '../world/building-shapes';
 import { facadeBytes } from '../world/facade-mesh';
 import { roadSignsIn, signScreen } from '../world/road-signs';
@@ -597,7 +597,7 @@ export async function roadsideFor(route: WorldRoute, worldFetch: typeof fetch): 
  * Places the buildings of a terrain tile once, on the final graded terrain, as solid wall and
  * roof surfaces; the walls carry what is drawn (`facades`). Returns them so the trees keep out.
  */
-async function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLease[], osm: OsmRoadside | null, slice?: { signal: AbortSignal; tileSignal: AbortSignal }, use?:LandUse|null, finishGround?: (buildings:readonly PlacedBuilding[])=>void): Promise<PlacedBuilding[]> {
+async function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLease[], osm: OsmRoadside | null, slice?: { signal: AbortSignal; tileSignal: AbortSignal }, use?:LandUse|null, finishGround?: (buildings:readonly PlacedBuilding[])=>void,seamGround?:import('../world/roadside-buildings').SeamGround): Promise<PlacedBuilding[]> {
   const terrain = leases.find(lease => lease.kind === 'terrain');
   if (!osm || !terrain?.mesh.interval || !vegetationForRoute(route)) { finishGround?.([]); return []; }
   // A metro tile holds several hundred footprints: hand the frame back every PREPARATION_SLICE_MS.
@@ -615,7 +615,7 @@ async function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLeas
     }
     return step.value;
   };
-  let buildings = await run(tileBuildingSteps({ route, osm, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval: terrain.mesh.interval }));
+  let buildings = await run(tileBuildingSteps({ route, osm, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval: terrain.mesh.interval,seamGround }));
   // Land/water refinement needs the accepted footprints for its protected
   // setbacks, but the facade and solid foundations need the finished ground.
   if(finishGround){
@@ -661,7 +661,7 @@ function placeTerrainSigns(route: WorldRoute, leases: PilotSurfaceLease[]): numb
  * water and away from the tile's buildings. The renderer draws `mesh.trees`; the solid ones
  * become trunk colliders near the player.
  */
-function plantTerrainTrees(route: WorldRoute, leases: readonly PilotSurfaceLease[], grading?: PilotGrading, osm?: OsmRoadside | null, buildings?: readonly PlacedBuilding[], joined = false, use: LandUse | null = null): SolidTrunk[] {
+function plantTerrainTrees(route: WorldRoute, leases: readonly PilotSurfaceLease[], grading?: PilotGrading, osm?: OsmRoadside | null, buildings?: readonly BuildingFootprint[], joined = false, use: LandUse | null = null, sampler?:SurfaceSampler): SolidTrunk[] {
   const spec = vegetationForRoute(route), terrain = leases.find(lease => lease.kind === 'terrain');
   // A joined race route draws exactly the installer's trees, so a section without planting has none.
   if (!spec && joined && terrain) terrain.mesh = { ...terrain.mesh, trees: [], forest: new Float32Array(0), verge: new Float32Array(0) };
@@ -669,7 +669,7 @@ function plantTerrainTrees(route: WorldRoute, leases: readonly PilotSurfaceLease
   const interval = terrain.mesh.interval;
   // No tree stands between a driver and a road sign.
   const hidesSign = signScreen(route, interval[0], interval[1]);
-  const ground = { route, spec, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval, osm, buildings,
+  const ground = { route, spec, sampler: sampler??new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval, osm, buildings,
     inLocalWater: localTreeWater(route, grading?.waterLevelLocal, interval) };
   const trees = placeTileTrees(ground).filter(tree => {
     if (!standsOnLand(use, tree)) return false;
@@ -1100,7 +1100,8 @@ export class WorldStreamingPilot {
               inlandWater(ownRoute, ground, use, buildings, local.startChainage, local.endChainage, beside.meets);
               clock?.mark('water');
             }:undefined;
-            const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined,use,finishGround);
+            const seamGround={boundaries:[...(local.startChainage>section.startM-section.offsetM+1?[local.startChainage]:[]),...(local.endChainage<section.endM-section.offsetM-1?[local.endChainage]:[])],coarse:ownGrading?.ground};
+            const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined,use,finishGround,seamGround);
             clock?.mark('facades');
             if(!finishGround)clock?.mark('water');
             if (buildings.length && canYield) {
@@ -1108,16 +1109,19 @@ export class WorldStreamingPilot {
               await yieldForPresentation(context.signal);
               assertActive(signal);
             }
+            const plantingSampler=ground&&osm?new SurfaceSampler([ground.mesh],48):undefined;
+            const adjacent=ground&&osm&&plantingSampler?adjacentBuildingMasks(ownRoute,osm,plantingSampler,ground.anchor,[local.startChainage,local.endChainage],seamGround.boundaries):[];
+            const buildingMasks=adjacent.length?[...buildings,...adjacent]:buildings;
             placeTerrainSigns(ownRoute, leases);
-            trunks = plantTerrainTrees(ownRoute, leases, ownGrading, osm, buildings, true, use);
+            trunks = plantTerrainTrees(ownRoute, leases, ownGrading, osm, buildingMasks, true, use,plantingSampler);
             clock?.mark('trees');
             const joins: SectionJoins = { ...(beside.joins?.before ? { before: section.startM - section.offsetM } : {}), ...(beside.joins?.after ? { after: section.endM - section.offsetM } : {}) };
             if (ground) trunks = clearPastJoins(ownRoute, ground, trunks, [local.startChainage, local.endChainage], joins);
             if (ground && use) {
-              const woods = growWoods(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM, joins);
+              const woods = growWoods(ownRoute, ground, use, buildingMasks, [local.startChainage, local.endChainage], section.offsetM, joins);
               ground.mesh = { ...ground.mesh, trees: [...(ground.mesh.trees ?? []), ...woods] };
             clock?.mark('woods');
-              await growLandPasses(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM, joins, { book: lineBook, sheet: lineBook.open(tile.id, ownRoute.id) },context.signal);
+              await growLandPasses(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM, joins, { book: lineBook, sheet: lineBook.open(tile.id, ownRoute.id) },context.signal,buildingMasks);
             }
             const index = sections!.indexOf(section), before = sections![index - 1], road = leases.find(lease => lease.kind === 'road');
             // The start of a section is bent onto the end of the one before it (src/world/route-sections.ts).
