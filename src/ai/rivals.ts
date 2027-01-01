@@ -114,6 +114,12 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
     if (vehicle.destroyed) {
       rival.status = 'failed'; addRivalHistory(rival, 'retired', 'Vehicle could not continue.'); continue;
     }
+    // A collision or a late braking manoeuvre may carry a rival past its
+    // stop. Do not hold it to a point behind it or refuel it on the highway.
+    if (rival.status === 'racing' && rival.nextServiceM !== null && rival.progressM - rival.nextServiceM >= .75) {
+      rival.nextServiceM = null; rival.serviceRemainingS = 0;
+      addRivalHistory(rival, 'service-missed', 'Passed the planned station without stopping.');
+    }
     if (rival.nextServiceM === null) rival.nextServiceM = plannedStop(rival, route.servicePointsM, end);
     const chunks = physicalRivalIds?.has(rival.id) ? 0 : Math.max(1, Math.ceil(dt / VEHICLE_FIXED_DT - 1e-9));
     const step = chunks ? dt / chunks : 0;
@@ -131,7 +137,7 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
       target = Math.min(target, Math.sqrt(Math.max(0, 2 * 3 * (end - rival.progressM - .05))));
       const repairing=repairStop(rival,step);
       if(repairing)target=0;
-      if (!repairing && rival.nextServiceM !== null && rival.nextServiceM - rival.progressM < .75 && Math.abs(vehicle.speedMps) < .4 && rival.status !== 'servicing') {
+      if (!repairing && rival.nextServiceM !== null && Math.abs(rival.nextServiceM - rival.progressM) < .75 && Math.abs(vehicle.speedMps) < .4 && rival.status !== 'servicing') {
         if (requestService(vehicle, 'stationary')) {
           rival.status = 'servicing'; addRivalHistory(rival, 'service-start', 'Entered an authored stationary service point.');
         }

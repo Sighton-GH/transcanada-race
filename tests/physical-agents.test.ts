@@ -67,6 +67,15 @@ describe('persistent physical actor coordinator (synthetic actual-Rapier integra
     expect(r.history.some(h => h.kind === 'service-start')).toBe(true);
     expect(r.status).toBe('servicing');
   });
+  it('does not hold a physical rival to a missed station behind it', async () => {
+    const f = await setup(); const r = f.rivals[0]!;
+    f.context.routeMetadata.servicePointsM = [0, 600];
+    r.nextServiceM = 0; r.vehicle.batteryKwh = 10; r.energy = .1;
+    for (let i = 0; i < 120; i++) tick(f);
+    expect(r.nextServiceM).toBe(600);
+    expect(r.progressM).toBeGreaterThan(20.2);
+    expect(r.vehicle.service.phase).toBe('idle');
+  });
   it('advances each nearby rival exactly once and copies authoritative resources into campaign snapshots', async () => {
     const f = await setup(); const rival = f.rivals[0]!;
     for (let i = 0; i < 1200; i++) tick(f);
