@@ -5,7 +5,8 @@ import type {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture';
 import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import type {Scene} from '@babylonjs/core/scene';
 import {FAR_TERRAIN_TILES} from './generated/far-terrain';
-import type {WorldRoute} from '../world/route';
+import {sha256,type WorldRoute} from '../world/route';
+import {readBoundedBytes} from '../world/bounded-bytes';
 import {sectionChainage} from '../world/route-sections';
 import {farClimate} from '../world/land-cover';
 import {canUnpackMountains,mountainColumn,mountainRow,mountainTileAt,MountainTiles} from '../world/mountain-tiles';
@@ -52,8 +53,9 @@ export function loadFarTile(info:FarTileInfo,fetcher:typeof fetch=fetch):Promise
  if(!p){p=(async()=>{
   // A failed one is not remembered: a dropped connection repairs itself while the car drives on.
   const failed=()=>{tileLoads.delete(info.url);return null;};
-  try{const res=await fetcher(info.url);if(!res.ok)return failed();const buf=await res.arrayBuffer();if(buf.byteLength!==info.bytes)return failed();
-   return {west:info.west,south:info.south,columns:info.columns,rows:info.rows,dLon:FAR_TERRAIN_TILES.dLon,dLat:FAR_TERRAIN_TILES.dLat,heights:new Int16Array(buf)};}catch{return failed();}
+  try{const res=await fetcher(info.url);if(!res.ok||!res.body)return failed();
+   const bytes=await readBoundedBytes(res.body,info.bytes);if(await sha256(bytes.buffer)!==info.sha256)return failed();
+   return {west:info.west,south:info.south,columns:info.columns,rows:info.rows,dLon:FAR_TERRAIN_TILES.dLon,dLat:FAR_TERRAIN_TILES.dLat,heights:new Int16Array(bytes.buffer)};}catch{return failed();}
  })();tileLoads.set(info.url,p);}
  return p;
 }
