@@ -1118,7 +1118,7 @@ export class TransCanadaGame {
  }
  private async restore(snapshot:GameSnapshot<VehicleState>,retry=false,audioReady?:Promise<boolean>,beforeResume?:(restored:GameSnapshot<VehicleState>)=>Promise<void>){
   validateRestoreWorld(snapshot,this.route.frame);
-  if(this.race||this.route.id==='nrn-bc-hope-offline-v1'&&[snapshot.canyonVersion,snapshot.recovery?.canyonVersion].some(v=>v!==undefined&&v>=2&&v<ROAD_GEOMETRY_VERSION))migrateCanyonSave(this.route,snapshot);
+  if(this.race||this.route.id==='nrn-bc-hope-offline-v1'&&[snapshot.canyonVersion,snapshot.recovery?.canyonVersion].some(v=>v!==undefined&&v>=2&&v<ROAD_GEOMETRY_VERSION))migrateCanyonSave(this.route,snapshot,SOURCE_REVISION);
   this.hopeFinish?.validateRestore(snapshot.campaign,snapshot.vehicle);
   this.hopeFinish?.resetDwell();
   if(this.rendererNeedsRecovery)await this.rebuildRenderer();
@@ -1386,7 +1386,7 @@ export class TransCanadaGame {
    if(!['paused','replay'].includes(this.mode)||this.transitionBusy)return;
    const file=target.files[0];if(file.size>MAX_REPLAY_FILE_BYTES)throw new Error('Replay file exceeds the supported size.');
    const generation=this.lifecycle;this.transitionBusy=true;
-   try{const data=await decodeReplayFile(await file.arrayBuffer(),this.route.id,this.manifest.route.sha256);if(generation!==this.lifecycle)return;if(this.race||this.route.id==='nrn-bc-hope-offline-v1'&&data.canyonVersion!==undefined&&data.canyonVersion>=2&&data.canyonVersion<ROAD_GEOMETRY_VERSION)migrateCanyonReplay(this.route,data);if(await this.openReplay(data))this.ui.toast('Replay imported. Your paused drive is unchanged.');}
+   try{const data=await decodeReplayFile(await file.arrayBuffer(),this.route.id,this.manifest.route.sha256);if(generation!==this.lifecycle)return;if(this.race||this.route.id==='nrn-bc-hope-offline-v1'&&data.canyonVersion!==undefined&&data.canyonVersion>=2&&data.canyonVersion<ROAD_GEOMETRY_VERSION)migrateCanyonReplay(this.route,data,SOURCE_REVISION);if(await this.openReplay(data))this.ui.toast('Replay imported. Your paused drive is unchanged.');}
    finally{this.transitionBusy=false;target.value='';}
   }
   if(target.id==='import-save'&&target instanceof HTMLInputElement&&target.files?.[0]){if(target.files[0].size>4*1024**2+1024)throw new Error('Save file exceeds 4 MiB');if(this.transitionBusy)return;this.transitionBusy=true;try{const snapshot=await this.decodeSaveFile(await target.files[0].text());validateRestoreWorld(snapshot,this.route.frame);if(await this.store.changedElsewhere()){

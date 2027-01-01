@@ -161,7 +161,7 @@ function migrationVersions(version:number|undefined):(number|undefined)[]{
  if(version!==undefined&&version>=2&&version<ROAD_GEOMETRY_VERSION)return Array.from({length:ROAD_GEOMETRY_VERSION-version},(_,i)=>version+i);
  return [version];
 }
-export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleState>) {
+export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleState>, sourceRevision?:string) {
   for (const item of [save, save.recovery]) {
     if (!item || item.canyonVersion === ROAD_GEOMETRY_VERSION) continue;
     const priorPosition={...item.vehicle.position};
@@ -174,13 +174,17 @@ export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleS
     const p=item.vehicle.position;
     if((item.canyonVersion!==2&&item.canyonVersion!==3&&item.canyonVersion!==4&&item.canyonVersion!==5&&item.canyonVersion!==6&&item.canyonVersion!==7&&item.canyonVersion!==8&&item.canyonVersion!==9&&item.canyonVersion!==10&&item.canyonVersion!==11&&item.canyonVersion!==12)||p.x!==priorPosition.x||p.y!==priorPosition.y||p.z!==priorPosition.z)item.globalPosition = route.frame.toGlobal(p);
     item.canyonVersion = ROAD_GEOMETRY_VERSION;
+    // The recovery snapshot is persisted again without going through the
+    // new-snapshot writer. Its provenance must describe the geometry it now uses.
+    if(sourceRevision)item.sourceRevision=sourceRevision;else delete item.sourceRevision;
   }
 }
 
-export function migrateCanyonReplay(route: WorldRoute, replay: ReplayData) {
+export function migrateCanyonReplay(route: WorldRoute, replay: ReplayData, sourceRevision?:string) {
   if (replay.canyonVersion === ROAD_GEOMETRY_VERSION) return;
   for (const frame of replay.frames) {
     for (const car of frame.vehicles)for(const version of migrationVersions(replay.canyonVersion)){move(route,frame.progressM,car,car,car.id==='player',version,car.actorKind?'replay':undefined);if(version===undefined||version===1){migratePortMannPose(route,frame.progressM,car,car,undefined,car.id==='player'?85:1500);migratePacificRampPose(route,frame.progressM,car,car,car.id==='player'?85:1500);}}
   }
   replay.canyonVersion = ROAD_GEOMETRY_VERSION;
+  if(sourceRevision)replay.sourceRevision=sourceRevision;else delete replay.sourceRevision;
 }

@@ -44,3 +44,16 @@ it('relocates v12 saves and replays on both Pacific Way ramps exactly once, with
  const row=group.links.find(l=>l.spec.id==='r15')!.rows[53]!,point=transform.point({x:row.x,y:row.y+20,z:row.z}),car:ReplayVehicle={id:'player',carId:'atlas-v16',...point,heading:0,speedMps:0,steer:0,wheelAngle:0,damage:0},before={...car};
  migrateCanyonReplay(r,{canyonVersion:12,frames:[{progressM:row.s+section.offsetM,vehicles:[car]}]} as ReplayData);expect(car).toEqual(before);
 },60000);
+
+it('stamps the migrated geometry source on the save, recovery and replay before they can be exported again',async()=>{
+ const race=await raceWorld(),r=race.route,point=r.sample(50000),car=createVehicleState('atlas-v16',{x:point.x,y:point.y+.8,z:point.z}),campaign=createCampaign({carId:car.definitionId});
+ campaign.progressM=50000;
+ const old='1111111111111111111111111111111111111111',current='2222222222222222222222222222222222222222',other='3333333333333333333333333333333333333333';
+ const save:GameSnapshot<VehicleState>={schemaVersion:1,canyonVersion:12,sourceRevision:old,releaseId:'v12',datasetId:r.id,routeHash:'v12',campaign,vehicle:car,globalPosition:r.frame.toGlobal(car.position),settingsRef:'settings'};save.recovery=structuredClone(save);
+ const replayCar:ReplayVehicle={id:'player',carId:car.definitionId,...car.position,heading:point.heading,speedMps:10,steer:0,wheelAngle:0,damage:0},replay={sourceRevision:old,canyonVersion:12,frames:[{progressM:50000,vehicles:[replayCar]}]} as ReplayData;
+ migrateCanyonSave(r,save,current);migrateCanyonReplay(r,replay,current);
+ expect(save.sourceRevision).toBe(current);expect(save.recovery!.sourceRevision).toBe(current);expect(replay.sourceRevision).toBe(current);
+ expect(save.canyonVersion).toBe(ROAD_GEOMETRY_VERSION);expect(save.recovery!.canyonVersion).toBe(ROAD_GEOMETRY_VERSION);expect(replay.canyonVersion).toBe(ROAD_GEOMETRY_VERSION);
+ const unnamed=structuredClone(save),unnamedReplay=structuredClone(replay);unnamed.canyonVersion=12;unnamed.recovery!.canyonVersion=12;unnamedReplay.canyonVersion=12;migrateCanyonSave(r,unnamed);migrateCanyonReplay(r,unnamedReplay);expect(unnamed.sourceRevision).toBeUndefined();expect(unnamed.recovery!.sourceRevision).toBeUndefined();expect(unnamedReplay.sourceRevision).toBeUndefined();
+ const before=structuredClone(save),record=structuredClone(replay);migrateCanyonSave(r,save,other);migrateCanyonReplay(r,replay,other);expect(save).toEqual(before);expect(replay).toEqual(record);
+},60000);
