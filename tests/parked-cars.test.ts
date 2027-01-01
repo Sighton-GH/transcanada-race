@@ -86,6 +86,18 @@ describe('parked cars', () => {
     expect(struckAt(entry, 9)).toBeNull(); expect(struckAt(entry, 11)!.x).toBeCloseTo(2, 0); expect(struckAt(entry, 99)!.x).toBe(4);
   });
 
+  it('keeps long struck-car movements in bounded replay history without jumping to a future pose',()=>{
+    const position=(x:number)=>({x,y:0,z:0,turn:{x:0,y:0,z:0,w:1}});
+    const entry={car:standing(0,0,0,0),middleM:.7,pose:position(0),track:[],damage:createVehicleState(VEHICLES[0]!,{x:0,y:0,z:0}).damage,hits:1} as StruckCar;
+    for(let i=0;i<=800;i++)moveStruck(entry,position(i/10),10+i/10);
+    expect(entry.track.length).toBeLessThanOrEqual(400);
+    expect(struckAt(entry,9)).toBeNull();expect(struckAt(entry,50)!.x).toBeCloseTo(40,0);
+    expect(struckAt(entry,85)!.x).toBeCloseTo(75,0);expect(struckAt(entry,99)!.x).toBe(80);
+    // A later pose between sample times is not available to an earlier replay frame.
+    moveStruck(entry,position(80.5),90.01);expect(struckAt(entry,90)!.x).toBe(80);expect(struckAt(entry,90.01)!.x).toBe(80.5);
+    // A corrected earlier time starts a new track, not a blank period.
+    moveStruck(entry,position(3),12);expect(struckAt(entry,11)).toBeNull();expect(struckAt(entry,12)!.x).toBe(3);
+  });
   it('are drawn as the traffic, light far off, and each just once', () => {
     const engine = new NullEngine(), scene = new Scene(engine), root = new TransformNode('root', scene);
     try {

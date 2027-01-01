@@ -115,19 +115,30 @@ export function parkedCars(tile: string, parked: ArrayLike<number>, things: Floa
 
 export interface CarPose { x: number; y: number; z: number; /** Of the car's middle, `middleM` over its foot while it stood. */ turn: Readonly<{ x: number; y: number; z: number; w: number }> }
 /** A parked car that something ran into: where it is now, how it got there, and how it is dented. */
-export interface StruckCar { readonly car: ParkedCar; readonly middleM: number; pose: CarPose; /** The way it moved, for a replay of it. */ readonly track: { readonly timeS: number; readonly pose: CarPose }[]; /** What the traffic's cars have too, dents and all. */ readonly damage: DamageState; /** Goes up with every new dent. */ hits: number }
+export interface StruckCar { readonly car: ParkedCar; readonly middleM: number; pose: CarPose; /** Time of the newest live pose, even between retained samples. */ poseTimeS?: number; /** The way it moved, for a replay of it. */ readonly track: { readonly timeS: number; readonly pose: CarPose }[]; /** What the traffic's cars have too, dents and all. */ readonly damage: DamageState; /** Goes up with every new dent. */ hits: number }
 /** For this session: what was hit stays where it was pushed until another drive begins. */
 export const struckCars = new Map<string, StruckCar>();
 const TRACK_STEP_S = .05, MOST_TRACK = 400;
 export function moveStruck(entry: StruckCar, pose: CarPose, timeS: number): void {
-  entry.pose = pose; const last = entry.track.at(-1);
+  const track=entry.track;let last=track.at(-1);
   // Time that runs backwards is another try from an earlier save.
-  if (last && timeS < last.timeS) entry.track.length = 0;
-  if ((!last || timeS - last.timeS >= TRACK_STEP_S) && entry.track.length < MOST_TRACK) entry.track.push({ timeS, pose });
+  if (last && timeS < (entry.poseTimeS??last.timeS)) {track.length=0;last=undefined;}
+  entry.pose=pose;entry.poseTimeS=timeS;
+  if(!last||timeS-last.timeS>=TRACK_STEP_S){
+    if(track.length>=MOST_TRACK){
+      // Keep the strike time and recent detailed motion. Thin older samples instead of
+      // freezing the track at 400 entries and substituting the final pose for the whole tail.
+      const older=Math.floor(MOST_TRACK/2);let write=1;
+      for(let read=2;read<older;read+=2)track[write++]=track[read]!;
+      for(let read=older;read<track.length;read++)track[write++]=track[read]!;
+      track.length=write;
+    }
+    track.push({timeS,pose});
+  }
 }
 /** Where a struck car was at a moment of the drive, or null while it still stood in its bay. */
 export function struckAt(entry: StruckCar, timeS: number): CarPose | null {
   const { track } = entry; if (!track.length || timeS < track[0]!.timeS) return null;
   let low = 0, high = track.length - 1; while (low < high) { const mid = low + high + 1 >> 1; if (track[mid]!.timeS <= timeS) low = mid; else high = mid - 1; }
-  return low === track.length - 1 ? entry.pose : track[low]!.pose;
+  return timeS >= (entry.poseTimeS??track.at(-1)!.timeS) ? entry.pose : track[low]!.pose;
 }
