@@ -569,10 +569,30 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   // Steel cable or W-beam barrier down the middle of a grass median (not on bridges).
   const rp: number[] = [], ru: number[] = [], ri: number[] = [], rs: number[] = [];
   let run: RailRow[] = [], runKind: 'cable' | 'w-beam' | null = null;
+  const railKind=(row:Row)=>{
+    const o=row.opposite;
+    return o&&!o.apart&&!row.bridge&&!row.tunnel&&input.medianPavement?.(row.chainage,row.left[0]+row.outLeft[0]*o.verge/2,row.left[2]+row.outLeft[1]*o.verge/2,4)===undefined&&(o.median.barrier==='cable'||o.median.barrier==='w-beam')?o.median.barrier:null;
+  };
+  const continues=(end:RailRow,direction:-1|1,kind:'cable'|'w-beam')=>{
+    const seam=input.interval[direction<0?0:1];
+    if(Math.abs(end.chainage-seam)>.15||seam<=0||seam>=route.length||direction>0&&input.runsOn)return false;
+    // Peek at the next real mesh row, not the neighbouring tile's cache.
+    // A single shared row before a ramp/tunnel has no continuing rail.
+    const all=roadRows(route);let lo=0,hi=all.length;
+    while(lo<hi){const mid=(lo+hi)>>>1;if(all[mid]!.chainage<seam-1e-6)lo=mid+1;else hi=mid;}
+    const sample=all[direction<0?lo-1:lo+(Math.abs((all[lo]?.chainage??Infinity)-seam)<1e-6?1:0)];if(!sample)return false;
+    const c=openingSection(sample.width,sectionShare(route,input.undivided)(sample.chainage));
+    const point=(d:number)=>{const p=rowPoint(sample,d,sample.y+SHOULDER_SURFACE_RISE_M);return [p[0]-input.anchor.x,p[1]-input.anchor.y,p[2]-input.anchor.z] as [number,number,number];};
+    return railKind(corridorRow(input,point(c.vergeLeftM),point(c.vergeRightM),{chainage:sample.chainage,sample}))===kind;
+  };
+  function* flushRail(kind:'cable'|'w-beam',run:RailRow[]){
+    if(run.length<2)return;
+    yield* railRunSteps(kind,run,rp,ru,ri,rs,{preceding:continues(run[0]!,-1,kind),following:continues(run.at(-1)!,1,kind)});
+  }
   for (const row of rows) {
-    const o = row.opposite, kind = o && !o.apart && !row.bridge && !row.tunnel && input.medianPavement?.(row.chainage, row.left[0]+row.outLeft[0]*o.verge/2, row.left[2]+row.outLeft[1]*o.verge/2, 4) === undefined && (o.median.barrier === 'cable' || o.median.barrier === 'w-beam') ? o.median.barrier : null;
+    const o=row.opposite,kind=railKind(row);
     if (kind !== runKind) {
-      if (runKind) yield* railRunSteps(runKind, run, rp, ru, ri, rs);
+      if (runKind) yield* flushRail(runKind,run);
       run = [];
       runKind = kind;
     }
@@ -581,7 +601,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     const d = o!.verge / 2, y0 = row.left[1], y1 = o!.innerY - .02;
     run.push({ chainage: row.chainage, base: [row.left[0] + row.outLeft[0] * d, (y0 + y1) / 2 - o!.median.swaleDepthM, row.left[2] + row.outLeft[1] * d], across: row.outLeft });
   }
-  if (runKind) yield* railRunSteps(runKind, run, rp, ru, ri, rs);
+  if (runKind) yield* flushRail(runKind,run);
   // Tunnel linings and portals, in the barrier surface (concrete; collides from both sides).
   if (lined) {
     const liningRows: LiningRow[] = [];

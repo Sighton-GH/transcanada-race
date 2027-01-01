@@ -31,7 +31,8 @@ export function appendRailRun(kind: MedianRailKind, rows: readonly RailRow[], po
 }
 
 /** Appends the same rail in bounded groups of posts and band sections. `solid` gets the faces that cars meet: a smooth wall as high and as wide as the rail, for a car's nose slips under the beam itself and stops dead at a post. */
-export function* railRunSteps(kind: MedianRailKind, rows: readonly RailRow[], positions: number[], uvs: number[], indices: number[], solid?: number[]): Generator<void, void> {
+export interface RailContinuity {readonly preceding?:boolean;readonly following?:boolean}
+export function* railRunSteps(kind: MedianRailKind, rows: readonly RailRow[], positions: number[], uvs: number[], indices: number[], solid?: number[],continuity:RailContinuity={}): Generator<void, void> {
   if (rows.length < 2) return;
   const quad = (a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[], u0: number, u1: number) => {
     for (let winding = 0; winding < 2; winding++) {
@@ -49,26 +50,30 @@ export function* railRunSteps(kind: MedianRailKind, rows: readonly RailRow[], po
       const p = rows[i - 1]!, q = rows[i]!;
       const ring = (r: RailRow) => [lift(r.base, r.across, centre - half, bottom), lift(r.base, r.across, centre - half, top), lift(r.base, r.across, centre + half, top), lift(r.base, r.across, centre + half, bottom)];
       const a = ring(p), b = ring(q);
-      if(i===1)quad(a[3],a[2],a[1],a[0],0,1);
-      if(i===rows.length-1)quad(b[0],b[1],b[2],b[3],0,1);
+      if(i===1&&!continuity.preceding)quad(a[3],a[2],a[1],a[0],0,1);
+      if(i===rows.length-1&&!continuity.following)quad(b[0],b[1],b[2],b[3],0,1);
       for (let f = 0; f < 4; f++) quad(a[f]!, a[(f + 1) % 4]!, b[(f + 1) % 4]!, b[f]!, p.chainage, q.chainage);
     }
   }
   // Posts at a fixed spacing along the run, interpolated between rows.
   function* posts(spacing: number, height: number, size: number) {
-    const first = Math.ceil(rows[0]!.chainage / spacing) * spacing;
+    const first = Math.ceil((rows[0]!.chainage-1e-6) / spacing) * spacing;
     let j = 1, count = 0;
     const start=rows[0]!.chainage,end=rows.at(-1)!.chainage;
     const stations:number[]=[];
-    for(let s=first;s<=end;s+=spacing)stations.push(s);
-    if(!stations.length||stations[0]-start>size)stations.unshift(start);
-    if(end-stations.at(-1)!>size)stations.push(end);
+    // A tile boundary is not a rail terminal. The global spacing
+    // continues through it, and the following tile owns any lattice post
+    // exactly on the boundary. Only true run ends add terminal posts.
+    for(let s=first;s<=end+1e-6&&(!continuity.following||s<end-1e-6);s+=spacing)stations.push(Math.max(start,Math.min(end,s)));
+    if(!continuity.preceding&&(!stations.length||stations[0]!-start>size))stations.unshift(start);
+    if(!continuity.following&&(!stations.length||end-stations.at(-1)!>size))stations.push(end);
     for (const s of stations) {
       if (++count % 64 === 0) yield;
       while (j < rows.length - 1 && rows[j]!.chainage < s) j++;
       const p = rows[j - 1]!, q = rows[j]!, t = Math.max(0, Math.min(1, (s - p.chainage) / Math.max(1e-6, q.chainage - p.chainage)));
       const base = [0, 1, 2].map(k => p.base[k]! + (q.base[k]! - p.base[k]!) * t);
-      const across = p.across, along: [number, number] = [-across[1], across[0]], h = size / 2;
+      const ax=p.across[0]+(q.across[0]-p.across[0])*t,az=p.across[1]+(q.across[1]-p.across[1])*t,n=Math.hypot(ax,az);
+      const across:readonly [number,number]=n>1e-6?[ax/n,az/n]:p.across,along: [number, number] = [-across[1], across[0]], h = size / 2;
       const corner = (x: number, z: number, y: number) => [base[0]! + across[0] * x + along[0] * z, base[1]! + y, base[2]! + across[1] * x + along[1] * z];
       quad(corner(-h,-h,height),corner(h,-h,height),corner(h,h,height),corner(-h,h,height),0,size);
       const ring = [[-h, -h], [h, -h], [h, h], [-h, h]] as const;
@@ -82,7 +87,7 @@ export function* railRunSteps(kind: MedianRailKind, rows: readonly RailRow[], po
     const half = kind === 'cable' ? CABLE_POST.sizeM / 2 : W_BEAM.postSizeM / 2 + W_BEAM.depthM / 2 + .02, top = kind === 'cable' ? CABLE_POST.heightM : W_BEAM.topM, first = positions.length / 3;
     for (const row of rows) { positions.push(...lift(row.base, row.across, -half, -.3), ...lift(row.base, row.across, -half, top), ...lift(row.base, row.across, half, top), ...lift(row.base, row.across, half, -.3)); uvs.push(0, row.chainage, 0, row.chainage, 0, row.chainage, 0, row.chainage); }
     for (let i = 1; i < rows.length; i++) for (let f = 0; f < 3; f++) { const a = first + (i - 1) * 4 + f, b = a + 4; solid.push(a, b, a + 1, a + 1, b, b + 1); }
-    for (const end of [first, first + (rows.length - 1) * 4]) solid.push(end, end + 1, end + 2, end, end + 2, end + 3);
+    for (const end of [...(continuity.preceding?[]:[first]),...(continuity.following?[]:[first+(rows.length-1)*4])]) solid.push(end, end + 1, end + 2, end, end + 2, end + 3);
     yield;
   }
   if (kind === 'cable') {
