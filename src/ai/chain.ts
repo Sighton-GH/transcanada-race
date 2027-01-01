@@ -2,6 +2,7 @@ import {cargoKind} from '../world/scene-loads';
 import type {WorldRoute} from '../world/route';
 import type {WorldGroundActor} from './world-actors';
 import type {WeatherState} from '../race/types';
+import {weatherGrip} from '../race/weather';
 /**
  * Metres of road a driver can pick a reason to slow down from. Fog and spray take it; falling snow takes it too, and by
  * more than the haze it puts in the air: a rival's driver is down to 58 m in heavy snow (driverSight, src/ai/physical-agents.ts),
@@ -49,6 +50,15 @@ export function standsAt(b:WorldGroundActor,route:WorldRoute){
  const road=route.sample(b.progressM),{x,z}=b.vehicle.position;
  return (x-road.x)*Math.cos(road.heading)-(z-road.z)*Math.sin(road.heading);
 }
+/**
+ * How hard a driver plans to slow down, metres a second squared: the tyres' share of a dry road's braking, which is what the
+ * car will actually give (weatherGrip, src/race/weather.ts). Snow used to be missing from this, so a civilian planned a
+ * dry-road stop behind a wreck in a snowstorm and slid into it.
+ */
+export function queueDecel(heavy:boolean,w:Pick<WeatherState,'temperatureC'|'wetness'|'kind'|'intensity'>):number{
+ const grip=weatherGrip(w as WeatherState),ice=w.temperatureC<0&&w.wetness>.2;
+ return (heavy?3.1:5.4)*(ice?Math.min(grip,.32):grip);
+}
 export function queueLook(a:WorldGroundActor,all:WorldGroundActor[],route:WorldRoute,w:WeatherState,time:number){
  const v=Math.max(0,a.vehicle.speedMps),d=a.direction,m=a.progressM;
  const id=a.id.charCodeAt(a.id.length-1),delay=.36+(id%7)*.1+((Math.floor(time/3)+id)%17===0?1.25:0);
@@ -66,7 +76,7 @@ export function queueLook(a:WorldGroundActor,all:WorldGroundActor[],route:WorldR
   if(b.direction!==d){if(gap<85&&b.incident)watching=true;continue}
   const inLane=Math.abs(a.laneOffsetM-(b.incident&&b.vehicle.speedMps<1?standsAt(b,route):b.laneOffsetM))<(b.incident?2.4:2.55);
   if(!inLane&&!b.incident)continue;
-  const decel=(heavy?3.1:5.4)*(w.temperatureC<0&&w.wetness>.2?.32:1-w.wetness*.35);
+  const decel=queueDecel(heavy,w);
   // Behind a crash there is space left to turn out and drive round it.
   const room=Math.max(0,gap-(heavy?15:9)-(b.incident?heavy?9:6:0)-v*delay);
   // Past a scene beside the lane: slowly, as the law asks (about 60% of the usual speed, 70 km/h at most), never at a crawl.
