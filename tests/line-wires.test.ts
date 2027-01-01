@@ -85,4 +85,16 @@ describe('a pole that is knocked over takes its wires along (G08, G29)', () => {
     expect(world.trees.down.has(post as never)).toBe(false); expect(world.state.position.z).toBeLessThan(260); expect(tiles.map(t => t.things.parts.map(p => p.positions))).toEqual(before);
   });
   it('is one post, not a rock beside it', () => { const made = tile([street(4)]); expect(made.things.solids.length).toBe(0); expect(roadsidePosts(made.things, anchor).every(p => postBends.has(p) && p.radiusM === .17)).toBe(true); });
+
+  for(const action of ['standAgain','dispose'] as const)it('restores a neighbouring wire when its fallen pole is unloaded before '+action,async()=>{
+    const {world,tiles,post,stop,before}=await scene(30);
+    try{
+      for(let n=0;n<4/VEHICLE_FIXED_DT;n++)world.step(IDLE_INPUT);
+      expect(world.trees.down.has(post as never)).toBe(true);
+      world.trees.removeTile('a');stop[0]!();
+      expect(tiles[1]!.things.parts.map(p=>p.positions)).not.toEqual(before[1]);
+      if(action==='standAgain')world.trees.standAgain();else world.dispose();
+      expect(tiles[1]!.things.parts.map(p=>p.positions)).toEqual(before[1]);
+    }finally{postBends.get(post)?.();for(const end of stop)end();}
+  });
 });

@@ -1,5 +1,5 @@
 import {keepFalls} from '../race/surroundings';
-import {frameSupports,postBends} from '../world/roadside-damage';
+import {frameSupports,postBends,standWiresAgain} from '../world/roadside-damage';
 import { fallOn, fell, layDown, meetsTrunk, type InTheWay, type restingAngle } from './tree-landing';
 import { changedTrees, falls, fallHasPlace, fallPlaceDistance, FALL_POSITION_TOLERANCE_M, type Fall, type BreakableTree } from '../world/tree-fall';
 import type { VehicleState } from '../vehicles';
@@ -242,7 +242,7 @@ export class TreeColliderField {
   standAgain(){
     for(const t of this.broken)this.restorePost(t);
     for(const t of this.down.keys()){falls.delete(t.source??t);this.active.get(t)?.setHalfHeight((t.heightM+BELOW_GROUND_M)/2);}
-    this.down.clear();this.savedFalls.clear();this.dirty=true;changedTrees();
+    this.down.clear();this.savedFalls.clear();standWiresAgain();this.dirty=true;changedTrees();
     for(const [trunk,collider] of this.active){collider.setEnabled(true);collider.setRotation({x:0,y:0,z:0,w:1});collider.setTranslation(this.localCentre(trunk));}
   }
   readonly down = new Map<SolidTrunk,Fall>();
@@ -302,6 +302,7 @@ export class TreeColliderField {
   /** Forget every collider without touching the (already freed) world. */
   dispose(): void {
     for(const t of this.broken)if(this.down.has(t))postBends.get(t)?.();
+    standWiresAgain();
     this.broken.clear();
     for(const tree of this.down.keys())falls.delete(tree.source??tree);this.down.clear();
     this.remotePosts.clear(); this.requiredPosts.clear();

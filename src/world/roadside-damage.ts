@@ -58,6 +58,14 @@ export function roadsidePosts(things:LandThings,anchor:Readonly<Vec3>){
 export interface WireRange {readonly from:string;readonly to:string;readonly fromUp:number;readonly toUp:number;readonly start:number;readonly end:number}
 const fallenPoles=new Map<string,Fall>();
 const wiresOf=new Map<string,Set<()=>void>>();
+/** A new drive or repaired surroundings must also forget poles whose
+ * tile is unloaded; their remaining neighbour's wire can still be drawn. */
+export function standWiresAgain(){
+  const redraw=new Set<()=>void>();
+  for(const pole of fallenPoles.keys())for(const hang of wiresOf.get(pole)??[])redraw.add(hang);
+  fallenPoles.clear();
+  for(const hang of redraw)hang();
+}
 function wiresFollow(pole:string,fall?:Fall){
   if(fall)fallenPoles.set(pole,fall);else fallenPoles.delete(pole);
   for(const hang of wiresOf.get(pole)??[])hang();
