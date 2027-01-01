@@ -222,6 +222,7 @@ function gridOf(buildings: readonly PlacedBuilding[]) {
 
 /** Whether a point is inside a building or within `marginM` (up to 32 m) of its walls (keeps trees out of houses). */
 export function nearBuilding(buildings: readonly PlacedBuilding[], x: number, z: number, marginM: number): boolean {
+  if (!buildings.length) return false;
   const grid = gridOf(buildings), seen = new Set<PlacedBuilding>();
   for (let gx = Math.floor((x - marginM) / GRID_M); gx <= Math.floor((x + marginM) / GRID_M); gx++) for (let gz = Math.floor((z - marginM) / GRID_M); gz <= Math.floor((z + marginM) / GRID_M); gz++) {
     for (const b of grid.get(`${gx},${gz}`) ?? []) {
