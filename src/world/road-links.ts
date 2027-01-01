@@ -88,6 +88,8 @@ export interface RoadLinkGroup {
   /** Worked out when the data is built, so that nothing has to plan the whole route for them: where links pass over the highway, and room for the gore signs. */
   over?: readonly number[];
   noses?: readonly LinkNose[];
+  /** Conservative source-profile horizontal pavement bounds, including path landing carry-on; null for an empty group. */
+  bounds?:readonly [number,number,number,number]|null;
 }
 /** Room for a sign between the highway and an exit ramp: exit number, chainage, place across the road, on the other carriageway. */
 export type LinkNose = readonly [exit: string, s: number, lateral: number, against: boolean];
@@ -187,22 +189,15 @@ export function sharedCollectorOuterPoint(route:WorldRoute,s:number,side:1|-1,of
 
 const landed = new WeakSet<GroupPlan>();
 const cache = new WeakMap<WorldRoute, Map<RoadLinkGroup, GroupPlan>>();
-/** Plans of the groups that reach into [from, to] (made when first asked for). */
-export function linkPlans(route: WorldRoute, from = -Infinity, to = Infinity): GroupPlan[] {
-  let made = cache.get(route);
-  if (!made) cache.set(route, made = new Map());
-  const built = (group: RoadLinkGroup) => {
-    let result = made.get(group);
-    if (!result) {
-      made.set(group, result = planGroup(route, group));
-      if (group.toM >= route.length - 40) runOn(route, result);
-    }
-    return result;
-  };
-  const out: GroupPlan[] = [];
-  for (const group of roadLinkGroups(route)) {
-    if (group.toM + 400 < from || group.fromM - 400 > to || group.fromM < 0 || group.fromM > route.length) continue;
-    const plan = built(group);
+/** A group can be built without forcing every other group in a tile to
+ * solve. Keep the same path landing and terminal-runout semantics. */
+function builtLinkGroup(route:WorldRoute,group:RoadLinkGroup):GroupPlan{
+ let made=cache.get(route);if(!made)cache.set(route,made=new Map());
+ let result=made.get(group);if(!result){made.set(group,result=planGroup(route,group));if(group.toM>=route.length-40)runOn(route,result);}
+ return result;
+}
+function landedLinkGroup(route:WorldRoute,group:RoadLinkGroup):GroupPlan{
+ const plan=builtLinkGroup(route,group);
     if (!landed.has(plan)) {
       landed.add(plan);
       for (const path of plan.links) if (path.spec.kind === 'path') {
@@ -212,7 +207,7 @@ export function linkPlans(route: WorldRoute, from = -Infinity, to = Infinity): G
           const tip = path.rows.at(sign < 0 ? 0 : -1)!;
           if (tip.hideAll || (sign < 0 ? path.spec.startsOn : path.spec.endsOn)) continue;
           const hosts = roadLinkGroups(route).filter(g => g.fromM >= 0 && g.fromM <= route.length && g.fromM < tip.s + 400 && g.toM > tip.s - 400)
-            .map(g => groupIndex(built(g)));
+            .map(g => groupIndex(builtLinkGroup(route,g)));
           const hits = (x: number, z: number, margin: number) => hosts.flatMap(h => h.at(x, z, margin, path)).filter(h => h.plan.spec.kind !== 'path');
           const here = hits(tip.x, tip.z, .3);
           // At a shallow angle just one edge of the walk reaches the kerb.
@@ -254,6 +249,17 @@ export function linkPlans(route: WorldRoute, from = -Infinity, to = Infinity): G
         }
       }
     }
+ return plan;
+}
+function groupReaches(route:WorldRoute,group:RoadLinkGroup,from:number,to:number):boolean{
+ return !(group.toM+400<from||group.fromM-400>to||group.fromM<0||group.fromM>route.length);
+}
+/** Plans of the groups that reach into [from, to] (made when first asked for). */
+export function linkPlans(route:WorldRoute,from=-Infinity,to=Infinity):GroupPlan[]{
+ const out:GroupPlan[]=[];
+ for(const group of roadLinkGroups(route)){
+  if(!groupReaches(route,group,from,to))continue;
+  const plan=landedLinkGroup(route,group);
     if (plan.toM >= from && plan.fromM <= to) out.push(plan);
   }
   const beyond = to >= route.length - 1 ? roadBeyond(route) : null; if (beyond) out.push(beyond);
@@ -1521,32 +1527,55 @@ export function onLinkPavement(route: WorldRoute, chainage: number, lateral: num
   return linkPavementAt(route, x, z, chainage, margin).length > 0;
 }
 interface PlacedIndex { index: LinkIndex; minX: number; maxX: number; minZ: number; maxZ: number }
-const placed = new WeakMap<GroupPlan, PlacedIndex>(), nearby = new WeakMap<WorldRoute, Map<number, PlacedIndex[]>>();
+interface LazyIndex { group:RoadLinkGroup; minX:number;maxX:number;minZ:number;maxZ:number; resolved?:PlacedIndex|null }
+type NearIndex=PlacedIndex|LazyIndex;
+const placed = new WeakMap<GroupPlan, PlacedIndex>(), nearby = new WeakMap<WorldRoute, Map<number, NearIndex[]>>();
 const NEAR_STEP_M = 100;
-/** The groups of links within 700 m of a chainage with the ground each covers. Asked for at every point of a tile, so kept per hundred metres. */
-function indexesNear(route: WorldRoute, chainage: number): PlacedIndex[] {
-  let byStep = nearby.get(route); if (!byStep) nearby.set(route, byStep = new Map());
-  const k = Math.floor(chainage / NEAR_STEP_M); let list = byStep.get(k);
-  if (!list) {
-    list = linkPlans(route, k * NEAR_STEP_M - 700, (k + 1) * NEAR_STEP_M + 700).map(plan => {
-      let at = placed.get(plan);
-      if (!at) {
-        at = { index: groupIndex(plan), minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
-        for (const link of plan.links) for (const r of link.rows) for (const o of [r.left, r.right]) { const x = r.x + r.nx * o, z = r.z + r.nz * o; at.minX = Math.min(at.minX, x); at.maxX = Math.max(at.maxX, x); at.minZ = Math.min(at.minZ, z); at.maxZ = Math.max(at.maxZ, z); }
-        placed.set(plan, at);
-      }
-      return at;
-    });
-    byStep.set(k, list);
-  }
-  return list;
+function boundsOfLinks(plan:GroupPlan):readonly [number,number,number,number]|null{
+ let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+ for(const link of plan.links)for(const r of link.rows)for(const o of [r.left,r.right]){
+  const x=r.x+r.nx*o,z=r.z+r.nz*o;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);
+ }
+ return minX===Infinity?null:[minX,maxX,minZ,maxZ];
+}
+/** Path end landing may extend the source draft by up to 25m. The
+ * prefilter is deliberately loose and never replaces the precise index. */
+export function sourceRoadBounds(plan:GroupPlan):RoadLinkGroup['bounds']{
+ const bounds=boundsOfLinks(plan);return bounds?[Math.floor(bounds[0])-30,Math.ceil(bounds[1])+30,Math.floor(bounds[2])-30,Math.ceil(bounds[3])+30]:null;
+}
+function placedIndex(plan:GroupPlan):PlacedIndex{
+ let at=placed.get(plan);if(!at){const b=boundsOfLinks(plan)??[Infinity,-Infinity,Infinity,-Infinity];at={index:groupIndex(plan),minX:b[0],maxX:b[1],minZ:b[2],maxZ:b[3]};placed.set(plan,at);}return at;
+}
+/** Same station window as linkPlans; use generated conservative XY bounds
+ * to defer solving unrelated road groups until a query can hit them. */
+function indexesNear(route:WorldRoute,chainage:number):NearIndex[]{
+ let byStep=nearby.get(route);if(!byStep)nearby.set(route,byStep=new Map());
+ const k=Math.floor(chainage/NEAR_STEP_M);let list=byStep.get(k);
+ if(!list){
+  const from=k*NEAR_STEP_M-700,to=(k+1)*NEAR_STEP_M+700;
+  const groups=roadLinkGroups(route).filter(g=>groupReaches(route,g,from,to));
+  // Ferry and terminal roads are runtime-only. A terminal group may also
+  // run on past its precomputed draft, so retain the original eager path.
+  if(canUseRoadPlaces(route)&&from>1000&&to<route.length-1&&groups.every(g=>g.bounds!==undefined&&g.toM<route.length-40)){
+   list=groups.flatMap(group=>group.bounds?[{group,minX:group.bounds[0],maxX:group.bounds[1],minZ:group.bounds[2],maxZ:group.bounds[3]}]:[]);
+  }else list=linkPlans(route,from,to).map(placedIndex);
+  byStep.set(k,list);
+ }
+ return list;
 }
 /** Links whose pavement covers a point near a chainage. */
 const WIDE_MARGIN_M = 2.5;
 export function linkPavementAt(route: WorldRoute, x: number, z: number, chainage: number, margin = 0): readonly Hit[] {
   let out: Hit[] | null = null;
-  for (const { index, minX, maxX, minZ, maxZ } of indexesNear(route, chainage)) {
-    if (x < minX - margin || x > maxX + margin || z < minZ - margin || z > maxZ + margin) continue;
+  for (const entry of indexesNear(route, chainage)) {
+    if(x<entry.minX-margin||x>entry.maxX+margin||z<entry.minZ-margin||z>entry.maxZ+margin)continue;
+    let at:PlacedIndex|null;
+    if('group' in entry){
+      if(entry.resolved===undefined){const p=landedLinkGroup(route,entry.group),k=Math.floor(chainage/NEAR_STEP_M);entry.resolved=p.toM>=k*NEAR_STEP_M-700&&p.fromM<=(k+1)*NEAR_STEP_M+700?placedIndex(p):null;}
+      at=entry.resolved;
+    }else at=entry;
+    if(!at||x<at.minX-margin||x>at.maxX+margin||z<at.minZ-margin||z>at.maxZ+margin)continue;
+    const {index}=at;
     if (margin <= 0) { const hits = index.at(x, z); if (hits.length) out = out ? [...out, ...hits] : [...hits]; continue; }
     // Farther than a pavement is wide, looking at a few points round this one could miss the pavement between them.
     if (margin > WIDE_MARGIN_M) { const hits = index.near(x, z, margin); if (hits.length) out = out ? [...out, ...hits] : hits; continue; }

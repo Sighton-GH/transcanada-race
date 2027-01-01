@@ -27,7 +27,7 @@ const THROWN_M = 1.5;
 
 async function game() {
   const result = await esbuild({
-    stdin: { contents: `export { trials } from './src/trials/pack-3'; export { launch } from './src/world/link-profile'; export { compileLinks } from './scripts/road-links/compile.ts'; export { medianConflict, planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt, groupIndex } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { trials } from './src/trials/pack-3'; export { launch } from './src/world/link-profile'; export { compileLinks } from './scripts/road-links/compile.ts'; export { medianConflict, planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt, groupIndex, sourceRoadBounds } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
     absWorkingDir: ROOT, bundle: true, write: false, format: 'esm', platform: 'node', target: 'node22', logLevel: 'error',
   });
   return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
@@ -164,7 +164,7 @@ async function compileAll(log = () => {}) {
         if(link.rows.some((r,i,a)=>r.bridge&&!a[i-1]?.bridge&&!a[i+1]?.bridge))
           report.notes.push(link.spec.id+': a bridge of one station');
       }
-      g.over = m.crossingsOver(route, plan); g.noses = m.gorePlaces(route, plan);
+      g.over = m.crossingsOver(route, plan); g.noses = m.gorePlaces(route, plan); g.bounds=m.sourceRoadBounds(plan);
     }
     const leg = JSON.parse(readFileSync(join(ROOT, legsFile), 'utf8')).legs.find(l => l.servedAt === section.leg.servedAt);
     const name = roadModule(leg);
