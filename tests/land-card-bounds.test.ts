@@ -1,6 +1,12 @@
 import {expect,it} from 'vitest';
 import {Plane} from '@babylonjs/core/Maths/math.plane';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
+import type {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase';
+import type {UniformBuffer} from '@babylonjs/core/Materials/uniformBuffer';
+import {SurfaceArt} from '../src/render/look/surface-look';
+import {LocalFrame} from '../src/world/geodesy';
+import {localVerticalAt} from '../src/world/race-vertical';
+import {RACE_FRAME_ORIGIN} from '../src/race/legs';
 import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera';
 import {LandCards} from '../src/render/land-cards';
 import {CardBuilder,CARD,CARD_MODE,CARD_LEAF} from '../src/world/land-scatter';
@@ -52,5 +58,31 @@ it('keeps nearby edges of large vegetation parts until all of the part is out of
   camera.position.set(-2900,10,0);camera.computeWorldMatrix();
   expect(small.getLOD(camera)).toBe(small);
   small.dispose();mesh.dispose();cards.dispose();
+ }finally{restore();scene.dispose();engine.dispose();}
+});
+
+it('aligns vegetation billboards and lighting to the actual geographic up at Banff',()=>{
+ const {engine,scene,restore}=nullScene();
+ try{
+  const cards=new LandCards(scene,Array.from({length:15},()=>document.createElement('canvas')),8);
+  const frame=new LocalFrame(RACE_FRAME_ORIGIN),at=frame.toLocal({lat:51.18,lon:-115.57,height:1400}),up=localVerticalAt(frame,at).up;
+  expect(Math.hypot(up.x,up.z)).toBeGreaterThan(.02);
+  expect(30*Math.hypot(up.x,up.z)).toBeGreaterThan(1.3);
+  SurfaceArt.of(scene).up=up;
+  const plugin=(cards.material as unknown as {pluginManager:{_plugins:MaterialPluginBase[]}}).pluginManager._plugins.find(p=>p.name==='LandCards')!;
+  const values=new Map<string,number[]>();plugin.bindForSubMesh({updateFloat4:(name:string,...v:number[])=>values.set(name,v),setTexture:()=>{}} as unknown as UniformBuffer,scene,engine,null as never);
+  expect(values.get('cardUp')).toEqual([up.x,up.y,up.z,0]);
+  for(const language of [0,1]){
+   const shader=plugin.getCustomCode('vertex',language)!.CUSTOM_VERTEX_UPDATE_WORLDPOS!;
+   expect(shader).toContain(language?'uniforms.cardUp.xyz':'cardUp.xyz');
+   expect(shader).toContain('toEye-up*dot(toEye,up)');
+   expect(shader).toContain('cross(flatEye,up)');
+   expect(shader).toContain(language?'up*(vertexInputs.cardShape.y*keep)':'up*(cardShape.y*keep)');
+   expect(shader).toContain('flatEye*.42+up*');
+   expect(shader).toContain('length(levelEye)<.0001');
+   expect(shader).not.toMatch(/\bundefined\b|NaN/);
+   expect(shader.split('{').length).toBe(shader.split('}').length);
+  }
+  cards.dispose();
  }finally{restore();scene.dispose();engine.dispose();}
 });

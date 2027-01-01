@@ -21,6 +21,7 @@ import { CARD, type LandCardPart } from '../world/land-scatter';
 import type { SceneryLook } from './scenery-look';
 import { CLOSE_TREES_M } from './look/close-reach';
 import { limitRange } from './draw-range';
+import { SurfaceArt } from './look/surface-look';
 
 export const CARD_ATTRIBUTES = ['cardShape', 'cardKind'] as const;
 /** A layer is twice as wide as it is high. */
@@ -30,18 +31,18 @@ export const CARD_LAYER_PX = 256, CARD_LAYER_PX_SMALL = 128;
 const CLOSE_CARDS_M = Math.min(...CLOSE_TREES_M.slice(2)) - 16;
 interface CardState { near: number; far: number; rows: number; crop: number; autumn: number; winter: number; spring: number; time: number; /** 1 by day to 0 after dark. */ day: number }
 const vertexCode = (wgsl: boolean) => {
-  const shape = wgsl ? 'vertexInputs.cardShape' : 'cardShape', kind = wgsl ? 'vertexInputs.cardKind' : 'cardKind', eye = wgsl ? 'scene.vEyePosition.xyz' : 'vEyePosition.xyz', state = wgsl ? 'uniforms.cardState' : 'cardState', season = wgsl ? 'uniforms.cardSeason' : 'cardSeason', out = wgsl ? 'vertexOutputs.' : '';
+  const shape = wgsl ? 'vertexInputs.cardShape' : 'cardShape', kind = wgsl ? 'vertexInputs.cardKind' : 'cardKind', eye = wgsl ? 'scene.vEyePosition.xyz' : 'vEyePosition.xyz', state = wgsl ? 'uniforms.cardState' : 'cardState', season = wgsl ? 'uniforms.cardSeason' : 'cardSeason', vertical = wgsl ? 'uniforms.cardUp.xyz' : 'cardUp.xyz', out = wgsl ? 'vertexOutputs.' : '';
   const f = wgsl ? 'let ' : 'float ', v = wgsl ? 'var ' : 'float ', V3 = wgsl ? 'vec3f' : 'vec3', V4 = wgsl ? 'vec4f' : 'vec4', v3 = wgsl ? 'let ' : 'vec3 ', v4 = wgsl ? 'let ' : 'vec4 ';
   return `
-{${v4}codes=floor(${kind}*255.+.5);${v3}toEye=${eye}-worldPos.xyz;${f}away=length(toEye);${v3}flatEye=normalize(${V3}(toEye.x,0.,toEye.z)+${V3}(.0001,0.,0.));${v3}right=${V3}(-flatEye.z,0.,flatEye.x);
+{${v4}codes=floor(${kind}*255.+.5);${v3}toEye=${eye}-worldPos.xyz;${f}away=length(toEye);${v3}up=normalize(${vertical});${wgsl ? "var " : "vec3 "}levelEye=toEye-up*dot(toEye,up);if(length(levelEye)<.0001){if(abs(up.x)>.9){levelEye=cross(up,${V3}(0.,0.,1.));}else{levelEye=cross(up,${V3}(1.,0.,0.));}}${v3}flatEye=normalize(levelEye);${v3}right=normalize(cross(flatEye,up));
 ${v}keep=1.-smoothstep(${state}.y*.88,${state}.y,away);
 if(codes.y>.5&&codes.y<1.5){keep=keep*smoothstep(${state}.x*.86,${state}.x,away);}
 if(codes.y>1.5&&codes.y<2.5){keep=keep*(1.-smoothstep(${state}.z*.7,${state}.z,away));if(codes.x<${CARD.corn}.5){keep=keep*${state}.w;}}
 if(codes.y>2.5&&codes.y<3.5){keep=keep*(1.-smoothstep(${state}.z*1.3,${state}.z*1.8,away));}
 if(codes.y>3.5){keep=keep*smoothstep(${CLOSE_CARDS_M}.,${CLOSE_CARDS_M+14}.,away);}
 ${f}sway=sin(${season}.z*1.3+worldPos.x*.07+worldPos.z*.05)*.006*${shape}.y;
-worldPos=${V4}(worldPos.xyz-right*(${shape}.x*keep+sway)+${V3}(0.,${shape}.y*keep,0.),worldPos.w);
-${out}vCard=${V4}(${shape}.zw,codes.x,codes.w);${out}vNormalW=normalize(flatEye*.42+${V3}(0.,.55+.5*${shape}.w,0.)-right*sign(${shape}.x)*.45);${out}vCardShade=(.55+.45*codes.z/255.)*mix(.72,1.,${shape}.w);}
+worldPos=${V4}(worldPos.xyz-right*(${shape}.x*keep+sway)+up*(${shape}.y*keep),worldPos.w);
+${out}vCard=${V4}(${shape}.zw,codes.x,codes.w);${out}vNormalW=normalize(flatEye*.42+up*(.55+.5*${shape}.w)-right*sign(${shape}.x)*.45);${out}vCardShade=(.55+.45*codes.z/255.)*mix(.72,1.,${shape}.w);}
 `;
 };
 const fragmentCode = (wgsl: boolean) => {
@@ -70,7 +71,7 @@ cardColour*=${inn}vCardShade;}
 export function skyShare(sunY: number): number { const up = Math.min(1, Math.max(0, (sunY + .02) / .24)); return up * up * (3 - 2 * up); }
 
 class LandCardPlugin extends MaterialPluginBase {
-  constructor(material: Material, private readonly pictures: BaseTexture, private readonly state: CardState, private readonly px: number) { super(material, 'LandCards', 180, undefined, true, true); }
+  constructor(material: Material, private readonly pictures: BaseTexture, private readonly state: CardState, private readonly px: number, private readonly art: SurfaceArt) { super(material, 'LandCards', 180, undefined, true, true); }
   override getClassName(): string { return 'LandCardPlugin'; }
   override isCompatible(shaderLanguage: number): boolean { return shaderLanguage === 0 || shaderLanguage === 1; }
   override getAttributes(attributes: string[]): void { attributes.push(...CARD_ATTRIBUTES); }
@@ -79,12 +80,12 @@ class LandCardPlugin extends MaterialPluginBase {
   override hasTexture(texture: BaseTexture): boolean { return texture === this.pictures; }
   override isReadyForSubMesh(): boolean { return this.pictures.isReady(); }
   override getUniforms() {
-    const declared = 'uniform vec4 cardState;uniform vec4 cardSeason;uniform vec4 cardMore;\n';
-    return { ubo: [{ name: 'cardState', size: 4, type: 'vec4' }, { name: 'cardSeason', size: 4, type: 'vec4' }, { name: 'cardMore', size: 4, type: 'vec4' }], vertex: declared, fragment: declared };
+    const declared = 'uniform vec4 cardState;uniform vec4 cardSeason;uniform vec4 cardMore;uniform vec4 cardUp;\n';
+    return { ubo: [{ name: 'cardState', size: 4, type: 'vec4' }, { name: 'cardSeason', size: 4, type: 'vec4' }, { name: 'cardMore', size: 4, type: 'vec4' }, { name: 'cardUp', size: 4, type: 'vec4' }], vertex: declared, fragment: declared };
   }
   override bindForSubMesh(uniforms: UniformBuffer): void {
     const { near, far, rows, crop, autumn, winter, spring, time, day } = this.state;
-    uniforms.updateFloat4('cardState', near, far, rows, crop); uniforms.updateFloat4('cardSeason', autumn, winter, time, day); uniforms.updateFloat4('cardMore', this.px, spring, 0, 0); uniforms.setTexture('landCards', this.pictures);
+    uniforms.updateFloat4('cardState', near, far, rows, crop); uniforms.updateFloat4('cardSeason', autumn, winter, time, day); uniforms.updateFloat4('cardMore', this.px, spring, 0, 0); const { x, y, z } = this.art.up; uniforms.updateFloat4('cardUp', x, y, z, 0); uniforms.setTexture('landCards', this.pictures);
   }
   /** The cards have no normals of their own, so the base material declares none: `vNormalW` is this plugin's. */
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
@@ -182,7 +183,7 @@ export class LandCards {
     this.pictures = new RawTexture2DArray(data, width, height, layers, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
     this.pictures.name = 'land-cards'; this.pictures.wrapU = this.pictures.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE; this.pictures.anisotropicFilteringLevel = 2;
     this.material = new StandardMaterial('land-cards', scene); this.material.diffuseColor = Color3.White(); this.material.emissiveColor = new Color3(.018, .032, .021); this.material.specularColor = Color3.Black(); this.material.backFaceCulling = false;
-    new LandCardPlugin(this.material, this.pictures, this.state, px);
+    new LandCardPlugin(this.material, this.pictures, this.state, px, SurfaceArt.of(scene));
   }
   /** Where the detailed trees end, metres from the camera; endless where all of them are drawn. */
   setTrees(nearM: number): void { this.state.near = Math.max(30, Math.min(nearM, 1e6)); }
@@ -210,9 +211,10 @@ export class LandCards {
       const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity);
       for (let i = 0, k = 0; i < part.positions.length; i += 3, k += 4) {
         const x = part.positions[i]!, y = part.positions[i + 1]!, z = part.positions[i + 2]!, rise = part.shape[k + 1]!;
-        const reach = Math.abs(part.shape[k]!) + .006 * Math.abs(rise);
-        min.minimizeInPlaceFromFloats(x - reach, y + Math.min(0, rise), z - reach);
-        max.maximizeInPlaceFromFloats(x + reach, y + Math.max(0, rise), z + reach);
+        // The geographic vertical varies along the route; bound the full rotated offset around the foot.
+        const reach = Math.hypot(Math.abs(part.shape[k]!) + .006 * Math.abs(rise), rise);
+        min.minimizeInPlaceFromFloats(x - reach, y - reach, z - reach);
+        max.maximizeInPlaceFromFloats(x + reach, y + reach, z + reach);
       }
       const bounds = new BoundingInfo(min, max, mesh.computeWorldMatrix());
       mesh.setBoundingInfo(bounds);
