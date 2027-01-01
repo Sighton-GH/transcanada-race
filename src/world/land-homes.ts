@@ -122,8 +122,10 @@ export function frontage(input: ThingsInput, out: ThingBuilder) {
         const [px, , pz] = panel;
         const paint: Rgb = ranch ? [119, 97, 74] : [154, 59, 49],
           trim: Rgb = [211, 203, 179];
+        out.begin(px, pz, true, true); // The door stays visible wherever its solid does.
         out.box(px, y, pz, 3.55, 0.18, 3, angle, paint, paint, 0, 0, 0, 0.18);
         out.solid(px, y, pz, 1.78, 0.1, 3, 0.3, angle);
+        out.begin(px, pz, true); // The overhead trim and diagonal markings are cosmetic.
         out.box(px, y + 3, pz, 4.7, 0.23, 0.13, angle, trim, trim, 0, 0, 0, 0);
         for (const sign of [-1, 1]) {
           const a = at(1.7 * sign, 0.23),

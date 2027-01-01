@@ -679,3 +679,16 @@ it('lets rear yard fence boards fall without leaving an invisible fixed barrier'
   expect(parts.some((p,i)=>p.positions.some((v,j)=>Math.abs(v-before[i]![j]!)>.5))).toBe(true);
   postBends.get(boards[0]!)!();expect(parts.map(p=>p.positions)).toEqual(before);
 });
+
+
+it('keeps a collidable barn door visible on Minimum, not the decorative driveway',()=>{
+  const ring=[{x:194,z:196},{x:206,z:196},{x:206,z:204},{x:194,z:204}];
+  const barn:import('../src/world/roadside-buildings').PlacedBuilding={id:'fixture-barn',ring,baseY:5,topY:10,bbox:[194,196,206,204],shape:footprintShape(ring),kind:'barn',facing:{x:0,z:1}};
+  const out=new ThingBuilder();buildFrontage(input({buildings:[barn],beyondVerge:()=>20}),out);
+  expect(out.solidCount).toBe(1);
+  const parts=out.finish(),firm=parts.flatMap(p=>Array.from(p.indices.slice(0,p.firm),i=>[p.positions[3*i]!,p.positions[3*i+1]!,p.positions[3*i+2]!]));
+  expect(firm).toHaveLength(30); // Four side quads and the top.
+  expect(Math.min(...firm.map(v=>v[1]!))).toBeCloseTo(4.82);
+  expect(Math.max(...firm.map(v=>v[1]!))).toBeCloseTo(8);
+  expect(parts.some(p=>p.indices.length>p.firm)).toBe(true);
+});
