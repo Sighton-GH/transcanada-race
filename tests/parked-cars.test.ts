@@ -3,6 +3,8 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { PhysicsWorld } from '../src/app/physics-world';
+import type { SceneBody } from '../src/app/scene-body';
+import type { RigidBody } from '@dimforge/rapier3d-compat';
 import { roadModels } from '../src/render/road-models';
 import { standingShape } from '../src/render/actor-visual';
 import { hullShape, ParkedCars, withShade } from '../src/render/parked-cars';
@@ -75,6 +77,26 @@ describe('parked cars', () => {
       } finally { world.dispose(); }
     }
   }, 60000);
+  it('restores collision at a struck car’s displaced location even outside its original tile’s activation radius',async()=>{
+    const def=VEHICLES[0]!,state=createVehicleState(def,{x:0,y:def.cogHeightM+.05,z:0});state.speedMps=90/3.6;
+    const world=await PhysicsWorld.create(flat,null,state),car=standing(4,.3,12,Math.PI/2);
+    try{
+      world.parked.addTile('t',[car],route);
+      for(let i=0;i<180;i++){world.parked.nowS=i/120;world.step(IDLE_INPUT);}
+      const active=(world.parked as unknown as {active:Map<string,{body:SceneBody}>}).active;
+      const one=active.get(car.id)!;expect(struckCars.has(car.id)).toBe(true);expect(one).toBeDefined();
+      one.body.wake();const body=(one.body as unknown as {body:RigidBody}).body;
+      // A real struck body can be pushed across a streaming seam. Place it far enough away to
+      // exercise the activation criterion without a long high-speed collision simulation.
+      body.setTranslation({x:100,y:1,z:15},true);body.setLinvel({x:1,y:0,z:0},true);
+      world.parked.simulate();expect(struckCars.get(car.id)!.pose.x).toBeCloseTo(100,0);
+      world.parked.removeTile('t');
+      world.setVehicle(createVehicleState(def,{x:90,y:def.cogHeightM+.05,z:15}));
+      // The new loaded tile has no stationary cars; the original tile is still absent.
+      world.parked.addTile('next',[],route);world.parked.simulate();
+      expect(active.has(car.id)).toBe(true);expect(active.get(car.id)!.body.at.x).toBeCloseTo(100,0);
+    }finally{world.dispose();}
+  });
   it('cost nothing far away, and only the near ones are solid', async () => {
     const def = VEHICLES[0]!, state = createVehicleState(def, { x: 0, y: def.cogHeightM + .05, z: 0 }), world = await PhysicsWorld.create(flat, null, state);
     try { world.parked.addTile('t', Array.from({ length: 200 }, (_, i) => standing(0, 20 + i % 10 * 6, Math.floor(i / 10) * 12, 0, i)), route); world.step(IDLE_INPUT); expect(world.parked.count).toBeGreaterThan(5); expect(world.parked.count).toBeLessThan(60); expect(struckCars.size).toBe(0); }
