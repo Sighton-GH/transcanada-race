@@ -45,6 +45,10 @@ export const CLOSURE_DRIVING = {
   racerNoticeM: 250, racerNoticeS: 32, racerNoticeMaxM: 2200, civilianNoticeM: 230,
   /** Longest turn one direction gets while the other one waits. */
   turnS: 20,
+  /** A car counts as in the one open lane when its body is over it: this much either side of its centre. */
+  bodyM: 6,
+  /** A racer holds the other direction only this many seconds short of the lane, whatever its speed. */
+  racerHoldS: 12,
 } as const;
 
 export interface ClosureRoadUser { progressM: number; speedMps: number; laneOffsetM: number; direction: 1 | -1; racing: boolean }
@@ -209,22 +213,29 @@ export class LaneClosures {
       if (!s.shared) continue;
       if (Math.abs(s.closedFromM - progressM) > 6000) { this.turns.delete(s.id); continue; }
       let turn = this.turns.get(s.id); if (!turn) this.turns.set(s.id, turn = { ...FREE, sinceS: elapsedS });
-      let racer = false, oursNear = false, theirsNear = false; turn.oursInside = false; turn.theirsInside = false;
+      let racer = false, oursNear = false, theirsNear = false;
+      turn.oursInside = false; turn.theirsInside = false;
+      // Inside is the one open lane itself: a body over the stretch from the cones to their end. A car waiting at its line is
+      // not inside, however close it stands, and a queue back along its own road is only waiting.
       for (const u of users) {
-        if (u.direction < 0) { // Inside until it has also passed the stretch where our side moves across.
-          const back = u.progressM - s.endM - D.oncomingWaitM;
-          if (back < -8 && u.progressM > s.taperFromM - D.leadM - 10) turn.theirsInside ||= Math.abs(u.laneOffsetM - s.openLaneM) < 2.4;
-          else if (back >= -8 && back < D.civilianNoticeM) theirsNear = true;
+        const inside = u.progressM > s.taperFromM - D.bodyM && u.progressM < s.endM + D.bodyM;
+        if (u.direction < 0) {
+          if (inside) turn.theirsInside ||= Math.abs(u.laneOffsetM - s.openLaneM) < 2.4;
+          else { const back = u.progressM - s.endM - D.oncomingWaitM; if (back >= -D.oncomingWaitM && back < D.civilianNoticeM) theirsNear = true; }
         } else {
-          const back = s.taperFromM - D.ownWaitM - u.progressM;
-          if ((back < -4 || back < D.leadM && this.committed(s, u.laneOffsetM)) && u.progressM < s.endM + 40) turn.oursInside = true;
-          if (u.racing) racer ||= u.progressM < s.endM + 40 && (back < 60 || u.speedMps > 2 && back < Math.min(D.racerNoticeMaxM, D.racerNoticeM + u.speedMps * D.racerNoticeS));
-          else if (back >= -4 && back < D.civilianNoticeM) oursNear = true;
+          if (inside) turn.oursInside = true;
+          else { const back = s.taperFromM - D.ownWaitM - u.progressM; if (back >= -D.ownWaitM && back < D.civilianNoticeM) oursNear = true; }
+          // A racer that is coming gets the lane; one that has stopped does not hold it, but still counts as waiting above.
+          if (u.racing) racer ||= u.speedMps > 2 && u.progressM < s.endM + 40 && (s.taperFromM - D.ownWaitM - u.progressM < 60 || s.taperFromM - D.ownWaitM - u.progressM < Math.max(120, Math.min(D.racerNoticeM, u.speedMps * D.racerHoldS)));
         }
       }
-      const longS = elapsedS - turn.sinceS, wasOurs = turn.ours;
+      const longS = elapsedS - turn.sinceS, wasOurs = turn.ours, empty = !turn.oursInside && !turn.theirsInside;
       if (racer) turn.ours = true;
-      else if (turn.ours ? theirsNear && (!oursNear || longS > D.turnS) : oursNear && (!theirsNear || longS > D.turnS)) turn.ours = !turn.ours;
+      else if (empty) {
+        // The lane is free: hand it to the side that is waiting, and to the other side once this one has had its turn.
+        const mine = turn.ours ? oursNear : theirsNear, other = turn.ours ? theirsNear : oursNear;
+        if (other && (!mine || longS > D.turnS)) turn.ours = !turn.ours;
+      }
       if (turn.ours !== wasOurs) turn.sinceS = elapsedS;
     }
   }
@@ -242,7 +253,9 @@ export class LaneClosures {
       if (!s.shared || Math.abs(s.closedFromM - progressM) > 900) continue;
       const back = direction > 0 && bodyM !== undefined && Math.abs(bodyM - s.openLaneM) < 3 ? 12 : 0, at = direction > 0 ? s.taperFromM - D.ownWaitM + back : s.endM + D.oncomingWaitM, room = (at - progressM) * direction;
       // Past the line, or too close to stop: drive on through. One that rolls or stands a little over it still waits.
-      if (room < (direction > 0 ? -3.5 : -7) || speedMps > 5 && room < speedMps * speedMps / (racing ? 18 : 12) - 1) continue;
+      // Behind its line a car stops for the red. Only one within its own length of the line, too close to stop, drives on.
+      const canStop = room > speedMps * speedMps / (2 * (racing ? 18 : 12)) + 1;
+      if (room < (direction > 0 ? -3.5 : -7) || !canStop && room < D.bodyM) continue;
       if (direction > 0 && room < D.leadM && this.goesOn(s, lateralM)) continue;
       if (this.waits(s, direction, racing)) return at;
     }
