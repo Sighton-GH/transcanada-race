@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deviceTrafficScale, hourShare, trafficPerKm } from '../src/ai/traffic-density';
-import { createTraffic, fillRoad, DIVIDED_FREEWAY_LANES, stepTraffic, trySpawnTraffic, type TrafficEnvironment } from '../src/ai/traffic';
+import { createTraffic, fillRoad, DIVIDED_FREEWAY_LANES, stepTraffic, trySpawnTraffic, type TrafficEnvironment, type TrafficObstacle } from '../src/ai/traffic';
 import { racePlaces, RACE_SECTIONS } from '../src/race/legs';
 
 // How busy the road is, by place, hour and device; and that it stays that busy however fast the player drives. G09.
@@ -18,6 +18,26 @@ describe('how busy the road is', () => {
     expect(trafficPerKm(20_000)).toBeGreaterThan(trafficPerKm(110_000)); expect(trafficPerKm(110_000)).toBeGreaterThan(trafficPerKm(230_000) * 2);
     expect(trafficPerKm(kamloops)).toBeGreaterThan(trafficPerKm(kamloops - 20_000) * 1.8);
     for (let s = 0; s < 943_000; s += 5000) { expect(trafficPerKm(s)).toBeGreaterThanOrEqual(2); expect(trafficPerKm(s)).toBeLessThanOrEqual(32); }
+  });
+
+  it('preserves nearest bumper-gap ties and ignores other lanes or directions in the snapshot index', () => {
+    const start = createTraffic(84923, { density: 0 });
+    const lane = DIVIDED_FREEWAY_LANES[0]!;
+    const car = trySpawnTraffic(start, lane, 100_000, env())!;
+    car.speedMps = 20; car.lengthM = 4; car.desiredSpeedMps = 25;
+    // Both leaders have a zero bumper gap, but the first one is slow.
+    const slow = { progressM: 100_007, lane: 0, direction: 1 as const, lengthM: 10, speedMps: 0 };
+    const fast = { progressM: 100_005, lane: 0, direction: 1 as const, lengthM: 6, speedMps: 20 };
+    const distractors = [{ ...slow, progressM: 100_001, lane: 1 }, { ...fast, progressM: 100_001, direction: -1 as const }];
+    const step = (obstacles: TrafficObstacle[], managed = false) => {
+      const s = structuredClone(start);
+      stepTraffic(s, 1 / 120, env({ obstacles, managedIds: managed ? new Set([car.id]) : undefined }));
+      return s.agents[0]!;
+    };
+    expect(step([slow, fast, ...distractors])).toEqual(step([slow]));
+    expect(step([fast, slow, ...distractors])).toEqual(step([fast]));
+    expect(step([slow, fast]).speedMps).toBeLessThan(step([fast, slow]).speedMps);
+    expect(step([slow, fast], true)).toEqual(car);
   });
   it('has two rush hours and a quiet night, without a jump at midnight', () => {
     expect(hourShare(7.5)).toBeGreaterThan(hourShare(12)); expect(hourShare(16.5)).toBeGreaterThan(hourShare(12)); expect(hourShare(3)).toBeLessThan(.3);

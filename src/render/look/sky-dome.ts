@@ -5,6 +5,9 @@
  * dark undersides, bright rounded tops, and get closer together toward the horizon as real ones do. The number of
  * steps is what the graphics level pays for. They are fixed to the land (not to the camera or the floating origin)
  * and drift with time.
+ *
+ * They are most of what the far view costs, and soft: nothing in them is as fine as a ridge or a star. On the levels whose far view is as fine as the
+ * screen they are drawn into a picture of their own, half as wide and high (`cloudMaterial`), which the sky then lays over itself (`skyOverMaterial`).
  */
 import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
@@ -38,23 +41,31 @@ export interface SkyState {
  /** Where the camera is over the land, metres. */
  readonly x:number;readonly z:number;readonly timeS:number;readonly night:number;/** How much of the sky fog hides, 0 to 1. */readonly fog?:number;
 }
-const SKY_CODE:Record<string,string>[]=[];
+/** `whole`: sky with its clouds. `clouds`: only the light of the clouds and how much of the sky shows through them. `over`: the sky, with its clouds taken from that picture. */
+type SkyRole='whole'|'clouds'|'over';
+const SKY_CODE:Partial<Record<`${SkyRole}${0|1}`,Record<string,string>>>={};
+const ROLES=new WeakMap<Material,SkyRole>();
 class SkyPlugin extends MaterialPluginBase {
  constructor(material:Material){super(material,'SkyDome',80,undefined,true,true);}
- override getClassName():string{return 'SkyDomePlugin';}
+ /** One for each role: materials whose plugins have the same names share one shader. */
+ override getClassName():string{return `SkyDome-${this.role}`;}
  override isCompatible(shaderLanguage:number):boolean{return shaderLanguage===0||shaderLanguage===1;}
+ /** By the material: Babylon asks for the code while the plugin is still being made. */
+ private get role():SkyRole{return ROLES.get(this._material)??'whole';}
  private get dome():SkyDome|undefined{return SkyDome.of(this._material);}
- override getSamplers(samplers:string[]):void{samplers.push('skyTable','skyNoise');}
- override getActiveTextures(textures:BaseTexture[]):void{const dome=this.dome;if(dome)textures.push(...dome.textures);}
+ override getSamplers(samplers:string[]):void{samplers.push('skyTable','skyNoise');if(this.role==='over')samplers.push('skyClouds');}
+ override getActiveTextures(textures:BaseTexture[]):void{const dome=this.dome;if(dome){textures.push(...dome.textures);if(this.role==='over'&&dome.clouds)textures.push(dome.clouds);}}
  override getUniforms(){return {ubo:UNIFORMS.map(name=>({name,size:4,type:'vec4'})),fragment:UNIFORMS.map(name=>`uniform vec4 ${name};`).join('\n')+'\n'};}
- override bindForSubMesh(uniforms:UniformBuffer):void{this.dome?.bind(uniforms);}
+ override bindForSubMesh(uniforms:UniformBuffer):void{this.dome?.bind(uniforms);if(this.role==='over'&&this.dome?.clouds)uniforms.setTexture('skyClouds',this.dome.clouds);}
  override getCustomCode(shaderType:string,shaderLanguage=0):{[pointName:string]:string}|null{
   if(shaderType!=='fragment')return null;
-  const index=shaderLanguage===1?1:0,known=SKY_CODE[index];if(known)return known;
+  const {role}=this,index=`${role}${shaderLanguage===1?1:0}` as const,known=SKY_CODE[index];if(known)return known;
   const wgsl=shaderLanguage===1,write=(source:string)=>(wgsl?toWgsl(source,{uniforms:UNIFORMS}):toGlsl(source)).replaceAll('skyAtToken',wgsl?'(fragmentInputs.vPositionW-scene.vEyePosition.xyz)':'(vPositionW-vEyePosition.xyz)').replaceAll('skyPixelToken',wgsl?'fragmentInputs.position.xy':'gl_FragCoord.xy');
   return SKY_CODE[index]={
-   CUSTOM_FRAGMENT_DEFINITIONS:(wgsl?'\nvar skyTableSampler: sampler;var skyTable: texture_2d<f32>;var skyNoiseSampler: sampler;var skyNoise: texture_2d<f32>;\n':'\nuniform highp sampler2D skyTable;uniform highp sampler2D skyNoise;\n')+globals({skyOut:'vec3'},wgsl)+write(FUNCTIONS),
-   CUSTOM_FRAGMENT_BEFORE_FOG:write(MAIN),
+   CUSTOM_FRAGMENT_DEFINITIONS:'\n'+['skyTable','skyNoise',...role==='over'?['skyClouds']:[]].map(name=>wgsl?`var ${name}Sampler: sampler;var ${name}: texture_2d<f32>;`:`uniform highp sampler2D ${name};`).join('')+'\n'+globals({skyOut:'vec3',...role==='clouds'?{skyThrough:'float'}:{}},wgsl)+write(FUNCTIONS),
+   CUSTOM_FRAGMENT_BEFORE_FOG:write(MAIN[role]),
+   // The clouds are light, not a colour for the screen: past every step that would turn one into the other.
+   ...role==='clouds'?{CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:write('color=vec4(skyOut,skyThrough);')}:{},
   };
  }
 }
@@ -87,19 +98,11 @@ float skyBetween(float a,float b){if(abs(b-a)<.001){return clamp((a+b)*.5,0.,1.)
 float skyRise(float a,float up){float r=6371000.;float b=r*up;return sqrt(b*b+2.*r*a)-b;}
 float skyPhase(float c){float g=.78;float g2=g*g;float narrow=(1.-g2)/pow(1.+g2-2.*g*c,1.5);float h=-.2;float h2=h*h;float wide=(1.-h2)/pow(1.+h2-2.*h*c,1.5);return .0796*(narrow*.55+wide*.75);}
 `;
-const MAIN=`
-{
+const LOOK=`
  vec3 world=normalize(skyAtToken);vec3 d=vec3(dot(world,skyEast.xyz),dot(world,skyUp.xyz),dot(world,skyNorth.xyz));
- vec3 sky=skyClear(d);float toSun=dot(d,skySun.xyz);float night=skyEast.w;
- if(night>.02&&d.y>0.){
-  vec3 cell=floor(d*190.);vec3 inside=fract(d*190.)-vec3(.5);float pick=skyHash(cell);
-  float star=step(.9965,pick)*(1.-smoothstep(.02,.28,length(inside-(vec3(skyHash(cell+3.),skyHash(cell+5.),skyHash(cell+7.))-.5)*.5)));
-  float bright=.035+.8*pow(skyHash(cell+11.),7.);sky=sky+vec3(.85,.92,1.)*(star*bright*night*smoothstep(0.,.25,d.y));
-  float moon=dot(d,skyMoon.xyz);float disc=smoothstep(.999955,.99997,moon);float seas=tex2Lod(skyNoise,d.xz*31.,0.).x;
-  sky=sky+vec3(1.,.97,.9)*night*(disc*(1.1-.55*seas)+.03*pow(max(0.,moon),2600.)+.004*pow(max(0.,moon),260.));
- }
- vec3 disc=skySunColour.xyz*(smoothstep(.99996,.999985,toSun)*18.+pow(max(0.,toSun),900.)*.55+pow(max(0.,toSun),60.)*.05);
- float through=1.;vec3 lit=vec3(0.);
+ vec3 sky=skyClear(d);float toSun=dot(d,skySun.xyz);
+`;
+const CLOUDS=` float through=1.;vec3 lit=vec3(0.);
  if(d.y>-.012&&skyCloud.x>.01&&skyCloud.y>.5){
   float up=max(d.y,.0008);float near=skyRise(skyBase.x,up);float far=min(skyRise(skyBase.x+skyBase.y,up),near+22000.);
   float reach=near*.5+far*.5;float fade=exp(-reach*skyBase.z);
@@ -132,6 +135,18 @@ const MAIN=`
    lit=mix(sky*cover,body,fade);
   }
  }
+`;
+const BEFORE=`
+float night=skyEast.w;
+ if(night>.02&&d.y>0.){
+  vec3 cell=floor(d*190.);vec3 inside=fract(d*190.)-vec3(.5);float pick=skyHash(cell);
+  float star=step(.9965,pick)*(1.-smoothstep(.02,.28,length(inside-(vec3(skyHash(cell+3.),skyHash(cell+5.),skyHash(cell+7.))-.5)*.5)));
+  float bright=.035+.8*pow(skyHash(cell+11.),7.);sky=sky+vec3(.85,.92,1.)*(star*bright*night*smoothstep(0.,.25,d.y));
+  float moon=dot(d,skyMoon.xyz);float disc=smoothstep(.999955,.99997,moon);float seas=tex2Lod(skyNoise,d.xz*31.,0.).x;
+  sky=sky+vec3(1.,.97,.9)*night*(disc*(1.1-.55*seas)+.03*pow(max(0.,moon),2600.)+.004*pow(max(0.,moon),260.));
+ }
+ vec3 disc=skySunColour.xyz*(smoothstep(.99996,.999985,toSun)*18.+pow(max(0.,toSun),900.)*.55+pow(max(0.,toSun),60.)*.05);
+`,AFTER=`
  if(skyMoon.w>.01&&d.y>.02&&skyCloud.y>.5){
   vec2 high=(d.xz/(d.y+.06))*8200.+skyPlace.xy*.6;float a=tex2Lod(skyNoise,high/61000.,0.).w;float b=tex2Lod(skyNoise,high/17000.+vec2(.3,.1),0.).z;
   float thin=smoothstep(.5,.95,a*.8+b*.3)*skyMoon.w*smoothstep(.02,.3,d.y);
@@ -144,19 +159,31 @@ const MAIN=`
  skyOut=mix(skyOut,skyFog.xyz,skyFog.w*(1.-.35*max(0.,d.y)));
  skyOut=skyOut+(skyHash(vec3(skyPixelToken,1.))-.5)*.003*min(1.,.08+skyOut.y*3.);
  color=vec4(pow(max(skyOut,vec3(0.)),vec3(.45454545)),1.);
-}
 `;
+const MAIN:Readonly<Record<SkyRole,string>>={
+ whole:`{${LOOK}${BEFORE}${CLOUDS}${AFTER}}`,
+ // Far clouds fade into the sky behind them, stars and all. That sky is laid under them at its own size, by the same share.
+ clouds:`{${LOOK}${CLOUDS.replace('lit=mix(sky*cover,body,fade);','lit=body*fade;')} skyOut=lit;skyThrough=through;}`,
+ over:`{${LOOK}${BEFORE} vec4 made=tex2Lod(skyClouds,skyPixelToken*vec2(skySun.w,skyPlace.z),0.);float through=made.w;
+ float up=max(d.y,.0008);float near=skyRise(skyBase.x,up);float far=min(skyRise(skyBase.x+skyBase.y,up),near+22000.);
+ vec3 lit=made.xyz+sky*((1.-through)*(1.-exp(-(near*.5+far*.5)*skyBase.z)));${AFTER}}`,
+};
 
 export class SkyDome {
  private static readonly byMaterial=new WeakMap<Material,SkyDome>();
  static of(material:Material):SkyDome|undefined{return this.byMaterial.get(material);}
- readonly material:StandardMaterial;private readonly table:RawTexture;private readonly noise:RawTexture;private readonly cells=new Uint16Array(TABLE_W*TABLE_H*4);
+ /** The sky with its clouds, for a view that draws them itself: the driving mirrors, and the levels with a small far view or none. */
+ readonly material:StandardMaterial;
+ readonly cloudMaterial:StandardMaterial;readonly skyOverMaterial:StandardMaterial;
+ /** The picture that `cloudMaterial` is drawn into, and the size of the view that `skyOverMaterial` is drawn in, pixels. */
+ clouds:BaseTexture|null=null;view={width:1,height:1};
+ private readonly table:RawTexture;private readonly noise:RawTexture;private readonly cells=new Uint16Array(TABLE_W*TABLE_H*4);
  private level=2;private state:SkyState|null=null;private axes={east:{x:1,y:0,z:0},up:{x:0,y:1,z:0},north:{x:0,y:0,z:1}};
  constructor(scene:Scene){
   this.table=new RawTexture(this.cells,TABLE_W,TABLE_H,Constants.TEXTUREFORMAT_RGBA,scene,false,false,Constants.TEXTURE_BILINEAR_SAMPLINGMODE,Constants.TEXTURETYPE_HALF_FLOAT);this.table.name='sky-table';this.table.wrapU=this.table.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
   this.noise=new RawTexture(cloudNoise(),CLOUD_NOISE_PX,CLOUD_NOISE_PX,Constants.TEXTUREFORMAT_RGBA,scene,true,false,Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);this.noise.name='cloud-noise';this.noise.wrapU=this.noise.wrapV=Constants.TEXTURE_WRAP_ADDRESSMODE;
-  const m=this.material=new StandardMaterial('sky-gradient',scene);m.disableLighting=true;m.emissiveColor=Color3.White();m.backFaceCulling=false;m.fogEnabled=false;
-  SkyDome.byMaterial.set(m,this);new SkyPlugin(m);
+  const made=(name:string,role:SkyRole)=>{const m=new StandardMaterial(name,scene);m.disableLighting=true;m.emissiveColor=Color3.White();m.backFaceCulling=false;m.fogEnabled=false;SkyDome.byMaterial.set(m,this);ROLES.set(m,role);new SkyPlugin(m);return m;};
+  this.material=made('sky-gradient','whole');this.cloudMaterial=made('sky-clouds','clouds');this.skyOverMaterial=made('sky-over','over');
  }
  get textures():readonly BaseTexture[]{return [this.table,this.noise];}
  /** How finely the clouds are drawn (quality.ts `look`). */
@@ -177,15 +204,15 @@ export class SkyDome {
   const s=this.state;if(!s)return;const {east,up,north}=this.axes,o=Math.min(1,s.overcast),moon=moonDirection(s.sun);
   // Fair weather: separate heaps of cloud with a base at 1,500 m. Bad weather: one thick low sheet.
   const cover=.26+o*.66,base=1500-o*750,thick=850+o*350;
-  u.updateFloat4('skySun',s.sun.x,s.sun.y,s.sun.z,0);u.updateFloat4('skySunColour',s.sunColour[0],s.sunColour[1],s.sunColour[2],0);
+  u.updateFloat4('skySun',s.sun.x,s.sun.y,s.sun.z,1/this.view.width);u.updateFloat4('skySunColour',s.sunColour[0],s.sunColour[1],s.sunColour[2],0);
   // Rain clouds hide the stars and the moon, also on the levels that draw no clouds.
   u.updateFloat4('skyEast',east.x,east.y,east.z,s.night*Math.min(1,Math.max(0,(.8-o)/.4)));u.updateFloat4('skyUp',up.x,up.y,up.z,s.night*(.38+.62*o)*(SceneLight.find(this.material.getScene())?.townGlow??0));u.updateFloat4('skyNorth',north.x,north.y,north.z,0);
   u.updateFloat4('skyCloud',cover,CLOUD_STEPS[this.level]!,CLOUD_SHADE_STEPS[this.level]!,.0052);
-  u.updateFloat4('skyPlace',s.x+s.timeS*9,s.z+s.timeS*3.5,0,s.timeS);u.updateFloat4('skyLow',23500,6150-o*1050,.53-o*.23,2.1);
+  u.updateFloat4('skyPlace',s.x+s.timeS*9,s.z+s.timeS*3.5,1/this.view.height,s.timeS);u.updateFloat4('skyLow',23500,6150-o*1050,.53-o*.23,2.1);
   u.updateFloat4('skyBase',base,thick,Math.min(1/14000,s.hazePerM*1.1),0);
   u.updateFloat4('skyMoon',moon.x,moon.y,moon.z,(1-o)*.8);
   u.updateFloat4('skyFog',s.haze[0],s.haze[1],s.haze[2],s.fog??0);const dim=1-.5*s.night;u.updateFloat4('skyBaseLight',s.skyColour[0]*dim,s.skyColour[1]*dim,s.skyColour[2]*dim,0);
   u.setTexture('skyTable',this.table);u.setTexture('skyNoise',this.noise);
  }
- dispose():void{this.material.dispose();this.table.dispose();this.noise.dispose();}
+ dispose():void{this.material.dispose();this.cloudMaterial.dispose();this.skyOverMaterial.dispose();this.table.dispose();this.noise.dispose();}
 }

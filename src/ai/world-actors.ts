@@ -19,7 +19,7 @@ import { hasPolice } from '../race/game-mode';
 import type { ReplayAircraft, ReplayVehicle } from '../race/replay';
 import type { Vec3, VehicleState } from '../vehicles';
 import { createVehicleState, getVehicleDefinition, stepVehicle, validateVehicleState, VEHICLE_FIXED_DT } from '../vehicles';
-import type { WorldRoute } from '../world/route';
+import type { RouteProjection, WorldRoute } from '../world/route';
 import { westboundProfile } from '../world/westbound';
 import { levelAcross } from '../world/race-vertical';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
@@ -566,7 +566,7 @@ export class WorldActorManager {
       ((actor.kind==='police'&&actor.status==='responding')||(actor.crew&&actor.vehicle.speedMps>3)));
     // Other road users as the route followers see them, for civilians deciding whether a lane is clear.
     const closures=context.routeMetadata.laneClosures,scenes=!!closures?.obstacles(context.playerProgressM).length;
-    const snapshot=divided||scenes?this.obstacleSnapshot(campaign,context):[];
+    const snapshot=divided||scenes?this.obstacleSnapshot(campaign,context,projection):[];
     if(scenes)this.takeTurns(campaign,closures!,snapshot,context.playerProgressM,state.elapsedS);
     this.looks++;
     for(const actor of [...state.ground]) {
@@ -1245,8 +1245,9 @@ export class WorldActorManager {
     }
     closures.updateTurns(users,progressM,elapsedS);
   }
-  private obstacleSnapshot(campaign:CampaignState,context:PhysicalAgentContext):RouteFollowerObstacle[]{
-    const obstacles:RouteFollowerObstacle[]=[];const player=this.coordinator.physics.state,projection=this.route.project(player.position.x,player.position.z,context.playerProgressM,350),def=getVehicleDefinition(player.definitionId);
+  private obstacleSnapshot(campaign:CampaignState,context:PhysicalAgentContext,at?:RouteProjection):RouteFollowerObstacle[]{
+    // Before physics, the caller already projected the unchanged player pose. After physics it must be projected afresh.
+    const obstacles:RouteFollowerObstacle[]=[];const player=this.coordinator.physics.state,projection=at??this.route.project(player.position.x,player.position.z,context.playerProgressM,350),def=getVehicleDefinition(player.definitionId);
     obstacles.push({id:'player',progressM:projection.chainage,laneOffsetM:projection.lateral,direction:Math.cos(angle(player.heading-projection.sample.heading))<0?-1:1,speedMps:Math.max(0,player.speedMps),lengthM:def.lengthM,widthM:def.widthM});
     for(const actor of this.registered.values()){const size=footprint(this.route,actor.vehicle,actor.progressM);
       // Someone who drives counts in the lane it is making for; who stands counts where it stands, which can be half in a lane.

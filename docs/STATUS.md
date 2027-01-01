@@ -1,5 +1,11 @@
 # Development status
 
+## Old arrow keys, a drive that could not be read, lighter traffic steps (G08, G09, G15, G16)
+
+- **Keys:** older settings could give an arrow key a second job, so that Arrow Up drove and boosted at once. Loading now gives back only that action its usual key.
+- **Saves:** where the storage did not answer at the start, a new drive could be written over the old one without a question. Now the pause menu asks. A new drive over a broken save, or over none, still starts and saves. Tests: `tests/storage-connection.test.ts`, `tests/unread-save-game.test.ts`.
+- **Traffic:** the cars ahead are sorted by lane once a step: 18 down to 7 microseconds a step for 51 cars, with the same result to the byte. The player's place on the road is looked up once less a step.
+
 ## Twilight keeps its warmth away from the sun
 
 At a low sun the sky away from the sun went blue-grey, losing the warm twilight a player sees looking along the road. The sky model now keeps that warmth toward the sun while the away side cools, with the day and night tables untouched: of the four light-work sky-table hashes, only the low-sun one changed (`tests/light-work.test.ts` names the new hash as the review checkpoint). Verified in the sky model's own render, not yet seen in the game at High on real hardware. Code: `src/render/sky-model.ts`; test `tests/atmosphere.test.ts`.
@@ -60,6 +66,21 @@ Where two map sections meet, every bit of ground asks for the nearest road over 
 `WorldRoute.project` now leaps over blocks of 16 segments that lie further off than the road can be, for searches of 96
 segments or more; its answers are the same to the last digit (`tests/world-route-search.test.ts`). On 303e63e6 GitHub's
 check stopped two tests a second past their time limit for this: here they went from 125 s to 92 s and from 73 s to 43 s.
+
+## The sky at its own size (G08, G16)
+
+- **Sky, clouds and far mountains are drawn at the size the level asks for.** Their size was given to Babylon as a share of the screen, which it rounds to a power of two:
+  2048 x 1024 for a screen of 2560 x 1440, 1024 x 1024 for 1920 x 1080 (`atmosphere.ts`). They are never drawn finer than the screen shows, so on Extreme
+  2560 x 1440, though the near scene is drawn at 3200 x 1800: in pictures the two sizes looked alike. Ridges, slopes and cloud edges are a little crisper. The far view
+  also keeps its four samples a pixel when its size changes: it lost them with every new window size, and ridges climbed in steps.
+- **On High, Ultra and Extreme the clouds are drawn into a picture of their own, half as wide and high.** At full size the sharper sky took 1.5 to 1.6 times as long as the old one,
+  most of it for the clouds, which hold nothing as fine as a ridge or a star. The sky lays that picture over itself, stars, sun and moon at full size (`look/sky-dome.ts`:
+  three materials, one shader each). Mirrors, Low and Medium, and graphics cards that cannot draw real light keep the whole sky in one.
+- **It now costs about what it did before.** Drawn in software, in turns with the old sky, a whole frame is 0.5% longer from the seat at km 690 (Extreme and High), as long outside at km 300 on
+  Extreme, and 4 to 6% longer there on High. With the clouds at full size it was 6 and 16%, 13%, and 14 to 20%. The extra picture takes the page about 0.7 ms of 27 on that machine.
+  Eight drives on High at km 300, old and new in turn: middle frames 36.0 and 37.5 ms, which is within what single runs differ by. No graphics card has measured any of it. The far view
+  and the clouds take about 100 MB more there.
+  In pictures by day, in the evening and at night the clouds are very slightly softer than at full size, and the stars the same.
 
 ## Lighter mirrors (G08, G16)
 

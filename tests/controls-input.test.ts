@@ -212,6 +212,17 @@ describe('bindings and key labels',()=>{
   expect(migrated.cruise).toBe('Space');expect(migrated.handbrake).toBe('KeyH');
   expect(new Set(Object.values(migrated)).size).toBe(Object.keys(DEFAULT_BINDINGS).length);
  });
+ it('repairs legacy arrow conflicts without losing unrelated remaps, and drives without boosting',()=>{
+  const old:Record<string,string>={...DEFAULT_BINDINGS,nitro:'ArrowUp',camera:'KeyJ',left:'ArrowLeft',repair:'ArrowDown'};
+  delete old.handbrake;delete old.brakeOnly;delete old.autopilot;
+  const settings=validateSettings({version:1,bindings:old});
+  expect(settings.bindings).toMatchObject({nitro:'ShiftLeft',camera:'KeyJ',left:'ArrowLeft',repair:'KeyG'});
+  expect(new Set(Object.values(settings.bindings)).size).toBe(Object.keys(DEFAULT_BINDINGS).length);
+  const h=create(settings);
+  key('keydown','ArrowUp');expect(h.input.sample(DT)).toMatchObject({throttle:1,nitro:false});key('keyup','ArrowUp');
+  key('keydown','ArrowDown');expect(h.input.sample(DT)).toMatchObject({brake:1,nitro:false});key('keyup','ArrowDown');
+  expect(h.action).not.toHaveBeenCalled();
+ });
  it('labels keys readably and follows the player keyboard layout where the browser shares it',async()=>{
   expect(['ShiftLeft','ShiftRight','Space','Escape','Equal','Minus','KeyW','Digit3','ArrowUp'].map(keyLabel)).toEqual(['Shift','Right Shift','Space','Esc','+','−','W','3','↑']);
   expect(await loadKeyboardLayout()).toBe(false);
