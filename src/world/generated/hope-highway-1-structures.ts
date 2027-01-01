@@ -221,7 +221,7 @@ export const HOPE_HIGHWAY_1_STRUCTURES: HighwayStructureData = {
       "structureNumber": "01595",
       "kind": "road",
       "chainageM": 21094,
-      "skewDeg": 89.1,
+      "skewDeg": 88.2,
       "lengthM": 29,
       "widthM": 12,
       "alongFromM": 21088,
