@@ -39,6 +39,9 @@ export function forestWork(input:ThingsInput,out:ThingBuilder){
   // inferred scenery, never a claim about historic fire locations.
   for(let i=Math.floor(bounds.x0/11);i<=bounds.x1/11;i++)for(let j=Math.floor(bounds.z0/11);j<=bounds.z1/11;j++){
     const f=landHash(i,j,32),x=(i+f)*11,z=(j+landHash(i,j,33))*11;
+    // The shared hashed grid can extend beyond a tile on any edge.
+    // Only the tile that owns the centre emits the stem and its collider.
+    if(x<bounds.x0||x>=bounds.x1||z<bounds.z0||z>=bounds.z1)continue;
     if(!wooded(x,z)||input.beyondVerge(x,z)>155||input.taken(x,z)||input.built(x,z)||!input.clearing(x,z,0,5))continue;
     const X=x-anchor.x,Z=z-anchor.z,hit=sampler.sample(X,Z);
     if(!hit)continue;

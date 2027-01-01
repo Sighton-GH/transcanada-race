@@ -245,3 +245,19 @@ it('does not build an invisible solid cylinder from duplicate mapped wall vertic
   expect(valid.indices).toBeGreaterThan(0);
   expect(run([482, 100], [482, 100], [482, 160], [482, 160])).toEqual(valid);
 });
+
+it('assigns each disturbance stump to exactly one adjacent forest tile', async () => {
+  const { forestWork } = await import('../src/world/forest-work');
+  const build = (x0: number, x1: number) => {
+    const out = new ThingBuilder();
+    const woodland = { at: () => LAND.wood, disturbance: () => 2 } as unknown as LandUse;
+    forestWork(input({ region: 'rockies', cells: [], use: woodland, bounds: { x0, x1, z0: 100, z1: 200 }, beyondVerge: () => 30 }), out);
+    return Array.from({ length: out.standing.length / 8 }, (_, i) => ({ x: out.standing[i * 8]!, z: out.standing[i * 8 + 2]! }));
+  };
+  const left = build(400, 500), right = build(500, 600);
+  expect(left.length).toBeGreaterThan(0);
+  expect(right.length).toBeGreaterThan(0);
+  expect(left.every(p => p.x >= 400 && p.x < 500 && p.z >= 100 && p.z < 200)).toBe(true);
+  expect(right.every(p => p.x >= 500 && p.x < 600 && p.z >= 100 && p.z < 200)).toBe(true);
+  expect(new Set([...left, ...right].map(p => p.x + ',' + p.z)).size).toBe(left.length + right.length);
+});
