@@ -1,7 +1,30 @@
-import type { MeshBuilder } from './interchanges';
+import { frameAt, type MeshBuilder, type Vec } from './interchanges';
+import { crossSection } from './carriageway';
+import { oppositeAt } from './medians';
 import type { WorldRoute } from './route';
 import { passRoute, sheds } from './generated/active-inventory';
 import { roadside, strip } from './canyon';
+
+// The five eastern Parks Canada galleries have a row of central concrete
+// supports separating opposing lanes (2021 DOT snow-shed synthesis, §7.3).
+// Keep the three western BC MoTI galleries open across their centre.
+const PARKS_GALLERIES_FROM_M=70_000;
+const SUPPORT_HALF_WIDTH_M=.3, SUPPORT_LENGTH_M=.7;
+function medianSupport(route:WorldRoute,mesh:MeshBuilder,from:number,to:number,start:number,end:number){
+  const a=Math.max(from,start),b=Math.min(to,end);if(a>=b)return;
+  const section=(s:number)=>{
+    if(!route.hasOppositeCarriageway(s))return;
+    const f=frameAt(route,s),east=crossSection(f.width).pavedLeftM,west=oppositeAt(route,s,f.width).pavedInnerM;
+    // The reconstructed column fits wholly within the model's median.
+    if(east-west<2*SUPPORT_HALF_WIDTH_M+.2)return;
+    const middle=(east+west)/2;
+    return (d:number,h:number):Vec=>[f.x+(middle+d)*f.nx,f.y+h,f.z+(middle+d)*f.nz];
+  };
+  const l=section(a),r=section(b);if(!l||!r||!section((a+b)/2))return;
+  const w=SUPPORT_HALF_WIDTH_M;
+  // Clip the bay's column on both neighbouring tiles without a second end face.
+  mesh.box([l(-w,-.65),r(-w,-.65),r(w,-.65),l(w,-.65),l(-w,6.36),r(-w,6.36),r(w,6.36),l(w,6.36)],{near:a>from,far:b<to});
+}
 
 /** The wall follows the uphill shoulder. The valley side has a header over
  * separate columns, leaving daylight between them. All pieces use concrete. */
@@ -32,6 +55,8 @@ export function buildSheds(route: WorldRoute,start:number,end:number,mesh:MeshBu
         strip(mesh,r,cap,.06,1.04,5.35,5.69);
       }
       strip(mesh,r,n,.1,1,5.65,6.35);
+      if(from>=PARKS_GALLERIES_FROM_M)for(const x of i===count-1?[a,b-SUPPORT_LENGTH_M]:[a])
+        medianSupport(route,mesh,x,x+SUPPORT_LENGTH_M,start,end);
       for(const x of i===count-1?[a,b-.8]:[a]) {
         if(x>=start && x<end) strip(mesh,roadside(route,x,open),roadside(route,x+.8,open),.15,.95,-1,5.65);
       }

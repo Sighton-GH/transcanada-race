@@ -1,5 +1,9 @@
 # Development status
 
+## Central supports in the Rogers Pass snow galleries (1 January 2027; G02, G03)
+
+The real five eastern Parks Canada galleries have central columns separating their two traffic directions; the three western BC MoTI galleries do not. The [US DOT snow-shed synthesis report](https://rosap.ntl.bts.gov/view/dot/88623/dot_88623_DS1.pdf), section 7.3, establishes this distinction. The shared roof is unchanged but the five eastern galleries now have a continuous bay-aligned row of physical concrete supports within the modelled median; the western galleries are untouched. Column dimensions are illustrative and checked against both paved carriageways, not surveyed construction dimensions.
+
 ## Whole-source roadside consistency check (1 January 2027; G19)
 
 The four-section OSM roadside verification recompiles 84 source chunks. All four generated modules matched, but the check exceeded the generic 20-second test timeout under concurrent load. Its explicit 120-second wall-clock allowance retains every original section, source-regeneration and route-registration assertion.
