@@ -20,6 +20,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { CARD, type LandCardPart } from '../world/land-scatter';
 import type { SceneryLook } from './scenery-look';
 import { CLOSE_TREES_M } from './look/close-reach';
+import { limitRange } from './draw-range';
 
 export const CARD_ATTRIBUTES = ['cardShape', 'cardKind'] as const;
 /** A layer is twice as wide as it is high. */
@@ -191,7 +192,7 @@ export class LandCards {
   setDistance(farM: number, rowsM: number): void { this.state.far = Math.max(1, farM); this.state.rows = Math.max(1, rowsM); this.shown = farM > 0; for (const mesh of this.meshes) this.range(mesh); }
   private shown = true;
   private readonly meshes = new Set<Mesh>();
-  private range(mesh: Mesh): void { mesh.isVisible = this.shown; mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(this.state.far + 800, null); }
+  private range(mesh: Mesh): void { mesh.isVisible = this.shown; limitRange(mesh, this.state.far); }
   setLook(look: SceneryLook, timeS: number): void {
     const { state } = this; state.time = timeS % 4096; state.autumn = look === 'autumn' ? 1 : 0; state.winter = look === 'winter' || look === 'christmas' ? 1 : 0;
     state.spring = look === 'spring' ? 1 : 0;
