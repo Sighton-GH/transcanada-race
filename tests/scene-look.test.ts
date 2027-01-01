@@ -117,6 +117,16 @@ describe('lamps at night', () => {
     }
     expect(LAMP_LEVELS.at(-1)!.lamps).toBeLessThanOrEqual(LAMP_CAPACITY); expect(lights.update({ ...night(5, cars), headlights: 0, street: 0 })).toEqual([]); lights.dispose(); scene.dispose();
   });
+  it('submits only the actually visible lamp billboard triangles, not the whole reserved pool', () => {
+    const scene=emptyScene(),lights=new NightLights(scene),mesh=(lights as unknown as {mesh:import('@babylonjs/core/Meshes/mesh').Mesh}).mesh;
+    lights.update(night(5,[car(0,{player:true})],0));expect(lights.glows).toBe(2);
+    expect(mesh.subMeshes[0]!.indexCount).toBe(12);
+    lights.update(night(5,[car(0,{player:true}),car(50),car(70)],0));
+    expect(lights.glows).toBe(6);expect(mesh.subMeshes[0]!.indexCount).toBe(36);
+    lights.update({...night(5,[],0),headlights:0});
+    expect(mesh.subMeshes[0]!.indexCount).toBe(0);expect(mesh.isEnabled()).toBe(false);
+    lights.dispose();scene.dispose();
+  });
   it('does no car light distance work in clear daylight when no car has a lamp or brake signal on', () => {
     const scene=emptyScene(),lights=new NightLights(scene),cars=Array.from({length:61},(_,i)=>car(i*7,i===0?{player:true}:{}));
     const spy=vi.spyOn(Math,'hypot');

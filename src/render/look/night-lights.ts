@@ -178,7 +178,11 @@ export class NightLights {
  /** Trees with Christmas lights: a matrix each, in the route's frame (christmas-lights.ts). */
  setLitTrees(garlands:Float32Array):void{this.litTrees=garlands;}
  private draw(glows:Glow[],eye:{readonly x:number;readonly y:number;readonly z:number}):void{
-  this.drawn=Math.min(MOST_GLOWS,glows.length);this.mesh.setEnabled(this.drawn>0);if(!this.drawn)return;
+  this.drawn=Math.min(MOST_GLOWS,glows.length);
+  // Retain the preallocated GPU/CPU buffers for restoration, but draw only
+  // the live quad prefix, not 600 billboards worth of degenerate triangles.
+  this.mesh.subMeshes[0]!.indexCount=this.drawn*6;
+  this.mesh.setEnabled(this.drawn>0);if(!this.drawn)return;
   if(glows.length>MOST_GLOWS)glows.sort((a,b)=>Math.hypot(a.x-eye.x,a.z-eye.z)-Math.hypot(b.x-eye.x,b.z-eye.z));
   const p=this.positions,c=this.colours;p.fill(0,this.drawn*12);
   for(let i=0;i<this.drawn;i++){
