@@ -47,14 +47,14 @@ export class WaterPicture {
   this.water=SceneWater.of(scene);this.camera=new FreeCamera('water-picture-camera',Vector3.Zero(),scene,false);this.camera.layerMask=PICTURE_LAYER|NEAR_LAYERS;this.camera.minZ=2;
   if(levels){
    for(const mesh of scene.meshes)if(ON_SHORE.test(mesh.name))this.shore.add(mesh);
-   const come=scene.onNewMeshAddedObservable.add(mesh=>{if(ON_SHORE.test(mesh.name))this.shore.add(mesh);}),go=scene.onMeshRemovedObservable.add(mesh=>{this.shore.delete(mesh);});
+   const come=scene.onNewMeshAddedObservable.add(mesh=>{if(ON_SHORE.test(mesh.name)&&!mesh.isDisposed()){this.shore.add(mesh);this.invalidateShore();}}),go=scene.onMeshRemovedObservable.add(mesh=>{if(this.shore.delete(mesh))this.invalidateShore();});
    this.watch.push(()=>scene.onNewMeshAddedObservable.remove(come),()=>scene.onMeshRemovedObservable.remove(go));
   }
   this.before=scene.onBeforeRenderObservable.add(()=>this.aim());
  }
  /** `far` is the far view where it holds real light. Call it after the far view was made anew, so that the copy is drawn after it. */
  setQuality(detail:number,far:RenderTargetTexture|null):void{
-  this.water.detail=detail;this.detail=detail;this.drop();this.share=SHARE[Math.max(0,Math.min(5,Math.round(detail)))]!;if(!far||!this.share)return;
+  this.water.detail=detail;this.detail=detail;this.drop();this.invalidateShore();this.share=SHARE[Math.max(0,Math.min(5,Math.round(detail)))]!;if(!far||!this.share)return;
   this.source=far;const {width,height}=this.size(),{scene}=this;
   const picture=new RenderTargetTexture('water-picture',{width,height},scene,{generateMipMaps:true,type:Constants.TEXTURETYPE_HALF_FLOAT,samplingMode:Constants.TEXTURE_TRILINEAR_SAMPLINGMODE,generateDepthBuffer:detail>=SHORES_FROM,doNotChangeAspectRatio:true});
   picture.activeCamera=this.camera;/* The list itself stays empty: Babylon marks every mesh in the scene as changed when a list fills or empties. */picture.renderList=[];picture.refreshRate=2;picture.getCustomRenderList=()=>this.inView();picture.wrapU=picture.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
@@ -89,11 +89,11 @@ export class WaterPicture {
   const {water:{up},root,scene}=this,eye=camera.globalPosition,o=root.position,ahead=camera.getDirection(Vector3.Forward());
   let level=this.detail>=SHORES_FROM&&this.levels?this.levels.look({x:eye.x-o.x,y:eye.y-o.y,z:eye.z-o.z},ahead,up,this.clock()):null;
   if(level===null&&this.rehearsing&&this.detail>=SHORES_FROM)level=(eye.x-o.x)*up.x+(eye.y-o.y)*up.y+(eye.z-o.z)*up.z-1;
-  this.drawing=level!==null;if(level===null){this.camera.position.copyFrom(eye);return;}
+  const wasDrawing=this.drawing;this.drawing=level!==null;if(level===null){this.camera.position.copyFrom(eye);return;}
   const down=2*(eye.x*up.x+eye.y*up.y+eye.z*up.z-(o.x*up.x+o.y*up.y+o.z*up.z)-level),c=this.camera;
   c.position.set(eye.x-up.x*down,eye.y-up.y*down,eye.z-up.z*down);c.upVector.copyFrom(camera.getDirection(Vector3.Up()));c.setTarget(c.position.add(ahead));c.fov=camera.fov;c.fovMode=camera.fovMode;c.maxZ=SHORE_REACH_M+400;
-  if(scene.getFrameId()-this.listed>20){
-   this.listed=scene.getFrameId();const {near}=this;near.length=0;
+  if(!wasDrawing||scene.getFrameId()-this.listed>20||Math.hypot(eye.x-this.listEye.x,eye.z-this.listEye.z)>100){
+   this.listed=scene.getFrameId();this.listEye.copyFrom(eye);const {near}=this;near.length=0;
    for(const mesh of this.shore){if(!mesh.isEnabled())continue;const ball=mesh.getBoundingInfo().boundingSphere;if(mesh.hasThinInstances||Math.hypot(ball.centerWorld.x-eye.x,ball.centerWorld.z-eye.z)-ball.radiusWorld<SHORE_REACH_M)near.push(mesh);}
   }
  }
@@ -104,7 +104,9 @@ export class WaterPicture {
   return drawn;
  }
  /** While the drive is being made ready the shores are drawn without any water in view: the graphics card then builds what the first lake would else make it stop for. */rehearsing=false;
- private listed=-99;private clock():number{return performance.now()/1000;}
+ private listed=-99;private readonly listEye=Vector3.Zero();
+ private invalidateShore():void{this.listed=-99;this.picture?.resetRefreshCounter();}
+ private clock():number{return performance.now()/1000;}
  private drop():void{
   this.water.showPicture(null,null);const {picture}=this;if(!picture)return;this.picture=null;this.next=null;this.source=null;if(this.back){/* A layer throws its texture away with itself: the far view is not ours. */this.back.texture=null;this.back.dispose();this.back=null;}
   const at=this.scene.customRenderTargets.indexOf(picture);if(at>=0)this.scene.customRenderTargets.splice(at,1);picture.dispose();

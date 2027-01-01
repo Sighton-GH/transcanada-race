@@ -55,3 +55,23 @@ it('reuses one steady reflection on Extreme but refreshes a turning or fast came
   eye.setTarget(new Vector3(30,10,60));eye.getViewMatrix(true);
   drawn();expect(target._shouldRender()).toBe(true);
 });
+
+it('includes a newly streamed shore in the next reflection, even before the periodic near-list refresh',async()=>{
+  const {scene,drawn}=by(0,3);
+  expect(drawn()).toEqual(['streamed-terrain-1']);
+  const mesh=CreateBox('streamed-structure-new',{size:8},scene);mesh.position.set(0,8,85);mesh.computeWorldMatrix(true);
+  // Babylon publishes the mesh-added notification on a later task.
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(drawn()).toContain(mesh.name);
+  const target=scene.customRenderTargets.find(t=>t.name==='water-picture')!;
+  expect(target._shouldRender()).toBe(true);
+});
+
+it('rebuilds its near-shore list immediately after the main camera relocates',async()=>{
+  const {scene,drawn}=by(0,3);
+  const far=CreateBox('streamed-terrain-remote',{size:8},scene);far.position.set(4000,8,60);far.computeWorldMatrix(true);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(drawn()).toEqual(['streamed-terrain-1']);
+  const eye=scene.activeCamera as FreeCamera;eye.position.set(4000,10,0);eye.setTarget(new Vector3(4000,10,60));eye.getViewMatrix(true);
+  expect(drawn()).toEqual([far.name]);
+});
