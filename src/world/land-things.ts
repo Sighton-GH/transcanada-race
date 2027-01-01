@@ -26,7 +26,7 @@ import type {PostRange, WireRange} from './roadside-damage';
  * What a car can reach of them is solid (`firm`, src/world/solid-land.ts), all but wires, wire fences and hedges.
  */
 import type { Vec3 } from './geodesy';
-import { LAND, STREETS, THINGS, type Region } from './land-classes';
+import { LAND, STREETS, THINGS, THING_STYLE, type Region } from './land-classes';
 import { landHash as hash, LAND_STEP_M, VERGE_M, type OpenCell } from './land-map';
 import type { LandUse } from './land-use';
 import { buildLines, walk, type HighwayPole, type LineBook, type LineSheet } from './land-wires';
@@ -367,7 +367,7 @@ export function buildThings(input: ThingsInput): LandThings {
       else out.box(X, y, Z, l, w, box(Math.min(given || (l * w < 45 ? 2.5 : seed < .55 ? 3 : 5.6), 12)), angle, style.wall ?? pick(HOUSE_WALLS, colour), style.roof ?? pick(HOUSE_ROOFS, roof), l * w < 45 ? FACE.plain : FACE.house, look, Math.min(4.2, w * style.pitch), base(2.2), .5);
     }
     // ---- Single things ------------------------------------------------------------------------
-    for (const [kind, u, v, tall, across] of cell.data.things) {
+    for (const [kind, u, v, tall, across, objectStyle] of cell.data.things) {
       const x = ox + u * LAND_STEP_M, z = oz + v * LAND_STEP_M; if (!inside(x, z)) continue;
       if(kind>=THINGS.hydrant)continue;
       if(buildingMasks&&nearBuilding(buildingMasks,x,z,0))continue;
@@ -384,7 +384,22 @@ export function buildThings(input: ThingsInput): LandThings {
       if(radius !== undefined && !input.clearing(x,z,0,radius + .3))continue;
       const firm = away < CAR_REACH_M; let foot = -1.5; const post = (radius: number, wallHeight = 12) => { foot = -Math.max(1.5, slope(x, z, radius * 2, radius * 2, 0).falls + .6); if (firm) out.solid(X, y, Z, 0, radius, wallHeight, -foot); return radius; }; out.begin(X, Z, false, firm);
       if (kind === THINGS.silo) { const wall = high || 11 + 8 * seed; out.drum(X, y, Z, post(radius!, wall), wall, seed < .5 ? [176, 180, 184] : [58, 84, 118], [206, 208, 210], 1.8, 10, foot); }
-      else if (kind === THINGS.tank) { const wall = high || Math.min(14, 5 + size * .3); out.drum(X, y, Z, post(radius!, wall), wall, [214, 214, 208], [196, 196, 190], .6, 14, foot); }
+      else if (kind === THINGS.tank) {
+        if(objectStyle===THING_STYLE.clarifier){
+          // Exterior-only model: a low circular concrete basin rather than a
+          // tall storage drum. Use the mapped diameter; wall height is not surveyed.
+          const wall=high||1.05,r=post(radius!,wall),inside=Math.max(.5,r-.35),level=wall-.20,n=24;
+          const concrete:Rgb=[184,182,173],surface:Rgb=[80,92,86];
+          out.drum(X,y,Z,r,wall,concrete,concrete,0,n,foot,false);
+          const point=(angle:number,rad:number,h:number)=>[X+Math.cos(angle)*rad,y+h,Z+Math.sin(angle)*rad] as const;
+          for(let k=0;k<n;k++){
+            const a=k/n*Math.PI*2,b=(k+1)/n*Math.PI*2;
+            out.face([point(b,r,wall),point(a,r,wall),point(a,inside,wall),point(b,inside,wall)],concrete);
+            out.face([point(a,inside,wall),point(a,inside,level),point(b,inside,level),point(b,inside,wall)],concrete);
+            out.face([point(b,inside,level),point(a,inside,level),[X,y+level,Z]],surface);
+          }
+        }else{const wall = high || Math.min(14, 5 + size * .3); out.drum(X, y, Z, post(radius!, wall), wall, [214, 214, 208], [196, 196, 190], .6, 14, foot);}
+      }
       else if (kind === THINGS.waterTower) {
         // The tank's underside closes the entire elevated cylinder. Omit
         // the stalk's coplanar top cap beneath that underside.
