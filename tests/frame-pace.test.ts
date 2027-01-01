@@ -3,13 +3,13 @@ import { FramePace, refreshesPerFrame } from '../src/app/frame-pace';
 import { AUTO_MEDIUM, AdaptiveQuality } from '../src/render/quality';
 
 /** Plays animation callbacks of a screen for some seconds and returns the gaps between drawn frames once the pace has settled. */
-function play(refreshHz: number, limitFps: number, options: { seconds?: number; stamp?: (ms: number) => number; pace?: FramePace; missed?: (i: number) => boolean } = {}) {
+function play(refreshHz: number, limitFps: number, options: { seconds?: number; stamp?: (ms: number) => number; pace?: FramePace; missed?: (i: number) => boolean; screenSize?: {width:number;height:number} } = {}) {
   const { seconds = 8, stamp = ms => ms, pace = new FramePace(), missed = () => false } = options, gaps: number[] = [];
   let last = 0, drawn = 0;
   for (let i = 1; i < seconds * refreshHz; i++) {
     if (missed(i)) continue;
     const now = stamp(1e5 + i * 1000 / refreshHz);
-    if (last) pace.observe(now - last); last = now;
+    if (last) pace.observe(now - last, options.screenSize); last = now;
     if (!pace.due(now - drawn, limitFps)) continue;
     if (drawn && i > 2 * refreshHz) gaps.push(now - drawn); drawn = now;
   }
@@ -46,6 +46,16 @@ describe('G16 frame rate limit', () => {
     const { pace } = play(144, 60);
     expect(play(75, 60, { pace }).fps).toBeCloseTo(75, 1);
     expect(play(120, 60, { pace }).fps).toBeCloseTo(60, 1);
+  });
+  it('re-measures a changed screen geometry but does not infer a screen change from slower callbacks alone', () => {
+    const first={width:2560,height:1440},second={width:1920,height:1080};
+    const {pace}=play(144,144,{screenSize:first});
+    expect(pace.wantedFps(144)).toBeCloseTo(144,1);
+    // A busy computer on the same screen must still try for the actual faster refresh.
+    play(60,144,{pace,screenSize:first});expect(pace.wantedFps(144)).toBeCloseTo(144,1);
+    // A measured change in display geometry allows a fresh estimate; no slower-callback heuristic.
+    play(60,144,{pace,screenSize:second});expect(pace.wantedFps(144)).toBeCloseTo(60,1);
+    play(144,144,{pace,screenSize:first});expect(pace.wantedFps(144)).toBeCloseTo(144,1);
   });
   it('says what holds the frame rate, and does not take a slow computer for a slow screen', () => {
     expect(play(75, 60).pace.limits(60)).toBe(false); expect(play(75, 60).pace.wantedFps(60)).toBe(60);
