@@ -1,5 +1,5 @@
 import { embankments } from './support/embankments';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { CAP, cutRise, DECK, type EdgePair, fillFall, FLAT_END, FORMATION_M, GroundBodies, SUPPORT } from '../src/world/ground-bodies';
 import { MeshHeights, NaturalGround } from '../src/world/natural-ground';
 import { auditGround } from './support/ground-audit';
@@ -71,8 +71,15 @@ it('carries the land on past the surveyed strip without a step or a level slab',
   expect(Math.max(...beyond) - Math.min(...beyond)).toBeGreaterThan(.5);
 });
 
-it('keeps the return walls founded after the mapped lake bed is lowered', async () => {
-  const {walls, faults} = await embankments(511_800, 512_000);
-  expect(walls).toBeGreaterThanOrEqual(2);
-  expect(faults.filter(f => f.what === 'hangs')).toEqual([]);
+describe('return walls at the mapped lake bed',()=>{
+  let prepared:Awaited<ReturnType<typeof drawnTiles>>;
+  // The real tile installer may take longer than a geometry assertion
+  // on a cold software runner. Preserve its bounded streaming setup
+  // without giving the wall-foundation test an inflated deadline.
+  beforeAll(async()=>{prepared=await drawnTiles([[511_800,512_000]]);},120000);
+  it('keeps the return walls founded after the mapped lake bed is lowered', async () => {
+    const {walls, faults} = await embankments(511_800, 512_000, prepared);
+    expect(walls).toBeGreaterThanOrEqual(2);
+    expect(faults.filter(f => f.what === 'hangs')).toEqual([]);
+  });
 });

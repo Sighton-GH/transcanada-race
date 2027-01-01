@@ -21,8 +21,8 @@ function low(h: readonly (number | undefined)[], start: number, end: number): nu
   return min;
 }
 
-export async function embankments(from: number, to: number): Promise<Embankments> {
-  const { race, tiles } = await drawnTiles([[from, to]]), faults: Fault[] = [], of = (kind: string) => tiles.flatMap((t: DrawnTile) => t.surfaces.filter(s => s.kind === kind).map(s => ({ positions: placed(s.positions, t.anchor), indices: s.indices })));
+export async function embankments(from: number, to: number, prepared?:Awaited<ReturnType<typeof drawnTiles>>): Promise<Embankments> {
+  const { race, tiles } = prepared??await drawnTiles([[from, to]]), faults: Fault[] = [], of = (kind: string) => tiles.flatMap((t: DrawnTile) => t.surfaces.filter(s => s.kind === kind).map(s => ({ positions: placed(s.positions, t.anchor), indices: s.indices })));
   const ground = new SurfaceSampler(of('terrain'), 8), feet = lowEdges(of('structure')); let ends = 0, walls = 0;
   for (const section of race.sections) {
     const route = section.world.route, move = route.frame.transformTo(race.route.frame);
