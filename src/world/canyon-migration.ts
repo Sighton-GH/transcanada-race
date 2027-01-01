@@ -32,7 +32,7 @@ function move(
   route: WorldRoute,
   progress: number,
   position: Vec3,
-  pose: { heading: number; rotation?: Quaternion },
+  pose: { heading: number; rotation?: Quaternion; angularVelocity?: Vec3 },
   player: boolean,
   version?: number,
   traffic?: WorldGroundActor | 'replay',
@@ -76,6 +76,9 @@ function move(
   position.z = b.z + z * c - x * d;
   position.y += b.y - a.y;
   pose.heading += turn;
+  // Spin is stored in the world frame, unlike the car's local yaw rate.
+  const spin = pose.angularVelocity;
+  if (spin) pose.angularVelocity = { x: spin.x * c + spin.z * d, y: spin.y, z: spin.z * c - spin.x * d };
   const q = pose.rotation;
   if (q) {
     const u = Math.cos(turn / 2),
