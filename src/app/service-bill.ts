@@ -23,17 +23,21 @@ export const FREE_FILL = 0.15;
 /** Repair work that takes a car from wrecked to sound, in dollars and in 120 Hz steps. */
 export const REPAIR_FULL_WORK = 2400;
 
-/** Station or road price of a litre or a kilowatt-hour for this car. */
-export function energyPrice(vehicle: Readonly<VehicleState>, onRoad: boolean): { each: number; unit: 'L' | 'kWh' } {
-  const electric = getVehicleDefinition(vehicle.definitionId).propulsion === 'electric';
+type Resource=VehicleState['service']['resource'];
+const primaryResource=(vehicle:Readonly<VehicleState>):Resource=>getVehicleDefinition(vehicle.definitionId).propulsion==='electric'?'electric':'fuel';
+const requestedResource=(vehicle:Readonly<VehicleState>):Resource=>vehicle.service.phase==='idle'?primaryResource(vehicle):vehicle.service.resource;
+/** Station or road price of a litre or a kilowatt-hour. Default estimates
+ * remain based on the car's usual fill; an actual service uses its request. */
+export function energyPrice(vehicle: Readonly<VehicleState>, onRoad: boolean, resource=primaryResource(vehicle)): { each: number; unit: 'L' | 'kWh' } {
+  const electric = resource === 'electric';
   return { each: (electric ? PRICES.chargePerKwh : PRICES.fuelPerL) * (onRoad ? ROAD_PREMIUM : 1), unit: electric ? 'kWh' : 'L' };
 }
-/** Litres or kilowatt-hours to full. */
-function room(vehicle: Readonly<VehicleState>): number {
+/** Litres or kilowatt-hours to full, in the relevant energy store. */
+function room(vehicle: Readonly<VehicleState>, resource=primaryResource(vehicle)): number {
   const def = getVehicleDefinition(vehicle.definitionId);
-  return Math.max(0, def.propulsion === 'electric' ? def.batteryCapacityKwh - vehicle.batteryKwh : def.fuelCapacityL - vehicle.fuelL);
+  return Math.max(0, resource === 'electric' ? def.batteryCapacityKwh - vehicle.batteryKwh : def.fuelCapacityL - vehicle.fuelL);
 }
-export function fillCost(vehicle: Readonly<VehicleState>, onRoad: boolean): number { return room(vehicle) * energyPrice(vehicle, onRoad).each; }
+export function fillCost(vehicle: Readonly<VehicleState>, onRoad: boolean,resource=primaryResource(vehicle)): number { return room(vehicle,resource) * energyPrice(vehicle, onRoad,resource).each; }
 export function wearCost(vehicle: Readonly<VehicleState>, onRoad: boolean): number { return overallWear(vehicle) * PRICES.wearService * (onRoad ? ROAD_PREMIUM : 1); }
 /** Wear small enough that nobody would have it put right: no price is shown for it. */
 export function wearDue(vehicle: Readonly<VehicleState>): boolean { return worstWear(vehicle).wear >= 0.1; }
@@ -58,8 +62,8 @@ export function repairPriceText(vehicle: Readonly<VehicleState>, atStation: bool
 
 /** The most this car may be given now (VehicleEnvironment.service.maxAmount): what the money buys, or the free fill. */
 export function serviceBudget(vehicle: Readonly<VehicleState>, wallet: Readonly<WalletState>): { maxAmount: number } {
-  const def = getVehicleDefinition(vehicle.definitionId), capacity = def.propulsion === 'electric' ? def.batteryCapacityKwh : def.fuelCapacityL;
-  return { maxAmount: Math.max(wallet.credits / energyPrice(vehicle, vehicle.service.mode === 'mobile').each, room(vehicle) - (1 - FREE_FILL) * capacity, 0) };
+  const def = getVehicleDefinition(vehicle.definitionId),resource=requestedResource(vehicle), capacity = resource === 'electric' ? def.batteryCapacityKwh : def.fuelCapacityL;
+  return { maxAmount: Math.max(wallet.credits / energyPrice(vehicle, vehicle.service.mode === 'mobile',resource).each, room(vehicle,resource) - (1 - FREE_FILL) * capacity, 0) };
 }
 /** Litres or kilowatt-hours this service has delivered so far. */
 export function energyDelivered(vehicle: Readonly<VehicleState>): number { return vehicle.service.deliveredL + vehicle.service.deliveredKwh; }
@@ -67,7 +71,7 @@ export function energyDelivered(vehicle: Readonly<VehicleState>): number { retur
 export function payForEnergy(vehicle: Readonly<VehicleState>, wallet: WalletState, deliveredBefore: number): number {
   const units = energyDelivered(vehicle) - deliveredBefore;
   if (!(units > 0)) return 0;
-  const cost = Math.min(wallet.credits, units * energyPrice(vehicle, vehicle.service.mode === 'mobile').each);
+  const cost = Math.min(wallet.credits, units * energyPrice(vehicle, vehicle.service.mode === 'mobile',requestedResource(vehicle)).each);
   return spend(wallet, cost) ? cost : 0;
 }
 /** What the autopilot needs to know to plan its stops and repairs (autopilot-pit.ts). */
@@ -77,8 +81,8 @@ export function serviceMoney(vehicle: Readonly<VehicleState>, wallet: Readonly<W
 
 /** "$20 a litre, about $1,240 to fill", for the messages before a fill. */
 export function fillPriceText(vehicle: Readonly<VehicleState>, onRoad: boolean): string {
-  const { each, unit } = energyPrice(vehicle, onRoad);
-  return `$${each} a ${unit === 'L' ? 'litre' : 'kWh'}, about ${formatMoney(Math.ceil(fillCost(vehicle, onRoad)))} to fill`;
+  const resource=requestedResource(vehicle),{ each, unit } = energyPrice(vehicle, onRoad,resource);
+  return `$${each} a ${unit === 'L' ? 'litre' : 'kWh'}, about ${formatMoney(Math.ceil(fillCost(vehicle, onRoad,resource)))} to fill`;
 }
 const PART_NAMES: Readonly<Record<WearPart, readonly [string, string]>> = {
   engine: ['The engine is', 'has lost power and burns more'], tyres: ['The tyres are', 'have lost much of their grip'],
@@ -109,9 +113,9 @@ export class CarUpkeep {
     if (units > 0) { const paid = payForEnergy(vehicle, wallet, this.delivered); this.units += units; this.paid += paid; if (!paid) this.free = true; }
     const was = this.phase; this.phase = vehicle.service.phase;
     if (was !== this.phase && this.phase === 'complete') {
-      const amount = `${Math.round(this.units)} ${energyPrice(vehicle, true).unit === 'L' ? 'litres' : 'kWh'}`;
+      const amount = `${Math.round(this.units)} ${energyPrice(vehicle, true,requestedResource(vehicle)).unit === 'L' ? 'litres' : 'kWh'}`;
       if (vehicle.service.reason !== OUT_OF_MONEY) return this.units > 0 ? `Full: ${amount} for ${formatMoney(this.paid)}.` : null;
-      if (this.free && this.units >= .5) return `You are out of money, so ${Math.round(FREE_FILL * 100)}% of a full ${energyPrice(vehicle, true).unit === 'L' ? 'tank' : 'battery'} is free. Every kilometre you drive earns more.`;
+      if (this.free && this.units >= .5) return `You are out of money, so ${Math.round(FREE_FILL * 100)}% of a full ${energyPrice(vehicle, true,requestedResource(vehicle)).unit === 'L' ? 'tank' : 'battery'} is free. Every kilometre you drive earns more.`;
       return this.units >= .5 ? `Out of money after ${amount} for ${formatMoney(this.paid)}. Every kilometre you drive earns more.` : 'You cannot pay for more yet. Every kilometre you drive earns money.';
     }
     for (const part of WEAR_PARTS) {

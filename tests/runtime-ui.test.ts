@@ -1102,3 +1102,14 @@ describe('scenery and time of day from the pause menu (G12/G17/G24)',()=>{
   expect(first!.scenery).toBeUndefined();expect(first!.skyUtcMs).toBeUndefined();expect(second!.scenery).toBe('christmas');expect(second!.skyUtcMs).toBe(h.game.campaign.timeOfDay!.utcMs);
  });
 });
+
+it('shows the actual battery progress when a hybrid is explicitly charging',()=>{
+ const h=runtime(),def=VEHICLES.find(v=>v.propulsion==='hybrid')!,v=createVehicleState(def.id);
+ v.fuelL=def.fuelCapacityL*.8;v.batteryKwh=def.batteryCapacityKwh*.25;
+ Object.assign(v.service,{mode:'stationary',phase:'transferring',resource:'electric'});
+ h.game.ui.hudUpdate(v,h.game.campaign,false,1000);
+ expect(document.querySelector('#service-status')!.textContent).toMatch(/^CHARGING · 25%/);
+ Object.assign(v.service,{mode:'mobile'});
+ h.game.ui.hudUpdate(v,h.game.campaign,false,2000);
+ expect(document.querySelector('#service-status')!.textContent).toMatch(/^TRUCK · CHARGE 25%/);
+});

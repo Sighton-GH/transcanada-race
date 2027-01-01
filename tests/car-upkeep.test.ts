@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { PIT_PLAN, PitPlanner, type AutopilotMoney } from '../src/ai/autopilot-pit';
 import { createRivals, stepRivals } from '../src/ai/rivals';
 import { repairCost, requestRepair, repairTick } from '../src/app/repair';
-import { CarUpkeep, energyPrice, fillCost, FREE_FILL, PRICES, repairPriceText, ROAD_PREMIUM, serviceBudget, wearCost } from '../src/app/service-bill';
+import { CarUpkeep, energyPrice, fillCost, fillPriceText, FREE_FILL, PRICES, repairPriceText, ROAD_PREMIUM, serviceBudget, wearCost } from '../src/app/service-bill';
 import { createWallet, type WalletState } from '../src/race/wallet';
 import { captureVehiclePresentation, replayVehicleState } from '../src/render/replay-vehicle';
 import type { ReplayVehicle } from '../src/race';
@@ -189,4 +189,27 @@ it('rivals wear by the same rules and have it put right when they stop for fuel'
   for (let i = 0; i < 400 * 30 && !rival!.history.some(entry => entry.kind === 'service-end'); i++) stepRivals([rival!], 1 / 30, i / 30, route, 1);
   expect(rival!.history.map(entry => entry.kind)).toContain('service-end'); expect(worstWear(rival!.vehicle).wear).toBeLessThan(.05);
   const before = overallWear(rival!.vehicle); for (let i = 0; i < 60 * 30; i++) stepRivals([rival!], 1 / 30, 400 + i / 30, route, 1); expect(overallWear(rival!.vehicle)).toBeGreaterThan(before);
+});
+
+describe('charging an explicitly requested hybrid battery',()=>{
+  it('budgets and labels the requested kWh, not the car’s usual litres',()=>{
+    const car=createVehicleState(HYBRID),def=getVehicleDefinition(HYBRID);
+    car.fuelL=def.fuelCapacityL;car.batteryKwh=0;
+    expect(requestService(car,'stationary','electric')).toBe(true);
+    expect(serviceBudget(car,createWallet(PRICES.chargePerKwh)).maxAmount).toBeCloseTo(Math.max(1,def.batteryCapacityKwh*FREE_FILL));
+    expect(fillPriceText(car,false)).toContain('$5 a kWh');
+    car.fuelL=0;car.batteryKwh=def.batteryCapacityKwh/2;
+    expect(serviceBudget(car,createWallet(0)).maxAmount).toBe(0);
+    // The ordinary pre-service fuel estimate is still based on the car, not a past battery fill.
+    expect(fillCost(car,false)).toBe(def.fuelCapacityL*PRICES.fuelPerL);
+  });
+  it('charges the hybrid’s delivered kWh correctly and reports the right unit on completion',()=>{
+    const car=createVehicleState(HYBRID),wallet=createWallet(100),upkeep=new CarUpkeep();
+    car.batteryKwh=0;expect(requestService(car,'stationary','electric')).toBe(true);
+    car.service.phase='transferring';upkeep.before(car);
+    car.service.deliveredKwh=1;car.batteryKwh=1;car.service.phase='complete';car.service.reason='Energy replenished';
+    const message=upkeep.after(car,wallet);
+    expect(wallet.spent).toBe(PRICES.chargePerKwh);
+    expect(message).toBe('Full: 1 kWh for $5.');
+  });
 });
