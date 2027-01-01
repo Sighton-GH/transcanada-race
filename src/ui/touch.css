@@ -188,6 +188,20 @@ html.touch .segments button{min-height:44px}
   html.touch .hud .watch-banner{bottom:calc(var(--edge-b) + 66px);width:min(420px,100vw - var(--edge-l) - var(--edge-r))}
   html.touch .touch-gears{bottom:calc(var(--edge-b) + var(--pedal-h) + 32px)}
 }
+/* A short landscape phone: neither stack may run down into the steering, pedals or instruments.
+   Each stack remains scrollable so long place names, alerts and story text do not cover the controls. */
+@media (max-height:599px) and (min-aspect-ratio:1/1){
+  html.touch .hud{--panel-floor:calc(100dvh - var(--edge-t) - var(--edge-b) - var(--pedal-h) - var(--aux-h) - var(--gap) - 8px)}
+  html.touch .hud :is(.hud-left,.hud-right){min-height:0;overflow-y:auto;overflow-x:hidden;pointer-events:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin}
+  html.touch .hud .hud-left{max-height:max(0px,var(--panel-floor))}
+  html.touch .hud .hud-right{max-height:max(0px,calc(var(--panel-floor) - 52px));max-width:218px}
+  html.touch .hud :is(.hud-left,.hud-right)>*{flex-shrink:0;max-width:100%}
+}
+@media (max-height:350px) and (min-aspect-ratio:1/1){
+  html.touch .hud .map-card{width:92px}
+  html.touch .hud .hud-left{left:calc(var(--edge-l) + 102px);width:calc(100vw - var(--edge-l) - var(--edge-r) - 102px - 226px)}
+  html.touch .place-sign{left:calc(var(--edge-l) + 102px)}
+}
 /* A phone upright: the instruments are one low strip across the screen, on top of the controls: the speed over the money, the gauges beside them. */
 @media (max-aspect-ratio:1/1) and (max-width:699px){
   html.touch{--pad-w:calc(100vw - var(--edge-l) - var(--edge-r) - 2*var(--pedal-w) - var(--gap) - 14px)}

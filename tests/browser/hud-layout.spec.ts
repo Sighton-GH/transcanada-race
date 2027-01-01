@@ -14,7 +14,8 @@ const crowded = (page: Page, fraction = 0, longPlace = false) => page.evaluate((
   show('#slow-status').textContent = 'SLOWED BY FLAT TYRES AND DAMAGE · FREE REPAIR AT A FUEL STOP'; show('#hold-status').textContent = 'CORNER ASSIST · SLOWING FOR THE BEND';
   show('#toast').textContent = 'Refuelling truck called. Hold a steady speed: it pulls up beside you.';
   if (longPlace) { show('.place-card h2').textContent = 'Mount Revelstoke National Park'; show('#objective-copy').textContent = 'Continue toward the next checkpoint'; show('#story-text').textContent = 'The highway winds through the mountains. Watch for the next junction and keep an eye on the weather.'; }
-  const top=document.querySelector<HTMLElement>('.hud-top')!,overflow=Math.max(0,top.scrollHeight-top.clientHeight);top.scrollTop=overflow*fraction;
+  const stacks=[...document.querySelectorAll<HTMLElement>('.hud-top,.hud-left,.hud-right')].filter(el=>['auto','scroll'].includes(getComputedStyle(el).overflowY));
+  const overflow=Math.max(0,...stacks.map(el=>el.scrollHeight-el.clientHeight));for(const stack of stacks)stack.scrollTop=(stack.scrollHeight-stack.clientHeight)*fraction;
   const rects = panels.flatMap(selector => {
     const el = document.querySelector<HTMLElement>(selector); if (!el || !el.checkVisibility()) return [];
     const r=el.getBoundingClientRect();let l=r.left,t=r.top,right=r.right,b=r.bottom;
@@ -32,12 +33,12 @@ const crowded = (page: Page, fraction = 0, longPlace = false) => page.evaluate((
     for (const b of rects.slice(i + 1)) if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1) problems.push(`${a.selector} lies over ${b.selector}`);
   }
   const cut = [...document.querySelectorAll<HTMLElement>('.telemetry .resources span:not(i span), .place-card h2, .touch-pedals > div')].filter(el => el.checkVisibility() && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline').map(el => `“${el.textContent}” is cut off`);
-  return { shown: rects.map(r => r.selector), problems: [...problems, ...cut],overflow,scrolled:top.scrollTop };
+  return { shown: rects.map(r => r.selector), problems: [...problems, ...cut],overflow,scrolled:Math.max(0,...stacks.map(el=>el.scrollTop)) };
 }, {panels:PANELS,fraction,longPlace});
 
 // One drive for the touch screen and one for the keyboard, each looked at in every size: starting a drive is what takes the time.
 for (const { name, touch, sizes } of [
-  { name: 'a phone held upright', touch: true, sizes: [[360, 640, 1], [360, 780, 1.4], [320, 700, 1.4], [844, 390, 1]] },
+  { name: 'a phone held upright', touch: true, sizes: [[360, 640, 1], [360, 780, 1.4], [320, 700, 1.4], [844, 390, 1], [844, 390, 1.3], [568, 320, 1.3]] },
   { name: 'a window with a keyboard', touch: false, sizes: [[360, 780, 1], [500, 900, 1.4], [1440, 900, 1]] },
 ] as const) test.describe(name, () => {
   test.use({ viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: touch, isMobile: touch });
