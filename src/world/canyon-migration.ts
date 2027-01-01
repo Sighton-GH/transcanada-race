@@ -7,20 +7,22 @@ import { alignments } from './generated/alignments';
 import type { GameSnapshot } from '../storage/save';
 import type { VehicleState } from '../vehicles/types';
 import type { ReplayData } from '../race/replay';
-import type { Vec3, Quaternion } from './geodesy';
+import type { Vec3, Quaternion, LocalFrame } from './geodesy';
 import { easeLine, prepareHopeCorridor, WorldRoute } from './route';
 import { HOPE_ROUTE_ID } from './highway-lanes';
 
-const previous = new WeakMap<WorldRoute, WorldRoute>();
+const previous = new WeakMap<WorldRoute, WeakMap<LocalFrame, WorldRoute>>();
 
 /** The road as it lay before the line was moved onto the map. Only built when an unversioned pose is read. */
 export function oldRoad(route: WorldRoute, source: WorldRoute) {
-  let old = previous.get(source);
+  let frames=previous.get(source);
+  if(!frames)previous.set(source,frames=new WeakMap());
+  let old = frames.get(route.frame);
   if (!old) {
     const data = { ...source.data, points: source.data.points.map(p => ({ ...p })) };
     if (data.id === HOPE_ROUTE_ID) prepareHopeCorridor(data, false);
-    old = new WorldRoute({ ...data, points: easeLine(data).points, eased: true, origin: route.data.origin });
-    previous.set(source, old);
+    old = new WorldRoute({ ...data, points: easeLine(data).points, eased: true, origin: route.frame.origin });
+    frames.set(route.frame, old);
   }
   return old;
 }
