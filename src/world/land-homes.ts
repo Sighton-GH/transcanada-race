@@ -259,7 +259,8 @@ export function rearYards(input:ThingsInput,out:ThingBuilder){
       if(!p||!r||Math.abs(p.y-r.y)>.35)continue;
       out.begin(p.x,p.z,true,true);
       const done=out.post(undefined,true);
-      out.solid(p.x+ux,p.y,p.z+uz,1,.065,1.2,.45,angle);
+      // The bendable board already has its roadside collision owner.
+      // A second fixed solid would remain after its visible panel falls.
       out.box(p.x+ux,p.y,p.z+uz,1.98,.095,1.13,angle,timber,timber,0,0,0,.42);
       out.box(p.x,p.y,p.z,.13,.14,1.24,angle,timber,timber,0,0,0,.4);
       done();

@@ -5,7 +5,7 @@ import { BARRIERS, LAND, STREETS, THINGS } from '../src/world/land-classes';
 import { LAND_STEP_M, OpenCell, landHash, useOfSquare, type LandCell } from '../src/world/land-map';
 import { CARD, CARD_MODE, TREES_BY_LOOK_M, scatterLand, type LandCardPart } from '../src/world/land-scatter';
 import { buildThings, FACE, ThingBuilder, type LandThingPart, type ThingsInput } from '../src/world/land-things';
-import { frontage as buildFrontage } from '../src/world/land-homes';
+import { frontage as buildFrontage, rearYards } from '../src/world/land-homes';
 import { footprintShape } from '../src/world/building-kinds';
 import { roadsideMemorials } from '../src/world/land-notices';
 import { raceWorld } from './support/ground-tiles';
@@ -662,4 +662,20 @@ it('closes the elevated water tower tank underside without a coplanar stalk cap'
   }
   expect(underside).toBe(12); // 14-sided underside: a 12-triangle fan.
   expect(coplanar).toBe(0);
+});
+
+
+it('lets rear yard fence boards fall without leaving an invisible fixed barrier',()=>{
+  const ring=[{x:194,z:196},{x:206,z:196},{x:206,z:204},{x:194,z:204}];
+  const home:import('../src/world/roadside-buildings').PlacedBuilding={id:'yard-home',ring,baseY:5,topY:10,bbox:[194,196,206,204],shape:footprintShape(ring),kind:'house',facing:{x:0,z:1}};
+  const yard=new OpenCell({...data,land:[[LAND.residential,box(175,175,225,225)]],streets:[],rails:[],rivers:[],power:[],barriers:[]});
+  const out=new ThingBuilder();
+  rearYards(input({cells:[yard],use:new LandUse(new Map([['0,0',useOfSquare([yard],0,0)]]),[yard]),buildings:[home],beyondVerge:()=>20}),out);
+  const parts=out.finish(),things={parts,solids:out.standing,lamps:new Float32Array(),rails:[],animals:new Float32Array()};
+  const boards=roadsidePosts(things,anchor).filter(p=>p.board);
+  expect(boards).toHaveLength(5);expect(out.solidCount).toBe(1); // Only the shed is fixed.
+  expect([...out.standing.slice(3,6)]).toEqual([1.5,expect.closeTo(1.15,5),2.5]);
+  const before=parts.map(p=>p.positions.slice());postBends.get(boards[0]!)!({dx:0,dz:1,seconds:1,angle:Math.PI/2});
+  expect(parts.some((p,i)=>p.positions.some((v,j)=>Math.abs(v-before[i]![j]!)>.5))).toBe(true);
+  postBends.get(boards[0]!)!();expect(parts.map(p=>p.positions)).toEqual(before);
 });
