@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { carriagewayLayout, twoWayLaneCentres, twoWayLayout } from '../src/world/carriageway';
@@ -44,3 +45,13 @@ it('allows a single lane per carriageway at a split, with room for both directio
     expect(route.sample(s).width).toBeGreaterThanOrEqual(9);
   }
 });
+
+
+it('regenerates lane counts from the corrected route and places the North Vancouver westbound taper at its surveyed transition',()=>{
+  execFileSync(process.execPath,['--experimental-strip-types','scripts/hwy1/lane-survey.mjs','--check'],{encoding:'utf8',timeout:60000,maxBuffer:1024*1024});
+  const road={id:'nrn-bc-hope-offline-v1'};
+  expect(westWidth(road,20945,9)).toBeCloseTo(12.6);
+  expect(westWidth(road,20955,9)).toBeCloseTo(12.4);
+  expect(westWidth(road,21125,9)).toBeCloseTo(9);
+  for(let s=20945;s<21125;s+=5)expect(Math.abs(westWidth(road,s+5,9)-westWidth(road,s,9))).toBeLessThanOrEqual(.100001);
+},70000);
