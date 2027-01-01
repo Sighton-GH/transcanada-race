@@ -23,6 +23,8 @@ export class WebGLFrameQueue {
   private completedMs: number[] = [];
   private submitted = 0;
   private deferred = 0;
+  /** Frames the graphics device is known to have finished. A number that keeps rising means the device is making progress. */
+  private completed = 0;
   constructor(private readonly gl: WebGL2RenderingContext, private readonly now: () => number = () => performance.now(), private readonly depth = MAX_FRAMES_IN_FLIGHT) {
     if (!Number.isInteger(depth) || depth < 1) throw new Error('Invalid frame queue depth.');
   }
@@ -50,7 +52,7 @@ export class WebGLFrameQueue {
       finished = i + 1;
     }
     if (!finished) return;
-    const now = this.now(); this.lastSignalMs = now;
+    const now = this.now(); this.lastSignalMs = now; this.completed += finished;
     for (const frame of this.pending.splice(0, finished)) {
       this.gl.deleteSync(frame.sync); this.completedMs.push(Math.max(0, now - frame.submittedMs));
       if (this.completedMs.length > 120) this.completedMs.shift();
@@ -71,7 +73,7 @@ export class WebGLFrameQueue {
    */
   clear(): void { for (const frame of this.pending) this.gl.deleteSync(frame.sync); this.pending = []; }
   diagnostics() {
-    return { inFlight: this.pending.length, depth: this.depth, submitted: this.submitted, deferred: this.deferred, overdue: this.overdue,
+    return { inFlight: this.pending.length, depth: this.depth, submitted: this.submitted, completed: this.completed, deferred: this.deferred, overdue: this.overdue,
       completedMs: [...this.completedMs], timingScope: 'submission-to-next-signaled-animation-task; includes scheduling, not isolated GPU time' };
   }
 }
