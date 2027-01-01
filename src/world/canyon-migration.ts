@@ -13,6 +13,7 @@ import { HOPE_ROUTE_ID } from './highway-lanes';
 import { NORTH_VAN_MIGRATION_M } from './generated/north-van-v2-westbound';
 import {ROGERS_MIGRATION_M,ROGERS_ROUTE_ID} from './generated/rogers-v3-westbound';
 import {YOHO_MIGRATION_M,YOHO_ROUTE_ID} from './generated/yoho-v4-westbound';
+import {SAVONA_MIGRATION_M,SAVONA_ROUTE_ID} from './generated/savona-v6-westbound';
 import {WEST_PASS_MIGRATION_M,WEST_PASS_ROUTE_ID} from './generated/west-pass-v5-westbound';
 
 const previous = new WeakMap<WorldRoute, WeakMap<LocalFrame, WorldRoute>>();
@@ -48,6 +49,7 @@ function oldAlignedRoad(route:WorldRoute,source:WorldRoute,kind:PreviousAlignmen
 export const oldRogersRoad=(route:WorldRoute,source:WorldRoute)=>oldAlignedRoad(route,source,'rogers-v3');
 export const oldYohoRoad=(route:WorldRoute,source:WorldRoute)=>oldAlignedRoad(route,source,'yoho-v4');
 export const oldWestPassRoad=(route:WorldRoute,source:WorldRoute)=>oldAlignedRoad(route,source,'west-pass-v5');
+export const oldSavonaRoad=(route:WorldRoute,source:WorldRoute)=>oldAlignedRoad(route,source,'savona-v6');
 
 function move(
   route: WorldRoute,
@@ -63,18 +65,18 @@ function move(
   const canyon = !version && section.route.id === 'hwy1-golden-banff-dev-v1';
   // Migrate each later local correction in order for modern saves.
   // Older versions use the original road and move directly onto the current line.
-  const incremental=version===2||version===3||version===4||version===5;
-  const changed = (s: number, tolerance: number) => version===5?section.route.id===WEST_PASS_ROUTE_ID&&s>=WEST_PASS_MIGRATION_M[0]-tolerance&&s<=WEST_PASS_MIGRATION_M[1]+tolerance:version===4?section.route.id===YOHO_ROUTE_ID&&s>=YOHO_MIGRATION_M[0]-tolerance&&s<=YOHO_MIGRATION_M[1]+tolerance:version===3 ? section.route.id===ROGERS_ROUTE_ID&&s>=ROGERS_MIGRATION_M[0]-tolerance&&s<=ROGERS_MIGRATION_M[1]+tolerance : version===2 ? section.route.id===HOPE_ROUTE_ID&&s>=NORTH_VAN_MIGRATION_M[0]-tolerance&&s<=NORTH_VAN_MIGRATION_M[1]+tolerance : (canyon && s >= 240 - tolerance && s <= 16448 + tolerance) ||
+  const incremental=version===2||version===3||version===4||version===5||version===6;
+  const changed = (s: number, tolerance: number) => version===6?section.route.id===SAVONA_ROUTE_ID&&s>=SAVONA_MIGRATION_M[0]-tolerance&&s<=SAVONA_MIGRATION_M[1]+tolerance:version===5?section.route.id===WEST_PASS_ROUTE_ID&&s>=WEST_PASS_MIGRATION_M[0]-tolerance&&s<=WEST_PASS_MIGRATION_M[1]+tolerance:version===4?section.route.id===YOHO_ROUTE_ID&&s>=YOHO_MIGRATION_M[0]-tolerance&&s<=YOHO_MIGRATION_M[1]+tolerance:version===3 ? section.route.id===ROGERS_ROUTE_ID&&s>=ROGERS_MIGRATION_M[0]-tolerance&&s<=ROGERS_MIGRATION_M[1]+tolerance : version===2 ? section.route.id===HOPE_ROUTE_ID&&s>=NORTH_VAN_MIGRATION_M[0]-tolerance&&s<=NORTH_VAN_MIGRATION_M[1]+tolerance : (canyon && s >= 240 - tolerance && s <= 16448 + tolerance) ||
     spans.some(span => s >= span.from - tolerance && s <= span.to + tolerance);
   const local = progress - section.offsetM;
   const nearWest = traffic && (!incremental||changed(local,1500)) && [-1500, 0, 1500].some(d => westboundProfile(route.id, progress + d));
   if (!nearWest && !changed(local, player ? 0 : 1500)) return;
-  const old = version===5?oldWestPassRoad(route,section.route.source):version===4?oldYohoRoad(route,section.route.source):version===3?oldRogersRoad(route,section.route.source):oldRoad(route, section.route.source);
+  const old = version===6?oldSavonaRoad(route,section.route.source):version===5?oldWestPassRoad(route,section.route.source):version===4?oldYohoRoad(route,section.route.source):version===3?oldRogersRoad(route,section.route.source):oldRoad(route, section.route.source);
   const projected = old.project(position.x, position.z, local, player ? 100 : 1500);
   const s = player || (incremental&&traffic&&traffic!=='replay') ? local : projected.chainage;
   if(incremental&&!changed(s,0))return;
   const a = old.sample(s), west = nearWest && westboundAt(route, section.offsetM + s);
-  const oldWest=incremental&&nearWest?westboundAt(old,s,version===5?'west-pass-v5':version===4?'yoho-v4':version===3?'rogers-v3':true):undefined;
+  const oldWest=incremental&&nearWest?westboundAt(old,s,version===6?'savona-v6':version===5?'west-pass-v5':version===4?'yoho-v4':version===3?'rogers-v3':true):undefined;
   let b = route.sample(section.offsetM + s);
   const before = oppositeCarriageway(a.width, mirroredMedianGap(section.route.id, s));
   // Saved actors have a direction. Replays have only a pose, so use the old
@@ -139,12 +141,12 @@ function move(
 }
 
 function migrationVersions(version:number|undefined):(number|undefined)[]{
- if(version!==undefined&&version>=2&&version<=5)return Array.from({length:6-version},(_,i)=>version+i);
+ if(version!==undefined&&version>=2&&version<=6)return Array.from({length:7-version},(_,i)=>version+i);
  return [version];
 }
 export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleState>) {
   for (const item of [save, save.recovery]) {
-    if (!item || item.canyonVersion === 6) continue;
+    if (!item || item.canyonVersion === 7) continue;
     const priorPosition={...item.vehicle.position};
     for(const version of migrationVersions(item.canyonVersion)){
       move(route,item.campaign.progressM,item.vehicle.position,item.vehicle,true,version);
@@ -152,15 +154,15 @@ export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleS
       for(const actor of item.campaign.worldActors?.ground??[])move(route,actor.progressM,actor.vehicle.position,actor.vehicle,false,version,actor);
     }
     const p=item.vehicle.position;
-    if((item.canyonVersion!==2&&item.canyonVersion!==3&&item.canyonVersion!==4&&item.canyonVersion!==5)||p.x!==priorPosition.x||p.y!==priorPosition.y||p.z!==priorPosition.z)item.globalPosition = route.frame.toGlobal(p);
-    item.canyonVersion = 6;
+    if((item.canyonVersion!==2&&item.canyonVersion!==3&&item.canyonVersion!==4&&item.canyonVersion!==5&&item.canyonVersion!==6)||p.x!==priorPosition.x||p.y!==priorPosition.y||p.z!==priorPosition.z)item.globalPosition = route.frame.toGlobal(p);
+    item.canyonVersion = 7;
   }
 }
 
 export function migrateCanyonReplay(route: WorldRoute, replay: ReplayData) {
-  if (replay.canyonVersion === 6) return;
+  if (replay.canyonVersion === 7) return;
   for (const frame of replay.frames) {
     for (const car of frame.vehicles)for(const version of migrationVersions(replay.canyonVersion))move(route,frame.progressM,car,car,car.id==='player',version,car.actorKind?'replay':undefined);
   }
-  replay.canyonVersion = 6;
+  replay.canyonVersion = 7;
 }

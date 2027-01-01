@@ -1,6 +1,11 @@
 # Development status
 
 
+
+## Savona divided highway alignment (1 January 2027; G02, G03, G16, G19)
+
+Four connected pinned OSM ways correct road positions over global km 414.05–415.16 without changing original package grade or unrelated alignment rows. At km 414.729 eastbound map-line distance improves 8.131→0.015 m; across thirteen 50 m samples, worst eastbound 8.131→0.193 m. Across the eight interior paired samples westbound maximum 6.257→0.568 m; the westbound transition still reaches 4.198 m at a taper. Three directional-placement flags are removed, leaving five. The paired separation changes only on local km 50.24–50.76; the v6 profile is archived for v7 migration. Existing source roadside recompute preserves 1,405 building IDs/footprints/heights and reprojects three local stations; 12 water groups changed. Source-map fit is not physical survey precision or a hardware-rendered visual check.
+
 ## Western Rogers Pass directional carriageways (1 January 2027; G02, G03, G16, G19)
 
 Four connected pinned OSM ways correct the eastbound alignment over global km 697.00–699.95 while retaining original grade and unrelated route rows. Eleven consecutive 50 m source checks across km 698.21–698.71 show worst eastbound map-line distance 9.477→0.130 m and westbound 7.880→0.237 m; at km 698.46 eastbound improves 9.477→0.100 m. The remaining directional-placement flags fall from eleven to eight. Only the local paired westbound separation changes. Recompiled roadside retains all 139 buildings unchanged; changed water groups are confined to local station indices 3940–4204. Geometry v6 migrates v5 poses only in this window; earlier modern versions apply each prior correction in sequence. These are source-map comparisons and simulated lane/drive tests, not a surveyed cross-section or hardware-rendered visual acceptance.

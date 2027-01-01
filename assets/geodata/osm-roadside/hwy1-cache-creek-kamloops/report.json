@@ -37,7 +37,7 @@
       "forest": 86
     },
     "overrides": 74,
-    "waterRows": 808,
+    "waterRows": 801,
     "buildings": 1405,
     "buildingUses": {
       "apartments": 158,
@@ -307,12 +307,12 @@
     {
       "osm": "node/13450797777",
       "chainageM": 50414,
-      "lateralM": 5
+      "lateralM": 0
     },
     {
       "osm": "node/529516214",
       "chainageM": 50651,
-      "lateralM": -5
+      "lateralM": -13
     },
     {
       "osm": "node/302315592",
