@@ -30,3 +30,19 @@ it('G15/G16 keeps the same nearest trees by source order, including ties and cha
     expect(selection.count).toBe(expected.length);
   }
 });
+
+it('keeps exact source-order membership for large ordered, tied and clustered populations',()=>{
+ const populations=[
+  Array.from({length:16000},(_,i)=>({x:i,z:0})),
+  Array.from({length:16000},(_,i)=>({x:16000-i,z:0})),
+  Array.from({length:16000},(_,i)=>({x:(i%4===0?1:-1)*(i%17),z:i%3})),
+  Array.from({length:16000},(_,i)=>({x:Math.sin(i*2.19)*3000,z:Math.cos(i*.31)*850})),
+ ];
+ for(const population of populations){
+  const selection=new VegetationSelection(population);let before:readonly number[]=[];
+  for(const [i,budget] of [1,150,600,6000,15999,16000,0,73].entries()){
+   const eye={x:i*27,z:i%2*130};const expected=population.map((p,j)=>({j,d:Math.hypot(p.x-eye.x,p.z-eye.z)})).sort((a,b)=>a.d-b.d).slice(0,budget).map(p=>p.j).sort((a,b)=>a-b);
+   before=selection.update(eye,budget)??before;expect(before).toEqual(expected);
+  }
+ }
+});

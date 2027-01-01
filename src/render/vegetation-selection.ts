@@ -1,3 +1,24 @@
+/** Select one rank without sorting every resident tree. Three-way
+ * partitioning handles identical distances; a bounded sort fallback
+ * avoids pathological pivot work on unusual spatial populations. */
+function rankDistance(values:Float64Array,k:number):number {
+ let lo=0,hi=values.length-1,remaining=2*Math.ceil(Math.log2(values.length+1));
+ while(lo<hi){
+  if(hi-lo<24||remaining--<=0){values.subarray(lo,hi+1).sort();return values[k]!;}
+  const x=values[lo]!,y=values[(lo+hi)>>>1]!,z=values[hi]!;
+  const pivot=x<y?(y<z?y:x<z?z:x):(x<z?x:y<z?z:y);
+  let left=lo,right=hi,i=lo;
+  while(i<=right){
+   const value=values[i]!;
+   if(value<pivot){values[i++]=values[left]!;values[left++]=value;}
+   else if(value>pivot){values[i]=values[right]!;values[right--]=value;}
+   else i++;
+  }
+  if(k<left)hi=left-1;else if(k>right)lo=right+1;else return pivot;
+ }
+ return values[k]!;
+}
+
 export interface VegetationPosition { readonly x:number; readonly z:number; /** Height in the route's frame, where it is known. */ readonly y?:number }
 
 /** Select from one immutable population; a graphics budget never moves trees. */
@@ -35,7 +56,7 @@ export class VegetationSelection {
   // Everything nearer than the last tree that fits, then as many at exactly its distance as still fit, first come first.
   // Source order keeps the same tree at the same instance slot while membership
   // remains unchanged, even when its distance ranking changes.
-  ranked.set(away);const limit=ranked.sort()[wanted-1]!;
+  ranked.set(away);const limit=rankDistance(ranked,wanted-1);
   let level=0;for(let i=0;i<size;i++)if(away[i]!<limit)level++;
   const next:number[]=[];for(let i=0;i<size;i++)if(away[i]!<limit)next.push(i);else if(away[i]===limit&&level<wanted){level++;next.push(i);}
   if(next.length===this.selected.length&&next.every((id,i)=>id===this.selected[i]))return null;
