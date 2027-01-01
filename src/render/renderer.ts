@@ -599,7 +599,7 @@ export class GameRenderer {
   // across an origin shift or a restored save. Left behind, it put the whole scene in shadow until the next second.
   this.sunward.scaleToRef(180,this.sun.position);this.sun.position.addInPlace(pos);
   {const w=weather,overcast=skyCover(campaign.weather);const a=this.atmosphere;
-   a.update({sun:this.lightSun,overcast,fog:w.fog,rain:w.kind==='rain'?w.intensity:0,timeS:campaign.elapsedS,season:look,focus:{x:state.position.x,z:state.position.z},snow:this.whiteness,fallen:this.world.snow.amount});
+   a.update({sun:this.lightSun,overcast,fog:w.fog,rain:w.kind==='rain'?w.intensity:0,timeS:campaign.elapsedS,season:look,focus:{x:state.position.x,z:state.position.z},snow:this.whiteness,fallen:this.world.snow.amount,wind:campaign.weather.windMps});
    const top=Math.max(...a.sunLight,1e-5);this.sun.intensity=top*Math.PI;this.sun.diffuse.set(a.sunLight[0]/top,a.sunLight[1]/top,a.sunLight[2]/top);this.sun.specular.copyFrom(this.sun.diffuse);
    const light=this.light;light.sunward.x=this.sunward.x;light.sunward.y=this.sunward.y;light.sunward.z=this.sunward.z;light.sun=a.sunLight;light.sky=a.skyLight;light.ground=a.groundLight;light.haze=a.haze;light.glare=a.glare;
    light.hazePerM=a.air.hazePerM;light.fogPerM=a.air.fogPerM;light.fogPerM+=dawnMist(this.lightSun.y,roadHere.height);if(look==='summer')light.hazePerM+=.000048*(1-w.wetness);

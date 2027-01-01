@@ -339,4 +339,23 @@ describe('atmosphere on the renderer scene', () => {
     atmosphere.update({ sun: sunAt(3), overcast: 0, fog: 0, rain: 0, timeS: 30, season: 'summer' });
     expect(atmosphere.sunColour[2]).toBeLessThan(0.3);
   });
+  it('carries the clouds with the weather\'s wind, which the rain and the trees already follow', () => {
+    // 60 s of drive, a second a step: what the clouds are drawn at, from the uniform the dome binds.
+    const places = (wind: number) => {
+      const { atmosphere } = fixture(), drawn: number[][] = [];
+      const stand = { updateFloat4: (name: string, x: number, z: number) => { if (name === 'skyPlace') drawn.push([x, z]); }, updateFloat3: () => {}, updateFloat2: () => {}, updateFloat: () => {}, setTexture: () => {} };
+      atmosphere.setQuality(QUALITY.High);
+      for (let second = 0; second <= 60; second++) {
+        atmosphere.update({ sun: sunAt(50), overcast: 0, fog: 0, rain: 0, timeS: second, season: 'summer', focus: { x: 0, z: 0 }, wind });
+        (Reflect.get(atmosphere, 'dome') as { bind(to: unknown): void }).bind(stand);
+      }
+      return drawn;
+    };
+    const drift = (drawn: number[][]) => drawn.at(-1)![0]! - drawn[0]![0]!;
+    const calm = drift(places(0)), gale = drift(places(12));
+    // No wind: the clouds' own pace, 9 m/s. A 12 m/s wind takes 45% of itself with them, as it does with the rain.
+    expect(calm).toBeCloseTo(60 * 9, 3);
+    expect(gale).toBeCloseTo(60 * (9 + 12 * .45), 3);
+    expect(gale - calm).toBeGreaterThan(200);
+  });
 });

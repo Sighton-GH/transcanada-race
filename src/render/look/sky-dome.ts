@@ -33,6 +33,13 @@ const TABLE_W=48,TABLE_H=40;
 const ANGLES=Array.from({length:TABLE_W},(_,i)=>{const a=i/(TABLE_W-1)*Math.PI;return {c:Math.cos(a),s:Math.sin(a)};});
 const UNIFORMS=['skySun','skySunColour','skyEast','skyUp','skyNorth','skyCloud','skyPlace','skyLow','skyBase','skyBaseLight','skyMoon','skyFog'] as const;
 
+/** How fast the clouds cross the land with no wind at all, metres a second, and the share of the weather's wind they take: the rain and the snow take the same share (src/render/weather.ts). */
+export const CLOUD_DRIFT_MPS={x:9,z:3.5},CLOUD_WIND_SHARE={x:.45,z:.2};
+/** The clouds' places one step on. Stepped rather than worked out from a clock, so that a wind that ramps never jerks them across the sky. */
+export function cloudDriftStep(drift:{x:number;z:number},windMps:number,dt:number):{x:number;z:number}{
+ const wind=Number.isFinite(windMps)?Math.max(0,windMps):0,step=Number.isFinite(dt)?Math.max(0,Math.min(1,dt)):0;
+ return {x:drift.x+(CLOUD_DRIFT_MPS.x+wind*CLOUD_WIND_SHARE.x)*step,z:drift.z+(CLOUD_DRIFT_MPS.z+wind*CLOUD_WIND_SHARE.z)*step};
+}
 export interface SkyState {
  /** Unit vector to the sun in the local east-up-north axes. */
  readonly sun:Vec3Like;readonly turbidity:number;readonly overcast:number;
@@ -40,6 +47,8 @@ export interface SkyState {
  readonly sunColour:Rgb;readonly skyColour:Rgb;readonly haze:Rgb;readonly hazePerM:number;
  /** Where the camera is over the land, metres. */
  readonly x:number;readonly z:number;readonly timeS:number;readonly night:number;/** How much of the sky fog hides, 0 to 1. */readonly fog?:number;
+ /** How far the clouds have been carried from their places, metres: the weather's wind takes them, and it ramps. Left out, they go at their own pace from `timeS`. */
+ readonly drift?:{x:number;z:number};
 }
 /** `whole`: sky with its clouds. `clouds`: only the light of the clouds and how much of the sky shows through them. `over`: the sky, with its clouds taken from that picture. */
 type SkyRole='whole'|'clouds'|'over';
@@ -208,7 +217,8 @@ export class SkyDome {
   // Rain clouds hide the stars and the moon, also on the levels that draw no clouds.
   u.updateFloat4('skyEast',east.x,east.y,east.z,s.night*Math.min(1,Math.max(0,(.8-o)/.4)));u.updateFloat4('skyUp',up.x,up.y,up.z,s.night*(.38+.62*o)*(SceneLight.find(this.material.getScene())?.townGlow??0));u.updateFloat4('skyNorth',north.x,north.y,north.z,0);
   u.updateFloat4('skyCloud',cover,CLOUD_STEPS[this.level]!,CLOUD_SHADE_STEPS[this.level]!,.0052);
-  u.updateFloat4('skyPlace',s.x+s.timeS*9,s.z+s.timeS*3.5,1/this.view.height,s.timeS);u.updateFloat4('skyLow',23500,6150-o*1050,.53-o*.23,2.1);
+  const drift=s.drift??{x:s.timeS*CLOUD_DRIFT_MPS.x,z:s.timeS*CLOUD_DRIFT_MPS.z};
+  u.updateFloat4('skyPlace',s.x+drift.x,s.z+drift.z,1/this.view.height,s.timeS);u.updateFloat4('skyLow',23500,6150-o*1050,.53-o*.23,2.1);
   u.updateFloat4('skyBase',base,thick,Math.min(1/14000,s.hazePerM*1.1),0);
   u.updateFloat4('skyMoon',moon.x,moon.y,moon.z,(1-o)*.8);
   u.updateFloat4('skyFog',s.haze[0],s.haze[1],s.haze[2],s.fog??0);const dim=1-.5*s.night;u.updateFloat4('skyBaseLight',s.skyColour[0]*dim,s.skyColour[1]*dim,s.skyColour[2]*dim,0);
