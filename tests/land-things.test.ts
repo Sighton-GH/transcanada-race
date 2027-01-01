@@ -297,3 +297,19 @@ it('does not emit the same forest clump or close tree in both neighbouring tiles
   expect(left.cards.filter(x => right.cards.includes(x))).toEqual([]);
   expect(left.stems.filter(x => right.stems.includes(x))).toEqual([]);
 });
+
+it('owns each undergrowth card on only one side of a tile boundary', () => {
+  const wood = new OpenCell({ ...data, region: 'valley-east', land: [[LAND.wood, box(0, 0, 1000, 1000)]], streets: [], rails: [], power: [], barriers: [] });
+  const woodland = new LandUse(new Map([['0,0', useOfSquare([wood], 0, 0)]]), [wood]);
+  const build = (x0: number, x1: number) => {
+    const parts = scatterLand({
+      use: woodland, region: 'valley-east', sampler, anchor, bounds: { x0, x1, z0: 500, z1: 800 },
+      beyondVerge: () => 30, taken: () => false, room: () => Infinity, bushTaken: () => false, trees: [],
+      cardWidthM: () => 8, broadleaf: () => false,
+    });
+    return feet(parts, (_, mode) => mode === CARD_MODE.low).map(([x, , z]) => x + ',' + z);
+  };
+  const left = build(550, 700), right = build(700, 850);
+  expect(left.length).toBeGreaterThan(0);expect(right.length).toBeGreaterThan(0);
+  expect(left.filter(x => right.includes(x))).toEqual([]);
+});
