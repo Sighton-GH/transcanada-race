@@ -12,16 +12,6 @@ export const MAX_CATCH_UP_MS = 250;
 export const HITCH_KEPT_MS = 100;
 /** The car waits once the display has shown no new frame for this long. */
 export const MAX_UNSEEN_MS = 1000;
-/**
- * Whether a long gap between two frames is a slow display rather than a suspended page. A page
- * whose last two frames were each longer than `MAX_UNSEEN_MS` is drawing, just slowly: the drive
- * goes on in slow motion (as it already does below `MAX_HITCH_MS`) instead of pausing for a
- * suspension that never happened. A hidden page, or a long gap after normal frames, is a real
- * suspension and still pauses.
- */
-export function slowFramesOnly(lastFrameMs: number, previousFrameMs: number, visibility: string | undefined): boolean {
-  return visibility !== 'hidden' && lastFrameMs > MAX_UNSEEN_MS && previousFrameMs > MAX_UNSEEN_MS;
-}
 /** Shortest time one task may spend stepping the simulation before the page may draw. */
 export const SIMULATION_SLICE_MS = 12;
 /** Longest, however slow the frames are. */
@@ -73,8 +63,6 @@ export class FixedClock {
   private lastMs: number | null = null;
   private accumulator = 0;
   paused = true;
-  /** Set from `slowFramesOnly`: the display is slow but the page is running, so a long gap is ridden out, not a suspension. */
-  slowFrames = false;
   totalSteps = 0;
   stalls = 0;
   /** Hitches ridden out and the time dropped for them. */
@@ -104,7 +92,7 @@ export class FixedClock {
   }
   /** Stands still for this moment (nothing can be drawn), unless the page itself was suspended. */
   hold(nowMs: number): void {
-    if (!this.paused && !this.slowFrames && this.lastMs !== null && nowMs - this.lastMs > MAX_HITCH_MS) this.reportStall(this.lastMs, nowMs);
+    if (!this.paused && this.lastMs !== null && nowMs - this.lastMs > MAX_HITCH_MS) this.reportStall(this.lastMs, nowMs);
     else this.drop(nowMs, 0);
   }
   advance(nowMs: number, shouldYield?: () => boolean): number {
@@ -113,7 +101,7 @@ export class FixedClock {
     if (this.lastMs === null) { this.lastMs = nowMs; return 0; }
     const previousMs = this.lastMs;
     const elapsed = (nowMs - previousMs) / 1000;
-    if (elapsed < 0 || (elapsed * 1000 > MAX_HITCH_MS && !this.slowFrames)) {
+    if (elapsed < 0 || elapsed * 1000 > MAX_HITCH_MS) {
       this.reportStall(previousMs, nowMs);
       return 0;
     }

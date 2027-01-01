@@ -1,9 +1,5 @@
 # Development status
 
-## A very slow device plays on in slow motion instead of pausing
-
-When the page stayed visible and the last two frames were each already over 30 ms, a long gap between frames is now read as a slow display rather than a suspension: the clock drops the excess and steps on in slow motion, and the 60 Hz timer stops holding. A hidden page, or a long gap after normal frames, still pauses and records the stall as before. Player-noticeable: a device that used to freeze now keeps driving, slowly. Code: `src/app/timing.ts` (`slowFramesOnly`), used in `src/app/game.ts`; tests `tests/slow-frames.test.ts`.
-
 ## A save file that opened onto a road standing still (G16)
 
 A save opened through Import save could stay on the road with its clock standing still and no menu, when the graphics card took over 10 seconds to finish the first picture (seen once in a software drawing check; the live version has it too). It now opens the pause menu, which says what happened, and Continue driving goes on. Test: `tests/import-save-late-graphics.test.ts`.

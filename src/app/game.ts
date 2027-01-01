@@ -30,7 +30,7 @@ import type {AudioListenerPose,SpatialAudioScene} from '../audio/spatial';
 import {DrivePresentation} from './drive-presentation';
 import {TileWorkshop} from './tile-workshop';
 import {errorLines,factLines,freezeText,StopLog,stopReport,WORK,type StopKind,type StopReport} from './stop-report';
-import {FixedClock,MAX_CATCH_UP_MS,MAX_HITCH_MS,MAX_UNSEEN_MS,SIMULATION_SLICE_MS,SimulationRate,ProcessorBusy,simulationSliceMs,slowFramesOnly} from './timing';
+import {FixedClock,MAX_CATCH_UP_MS,MAX_HITCH_MS,MAX_UNSEEN_MS,SIMULATION_SLICE_MS,SimulationRate,ProcessorBusy,simulationSliceMs} from './timing';
 import {FramePace} from './frame-pace';
 import type {StallSource} from './timing';
 import {InputController} from './input';
@@ -677,10 +677,6 @@ export class TransCanadaGame {
  }
  private verticalUp:Vec3|null=null;
  private readonly frameCallback=(now:number)=>this.tick(now)
- /** The display is slow but the page is running: frames arrive late, the tab was not suspended (timing.ts slowFramesOnly). */
- private slowFrames=false
- /** The interval of the frame before this one, to tell slow frames from a suspended page. */
- private lastFrameIntervalMs=0
  private catchupSteps=0
  private catchupCpu=0
  private catchupDropped=0
@@ -696,8 +692,6 @@ export class TransCanadaGame {
  private stepDeadline=0
  private readonly stepDue=()=>performance.now()>=this.stepDeadline
  private tick(now:number){if(!this.running)return;this.frame=requestAnimationFrame(this.frameCallback);const frameMs=this.lastFrame?now-this.lastFrame:16.67;this.lastFrame=now;if(!this.ready||this.profileBusy||this.rendererNeedsRecovery)return;
-  // Two long frames running mean the display is slow, not that the page was suspended: the drive goes on in slow motion.
-  this.slowFrames=slowFramesOnly(frameMs,this.lastFrameIntervalMs,document.visibilityState);this.lastFrameIntervalMs=frameMs;this.clock.slowFrames=this.slowFrames;
   const trace:FrameTrace|undefined=this.diagnosticEnabled?{atMs:performance.now(),rafIntervalMs:frameMs,mode:this.mode,clockMs:0,updateMs:0,audioMs:0,drawMs:0,hudMs:0,totalMs:0}:this.logbook.active?this.recordingTrace:undefined;
   if(trace===this.recordingTrace)trace.atMs=performance.now();
   let measuredAt=trace?.atMs??0;
@@ -706,7 +700,7 @@ export class TransCanadaGame {
   try{this.presentationObserved(now);if(trace){trace.clockMs=this.pendingSimulationCpuMs;this.pendingSimulationCpuMs=0;}const dt=Math.min(.1,frameMs/1000);
    // Step up to the present before drawing it: a timer alone runs out of phase with the display, so some frames had no new step to show.
    // The graphics device has taken no frame for a while: the car waits for the picture rather than driving unseen.
-   if(!this.slowFrames&&this.presentationLive()&&performance.now()-this.lastDrawnMs>MAX_UNSEEN_MS)this.clock.hold(performance.now());
+   if(this.presentationLive()&&performance.now()-this.lastDrawnMs>MAX_UNSEEN_MS)this.clock.hold(performance.now());
    if(this.presentationLive()){const at=performance.now(),slice=simulationSliceMs(frameMs);this.advanceDrive(at,slice);this.simulationRate.sample(at,this.clock.totalSteps);}timed(WORK.step);
    if(trace){const end=performance.now();trace.clockMs+=end-measuredAt;measuredAt=end;}
    if(this.mode==='replay'&&this.replay){if(this.replayPlaying){this.replayTime=Math.min(this.replay.frames.at(-1)!.timeS,this.replayTime+dt);if(this.replayTime>=this.replay.frames.at(-1)!.timeS){this.replayPlaying=false;void this.audio.pause().catch(error=>console.warn('Audio pause failed',error));}}this.renderReplay(dt);}else{if(this.mode==='driving'){const view=this.crash.view(this.campaign.paused?0:dt);this.renderer.setCrash(view,this.crash.drainBursts());this.ui.crashBanner(view.message);}
@@ -854,7 +848,7 @@ export class TransCanadaGame {
    try{
     if(!this.presentationLive())return;
     const nowMs=performance.now();if(!this.presentationSeenFresh(nowMs,'timer-presentation-age'))return;
-    if(!this.slowFrames&&nowMs-this.lastDrawnMs>MAX_UNSEEN_MS){this.clock.hold(nowMs);return;}
+    if(nowMs-this.lastDrawnMs>MAX_UNSEEN_MS){this.clock.hold(nowMs);return;}
     // Leave the remaining elapsed time queued so a long catch-up cannot monopolize presentation.
     this.advanceDrive(nowMs,SIMULATION_SLICE_MS);
    }catch(error){this.fail(error);}
@@ -870,7 +864,7 @@ export class TransCanadaGame {
  private presentationSeenFresh(nowMs:number,source:Extract<StallSource,'timer-presentation-age'|'raf-presentation-age'>){
   if(!this.presentationLive()||this.lastPresentationSeenMs===null)return false;
   const elapsed=nowMs-this.lastPresentationSeenMs;
-  if(elapsed<0||(elapsed>MAX_HITCH_MS&&!this.slowFrames)){this.clock.reportStall(this.lastPresentationSeenMs,nowMs,source);return false;}
+  if(elapsed<0||elapsed>MAX_HITCH_MS){this.clock.reportStall(this.lastPresentationSeenMs,nowMs,source);return false;}
   // Nothing has been drawn for a while: the car waits rather than driving unseen, and goes on with the next frame.
   if(elapsed>MAX_CATCH_UP_MS){this.clock.drop(nowMs);return source==='raf-presentation-age';}
   return true;
@@ -879,7 +873,7 @@ export class TransCanadaGame {
   if(!this.presentationLive()||this.lastPresentationSeenMs===null)return false;
   if(this.lastPresentationRafMs!==null){
    const elapsed=rafMs-this.lastPresentationRafMs;
-   if(elapsed<0||(elapsed>MAX_HITCH_MS&&!this.slowFrames)){this.clock.reportStall(this.lastPresentationRafMs,rafMs,'raf-interval');return false;}
+   if(elapsed<0||elapsed>MAX_HITCH_MS){this.clock.reportStall(this.lastPresentationRafMs,rafMs,'raf-interval');return false;}
   }
   const seenMs=performance.now();if(!this.presentationSeenFresh(seenMs,'raf-presentation-age'))return false;
   this.lastPresentationRafMs=rafMs;this.lastPresentationSeenMs=seenMs;return true;
