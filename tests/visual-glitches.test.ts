@@ -22,7 +22,7 @@ const VIEWS: readonly Omit<View, 'km'>[] = [{ offM: 1.8, upM: 1.2, turnDeg: 0 },
 const MAY_CHANGE = .04;
 
 /** What the check of the whole route found and stays for now (docs/KNOWN-ISSUES.md): the kind and the chainage in kilometres. */
-const KNOWN: readonly (readonly [string, number])[] = [['things', 3.56], ['building', 106.29], ['building', 194.79], ['things', 551.21], ['things', 465.48]];
+const KNOWN: readonly (readonly [string, number])[] = [['things', 3.56], ['building', 106.29], ['building', 194.79]];
 
 async function hanging(from: number, to: number): Promise<string[]> {
   const { race, tiles } = await drawnTiles([[from, to]]), mine = tiles.filter(t => t.interval[0] <= to && t.interval[1] > from);
@@ -55,6 +55,9 @@ describe('what a player would call a glitch', () => {
   }, 180_000);
   it('keeps the mapped street bridge pier at km 280.06 grounded across its width', async () => {
     expect((await hanging(280_063,280_064)).filter(f=>f.startsWith('things'))).toEqual([]);
+  }, 180_000);
+  it.each([465_484,551_209])('keeps the real bridge or water tower supported at %i m', async at => {
+    expect((await hanging(at,at+1)).filter(f=>f.startsWith('things')||f.startsWith('overhang'))).toEqual([]);
   }, 180_000);
   it('finds a thing that was lifted, a house on a slope with one side in the air, and a view that lost its house', async () => {
     const box = (x: number, y: number, z: number, l: number, h: number, w: number) => { const p: number[] = []; for (const Y of [y, y + h]) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) p.push(x + a * l / 2, Y, z + b * w / 2); return { positions: Float32Array.from(p), indices: Uint32Array.from([0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 4, 5, 6, 4, 6, 7]) }; };

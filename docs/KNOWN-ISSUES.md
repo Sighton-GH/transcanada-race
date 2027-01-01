@@ -56,6 +56,7 @@ Found by `tests/visual-glitches.test.ts` and by looking all round at places on t
 - Things far from the road at km 3.6, 117.4, 280.1, 465.5 and 551.2, and one side of two buildings at km 106.3 and 194.8, stand up to a few metres over a steep bank.
   Now: the km 117.381 retail awning was floating 2.13 m above its ground. Candidate 43ece79 retains its original roof collider and adds two grounded structural posts (actual streamed checks pass); its specific exception is removed. The other locations remain separate checks.
   Now: the km 280.063 mapped street bridge pier had one side 1.29 m above its ground. Candidate 1db7b41 buries its full-width foundation using actual terrain samples; its centre, width and height stay unchanged, and the actual streamed test has no remaining floating fault there. Its exception is removed.
+  Now: actual km 465.484 bridge deck and km 551.209 water tower head were intentional elevated structural overhangs. Their supports and any wholly unsupported piece still participate in the grounding test, while the supported deck/tank outer edge no longer triggers a false warning. Both actual locations pass with no exceptions. The water tower also now has a closed underside and separate stalk/tank collision bodies.
 - People who get out of vehicles are not in a recording, so a replay shows none.
 - The tests see shapes, not pictures: colours, light, shadows, flicker and motion stay a check by hand on a real graphics card.
 
