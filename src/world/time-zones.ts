@@ -12,7 +12,7 @@
  *   (Pacific time)" (read 12 December 2026) says clocks moved ahead on 8 March 2026 for the last
  *   time and Pacific time is now UTC-7 all year. Status `sourced`.
  * - Glacier National Park is on Pacific time (Parks Canada, Glacier "Hours of operation" page).
- *   Golden and the southeast of the province stay with Alberta (BC page above). Where exactly the
+ *   Golden and Area A stayed on UTC-6 at the November 2026 change (Town of Golden, 29 October). Where exactly the
  *   line crosses Highway 1 between Glacier's east edge and Golden is not sourced: `modelled`.
  * - Everything east of the British Columbia boundary is `modelled` from provincial boundaries and
  *   general knowledge of the IANA zones. It is not used by the Horseshoe Bay to Hope release and
@@ -38,13 +38,15 @@ export interface RouteTimeZone {
 
 /** 8 March 2026, 02:00 PST = 10:00 UTC: the last British Columbia clock change. */
 export const BC_PERMANENT_PACIFIC_FROM_UTC_MS = Date.UTC(2026, 2, 8, 10, 0, 0);
+/** 1 November 2026, 02:00 MDT = 08:00 UTC: Golden did not turn its clocks back. */
+export const GOLDEN_PERMANENT_MOUNTAIN_FROM_UTC_MS = Date.UTC(2026, 10, 1, 8, 0, 0);
 
 /** Ordered west to east. The first entry also covers anything west of it. */
 export const ROUTE_TIME_ZONES: readonly RouteTimeZone[] = [
   { id: 'bc-pacific', fromLonDeg: -180, iana: 'America/Vancouver', label: 'PT', fixed: { fromUtcMs: BC_PERMANENT_PACIFIC_FROM_UTC_MS, offsetMinutes: -7 * 60 }, status: 'sourced',
     note: 'Province of British Columbia: permanent Pacific time at UTC-7 from 8 March 2026. Covers Horseshoe Bay to Hope and on through Glacier National Park.' },
-  { id: 'bc-southeast-mountain', fromLonDeg: -117.25, iana: 'America/Edmonton', label: 'MT', status: 'modelled',
-    note: 'Golden and the southeast of British Columbia keep Alberta time (BC page). The longitude where Highway 1 crosses the line, east of Glacier National Park, is modelled. Golden council voted in September 2026 for permanent time; not applied until sourced.' },
+  { id: 'bc-southeast-mountain', fromLonDeg: -117.25, iana: 'America/Edmonton', label: 'MT', fixed: { fromUtcMs: GOLDEN_PERMANENT_MOUNTAIN_FROM_UTC_MS, offsetMinutes: -6 * 60 }, status: 'modelled',
+    note: 'Town of Golden (29 October 2026): Golden and Area A keep UTC-6 year-round from the cancelled November clock change. The longitude where Highway 1 crosses the line east of Glacier remains modelled.' },
   { id: 'alberta-mountain', fromLonDeg: -116.29, iana: 'America/Edmonton', label: 'MT', status: 'modelled',
     note: 'Alberta, from the Kicking Horse Pass boundary. Modelled longitude.' },
   { id: 'saskatchewan-central', fromLonDeg: -110.0, iana: 'America/Regina', label: 'CT', status: 'modelled',

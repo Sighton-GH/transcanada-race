@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BC_PERMANENT_PACIFIC_FROM_UTC_MS, ROUTE_TIME_ZONES, localClock, offsetMinutesAt, platformOffsetMinutes, timeZoneAt } from '../src/world/time-zones';
 
 const HORSESHOE_BAY_LON = -123.272, HOPE_LON = -121.446;
@@ -24,6 +24,24 @@ describe('route time zones (D12, G13)', () => {
     expect(offsetMinutesAt(pacific, BC_PERMANENT_PACIFIC_FROM_UTC_MS)).toBe(-420);
   });
 
+  it('keeps Golden on UTC-6 after the cancelled November 2026 clock change', () => {
+    const golden = -116.966;
+    expect(timeZoneAt(golden).id).toBe('bc-southeast-mountain');
+    expect(localClock(Date.UTC(2026, 0, 15, 18), golden)).toMatchObject({ text: '11:00', offsetMinutes: -420 });
+    expect(localClock(Date.UTC(2026, 10, 1, 7, 59), golden).text).toBe('01:59');
+    expect(localClock(Date.UTC(2026, 10, 1, 8), golden)).toMatchObject({ text: '02:00', offsetMinutes: -360 });
+    // A pre-change device's time zone database still reports UTC-7 in winter.
+    const oldDatabase = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts').mockReturnValue([
+      { type: 'year', value: '2027' }, { type: 'month', value: '1' }, { type: 'day', value: '15' },
+      { type: 'hour', value: '11' }, { type: 'minute', value: '00' }, { type: 'second', value: '00' },
+    ]);
+    try {
+      expect(localClock(Date.UTC(2027, 0, 15, 18), golden)).toMatchObject({ text: '12:00', offsetMinutes: -360 });
+      expect(oldDatabase).not.toHaveBeenCalled();
+    } finally { oldDatabase.mockRestore(); }
+    // Glacier National Park remains in the existing Pacific time band.
+    expect(localClock(Date.UTC(2027, 0, 15, 18), -117.5)).toMatchObject({ text: '11:00', offsetMinutes: -420 });
+  });
   it('reads platform offsets for the modelled zones further east', () => {
     expect(platformOffsetMinutes('America/Regina', Date.UTC(2026, 6, 1, 12))).toBe(-360);
     expect(platformOffsetMinutes('America/Regina', Date.UTC(2026, 0, 1, 12))).toBe(-360);

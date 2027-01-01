@@ -715,16 +715,17 @@ longitude (D12, G13; 08-GRAPHICS asks for time-zone labels).
   predates the law still show the right time; earlier dates use the
   browser's `America/Vancouver` rules. Glacier National Park is on Pacific
   time (Parks Canada, Glacier National Park "Hours of operation" page).
-- **Everything east of Glacier National Park — modelled.** The BC page
-  says Golden and the southeast stay aligned with Alberta. The longitude
-  where Highway 1 crosses that line, and every boundary further east
-  (Alberta, Saskatchewan's all-year Central standard time, Manitoba,
-  the Ontario Central/Eastern line on Highway 17, Atlantic time), are
-  modelled from provincial boundaries and are not used by the Horseshoe
-  Bay to Hope release. A September 2026 news report says Golden council
-  voted for permanent time; the report is inconsistent about which zone,
-  so it is not applied. Check all modelled rows against a sourced
-  boundary file before the route is extended past Hope.
+- **Golden and Area A — sourced time rule, modelled boundary.** The Town of
+  Golden's [22 September 2026 decision](https://www.golden.ca/town-hall/news-notices/council-reconsiders-supports-permanent-mountain-daylight-time-utc-6-golden)
+  superseded its earlier UTC-7 plan. Its [29 October 2026 notice](https://www.golden.ca/town-hall/news-notices/no-time-change-weekend-golden)
+  confirms Golden and Area A stayed on UTC-6 instead of changing clocks
+  on 1 November. The module fixes the offset from 2026-11-01 08:00 UTC,
+  including on devices with obsolete time-zone databases. The exact
+  Highway 1 boundary east of Glacier National Park remains modelled.
+- **Further east — modelled boundaries.** Alberta, Saskatchewan's all-year
+  Central standard time, Manitoba, the Ontario Central/Eastern line on
+  Highway 17 and Atlantic time still need exact boundary sources. The
+  current longitude bands remain estimates.
 
 ## Roadworks and junctions for the scenes (23 December 2026)
 
