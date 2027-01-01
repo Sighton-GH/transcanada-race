@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { expect, it } from 'vitest';
+import { ROAD_GEOMETRY_VERSION } from '../src/storage/save';
 
 function run(problem:'none'|'wrong-location'|'wrong-camera'|'failed-load'|'pageerror') {
   const root=mkdtempSync(join(tmpdir(),'tcr-visual-driver-'));
@@ -12,7 +13,7 @@ function run(problem:'none'|'wrong-location'|'wrong-camera'|'failed-load'|'pagee
     const module=(name:string,source:string)=>{const dir=join(root,'node_modules',name);mkdirSync(dir,{recursive:true});writeFileSync(join(dir,'package.json'),JSON.stringify({type:'module',exports:'./index.mjs'}));writeFileSync(join(dir,'index.mjs'),source);};
     module('esbuild',`export const build=async()=>({outputFiles:[{contents:Buffer.from(\`
       export const loadRaceWorld=async()=>({route:{id:'fixture',data:{},frame:{toGlobal:x=>x},sample:()=>({x:0,y:0,z:0,width:6,heading:0,grade:0})},manifest:{route:{sha256:'fixture'}}});
-      export const getVehicleDefinition=()=>({id:'fixture',cogHeightM:.5}),createVehicleState=(_def,pos)=>({position:pos}),localVerticalAt=()=>({rotation:{x:0,y:0,z:0,w:1}}),createCampaign=()=>({traffic:{},weather:{},nextCheckpointM:10000}),encodeSave=async()=> '{}',ROAD_SURFACE_RISE_M=0,VEHICLES=[];
+      export const getVehicleDefinition=()=>({id:'fixture',cogHeightM:.5}),createVehicleState=(_def,pos)=>({position:pos}),localVerticalAt=()=>({rotation:{x:0,y:0,z:0,w:1}}),createCampaign=()=>({traffic:{},weather:{},nextCheckpointM:10000}),ROAD_GEOMETRY_VERSION=${ROAD_GEOMETRY_VERSION},encodeSave=async(save)=>{if(save.canyonVersion!==ROAD_GEOMETRY_VERSION)throw Error('fixture seed uses stale geometry');return '{}';},ROAD_SURFACE_RISE_M=0,VEHICLES=[];
     \`)}]});`);
     module('@playwright/test',`import {writeFileSync} from 'node:fs';
       const problem=process.env.TCR_FIXTURE_PROBLEM;let waits=0;const handlers=new Map();

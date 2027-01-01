@@ -4,7 +4,7 @@ import { mirroredMedianGap } from './medians';
 import { westboundAt, westboundProfile } from './westbound';
 import type { WorldGroundActor } from '../ai/world-actors';
 import { alignments } from './generated/alignments';
-import type { GameSnapshot } from '../storage/save';
+import { ROAD_GEOMETRY_VERSION, type GameSnapshot } from '../storage/save';
 import type { VehicleState } from '../vehicles/types';
 import type { ReplayData } from '../race/replay';
 import type { Vec3, Quaternion, LocalFrame } from './geodesy';
@@ -145,12 +145,12 @@ function move(
 }
 
 function migrationVersions(version:number|undefined):(number|undefined)[]{
- if(version!==undefined&&version>=2&&version<=8)return Array.from({length:9-version},(_,i)=>version+i);
+ if(version!==undefined&&version>=2&&version<ROAD_GEOMETRY_VERSION)return Array.from({length:ROAD_GEOMETRY_VERSION-version},(_,i)=>version+i);
  return [version];
 }
 export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleState>) {
   for (const item of [save, save.recovery]) {
-    if (!item || item.canyonVersion === 9) continue;
+    if (!item || item.canyonVersion === ROAD_GEOMETRY_VERSION) continue;
     const priorPosition={...item.vehicle.position};
     for(const version of migrationVersions(item.canyonVersion)){
       move(route,item.campaign.progressM,item.vehicle.position,item.vehicle,true,version);
@@ -159,14 +159,14 @@ export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleS
     }
     const p=item.vehicle.position;
     if((item.canyonVersion!==2&&item.canyonVersion!==3&&item.canyonVersion!==4&&item.canyonVersion!==5&&item.canyonVersion!==6&&item.canyonVersion!==7&&item.canyonVersion!==8)||p.x!==priorPosition.x||p.y!==priorPosition.y||p.z!==priorPosition.z)item.globalPosition = route.frame.toGlobal(p);
-    item.canyonVersion = 9;
+    item.canyonVersion = ROAD_GEOMETRY_VERSION;
   }
 }
 
 export function migrateCanyonReplay(route: WorldRoute, replay: ReplayData) {
-  if (replay.canyonVersion === 9) return;
+  if (replay.canyonVersion === ROAD_GEOMETRY_VERSION) return;
   for (const frame of replay.frames) {
     for (const car of frame.vehicles)for(const version of migrationVersions(replay.canyonVersion))move(route,frame.progressM,car,car,car.id==='player',version,car.actorKind?'replay':undefined);
   }
-  replay.canyonVersion = 9;
+  replay.canyonVersion = ROAD_GEOMETRY_VERSION;
 }

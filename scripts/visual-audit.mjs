@@ -75,7 +75,7 @@ const bundle = await build({
     export {stationsForRoute} from '../src/world/fuel-stations';
     export {createVehicleState, getVehicleDefinition, VEHICLES} from '../src/vehicles';
     export {createCampaign} from '../src/race';
-    export {encodeSave} from '../src/storage/save';
+    export {encodeSave, ROAD_GEOMETRY_VERSION} from '../src/storage/save';
     export {ROAD_SURFACE_RISE_M} from '../src/world/road-surface';`},
 });
 const game = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
@@ -127,7 +127,7 @@ async function seedSave(shot) {
   });
   Object.assign(campaign.weather, {nextChangeS: 1e6, ...(shot.weatherState ?? {})});
   return game.encodeSave({
-    schemaVersion: 1, canyonVersion: 2, releaseId: 'development-v0.1', datasetId: route.id, routeHash: manifest.route.sha256, campaign, vehicle,
+    schemaVersion: 1, canyonVersion: game.ROAD_GEOMETRY_VERSION, releaseId: 'development-v0.1', datasetId: route.id, routeHash: manifest.route.sha256, campaign, vehicle,
     globalPosition: route.frame.toGlobal(vehicle.position), settingsRef: 'settings:v1', runtime: {performanceMode: false, camera: shot.view ?? 'chase'},
   });
 }

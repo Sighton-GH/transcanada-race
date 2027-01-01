@@ -8,9 +8,16 @@ import { raceStarted, validRaceStart } from '../race/race-start';
 import { validScenePlan } from '../world/road-scenes';
 import { validSurroundings, type Surroundings } from '../race/surroundings';
 export const SAVE_SCHEMA_VERSION = 1 as const;
+/** Geometry of the current sampled road: writers and diagnostic seed saves must agree. */
+const ROAD_GEOMETRY_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+export type RoadGeometryVersion = typeof ROAD_GEOMETRY_VERSIONS[number];
+export const ROAD_GEOMETRY_VERSION = ROAD_GEOMETRY_VERSIONS.at(-1)!;
+export function validRoadGeometryVersion(value: unknown): value is RoadGeometryVersion | undefined {
+  return value === undefined || ROAD_GEOMETRY_VERSIONS.some(v => v === value);
+}
 export const MAX_SAVE_BYTES = 4 * 1024 * 1024;
 export interface GameSnapshot<TVehicle = unknown> {
-  canyonVersion?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+  canyonVersion?: RoadGeometryVersion;
   /** Exact clean revision that wrote these poses, when available. */
   sourceRevision?: string;
   schemaVersion: 1;
@@ -222,7 +229,7 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
 export function validateSnapshot(value: unknown, compatibility: SaveCompatibility = {}): asserts value is GameSnapshot {
   assertJsonValue(value);
   if (!isRecord(value) || value.schemaVersion !== SAVE_SCHEMA_VERSION) throw new SaveError('version', 'This save uses an unsupported version; it has not been overwritten');
-  if (value.canyonVersion !== undefined && value.canyonVersion !== 1 && value.canyonVersion !== 2 && value.canyonVersion !== 3 && value.canyonVersion !== 4 && value.canyonVersion !== 5 && value.canyonVersion !== 6 && value.canyonVersion !== 7 && value.canyonVersion !== 8 && value.canyonVersion !== 9) throw new SaveError('version', 'Unsupported road geometry version; the existing save was preserved');
+  if (!validRoadGeometryVersion(value.canyonVersion)) throw new SaveError('version', 'Unsupported road geometry version; the existing save was preserved');
   if (!validSourceRevision(value.sourceRevision)) throw new SaveError('invalid', 'Invalid source revision');
   for (const key of ['releaseId', 'datasetId', 'routeHash', 'settingsRef']) requireString(value[key], key);
   validateCampaign(value.campaign);
