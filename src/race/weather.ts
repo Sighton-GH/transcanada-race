@@ -14,8 +14,10 @@ export function stepWeather(state: WeatherState, dt: number, elapsedS: number, s
     state.target = choices[Math.floor(draw * choices.length)]!;
     [state.rng, draw] = nextRandom(state.rng);
     state.nextChangeS = elapsedS + 300 + draw * 600;
-    state.windMps = 1 + draw * 8;
+    state.windTargetMps = 1 + draw * 8;
   }
+  // The wind builds and drops over half a minute instead of stepping: everything else here ramps too.
+  if (state.windTargetMps !== undefined) state.windMps += clamp(state.windTargetMps - state.windMps, -dt * .25, dt * .25);
   const targetIntensity = state.target === 'clear' ? 0 : .55;
   state.intensity += clamp(targetIntensity - state.intensity, -dt * .004, dt * .004);
   if (state.target !== 'clear' || state.intensity < .02) state.kind = state.target;

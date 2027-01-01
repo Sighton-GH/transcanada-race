@@ -353,7 +353,7 @@ export class TransCanadaGame {
  }
  /** The paint and tuning each car was left with in the garage. */
  private readonly setups=new GarageSetups();
- private spawnVehicle(id:string){this.autodriveHelp=0;const prior=this.vehicle,def=getVehicleDefinition(id),p=this.route.sample(0),offset=Math.min(2.2,p.width*.23);this.vehicle=createVehicleState(def,{x:p.x+Math.cos(p.heading)*offset,y:p.y+.12+def.cogHeightM,z:p.z-Math.sin(p.heading)*offset});this.vehicle.heading=p.heading;if(prior.definitionId===id){this.vehicle.tuning=structuredClone(prior.tuning);this.vehicle.cosmetics=structuredClone(prior.cosmetics);}else{this.setups.keep(prior);this.setups.apply(this.vehicle);}this.syncAssists();}
+ private spawnVehicle(id:string){this.autodriveHelp=0;const prior=this.vehicle,def=getVehicleDefinition(id),p=this.route.sample(0),offset=Math.min(2.2,p.width*.23);this.vehicle=createVehicleState(def,{x:p.x+Math.cos(p.heading)*offset,y:p.y+.12+def.cogHeightM,z:p.z-Math.sin(p.heading)*offset});this.vehicle.heading=p.heading;if(prior.definitionId===id){this.vehicle.tuning=structuredClone(prior.tuning);this.vehicle.cosmetics=structuredClone(prior.cosmetics);this.setups.apply(this.vehicle);}else{this.setups.keep(prior);this.setups.apply(this.vehicle);}this.syncAssists();}
  private syncAssists(){this.vehicle.assists={abs:this.settings.abs,traction:this.settings.traction,stability:this.settings.stability,automaticGearbox:this.settings.automatic||this.autopilotOn,steering:this.settings.steeringHelp&&!this.autopilotOn};}
  private requestedHandoff(pilot:WorldStreamingPilot,demand:NationalDemand,coverage:NationalReadiness,retainIfInstalled:NationalDemand,reason?:'required'|'retry'){
   const tileIds=coverage.requiredTileIds,key=tileIds.join(':')+(reason?`:${reason}`:'');
@@ -1113,7 +1113,7 @@ export class TransCanadaGame {
   this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);
   this.audioScenes?.reset();this.lastAudioCaption='';this.nextAudioCaptionS=0;this.crash.reset();this.ui.crashBanner(null);
   this.worldActors.reset();this.physicalAgents.clear(this.campaign.rivals);
-  this.autodriveHelp=0;this.vehicle=structuredClone(snapshot.vehicle);this.campaign=retry?restoreCheckpoint(snapshot.campaign,this.campaign.stats.retries+1):structuredClone(snapshot.campaign);
+  this.autodriveHelp=0;this.vehicle=structuredClone(snapshot.vehicle);this.setups.apply(this.vehicle);this.campaign=retry?restoreCheckpoint(snapshot.campaign,this.campaign.stats.retries+1):structuredClone(snapshot.campaign);
   // A save on the start grid restores to the whole grid and countdown; one mid-route resumes at once.
   if(retry)this.endAutopilot();
   migrateQueuedStart(this.campaign,this.route);restartCount(this.campaign,true);
@@ -1229,6 +1229,7 @@ export class TransCanadaGame {
     if(this.ui.modal==='garage')this.ui.garage(this.vehicle);break;}
    case 'reset-tuning':this.vehicle.tuning={...STOCK_TUNING};this.setups.keep(this.vehicle);this.ui.garage(this.vehicle);break;
    case 'save-log':this.logbook.save();break;
+   case 'clear-log':this.logbook.clear();break;
    case 'settings':if(this.mode==='driving')this.pause();this.ui.settings(this.settings,this.logbook.active);addTouchSettings(this.settings);if(this.race&&this.streamingPilot)roadDownload(this.streamingPilot.roads);break;
    case 'controls':if(this.mode==='driving')this.pause();this.showControls();break;
    case 'credits':this.ui.credits(this.manifest);break;

@@ -172,6 +172,12 @@ if (process.argv.includes('--check')) {
 
 // Count through lanes. The corridor survey separates HOV and exit-only
 // lanes on the first leg. OSM supplies the rest of the reference.
+// The checked carriageway layout: a span the survey calls two-lane is two-way, whatever a
+// single one-way map way says.
+const CORRIDOR = JSON.parse(readFileSync(join(ROOT, 'tools/corridor/hope-calgary-highway-1.json'), 'utf8'));
+const SURVEY_START_M = 171274.7337128037;
+const twoLane = (km) => CORRIDOR.carriageways.some((c) => km * 1000 - SURVEY_START_M >= c.fromM && km * 1000 - SURVEY_START_M <= c.toM && c.layout === 'two-lane');
+
 if (process.argv.includes('--check')) {
   const {laneSections} = JSON.parse(readFileSync(join(ROOT,'tools/corridor/hope-highway-1.json'),'utf8'));
   const checked = r => r.opening && laneSections.find(t => r.km*1000 >= t.fromM && r.km*1000 < t.toM)?.lanes;
@@ -183,7 +189,9 @@ if (process.argv.includes('--check')) {
     const fail = reason => {throw Error(reason+' at '+JSON.stringify(r))};
     if (!(r.d <= 12)) fail('Eastbound drift');
     if (r.opening && r.km>=170.05) continue; // Water Avenue finish and handoff
-    if (r.und === r.one) fail('Divided road mismatch');
+    // A short one-way way with no opposite way beside it is treated as two-way (lane-survey.ts);
+    // there the corridor survey is the checked layout, not the map's oneway tag.
+    if (r.und === r.one && !(r.und && twoLane(r.km))) fail('Divided road mismatch');
     // A two-lane width change needs 360 m of taper plus sampling tolerance.
     const near = rows.slice(Math.max(0,i-8),i+9);
     if(expected(r) && expected(r)!==r.count && near.every(q=>expected(q)===expected(r)&&q.one===r.one))
@@ -202,4 +210,23 @@ if (process.argv.includes('--check')) {
       fail('Westbound lane count');
   }
   console.log('Checked',rows.length,'highway samples and',west.length,'westbound samples');
+}
+
+// A divided stretch with no opposite carriageway beside it is a hole in the road: the pavement
+// drops to one lane and nothing is drawn for the other direction. Two places are deliberate: the
+// start approach at Horseshoe Bay and the handoff at Hope, where the opposite direction begins.
+if (process.argv.includes('--check')) {
+  // Allowed: the start approach and the Hope handoff, where the opposite direction deliberately
+  // begins; and km 435.0 to 436.7, where the road is genuinely divided across the Highway 5 merge
+  // but the westbound line itself has a 1.6 km hole to bridge (a separate fix in the westbound
+  // model, not a lane survey one: the pavement there is right, the other direction is missing).
+  const allowed = (r) => r.km <= 1.95 || (r.km >= 169.6 && r.km <= 171.4) || (r.km >= 435 && r.km <= 436.7);
+  for (let i = 0; i < rows.length; i++) {
+    if (!(rows[i].und === false && !rows[i].wg) || allowed(rows[i])) continue;
+    let j = i;
+    while (j + 1 < rows.length && rows[j + 1].und === false && !rows[j + 1].wg && rows[j + 1].km - rows[j].km < 0.06) j++;
+    // A sample at either end of a westbound stretch can miss it by a row or two.
+    if (j - i + 1 >= 3) throw Error('Divided with no westbound carriageway ' + JSON.stringify({ from: rows[i].km, to: rows[j].km }));
+    i = j;
+  }
 }

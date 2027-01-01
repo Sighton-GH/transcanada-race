@@ -61,6 +61,8 @@ export interface WantedState {
 export interface WeatherState {
   kind: WeatherKind; target: WeatherKind; intensity: number; wetness: number; fog: number;
   temperatureC: number; windMps: number; nextChangeS: number; rng: number;
+  /** Optional v1 extension: the speed the wind is moving to, so that it does not step from one change to the next. Absent in drives from before it, whose wind stays as it was until the weather next changes. */
+  windTargetMps?: number;
 }
 export interface DirectorEvent {
   id: string; type: 'clean-sector' | 'reserve-run' | 'rival-duel' | 'rhythm' | 'weather-window';

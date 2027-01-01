@@ -4,11 +4,6 @@ import {carDesign} from './car-design';
 import {carShape} from './car-body';
 import type {CarLights} from './car';
 
-/** How brightly every car's headlamps burn, 0 to 1: on from dusk to dawn, in tunnels, and in thick rain, snow or fog. The same number is meant for the light they throw on the road. */
-export function headlampBeam(view:{/** Height of the sun, -1 to 1 (sine of its angle). */sunHeight:number;fog:number;precipitation:number;tunnel:boolean}):number{
- if(view.tunnel)return 1;
- const dusk=Math.max(0,Math.min(1,(.14-view.sunHeight)/.08));return Math.max(dusk,view.fog>.35||view.precipitation>.45?1:0);
-}
 /** Lamps of one car: beams as everybody's, and both signals flashing on a wreck. */
 export function lightsOf(state:Readonly<Pick<VehicleState,'destroyed'>>,beam:number,timeS:number,/** The side a driver signals, where that is known. */turn:'none'|'left'|'right'='none'):CarLights{const on=timeS%.9<.45,wreck=!!state.destroyed;return{beam:wreck?0:beam,left:on&&(wreck||turn==='left'),right:on&&(wreck||turn==='right')};}
 /**

@@ -10,7 +10,7 @@ import { buildHelicopter, HelicopterVisual } from '../src/render/helicopter';
 import { roadModelOf, roadModels } from '../src/render/road-models';
 import { createRoadVehicleVisual } from '../src/render/road-vehicles';
 import { lettering } from '../src/render/line-letters';
-import { headlampBeam, lampPlaces, lightsOf } from '../src/render/vehicle-lights';
+import { lampPlaces, lightsOf } from '../src/render/vehicle-lights';
 import { createVehicleState, getVehicleDefinition, NPC_VEHICLES, VEHICLES, WHEEL_IDS } from '../src/vehicles';
 import { fightingFaces, type Face } from './support/fighting-faces';
 
@@ -109,9 +109,7 @@ describe('helicopter', () => {
 });
 
 describe('lamps', () => {
-  it('burn from dusk to dawn, in tunnels and in thick weather, and signals flash on the side that turns', () => {
-    const clear = { sunHeight: .6, fog: 0, precipitation: 0, tunnel: false };
-    expect(headlampBeam(clear)).toBe(0); expect(headlampBeam({ ...clear, sunHeight: -.1 })).toBe(1); expect(headlampBeam({ ...clear, tunnel: true })).toBe(1); expect(headlampBeam({ ...clear, fog: .6 })).toBe(1);
+  it('flash their signals on the side that turns, and both on a wreck', () => {
     expect(lightsOf({ destroyed: false }, 1, .1, 'left')).toEqual({ beam: 1, left: true, right: false }); expect(lightsOf({ destroyed: false }, 1, .5, 'left').left).toBe(false); expect(lightsOf({ destroyed: true }, 1, .1)).toEqual({ beam: 0, left: true, right: true });
   });
   it('have their places inside every vehicle, head lamps in front and tail lamps behind', () => {
