@@ -60,8 +60,9 @@ export function validateSettings(input: unknown): Settings {
   if(typeof v.autopilotKmh==='number')out.autopilotKmh=autopilotSpeed(v.autopilotKmh);
   if(v.bindings && typeof v.bindings==='object'){
     const saved=v.bindings as Record<string,unknown>,actions=Object.keys(DEFAULT_BINDINGS) as Action[],used=new Set<string>(),merged:Partial<Record<Action,string>>={};
-    const give=(action:Action,code:unknown)=>{if(typeof code!=='string'||!BINDABLE.test(code)||used.has(code))return;merged[action]=code;used.add(code);};
-    // Every usable choice of the player's is kept: one bad entry costs only its own action.
+    const give=(action:Action,code:unknown)=>{if(typeof code!=='string'||!BINDABLE.test(code)||used.has(code)||arrowAlternateConflict(action,code))return;merged[action]=code;used.add(code);};
+    // Keep every usable choice. Older versions allowed an arrow to trigger a second, conflicting action;
+    // repair those entries just like the controls dialog rejects them so arrows always drive alone.
     for(const action of actions)give(action,saved[action]);
     // An action from after the save (or with a bad entry) gets its default key when free, and otherwise the first free spare key.
     for(const action of actions)if(!merged[action])give(action,DEFAULT_BINDINGS[action]);
