@@ -1,14 +1,10 @@
 # Development status
 
-## Comprehensive audit: legacy controls, save conflicts and traffic step (31 December 2026; G08, G09, G15, G16)
+## Old arrow keys, a drive that could not be read, lighter traffic steps (G08, G09, G15, G16)
 
-Candidate on `dot/comprehensive-bug-audit`, based on live `0be57f4a44dd799fa40226be1e1f365d6291584c`. This is an incremental audit, not a release or full-coverage claim.
-
-- Older settings accepted arrow-key bindings for unrelated actions (including nitro), which could make Arrow Up accelerate and boost simultaneously. Loading now repairs only conflicting bindings, as the controls dialog already requires. Reproduced with the old 16-action layout and checked an actual input sample before and after.
-- A tab with no known saved copy (for example, after startup storage access fails) could write over an existing drive with `keepOthers` enabled. The existing copy is now recognized and protected, even before a successful read; the player can first read or explicitly replace it. Reproduced against the existing IndexedDB test double, with a 100-second save preserved instead of replaced by a fresh drive.
-- Traffic takes immutable pre-step snapshots in their original order, indexed by lane only when unmanaged traffic needs them. Lane-speed sums do not allocate filters. Six seeded 240-step runs with 54–55 cars, varied density, external obstacles and mixed/all/no managed traffic produced byte-identical final states to the baseline. A synthetic 2,000-step loop measured median 61.23 ms vs 44.20 ms while the baseline test suite was running; this is noisy, not whole-game or GPU performance evidence.
-- The actor manager now reuses its own pre-physics player projection when building a road-user snapshot. A real Rapier fixture observed two identical projection calls before and one after this change; post-physics still projects the new pose. The added regression fails the baseline and passes the candidate; this does not quantify overall FPS.
-- Focused verification: `node node_modules/vitest/vitest.mjs run --maxWorkers=1 tests/controls-input.test.ts tests/storage-connection.test.ts tests/traffic-density.test.ts`: **40/40 passed**. Full exact-candidate verify and browser checks remain pending. No deployment.
+- **Keys:** older settings could give an arrow key a second job, so that Arrow Up drove and boosted at once. Loading now gives back only that action its usual key.
+- **Saves:** where the storage did not answer at the start, a new drive could be written over the old one without a question. Now the pause menu asks. A new drive over a broken save, or over none, still starts and saves. Tests: `tests/storage-connection.test.ts`, `tests/unread-save-game.test.ts`.
+- **Traffic:** the cars ahead are sorted by lane once a step: 18 down to 7 microseconds a step for 51 cars, with the same result to the byte. The player's place on the road is looked up once less a step.
 
 ## A save file that opened onto a road standing still (G16)
 

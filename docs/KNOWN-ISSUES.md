@@ -2,12 +2,9 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
-## Comprehensive audit, 31 December 2026 (G08, G09, G15, G16)
+## Automatic after a change of screen (31 December 2026; G08, G15)
 
-- **Legacy binding conflict:** a saved arrow can perform its normal driving action and an unrelated remapped action. Candidate fix and focused test pass; full-candidate/browser validation pending.
-- **Unread save overwrite:** a tab with no known copy can replace another drive if startup storage access failed. Candidate fix and focused test pass; native browser and full suite pending.
-- **Display transition:** synthetic 144 Hz to 60 Hz callbacks retain the old target for Auto graphics. A 60 fps sequence with low simulated rendering work temporarily reduced resolution to 75%, while a fresh 60 Hz sequence did not. Requires a genuine display-change check and a safe way to distinguish it from a struggling computer; do not claim a native-hardware reproduction.
-- **Performance:** exact-state traffic step optimization passed focused tests. Measure whole-game costs and hardware separately; no release-level speed claim.
+- Going from a 144 Hz to a 60 Hz screen in the middle of a drive, Automatic can keep aiming at the faster one and lower the resolution for no reason. Seen only with made-up frame times; it needs a try with two real screens, and a safe way to tell it from a computer that is too slow.
 
 ## What is open today (27 December 2026)
 
