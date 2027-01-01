@@ -7,7 +7,8 @@ import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
 import {outline,duplicates} from '../src/world/outline.mjs';
 import {parseArgs} from 'node:util';
 import {parse,join} from 'node:path';
-const {values:{leg,trial='',from='0',to='Infinity',all=false,accept=false,out='audit-map.json'}}=parseArgs({options:{/** Where the full list goes. */out:{type:'string'},/** Print the known ones too. */all:{type:'boolean'},/** Write what is found down as known. */accept:{type:'boolean'},trial:{type:'string'},leg:{type:'string'},from:{type:'string'},to:{type:'string'}}});
+const {values:{leg,trial='',from='0',to='Infinity',all=false,strict=false,accept=false,out='audit-map.json'}}=parseArgs({options:{/** Where the full list goes. */out:{type:'string'},/** Print the known ones too. */all:{type:'boolean'},/** Fail on every fault, even within a known bucket. */strict:{type:'boolean'},/** Write what is found down as known. */accept:{type:'boolean'},trial:{type:'string'},leg:{type:'string'},from:{type:'string'},to:{type:'string'}}});
+if(strict&&accept)throw Error('Strict audit cannot accept known faults');
 const selected=packages.find(p=>p.id===leg||p.routeId===leg||p.world.split('/').at(-2)===leg);
 Object.assign(m.trials,m.select('?try='+trial));
 const race=await m.loadRaceWorld(fetcher);
@@ -74,5 +75,6 @@ if(accept){
 }
 const known=new Set(existsSync(KNOWN)?JSON.parse(readFileSync(KNOWN,'utf8')):[]),fresh=faults.filter(f=>!known.has(name(f)));
 console.log(`${faults.length} faults, ${fresh.length} of them new`);
-for(const f of all?faults:fresh)console.log(f.km.toFixed(3),f.side,f.fault,f.size,f.cause,f.leg,f.id);
-if(fresh.length)process.exitCode=1;
+if(strict)console.log('Strict audit: all reported faults are failures, including known buckets');
+for(const f of (all||strict)?faults:fresh)console.log(f.km.toFixed(3),f.side,f.fault,f.size,f.cause,f.leg,f.id);
+if(strict?faults.length:fresh.length)process.exitCode=1;
