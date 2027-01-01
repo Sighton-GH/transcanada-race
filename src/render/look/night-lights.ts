@@ -65,6 +65,7 @@ const MOST_GLOWS=600;
 const DIP_M=230;
 export class NightLights {
  private high=false;
+ private readonly rankedCars:{car:LitCar;distance:number}[]=[];
  private readonly street=new Map<string,StreetLamps>();private litTrees:Float32Array=new Float32Array(0);private readonly mesh:Mesh;private readonly canopies:readonly Mesh[];
  private readonly positions=new Float32Array(MOST_GLOWS*12);private readonly colours=new Float32Array(MOST_GLOWS*16);private drawn=0;
  private readonly picture:RawTexture;private readonly material:StandardMaterial;
@@ -104,10 +105,18 @@ export class NightLights {
   this.high=this.highBeams(s);
   const level=LAMP_LEVELS[Math.max(0,Math.min(LAMP_LEVELS.length-1,Math.round(s.detail)))]!,{eye}=s,lamps:Lamp[]=[],glows:Glow[]=[],away=(x:number,y:number,z:number)=>Math.hypot(x-eye.x,y-eye.y,z-eye.z);
   const at=(c:LitCar,ahead:number,across:number,up:number)=>({x:c.x+c.forward[0]*ahead+c.right[0]*across+c.up[0]*up,y:c.y+c.forward[1]*ahead+c.right[1]*across+c.up[1]*up,z:c.z+c.forward[2]*ahead+c.right[2]*across+c.up[2]*up});
-  const cars=[...s.cars].sort((a,b)=>(a.player?-1:away(a.x,a.y,a.z))-(b.player?-1:away(b.x,b.y,b.z)));
+  // Cache each distance for this frame and reuse the records, rather than
+  // repeating hypot in every comparison and again when drawing each car.
+  const cars=this.rankedCars;
+  for(let i=0;i<s.cars.length;i++){
+   const car=s.cars[i]!,distance=away(car.x,car.y,car.z),entry=cars[i];
+   if(entry){entry.car=car;entry.distance=distance;}else cars.push({car,distance});
+  }
+  cars.length=s.cars.length;
+  cars.sort((a,b)=>(a.car.player?-1:a.distance)-(b.car.player?-1:b.distance));
   let heads=0;const most=Math.max(1,level.lamps-(s.street>0?level.street:0));
-  if(s.headlights>.02||cars.some(c=>c.beaconS!==undefined||c.braking&&!c.wrecked))for(const c of cars){
-   const d=away(c.x,c.y,c.z),on=c.wrecked?0:s.headlights,headX=c.head?.across??c.halfWidthM*.72,headY=c.head?.up??.62,tailX=c.tail?.across??c.halfWidthM*.7,tailY=c.tail?.up??.72,two=c.player&&s.detail>=3;
+  if(s.headlights>.02||cars.some(({car:c})=>c.beaconS!==undefined||c.braking&&!c.wrecked))for(const {car:c,distance:d} of cars){
+   const on=c.wrecked?0:s.headlights,headX=c.head?.across??c.halfWidthM*.72,headY=c.head?.up??.62,tailX=c.tail?.across??c.halfWidthM*.7,tailY=c.tail?.up??.72,two=c.player&&s.detail>=3;
    if(on>.02){
     // One lamp stands for both where the pair can't be told apart.
     const tilt=c.player&&this.high?.009:-.016,dir=scale([c.forward[0]+c.up[0]*tilt,c.forward[1]+c.up[1]*tilt,c.forward[2]+c.up[2]*tilt],1);
@@ -181,7 +190,7 @@ export class NightLights {
   }
   this.mesh.updateVerticesData(VertexBuffer.PositionKind,p);this.mesh.updateVerticesData(VertexBuffer.ColorKind,c);
  }
- dispose():void{this.mesh.dispose();this.material.dispose();this.picture.dispose();this.street.clear();}
+ dispose():void{this.mesh.dispose();this.material.dispose();this.picture.dispose();this.street.clear();this.rankedCars.length=0;}
 }
 /** How bright a lamp is, 0..1, that lies `distance` off where the first one without a place lies at `edge`. */
 export function lampGain(distance:number,edge:number):number{

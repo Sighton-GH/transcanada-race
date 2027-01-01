@@ -1,5 +1,5 @@
 /** The look of the drawn world: one light for all, tunnels, lamps, snow by height, grass and forest (src/render/look). */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -116,6 +116,17 @@ describe('lamps at night', () => {
       const lamps = lights.update(night(detail, cars)); expect(lamps.length).toBeLessThanOrEqual(LAMP_LEVELS[detail]!.lamps); expect(lamps[0]!.kind).toBe('head'); expect(lamps[0]!.z).toBeCloseTo(2.35);
     }
     expect(LAMP_LEVELS.at(-1)!.lamps).toBeLessThanOrEqual(LAMP_CAPACITY); expect(lights.update({ ...night(5, cars), headlights: 0, street: 0 })).toEqual([]); lights.dispose(); scene.dispose();
+  });
+  it('ranks a dense set of cars using one distance measurement per car', () => {
+    const scene = emptyScene(), lights = new NightLights(scene), cars = [car(0,{player:true}),...Array.from({length:60},(_,i)=>car(4000+((i*37)%60)*10))];
+    const spy=vi.spyOn(Math,'hypot');
+    try{
+      const first=lights.update(night(5,cars,0));
+      expect(first[0]!.kind).toBe('head');
+      // The two player glows also measure their 3-D viewing distance.
+      const distances=spy.mock.calls.filter(a=>a.length===3).length;
+      expect(distances).toBeLessThanOrEqual(cars.length+2);
+    }finally{spy.mockRestore();lights.dispose();scene.dispose();}
   });
   it('dips high beams for cars ahead of the driver, not cars behind or the spectator camera', () => {
     const scene = emptyScene(), lights = new NightLights(scene), player = car(0, { player: true });
