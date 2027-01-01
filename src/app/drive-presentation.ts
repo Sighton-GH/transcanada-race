@@ -51,15 +51,16 @@ class PoseTrack {
     const turn = d[b + 4]! - d[a + 4]!;
     const heading = d[a + 4]! + Math.atan2(Math.sin(turn), Math.cos(turn)) * t;
     let rotation: VehicleState['rotation'];
-    if (!Number.isNaN(d[b + 5]!)) {
-      if (Number.isNaN(d[a + 5]!)) rotation = { x: d[b + 5]!, y: d[b + 6]!, z: d[b + 7]!, w: d[b + 8]! };
-      else {
-        // q and -q represent the same orientation. Blend along the short arc.
-        const sign = d[a + 5]! * d[b + 5]! + d[a + 6]! * d[b + 6]! + d[a + 7]! * d[b + 7]! + d[a + 8]! * d[b + 8]! < 0 ? -1 : 1;
-        const part = (k: number) => d[a + k]! + (sign * d[b + k]! - d[a + k]!) * t;
-        const x = part(5), y = part(6), z = part(7), w = part(8), norm = Math.hypot(x, y, z, w) || 1;
-        rotation = { x: x / norm, y: y / norm, z: z / norm, w: w / norm };
-      }
+    const hasA=!Number.isNaN(d[a+5]!),hasB=!Number.isNaN(d[b+5]!);
+    if(hasA||hasB){
+      // A heading-only pose has the yaw that was recorded for that step,
+      // not the rotation belonging to a later physics update.
+      const ax=hasA?d[a+5]!:0,ay=hasA?d[a+6]!:Math.sin(d[a+4]!/2),az=hasA?d[a+7]!:0,aw=hasA?d[a+8]!:Math.cos(d[a+4]!/2);
+      const bx=hasB?d[b+5]!:0,by=hasB?d[b+6]!:Math.sin(d[b+4]!/2),bz=hasB?d[b+7]!:0,bw=hasB?d[b+8]!:Math.cos(d[b+4]!/2);
+      // q and -q represent the same orientation. Blend along the short arc.
+      const sign=ax*bx+ay*by+az*bz+aw*bw<0?-1:1;
+      const x=ax+(sign*bx-ax)*t,y=ay+(sign*by-ay)*t,z=az+(sign*bz-az)*t,w=aw+(sign*bw-aw)*t,norm=Math.hypot(x,y,z,w)||1;
+      rotation={x:x/norm,y:y/norm,z:z/norm,w:w/norm};
     }
     return { position: { x: mix(1), y: mix(2), z: mix(3) }, heading, rotation };
   }
@@ -152,7 +153,7 @@ export class DrivePresentation {
       const wheel = wheels[key];
       if (wheel.angularSpeedRad) wheels[key] = { ...wheel, angleRad: wheel.angleRad - wheel.angularSpeedRad * back };
     }
-    return { ...state, position: pose.position, heading: pose.heading, rotation: pose.rotation ?? state.rotation, wheels };
+    return { ...state, position: pose.position, heading: pose.heading, rotation: pose.rotation, wheels };
   }
   /** The helicopter's or support truck's pose in the current frame. */
   presentPose(id: string): MovingPose | null {

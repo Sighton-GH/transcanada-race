@@ -97,3 +97,33 @@ it('still winds the wheel back by the same interpolated time inside the retained
  expect(shown.wheels.frontLeft.angleRad).toBeCloseTo(5-30*dt/2);
  expect(car.wheels.frontLeft.angleRad).toBe(5);
 });
+
+it('blends from a heading-only pose into a recorded rotation without a one-frame orientation jump',()=>{
+ const car=createVehicleState('atlas-v16'),view=new DrivePresentation(),dt=1/120;
+ delete car.rotation;car.heading=0;view.reset(0,car);
+ car.heading=Math.PI/2;car.rotation={x:0,y:Math.SQRT1_2,z:0,w:Math.SQRT1_2};view.record(car,dt);
+ const shown=view.sample(1.5*dt*1000,dt,car);
+ expect(shown.heading).toBeCloseTo(Math.PI/4);
+ expect(shown.rotation?.y).toBeCloseTo(Math.sin(Math.PI/8));
+ expect(shown.rotation?.w).toBeCloseTo(Math.cos(Math.PI/8));
+});
+
+it('does not draw a later physics rotation when sampling an older heading-only interval',()=>{
+ const car=createVehicleState('atlas-v16'),view=new DrivePresentation(),dt=1/120;
+ delete car.rotation;car.heading=0;view.reset(0,car);
+ car.heading=.2;view.record(car,dt);
+ car.heading=1;car.rotation={x:0,y:Math.sin(.5),z:0,w:Math.cos(.5)};view.record(car,dt);
+ const shown=view.sample(1.5*dt*1000,dt,car);
+ expect(shown.heading).toBeCloseTo(.1);
+ expect(shown.rotation).toBeUndefined();
+});
+
+it('also blends a rotation into the next heading-only pose',()=>{
+ const car=createVehicleState('atlas-v16'),view=new DrivePresentation(),dt=1/120;
+ car.heading=Math.PI/2;car.rotation={x:0,y:Math.SQRT1_2,z:0,w:Math.SQRT1_2};view.reset(0,car);
+ car.heading=0;delete car.rotation;view.record(car,dt);
+ const shown=view.sample(1.5*dt*1000,dt,car);
+ expect(shown.heading).toBeCloseTo(Math.PI/4);
+ expect(shown.rotation?.y).toBeCloseTo(Math.sin(Math.PI/8));
+ expect(shown.rotation?.w).toBeCloseTo(Math.cos(Math.PI/8));
+});
