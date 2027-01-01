@@ -510,6 +510,10 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
   html:not(.touch) .hud #hud-notices{grid-column:1/-1;grid-row:3}
   html:not(.touch) .hud .sound-caption{grid-column:1/-1;grid-row:4;justify-self:start}
   html:not(.touch) .hud .story{grid-column:1/-1;grid-row:5;max-height:100%;overflow-y:auto;pointer-events:auto}
+  /* At this size the top has room for the place, one message and the sound line, and nothing else: the story goes
+     (as it already does at large text) and a long message keeps two lines, so neither spills onto the map card. */
+  html:not(.touch) .hud .story{display:none}
+  html:not(.touch) .hud #toast{max-height:calc(1.35em + 26px);overflow:hidden}
   html:not(.touch) .hud .place-card,html:not(.touch) .hud .race-position{padding:5px 11px 7px}
   html:not(.touch) .hud .region .eyebrow{display:none}
   html:not(.touch) .hud .region h2{font-size:1.15rem}

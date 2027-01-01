@@ -248,6 +248,12 @@ describe('lifecycle and reachable interactions',()=>{
  it('has a reachable stationary replenishment action with compatibility and location checks',async()=>{
   const h=runtime();expect(document.querySelector('[data-action="station-service"]')).not.toBeNull();h.game.vehicle.fuelL*=.5;
   await h.call('action','station-service');expect(h.game.vehicle.service.mode).toBe('stationary');expect(h.game.vehicle.service.phase).toBe('requested');
+  // In the words the HUD uses, not "replenishment".
+  expect(document.querySelector('#toast')!.textContent).toBe('Station service requested. Continue driving and the car fills up.');
+  // Asked again while it is already on its way: say that, not that the tank is full.
+  h.game.ui.dismissToast(document.querySelector('#toast')!.textContent!);
+  await h.call('action','station-service');
+  expect(document.querySelector('#toast')!.textContent).toBe('Station service is already on its way.');
  });
  it.each(['loaded','failed','paused'] as const)('G03/G16 waits for required road coverage before advancing (%s)',async outcome=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl();
