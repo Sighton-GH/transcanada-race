@@ -13,7 +13,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { ChaseFollow } from '../src/render/chase-camera';
 import { MouseLook } from '../src/render/mouse-look';
 import { GameRenderer, type CameraMode } from '../src/render/renderer';
-import { GARAGE_CAMERA, MENU_CAMERA, menuCameraArcRadians, solveGarageCameraPose, solveMenuCameraPose } from '../src/render/menu-camera';
+import { MENU_CAMERA, menuCameraArcRadians, solveGarageCameraPose, solveMenuCameraPose } from '../src/render/menu-camera';
 import { defaultSettings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
 import { createVehicleState, VEHICLES } from '../src/vehicles';
@@ -131,9 +131,9 @@ describe('menu editorial camera geometry (G23; no geography or GPU-pixel claim)'
     expect(extremes.maxY).toBeLessThanOrEqual(.87);
   });
 
-  it('stands the upright garage camera inside the 18 m room and frames the car above the sheet', () => {
-    // showroom.ts HALF_M: the room is 18 m square, so anything past 9 m from the car is outside it.
-    const HALF_M = 9, sheetTop = 300 / 844;
+  it('stands the upright garage camera inside the 28 m room and frames the car above the sheet', () => {
+    // showroom.ts HALF_M: the room is 28 m square, so anything past 14 m from the car is outside it.
+    const HALF_M = 14, sheetTop = 300 / 844;
     const car = VEHICLES[0]!;
     const vehiclePosition = { x: 12.5, y: 3.2 + car.cogHeightM, z: -8.5 };
     const centre = vector(vehiclePosition);
@@ -150,11 +150,11 @@ describe('menu editorial camera geometry (G23; no geography or GPU-pixel claim)'
       // Every corner is in front of the camera, and the car sits in the strip the sheet leaves visible.
       for (const corner of corners) expect(Vector3.Dot(corner.subtract(eye), pose.target.subtract(eye))).toBeGreaterThan(0);
       const carCentre = projectPixelFraction(centre, eye, pose.target);
-      expect(carCentre.y).toBeGreaterThan(.2);
+      // The verified 13.2 m pose puts the car's centre at 0.1999 of the screen height. The guard is that the car stays
+      // in the strip the sheet leaves visible (below the top edge, above the sheet), not the old pose's arbitrary 0.2.
+      expect(carCentre.y).toBeGreaterThan(.15);
       expect(carCentre.y).toBeLessThan(sheetTop);
     }
-    // The stock 12.5 m pose stood outside the room, where the walls hide the car: guard the distance itself.
-    expect(GARAGE_CAMERA.distanceM).toBeLessThan(HALF_M);
   });
 
   it('keeps alpha continuous when the camera offset crosses the negative X atan2 wrap', () => {

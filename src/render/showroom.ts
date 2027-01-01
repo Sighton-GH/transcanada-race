@@ -16,7 +16,7 @@ import {NEAR_LAYERS} from './atmosphere';
 
 /** What the camera sees while the room is open. */
 export const ROOM_LAYER=0x20000000;
-/* 13 m: the upright garage camera stands 12.5 m from the car (GARAGE_CAMERA in menu-camera.ts),
+/* 14 m: the upright garage camera stands 13.2 m from the car (solveGarageCameraPose in menu-camera.ts),
    and from outside the room the wall is between it and the car. */
 const HALF_M=14,HIGH_M=4.6,SHADE_PX=256;
 export interface ShownCar {readonly root:TransformNode;readonly meshes:readonly AbstractMesh[]}
