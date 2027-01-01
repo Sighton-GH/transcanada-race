@@ -15,6 +15,17 @@ Left as they are on purpose: trains and animals are pictures that a car passes t
 that turn to the camera; a player who stands in the only open lane before roadworks holds up the rivals behind, as on a real road;
 there are no money fines, offences bring the police instead.
 
+## Controller play in a browser, 31 December 2026 (G08.03)
+
+A standard-mapping pad, faked in the page (`navigator.getGamepads` overridden and `gamepadconnected` dispatched), was driven in headless
+Chrome on `f0649e7` through the production path. What worked: the D-pad moved the focus to Start driving, A opened New drive, the left
+stick steered (0.11 rad of steering, 0.37 rad of heading change), the right trigger took the car from a standstill to 13.6 m/s, and Start
+paused the drive. The on-screen controls hid when the pad drove, as `src/app/input.ts` intends.
+
+This does not unblock G08.03: it is software rendering with a faked pad, not a real controller. Still to check on hardware: a real pad of
+each family, a wheel plugged in beside it, the dead zone and invert-steering settings at their extremes, and a worn trigger's rest value
+(`TRIGGER_REST` in `src/app/gamepad.ts`).
+
 ## What a player would call a glitch, 31 December 2026 (G02, G11, G16)
 
 Found by `tests/visual-glitches.test.ts` and by looking all round at places on the whole route. Its list `KNOWN` holds what is left:

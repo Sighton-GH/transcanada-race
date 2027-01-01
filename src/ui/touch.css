@@ -136,6 +136,8 @@ html.touch .hud .resources i{top:calc(15px*var(--text-scale,1));height:4px}
 /* The limiter, cruise and performance show while they are on. */
 html.touch .hud .speed-controls{flex-wrap:wrap;margin-top:4px;font-size:calc(12px*var(--text-scale,1));line-height:1.2;gap:2px 10px;white-space:nowrap}
 @media (max-height:599px) and (min-aspect-ratio:1/1){
+  /* The corner map never grows past the room above the steering pad. */
+  html.touch .hud .map-card{max-height:calc(100dvh - var(--edge-t) - var(--edge-b) - var(--pedal-h) - 26px - 10px);overflow:hidden}
   html.touch .replay-overlay .dialog{max-height:72dvh}
   html.touch .replay-overlay :is(.dialog-footer .footer-note,.dialog-header){display:none}
 }
@@ -151,9 +153,15 @@ html.touch .crash-banner{max-width:min(420px,80vw);padding:12px 18px;font-size:c
 html.touch .dialog{padding-left:env(safe-area-inset-left);padding-bottom:env(safe-area-inset-bottom)}
 html.touch :is(.row,.bindings-grid label){min-height:52px}
 html.touch .segments button{min-height:44px}
+html.touch .menu-footer :is(button,a){min-height:44px}
+/* A thumb needs 44 px to land on a slider, not the 24 px track a mouse uses. */
+html.touch input[type=range]{height:44px}
 
 /* Large text grows the instruments only a little where a phone has no room for more: their numbers would run together. */
 @media (max-width:700px){html.touch{--dials-scale:min(var(--text-scale,1),1.08)}html.touch .hud .telemetry{--text-scale:var(--dials-scale)}}
+/* On the shortest screens on their side the map keeps to its picture, so it ends above the steering pad. */
+@media (max-height:359px) and (min-aspect-ratio:1/1){html.touch .hud .map-card>div{display:none}}
+
 /* The smallest phones on their side: a shorter steering pad leaves the instruments their numbers. */
 @media (max-width:620px) and (min-aspect-ratio:1/1){html.touch{--pad-w:29vw}}
 @media (max-width:700px) and (min-aspect-ratio:1/1){html.touch .hud .speed{font-size:calc(33px*var(--text-scale,1))}html.touch .hud .telemetry-head{font-size:calc(15px*var(--text-scale,1))}}
