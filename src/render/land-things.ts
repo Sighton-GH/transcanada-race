@@ -60,8 +60,8 @@ else if(kind>7.5){${f}rib=.5+.5*cos(at.x*18.5);${f}clear=1.-smoothstep(.05,.22,b
 ${f}foot=1.-clamp(at.y/max(high,1.),0.,1.);thingColour_*=(1.-.3*rib*rib*clear-.1*(1.-clear))*(.9+.16*panel);thingColour_=mix(thingColour_,thingColour_*.55+${V3}(.05,.038,.028),clamp(streak*streak*.75*(.35+.65*foot)+foot*foot*.28,0.,.8));}
 else if(kind>6.5){${f}across=abs(at.x);${f}near=1.-smoothstep(.12,.7,blur);
 ${f}stone=thingHash(floor(at*24.))*.6+thingHash(floor(at*11.))*.4;thingColour_*=mix(1.,.78+.44*stone,1.-smoothstep(.02,.12,blur));
-${f}tie=step(across,1.3)*smoothstep(.3,.24,abs(fract(at.y/.6)-.5));thingColour_=mix(thingColour_,${V3}(.36,.325,.29),tie*.72*near+.24*step(across,1.3)*(1.-near));
-${f}rail=smoothstep(.075+blur*.6,.045,abs(across-.7175));thingColour_=mix(thingColour_,${V3}(.62,.62,.64),clamp(rail,0.,1.)*mix(.35,1.,near));}
+${f}tie=step(across,1.3)*(1.-smoothstep(.24,.3,abs(fract(at.y/.6)-.5)));thingColour_=mix(thingColour_,${V3}(.36,.325,.29),tie*.72*near+.24*step(across,1.3)*(1.-near));
+${f}rail=1.-smoothstep(.045,.075+blur*.6,abs(across-.7175));thingColour_=mix(thingColour_,${V3}(.62,.62,.64),clamp(rail,0.,1.)*mix(.35,1.,near));}
 }
 `;
 };

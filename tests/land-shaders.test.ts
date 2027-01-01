@@ -91,6 +91,15 @@ describe('the shaders of the land', () => {
   it('has a name for each form of the ground\'s code: compiled shaders are kept by it', () => {
     const names = [plain, least, hill].map(material => pluginsOf(material).find(p => p.name === 'LandGround')!.getClassName()); expect(new Set(names).size).toBe(3);
   });
+  it('uses defined increasing smoothstep edges for sleepers and rail paint in both renderers',()=>{
+    const plugin=pluginsOf(things.material).find(p=>p.name==='LandThings')!;
+    for(const language of [0,1]){
+      const code=plugin.getCustomCode('fragment',language)!.CUSTOM_FRAGMENT_MAIN_BEGIN!;
+      expect(code).toContain('1.-smoothstep(.24,.3,abs(fract(at.y/.6)-.5))');
+      expect(code).toContain('1.-smoothstep(.045,.075+blur*.6,abs(across-.7175))');
+      expect(code).not.toMatch(/smoothstep\(\.3,\.24|smoothstep\(\.075\+blur\*\.6,\.045/);
+    }
+  });
   it('leaves none of the sky\'s light on far trees and buildings after dark', () => {
     expect(skyShare(-.05)).toBe(0); expect(skyShare(.6)).toBe(1); expect(skyShare(.04)).toBeLessThan(.2);
     for (let y = -.1; y < .5; y += .02) expect(skyShare(y + .02)).toBeGreaterThanOrEqual(skyShare(y));
