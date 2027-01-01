@@ -14,7 +14,7 @@ const scene = {
   postedKmh: 50, lineM: 1.8, outerM: 9.9, openLaneM: 1.8,
 } as unknown as RoadScene;
 const closures = () => { const c = new LaneClosures({} as WorldRoute); (c as unknown as { list: RoadScene[] }).list = [scene]; return c; };
-const OPEN = scene.openLaneM, SPEED = 50 / 3.6, BODY_M = 6;
+const SPEED = 50 / 3.6, BODY_M = 6;
 
 interface Car { id: string; direction: 1 | -1; progressM: number; speedMps: number; waitedS: number; through: boolean; lateralM: number }
 
