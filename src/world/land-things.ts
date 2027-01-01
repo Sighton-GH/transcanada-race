@@ -317,10 +317,11 @@ export function buildThings(input: ThingsInput): LandThings {
       const x = ox + u * LAND_STEP_M, z = oz + v * LAND_STEP_M; if (!inside(x, z)) continue;
       if(kind>=THINGS.hydrant)continue;
       if(input.buildings&&nearBuilding(input.buildings,x,z,0))continue;
-      const y = ground(x, z); if (y === undefined || !freeOfRoads(x, z, long * LAND_STEP_M, wide * LAND_STEP_M, turn / 100, input.clearing)) continue;
-      const cos=Math.cos(turn/100),sin=Math.sin(turn/100);
+      const l=long*LAND_STEP_M,w=Math.max(2.5,wide*LAND_STEP_M),angle=turn/100;
+      const y = ground(x, z); if (y === undefined || !freeOfRoads(x, z, l, w, angle, input.clearing)) continue;
+      const cos=Math.cos(angle),sin=Math.sin(angle);
       const footprint=outline([[-1,-1],[-1,1],[1,1],[1,-1]].map(([a,b])=>{
-        const dx=a*long*LAND_STEP_M/2,dz=b*Math.max(2.5,wide*LAND_STEP_M)/2;
+        const dx=a*l/2,dz=b*w/2;
         return {x:x+dx*cos-dz*sin,z:z+dx*sin+dz*cos};
       }));
       if(footprints.hasDuplicate(footprint))continue;
@@ -329,7 +330,7 @@ export function buildThings(input: ThingsInput): LandThings {
       // with geometry and wall material still driven by the old seed (so saved collision/damage stays compatible).
       const mapU = Math.round(x / LAND_STEP_M), mapV = Math.round(z / LAND_STEP_M);
       const seed = hash(u, v, 71), materialRoof = hash(u, v, 79), look = hash(mapU, mapV, 71), colour = hash(mapU, mapV, 73), roof = hash(mapU, mapV, 79);
-      const l = long * LAND_STEP_M, w = Math.max(2.5, wide * LAND_STEP_M), angle = turn / 100, X = x - anchor.x, Z = z - anchor.z, given = tall / 10, at = use.at(x, z), firm = input.beyondVerge(x, z) < CAR_REACH_M; out.begin(X, Z, false, firm);
+      const X = x - anchor.x, Z = z - anchor.z, given = tall / 10, at = use.at(x, z), firm = input.beyondVerge(x, z) < CAR_REACH_M; out.begin(X, Z, false, firm);
       const { falls, rises } = slope(x, z, l, w, angle), base = (sink: number) => Math.max(sink, falls + .6), box = (high: number) => { if (firm) out.solid(X, y, Z, l / 2, w / 2, Math.max(high, rises + 1.6), base(1.5), angle); return high; };
       const style = homeStyle(cell.data.region, colour, roof);
       const farm = kind === 2 || (kind === 0 && (at === LAND.farmyard || at === LAND.field || at === LAND.pasture) && l > 11), works = kind === 6 || (kind === 0 && (at === LAND.industrial || at === LAND.commercial || at === LAND.railyard)) || l * w > 900;

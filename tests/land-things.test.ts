@@ -383,3 +383,13 @@ it('keeps exactly one far building for overlapping map sources, including across
  expect(both.parts).toEqual(single.parts);
  expect(both.solids).toEqual(single.solids);
 });
+
+it('checks the expanded minimum width of a mapped building against road clearance',()=>{
+  const narrow=new OpenCell({...data,region:'metro',land:[],streets:[],rails:[],rivers:[],power:[],barriers:[],buildings:[[400,400,24,1,0,30,0]],things:[]});
+  const fixture=input({cells:[narrow],use:new LandUse(new Map(),[narrow]),region:'metro',beyondVerge:()=>100});
+  const free=buildThings(fixture);
+  expect(free.solids.length).toBeGreaterThan(0);
+  const blocked=buildThings({...fixture,clearing:(x,z)=>z>201?null:{x,z}});
+  // Map width=.5m, actual drawn/solid width=2.5m, crossing the clearance line.
+  expect(blocked.solids).toHaveLength(0);
+});
