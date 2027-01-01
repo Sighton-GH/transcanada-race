@@ -5,6 +5,7 @@
 ## Controller modal focus (1 January 2027; G08)
 
 - The inactive settings slider adjustment is fixed in the audit candidate and covered by a menu-poll regression. A native controller and browser scene acceptance check remain outstanding.
+- The already-connected controller startup timer also has a focused regression fix. Actual hardware controller coverage remains open.
 
 ## Automatic after a change of screen (31 December 2026; G08, G15)
 

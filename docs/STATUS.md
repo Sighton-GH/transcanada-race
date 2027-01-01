@@ -1,6 +1,11 @@
 # Development status
 
 
+## Already-connected controller menus (1 January 2027; G08)
+
+The menu polling timer previously depended on a new browser connection event, leaving an already-connected controller unable to navigate if the event preceded menu construction. It now starts polling immediately when a controller is already present, continues to handle connection events without duplicate timers, and stops when disposed. The timer regression exercises a button press before any new connection event.
+
+
 ## Controller modal focus isolation (1 January 2027; G08)
 
 When a settings slider kept focus behind a newly opened dialog, the controller's left/right directions adjusted that inactive setting and dispatched a change event instead of navigating the visible dialog. The controller now only adjusts controls belonging to the active menu. The regression uses the actual menu poll and confirms focus moves into the dialog without changing the previous setting.

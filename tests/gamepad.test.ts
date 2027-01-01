@@ -61,6 +61,22 @@ describe('G08 menus from a controller', () => {
     connect(pad({}, { 9: 1 })); menu.poll(350); menu.poll(400); expect(calls).toEqual(['click', 'back', 'start']);
     menu.dispose();
   });
+  it('polls a controller that was connected before the menu was constructed, then stops when disposed', () => {
+    vi.useFakeTimers();
+    document.body.innerHTML='<div id="menu"><button>Start</button></div>';
+    const root=document.querySelector<HTMLElement>('#menu')!,button=root.querySelector('button')!,pressed=vi.fn();
+    button.addEventListener('click',pressed);button.focus();
+    connect(pad({}, {0:1})); // The browser's connection event has already happened.
+    const menu=new GamepadMenu({root:()=>root,back:()=>{},start:()=>{}});
+    try {
+      vi.advanceTimersByTime(110);
+      expect(pressed).toHaveBeenCalledOnce();
+      connect(pad());vi.advanceTimersByTime(50);
+      menu.dispose();
+      connect(pad({}, {0:1}));vi.advanceTimersByTime(100);
+      expect(pressed).toHaveBeenCalledOnce();
+    } finally {menu.dispose();}
+  });
   it('controller directions cannot change the focused slider behind the active dialog', () => {
     vi.useFakeTimers();
     document.body.innerHTML = '<div id="settings"><input type="range" min="0" max="1" step="0.1" value="0.5"></div><div id="dialog"><button>Confirm</button></div>';
