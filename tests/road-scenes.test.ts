@@ -169,16 +169,24 @@ describe('how drivers take them', () => {
     const theirLine = s.endM + CLOSURE_DRIVING.oncomingWaitM + 2;
     expect(step([]).ours).toBe(true);
     expect(step([theirs(theirLine)])).toEqual({ ours: false, theirs: true }); expect(c.stopM(s.endM + CLOSURE_DRIVING.oncomingWaitM + 40, -1, 5, s.openLaneM)).toBeUndefined();
-    // Somebody is inside: a racer waits at the line, and nobody else is let in.
-    const both = step([theirs(s.closedFromM + 20), theirs(theirLine), racer(s.taperFromM - 400)]); expect(both).toEqual({ ours: false, theirs: false });
-    expect(c.stopM(s.taperFromM - 300, 1, 20, own, true)).toBe(s.taperFromM - CLOSURE_DRIVING.ownWaitM); expect(c.stopM(theirLine + 40, -1, 5, s.openLaneM)).toBe(s.endM + CLOSURE_DRIVING.oncomingWaitM); expect(c.sharedLaneM(s.taperFromM - 60, own, true)).toBeUndefined();
-    // Nor does a racer who was passing somebody in the oncoming lane: it stops at the line and goes back to its own lane.
+    // Somebody is inside: a racer waits at the line, and the car already in the lane gets the green to clear it. Racer
+    // priority is over who enters next, not over who is already in there, and the car clears long before the racer arrives.
+    const both = step([theirs(s.closedFromM + 20), theirs(theirLine), racer(s.taperFromM - 400)]); expect(both).toEqual({ ours: false, theirs: true });
+    // While it is in there the next oncoming car is let in behind it, and our racer waits at the line.
+    expect(c.stopM(s.taperFromM - 300, 1, 20, own, true)).toBe(s.taperFromM - CLOSURE_DRIVING.ownWaitM); expect(c.stopM(theirLine + 40, -1, 5, s.openLaneM)).toBeUndefined(); expect(c.sharedLaneM(s.taperFromM - 60, own, true)).toBeUndefined();
+    // With the lane clear the racer takes it, and the oncoming cars are held at their line again.
+    expect(step([theirs(theirLine), racer(s.taperFromM - 400)])).toEqual({ ours: true, theirs: false }); expect(c.stopM(theirLine + 40, -1, 5, s.openLaneM)).toBe(s.endM + CLOSURE_DRIVING.oncomingWaitM);
+    // A racer that was passing somebody in the oncoming lane, with somebody coming: it waits at the line and steers back to
+    // its own lane. With the lane clear it goes through the open lane like anybody else, which is what that lane is for.
+    step([theirs(s.closedFromM + 20), racer(s.taperFromM - 90)]);
     expect(c.stopM(s.taperFromM - 90, 1, 15, s.openLaneM, true)).toBe(s.taperFromM - CLOSURE_DRIVING.ownWaitM); expect(c.sharedLaneM(s.taperFromM - 60, s.openLaneM, true)).toBeUndefined();
-    // Out of the cones, but still where our side moves across: nobody starts yet.
-    expect(step([theirs(s.taperFromM - 60), racer(s.taperFromM - 400)]).ours).toBe(false);
+    step([theirs(theirLine), racer(s.taperFromM - 90)]);
+    expect(c.stopM(s.taperFromM - 90, 1, 15, s.openLaneM, true)).toBeUndefined();
+    // A car that has left the stretch no longer holds our side: it is not in the lane, so the racer goes.
+    expect(step([theirs(s.taperFromM - 60), racer(s.taperFromM - 400)]).ours).toBe(true);
     // Rolled a little over the line, it still waits; well past it, it drives on.
     expect(c.stopM(s.endM + CLOSURE_DRIVING.oncomingWaitM - 3, -1, .5, s.openLaneM)).toBe(s.endM + CLOSURE_DRIVING.oncomingWaitM); expect(c.stopM(s.endM + CLOSURE_DRIVING.oncomingWaitM - 20, -1, .5, s.openLaneM)).toBeUndefined();
-    // Clear: the racer goes, and the oncoming traffic is held for as long as it is near.
+    // Clear: the racer goes through the open lane, and nothing holds it.
     expect(step([theirs(theirLine), racer(s.taperFromM - 400)])).toEqual({ ours: true, theirs: false }); expect(c.sharedLaneM(s.taperFromM - 60, own, true)).toBe(s.openLaneM); expect(c.stopM(s.taperFromM - 300, 1, 20, own, true)).toBeUndefined();
     // Ordinary traffic takes turns: nobody waits for more than a turn and the time to clear.
     let waited = 0, longest = 0; for (let i = 0; i < 1200; i++) { const go = step([theirs(theirLine), car(s.taperFromM - CLOSURE_DRIVING.ownWaitM - 3)]); expect(go.ours && go.theirs).toBe(false); waited = go.ours ? 0 : waited + .1; longest = Math.max(longest, waited); } expect(longest).toBeGreaterThan(10); expect(longest).toBeLessThan(CLOSURE_DRIVING.turnS + 2);

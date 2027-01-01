@@ -220,13 +220,15 @@ export class LaneClosures {
       for (const u of users) {
         const inside = u.progressM > s.taperFromM - D.bodyM && u.progressM < s.endM + D.bodyM;
         if (u.direction < 0) {
-          if (inside) turn.theirsInside ||= Math.abs(u.laneOffsetM - s.openLaneM) < 2.4;
+          if (inside) turn.theirsInside = true;
           else { const back = u.progressM - s.endM - D.oncomingWaitM; if (back >= -D.oncomingWaitM && back < D.civilianNoticeM) theirsNear = true; }
         } else {
           if (inside) turn.oursInside = true;
           else { const back = s.taperFromM - D.ownWaitM - u.progressM; if (back >= -D.ownWaitM && back < D.civilianNoticeM) oursNear = true; }
           // A racer that is coming gets the lane; one that has stopped does not hold it, but still counts as waiting above.
-          if (u.racing) racer ||= u.speedMps > 2 && u.progressM < s.endM + 40 && (s.taperFromM - D.ownWaitM - u.progressM < 60 || s.taperFromM - D.ownWaitM - u.progressM < Math.max(120, Math.min(D.racerNoticeM, u.speedMps * D.racerHoldS)));
+          // A racer holds the lane from 250 m out, or from as far as it covers in racerHoldS at its own speed: a fast one needs
+          // the longer notice to have the lane clear when it arrives, a slow one does not hold it for a minute.
+          if (u.racing) racer ||= u.speedMps > 2 && u.progressM < s.endM + 40 && (s.taperFromM - D.ownWaitM - u.progressM < 60 || s.taperFromM - D.ownWaitM - u.progressM < Math.max(D.racerNoticeM, u.speedMps * D.racerHoldS));
         }
       }
       const longS = elapsedS - turn.sinceS, wasOurs = turn.ours, empty = !turn.oursInside && !turn.theirsInside;
@@ -241,7 +243,11 @@ export class LaneClosures {
   }
   /** What the signal shows our direction, and the oncoming one, at a shared lane. */
   signals(scene: RoadScene): { ours: boolean; theirs: boolean } {
-    const t = this.turns.get(scene.id) ?? FREE; return { ours: t.ours && !t.theirsInside, theirs: !t.ours && !t.oursInside };
+    const t = this.turns.get(scene.id) ?? FREE;
+    // The one open lane: a direction with a car in it always has the green to clear it, and the turn holder has it when the
+    // lane is empty. Nobody is ever left without a light, which used to stop both directions for good.
+    if (t.oursInside && t.theirsInside) return { ours: t.ours, theirs: !t.ours };
+    return { ours: t.oursInside || !t.theirsInside && t.ours, theirs: t.theirsInside || !t.oursInside && !t.ours };
   }
   /**
    * Where to stop for the other direction now, or undefined. A racer only waits for cars that are already inside. `bodyM`: where
@@ -252,11 +258,17 @@ export class LaneClosures {
     for (const s of this.list) {
       if (!s.shared || Math.abs(s.closedFromM - progressM) > 900) continue;
       const back = direction > 0 && bodyM !== undefined && Math.abs(bodyM - s.openLaneM) < 3 ? 12 : 0, at = direction > 0 ? s.taperFromM - D.ownWaitM + back : s.endM + D.oncomingWaitM, room = (at - progressM) * direction;
-      // Past the line, or too close to stop: drive on through. One that rolls or stands a little over it still waits.
-      // Behind its line a car stops for the red. Only one within its own length of the line, too close to stop, drives on.
+      // Well past its line a car drives on. Rolled a little over it, it waits there while the light is red for it and goes when
+      // it is green, so it can never be held for good with its own direction waiting behind it. Short of the line and too close
+      // to stop, it drives on too.
       const canStop = room > speedMps * speedMps / (2 * (racing ? 18 : 12)) + 1;
-      if (room < (direction > 0 ? -3.5 : -7) || !canStop && room < D.bodyM) continue;
+      if (room < (direction > 0 ? -3.5 : -7)) continue;
+      if (room < 0) { if (this.waits(s, direction, racing)) return at; continue; }
+      if (!canStop && room < D.bodyM) continue;
       if (direction > 0 && room < D.leadM && this.goesOn(s, lateralM)) continue;
+      // Only the one open lane goes through: a car that is not in it stops at the line whatever the light, so nobody drives
+      // into the cones or into the lane from the wrong side (a racer still passing somebody in the oncoming lane).
+      if (direction > 0 && room < D.leadM && !this.committed(s, lateralM)) return at;
       if (this.waits(s, direction, racing)) return at;
     }
     return undefined;
