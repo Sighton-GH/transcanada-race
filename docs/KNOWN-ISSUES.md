@@ -22,6 +22,12 @@
 - **Display transition:** synthetic 144 Hz to 60 Hz callbacks retain the old target for Auto graphics. A 60 fps sequence with low simulated rendering work temporarily reduced resolution to 75%, while a fresh 60 Hz sequence did not. Requires a genuine display-change check and a safe way to distinguish it from a struggling computer; do not claim a native-hardware reproduction.
 - **Performance:** exact-state traffic step optimization passed focused tests. Measure whole-game costs and hardware separately; no release-level speed claim.
 
+## Directional carriageway alignment diagnostic (31 December 2026)
+
+The normal highway check already compares the driven line with compatible OSM ways, but its 12 m drift tolerance and 14 m tolerance for tight opposing roads do not detect a road that sits almost on the wrong way. `node scripts/audit-highway.mjs --direction-check --no-output` now reports and fails on unresolved candidates where the mapped opposing one-way line is over 2 m closer to the model than the mapped own direction, with own-direction drift over 4 m. Current pinned inventory: 42 station candidates on the 50 m whole-route pass. These are candidates, not 42 independently verified physical errors; mapped lane centres, width, collector lanes and ramps need source review. The ordinary 18,885 station/7,874 westbound budget and geometry checks remain unchanged and still pass. The strict diagnostic deliberately fails while candidates remain; no new known-fault baseline was accepted.
+
+The Lower Lynn km 20.9–21.0 candidates are verified strongly by the connected, signed OSM ways, with maximum 13.71 m westbound error in a separate 5 m scan. A bounded alignment correction would require coordinated pavement/ramp/bridge changes and exact save/replay geometry revision handling; do not shift the line alone. Other clusters near km 414.7, 698.5, 729, 730, 781.5, 802.2, 871–875 require review rather than automatic geometric reconstruction. OpenStreetMap contributors (ODbL 1.0); no restricted imagery used as data.
+
 ## What is open today (27 December 2026)
 
 This file is a log: the newest entries stand on top, and old ones stay as they were written. Many faults below are fixed. Where

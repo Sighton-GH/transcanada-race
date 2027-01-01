@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { build as esbuild } from 'esbuild';
+import {directionCandidates} from './highway-direction.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'),
   EXTRACT = join(ROOT, 'tools/road-links/highway-1-roads.json.gz');
 async function game() {
@@ -132,6 +133,7 @@ for (const sec of await sections(m)) {
       lanes: same?.w.tags.lanes,
       br: same?.w.tags.bridge,
       gap: opp && same?.one ? same.lat - opp.lat : null,
+      oppD:opp?.d,oppWay:opp?.w.id,
       und: r.undividedAt(s),
       st: p.structure,
       wid: p.width,
@@ -140,6 +142,12 @@ for (const sec of await sections(m)) {
   }
 }
 if (!process.argv.includes('--no-output')) writeFileSync('rows.json', JSON.stringify(rows));
+const directional=directionCandidates(rows);
+console.log('Directional placement candidates',directional.length,JSON.stringify(directional.map(r=>({km:r.km,way:r.way,oppWay:r.oppWay,d:r.d,oppD:r.oppD}))));
+// These are candidates for source/width/interchange review, not automatically accepted geometry.
+// A separate strict check exposes every unresolved direction mismatch without loosening the existing gate.
+if(process.argv.includes('--direction-check')&&directional.length)throw Error('Unresolved opposing-carriageway candidates: '+directional.length);
+
 
 // First reviewed corridor. Two samples at each bridge end can straddle a
 // station boundary. A width taper may extend 180 m beyond the third lane.
