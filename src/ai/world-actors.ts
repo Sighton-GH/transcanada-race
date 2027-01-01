@@ -1248,7 +1248,11 @@ export class WorldActorManager {
     // left out: where one lane serves both directions our lane is the shut one, so those cars are parked for good and can never
     // take a turn, and counting them would hold the other direction at a red for a side that cannot move. Across the road is not
     // known for a car with no body, and the turns do not ask for it.
-    for(const agent of campaign.traffic.agents)if(agent.direction<0)users.push({progressM:agent.progressM,speedMps:agent.speedMps,laneOffsetM:0,direction:agent.direction,racing:false});
+    // Only the ones that are queueing count. A car still rolling through has no body to hold the lane with, and counting a
+    // stream of them holds our side for good: the turn can only change hands when the lane is empty, and a car with no body
+    // is always 'inside' while it rolls, so the light would never come back round. A queue standing at the line is what the
+    // turn needs to see, and a stopped car inside the stretch still marks it occupied below.
+    for(const agent of campaign.traffic.agents)if(agent.direction<0)users.push({progressM:agent.progressM,speedMps:agent.speedMps,laneOffsetM:0,direction:agent.direction,racing:false,bodiless:true});
     closures.updateTurns(users,progressM,elapsedS);
   }
   private obstacleSnapshot(campaign:CampaignState,context:PhysicalAgentContext,at?:RouteProjection):RouteFollowerObstacle[]{

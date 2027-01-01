@@ -12,6 +12,9 @@ vi.mock('../src/render/renderer', () => ({ GameRenderer: { create: mocks.create 
 vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings(s: unknown) { mocks.sound(structuredClone(s)); } async dispose() {} } }));
 let made: Awaited<ReturnType<typeof realGame>>, game: any, stub: any; const files: string[] = [];
 beforeEach(async () => {
+  // happy-dom has no window.confirm, and the game asks before deleting every saved drive: without this the
+  // press throws and the screen never settles, which on a slow machine times out every screen after it.
+  window.confirm = () => false;
   mocks.create.mockImplementation(async (_canvas: unknown, route: unknown) => stub = rendererStub(route));
   // The drive's own number, which the game draws at random: the same traffic and weather every time.
   vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((into: any) => into.fill(20261226));

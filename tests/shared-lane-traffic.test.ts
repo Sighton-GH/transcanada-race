@@ -19,6 +19,8 @@ const scene = {
 const closures = () => { const c = new LaneClosures({} as WorldRoute); (c as unknown as { list: RoadScene[] }).list = [scene]; return c; };
 const theirLine = scene.endM + D.oncomingWaitM, ourLine = scene.taperFromM - D.ownWaitM;
 const at = (progressM: number, direction: 1 | -1, speedMps = 0): ClosureRoadUser => ({ progressM, speedMps, laneOffsetM: 0, direction, racing: false });
+/** Traffic with no body in the world: it can ask for a turn, and it can never occupy the lane. */
+const phantom = (progressM: number, direction: 1 | -1, speedMps = 0): ClosureRoadUser => ({ progressM, speedMps, laneOffsetM: 0, direction, racing: false, bodiless: true });
 
 describe('the light sees a car that is already on its way in, not only one that is inside', () => {
   it('holds our side red for an oncoming car past its line and still moving', () => {
@@ -99,5 +101,21 @@ describe('the traffic without a body waits for the light it cannot see', () => {
     const car = traffic([{ lane: 1, progressM: theirLine, active: true }]);
     expect(car.progressM).toBeGreaterThan(scene.endM);
     expect(car.speedMps).toBeLessThan(1);
+  });
+});
+
+describe('a car with no body asks for the turn without holding the lane', () => {
+  it('a bodiless car parked in the stretch does not take the green from a body waiting on the other side', () => {
+    const c = closures();
+    c.updateTurns([phantom(scene.closedFromM + 20, -1), at(ourLine - 3, 1, 0)], scene.closedFromM, 1);
+    expect(c.signals(scene)).toEqual({ ours: true, theirs: false });
+  });
+
+  it('the light still alternates with only bodiless users on both sides', () => {
+    const c = closures(), users = () => [phantom(theirLine, -1), phantom(ourLine - 3, 1)];
+    let oursS = 0, theirsS = 0;
+    for (let t = 1; t < 60; t += .1) { c.updateTurns(users(), scene.closedFromM, t); const go = c.signals(scene); if (go.ours) oursS++; if (go.theirs) theirsS++; }
+    expect(oursS).toBeGreaterThan(0);
+    expect(theirsS).toBeGreaterThan(0);
   });
 });

@@ -54,7 +54,9 @@ export const CLOSURE_DRIVING = {
   racerHoldS: 12,
 } as const;
 
-export interface ClosureRoadUser { progressM: number; speedMps: number; laneOffsetM: number; direction: 1 | -1; racing: boolean }
+export interface ClosureRoadUser { progressM: number; speedMps: number; laneOffsetM: number; direction: 1 | -1; racing: boolean;
+  /** Traffic with no body in the world: it can ask for a turn but can never occupy the one open lane. */
+  bodiless?: boolean }
 interface Turn { ours: boolean; sinceS: number; oursInside: boolean; theirsInside: boolean; oursBody: boolean; theirsBody: boolean }
 const FREE: Turn = { ours: true, sinceS: 0, oursInside: false, theirsInside: false, oursBody: false, theirsBody: false };
 
@@ -224,6 +226,14 @@ export class LaneClosures {
       // Inside is the one open lane itself: a body over the stretch from the cones to their end. A car waiting at its line is
       // not inside, however close it stands, and a queue back along its own road is only waiting.
       for (const u of users) {
+        // A car with no body cannot hold the lane: it counts as demand only. Letting it set inside/body would keep the lane
+        // "occupied" for as long as the traffic stream lasts, and the turn can only change hands when the lane is empty, so
+        // our side would never get the green back. Its promoted body reports real occupancy a frame later.
+        if (u.bodiless) {
+          if (u.direction < 0) { const back = u.progressM - s.endM - D.oncomingWaitM; if (back >= -D.oncomingWaitM && back < D.civilianNoticeM) theirsNear = true; }
+          else { const back = s.taperFromM - D.ownWaitM - u.progressM; if (back >= -D.ownWaitM && back < D.civilianNoticeM) oursNear = true; }
+          continue;
+        }
         // In or committed. Inside is the stretch itself: a body over the road from the cones to their end. Committed is the approach
         // back to that direction's own wait line while the car is still moving: past its line a car has no stop left to reach, so
         // it will come through and it will clear, and the other direction must not be waved in the second before it arrives. A car
