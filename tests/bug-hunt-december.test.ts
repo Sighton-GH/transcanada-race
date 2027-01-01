@@ -130,6 +130,15 @@ describe('G16 saves', () => {
     expect(out.campaign.surroundings.props).toEqual([['gate-1', { at, turn, crush: .25, velocity, spin: angular }]]);
     expect(c.surroundings).toEqual(original);
   });
+  it('keeps a saved wall impact at the same world location and rotates its strike direction', () => {
+    const own = { lat: 49.3, lon: -123.1, height: 0 }, shared = { lat: 50.5, lon: -119, height: 0 }, to = new LocalFrame(shared), transform = new LocalFrame(own).transformTo(to);
+    const c = createCampaign({ carId: 'atlas-v16', mode: 'free-drive', seed: 1 });
+    const hit = { x: 14, y: 1, z: 80, nx: .6, nz: .8, dv: 12, material: 'brick' as const };
+    c.surroundings = { at: 10, walls: [hit], trees: [], land: [], props: [] };
+    const out = migrateHopeSave({ datasetId: 'hope', campaign: c, vehicle: createVehicleState('atlas-v16') } as any, { id: 'hope', data: { origin: own } } as any, { route: { id: 'race', frame: to } as any, routeHash: 'r' }) as any;
+    const at = transform.point(hit), n = transform.direction({ x: hit.nx, y: 0, z: hit.nz });
+    expect(out.campaign.surroundings.walls).toEqual([{ ...hit, ...at, nx: n.x, nz: n.z }]);
+  });
   it('opens the backup when this world refuses the newer save, and then does not keep the refused one in its place', async () => {
     const vehicle = createVehicleState('atlas-v16'), save = (routeHash: string) => encodeSave({ schemaVersion: 1, releaseId: 'x', datasetId: 'race', routeHash, campaign: { ...createCampaign({ carId: 'atlas-v16', mode: 'free-drive', seed: 1 }), datasetId: 'race', routeHash }, vehicle, globalPosition: { lat: 49, lon: -123, height: 0 }, settingsRef: 'settings:v1' } as any);
     const strange = await save('b'.repeat(64)), good = await save('a'.repeat(64)), store = new BrowserSaveStore('x') as any; store.pair = async () => ({ current: strange, backup: good });
