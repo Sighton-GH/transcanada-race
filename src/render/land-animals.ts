@@ -10,8 +10,8 @@ import type { Vec3 } from '../world/geodesy';
 import { ANIMALS, ANIMAL_STRIDE, buildAnimal, FLIGHT_POINTS, POSES, type Animal } from '../world/wildlife';
 import type { LandThingsMaterial } from './land-things';
 
-interface Resident { readonly kind: number; readonly seed: number; readonly way: Float64Array; /** Metres run along its way. */ ran: number; /** Still running until this moment. */ until: number }
-const MOST = 96, RUN_MPS: Partial<Record<Animal, number>> = { 'cow-black': 3.2, 'cow-red': 3.2, goose: 2.2, 'black-bear': 7, grizzly: 7.5 }, FLIGHT_M = (FLIGHT_POINTS - 1) * 13;
+interface Resident { readonly kind: number; readonly seed: number; readonly way: Float64Array; readonly lengthM: number; /** Metres run along its way. */ ran: number; /** Still running until this moment. */ until: number }
+const MOST = 96, RUN_MPS: Partial<Record<Animal, number>> = { 'cow-black': 3.2, 'cow-red': 3.2, goose: 2.2, 'black-bear': 7, grizzly: 7.5 };
 /** Bears sleep through the winter, and the geese have gone. */
 const AWAY_IN_WINTER: ReadonlySet<Animal> = new Set(['black-bear', 'grizzly', 'goose']);
 
@@ -36,7 +36,12 @@ export class LandAnimals {
   setDistance(reachM: number): void { this.reachM = reachM; }
   add(spots: Float32Array, anchor: Readonly<Vec3>): () => void {
     const herd: Resident[] = [];
-    for (let i = 0; i + ANIMAL_STRIDE <= spots.length; i += ANIMAL_STRIDE) herd.push({ kind: spots[i]!, seed: spots[i + 1]!, ran: 0, until: 0, way: Float64Array.from(spots.subarray(i + 2, i + ANIMAL_STRIDE), (v, k) => v + (k % 3 === 0 ? anchor.x : k % 3 === 1 ? anchor.y : anchor.z)) });
+    for (let i = 0; i + ANIMAL_STRIDE <= spots.length; i += ANIMAL_STRIDE) {
+      const way = Float64Array.from(spots.subarray(i + 2, i + ANIMAL_STRIDE), (v, k) => v + (k % 3 === 0 ? anchor.x : k % 3 === 1 ? anchor.y : anchor.z));
+      let lengthM = 0;
+      for (let k = 3; k < way.length; k += 3) lengthM += Math.hypot(way[k]! - way[k - 3]!, way[k + 2]! - way[k - 1]!);
+      herd.push({ kind: spots[i]!, seed: spots[i + 1]!, ran: 0, until: 0, way, lengthM });
+    }
     if (!herd.length) return () => undefined;
     this.tiles.add(herd); return () => { this.tiles.delete(herd); };
   }
@@ -51,11 +56,18 @@ export class LandAnimals {
         // The nearer and faster the car, the sooner they run; some are bolder than others.
         const wary = (name.startsWith('cow') || name === 'horse' ? 22 : 55) * (.6 + .8 * animal.seed); if (speed > 8 && d2 < wary * wary) animal.until = timeS + 4 + 5 * animal.seed;
         const run = RUN_MPS[name] ?? 10; let moving = 0;
-        if (timeS < animal.until && animal.ran < FLIGHT_M) { animal.ran = Math.min(FLIGHT_M, animal.ran + run * step); moving = 1; } else if (timeS > animal.until + 14 && animal.ran > 0) { animal.ran = Math.max(0, animal.ran - .9 * step); moving = -1; }
-        else if (timeS < animal.until - 60) animal.until = 0;
+        if (timeS < animal.until - 60) animal.until = 0;
+        const alert = timeS < animal.until;
+        if (alert && animal.ran < animal.lengthM) {
+          animal.ran = Math.min(animal.lengthM, animal.ran + run * step);
+          moving = animal.ran < animal.lengthM ? 1 : 0;
+        } else if (timeS > animal.until + 14 && animal.ran > 0) {
+          animal.ran = Math.max(0, animal.ran - .9 * step);
+          moving = animal.ran > 0 ? -1 : 0;
+        }
         const beat = timeS * (moving > 0 ? 3.4 : .9) + animal.seed * 9;
         // A slow round of a few steps while they graze.
-        const slow = timeS * .012 + animal.seed * 41, roam = animal.ran > 0 || moving ? 0 : 2.6, wx = Math.sin(slow * 1.7) * roam, wz = Math.cos(slow) * roam, grazing = Math.sin(timeS * .05 + animal.seed * 50) < .35;
+        const slow = timeS * .012 + animal.seed * 41, roam = animal.ran > 0 || alert || moving ? 0 : 2.6, wx = Math.sin(slow * 1.7) * roam, wz = Math.cos(slow) * roam, grazing = !alert && Math.sin(timeS * .05 + animal.seed * 50) < .35;
         const pose = moving ? (beat % 1 < .5 ? 2 : 3) : grazing && name !== 'coyote' ? 0 : 1;
         const at = this.along(animal, animal.ran), x = at.x + wx, z = at.z + wz;
         let fx: number, fz: number; if (moving) { fx = at.dx * moving; fz = at.dz * moving; } else { const a = animal.seed * 40 + Math.floor(timeS / 23 + animal.seed * 7) * 1.3; fx = Math.cos(a); fz = Math.sin(a); }
@@ -68,8 +80,20 @@ export class LandAnimals {
     }
   }
   private along(animal: Resident, ran: number) {
-    const f = Math.min(FLIGHT_POINTS - 1.001, ran / 13), k = Math.floor(f), t = f - k, p = k * 3, q = p + 3, { way } = animal, dx = way[q]! - way[p]!, dz = way[q + 2]! - way[p + 2]!, n = Math.hypot(dx, dz) || 1;
-    return { x: way[p]! + dx * t, y: way[p + 1]! + (way[q + 1]! - way[p + 1]!) * t, z: way[p + 2]! + dz * t, dx: dx / n, dz: dz / n };
+    const {way} = animal;
+    let left = ran, fx = 1, fz = 0;
+    for (let k = 0; k < FLIGHT_POINTS - 1; k++) {
+      const p = k * 3, q = p + 3, dx = way[q]! - way[p]!, dz = way[q + 2]! - way[p + 2]!, n = Math.hypot(dx, dz);
+      if (!n) continue;
+      fx = dx / n; fz = dz / n;
+      if (left <= n) {
+        const t = left / n;
+        return { x: way[p]! + dx * t, y: way[p + 1]! + (way[q + 1]! - way[p + 1]!) * t, z: way[p + 2]! + dz * t, dx: fx, dz: fz };
+      }
+      left -= n;
+    }
+    const last = way.length - 3;
+    return { x: way[last]!, y: way[last + 1]!, z: way[last + 2]!, dx: fx, dz: fz };
   }
   private put(index: number, x: number, y: number, z: number, fx: number, fz: number, size: number): void {
     const i = this.counts[index]!; if (i >= MOST) return;
