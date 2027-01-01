@@ -1147,3 +1147,27 @@ it('shows the actual battery progress when a hybrid is explicitly charging',()=>
  h.game.ui.hudUpdate(v,h.game.campaign,false,2000);
  expect(document.querySelector('#service-status')!.textContent).toMatch(/^TRUCK · CHARGE 25%/);
 });
+
+it('observes changing telemetry height without frame-by-frame layout reads and releases the observer',()=>{
+ const instances:{cb:ResizeObserverCallback;target?:Element;disconnect:()=>void}[]=[];
+ class Observer {
+  private readonly record;
+  constructor(cb:ResizeObserverCallback){this.record={cb,disconnect:vi.fn()} as typeof instances[number];instances.push(this.record);}
+  observe(target:Element){this.record.target=target;}
+  unobserve(){}
+  disconnect(){this.record.disconnect();}
+ }
+ vi.stubGlobal('ResizeObserver',Observer);
+ const ui=new GameUI(vi.fn());
+ try{
+  const hud=document.querySelector<HTMLElement>('#hud')!,telemetry=hud.querySelector<HTMLElement>('.telemetry')!,record=instances.find(r=>r.target===telemetry)!;
+  expect(record).toBeDefined();
+  const measure=vi.spyOn(telemetry,'getBoundingClientRect');
+  const notify=(blockSize:number)=>record.cb([{target:telemetry,borderBoxSize:[{blockSize,inlineSize:200}]} as unknown as ResizeObserverEntry],{} as ResizeObserver);
+  notify(123.2);expect(hud.style.getPropertyValue('--telemetry-height')).toBe('124px');
+  notify(0);expect(hud.style.getPropertyValue('--telemetry-height')).toBe('124px');
+  notify(149.1);expect(hud.style.getPropertyValue('--telemetry-height')).toBe('150px');
+  expect(measure).not.toHaveBeenCalled();
+  ui.dispose();expect(record.disconnect).toHaveBeenCalledOnce();
+ }finally{ui.dispose();}
+});

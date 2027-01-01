@@ -116,6 +116,17 @@ export class GameUI {
   this.app.dataset.hud=pack.hud;
   photoControls(this.app.querySelector<HTMLElement>('#photo-tools')!,this.abort.signal);
   this.canvas=this.app.querySelector('#world')!;this.setupMinimap();this.menu=this.app.querySelector('#menu')!;this.hud=this.app.querySelector('#hud')!;this.overlay=this.app.querySelector('#overlay')!;this.toastElement=this.app.querySelector('#toast')!;
+  // Changes of gauge text/rows can make the dials taller. Observe their border
+  // box rather than forcing a layout every frame, so the scrolling HUD stops above them.
+  if(typeof ResizeObserver!=='undefined'){
+   const telemetry=this.hud.querySelector<HTMLElement>('.telemetry')!;
+   this.telemetryObserver=new ResizeObserver(entries=>{
+    const entry=entries.at(-1);if(!entry)return;
+    const height=Math.ceil(entry.borderBoxSize?.[0]?.blockSize??telemetry.getBoundingClientRect().height);
+    if(height>0){const wanted=height+'px';if(this.hud.style.getPropertyValue('--telemetry-height')!==wanted)this.hud.style.setProperty('--telemetry-height',wanted);}
+   });
+   this.telemetryObserver.observe(telemetry,{box:'border-box'});
+  }
   this.app.addEventListener('click',e=>{const pressed=(e.target as Element).closest<HTMLButtonElement>('[data-choose],[data-tab]');if(pressed){if(pressed.dataset.tab)this.showTab(pressed.dataset.tab);else choose(this.overlay,pressed);return;}const b=(e.target as Element).closest<HTMLElement>('[data-action]');if(!b||b instanceof HTMLButtonElement&&b.disabled)return;e.preventDefault();if(b.dataset.action==='saves')this.saves();else this.action(b.dataset.action!,b.dataset.value);if(this.hud.contains(b))b.blur();},{signal:this.abort.signal});
   // The arrow keys move between buttons and links; fields keep them for their own values.
   this.app.addEventListener('keydown',e=>{const direction=/^Arrow(Up|Down|Left|Right)$/.exec(e.key)?.[1]?.toLowerCase() as FocusDirection|undefined,root=this.menuRoot();if(!direction||!root||!(e.target instanceof HTMLButtonElement||e.target instanceof HTMLAnchorElement))return;if(moveFocus(root,direction))e.preventDefault();},{signal:this.abort.signal});
@@ -130,7 +141,7 @@ export class GameUI {
  }
  /** The autopilot is watched from another window: the controller belongs to whatever the player does there. */
  unattended:()=>boolean=()=>false;
- private readonly gamepad:GamepadMenu;private savedDrive=false;private mapSize:{width:number;height:number}|null=null;private mapObserver:ResizeObserver|null=null;
+ private readonly gamepad:GamepadMenu;private savedDrive=false;private mapSize:{width:number;height:number}|null=null;private mapObserver:ResizeObserver|null=null;private telemetryObserver:ResizeObserver|null=null;
  private readonly nodes=new Map<string,HTMLElement>();private readonly shown=new Map<string,string>();
  /** HUD elements are looked up once; they live as long as the page. */
  private node(selector:string):HTMLElement{let found=this.nodes.get(selector);if(!found){found=this.app.querySelector<HTMLElement>(selector)!;this.nodes.set(selector,found);}return found;}
@@ -542,5 +553,5 @@ export class GameUI {
   nearFinish&&this.hopeDrive?approach:campaign.director.active?.description??update);
  set('hud-checkpoint',this.hopeDrive&&campaign.nextCheckpointM>HOPE_SCORING_CHAINAGE_M?'FINISH · HOPE 171.275 KM':this.route&&!this.hopeDrive&&!this.route.fullRouteComplete?`${(this.route.length/1000).toFixed(2)} KM MAPPED SECTION`:`NEXT SAVE · ${(campaign.nextCheckpointM/1000).toFixed(0)} KM`);}
  get hasStarted(){return this.started;}
- dispose(){clearTimeout(this.toastTimer);clearTimeout(this.captionTimer);clearTimeout(this.signTimer);this.gamepad.dispose();this.mapObserver?.disconnect();this.abort.abort();}
+ dispose(){clearTimeout(this.toastTimer);clearTimeout(this.captionTimer);clearTimeout(this.signTimer);this.gamepad.dispose();this.mapObserver?.disconnect();this.telemetryObserver?.disconnect();this.abort.abort();}
 }

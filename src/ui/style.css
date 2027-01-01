@@ -526,9 +526,13 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
   html:not(.touch) .hud .speed-unit{padding-bottom:4px}
   html:not(.touch) .hud .rpm-track{margin:6px 0 8px}
   html:not(.touch) .hud .resources{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 16px}
-  html:not(.touch) .hud .resources label{height:1.75rem;padding:0;font-size:.92rem;line-height:1.2rem}
-  html:not(.touch) .hud .resources :is(label>span,b){width:100%}
-  html:not(.touch) .hud .resources i{top:1.3rem;height:5px}
+  html:not(.touch) .hud .resources label{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:4px;row-gap:2px;align-items:start;height:auto;min-height:1.75rem;padding:0;font-size:.92rem;line-height:1.2rem}
+  html:not(.touch) .hud .resources :is(label>span,label>b){position:static;width:auto}
+  html:not(.touch) .hud .resources label>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+  html:not(.touch) .hud .resources label>b{justify-self:end;white-space:nowrap}
+  html:not(.touch) .hud .resources label>i{position:static;grid-column:1/-1;width:100%;height:5px}
+  html:not(.touch) .hud .resources .nitro-gauge:is(.nitro-active,.nitro-grip,.nitro-cooldown,.nitro-low,.nitro-hot,.nitro-blocked){grid-column:1/-1}
+  html:not(.touch) .hud .resources .nitro-gauge:is(.nitro-active,.nitro-grip,.nitro-cooldown,.nitro-low,.nitro-hot,.nitro-blocked)>span{grid-column:1/-1}
 }
 @media (max-width:380px) and (min-height:561px){
   html:not(.touch) .hud .place-card{grid-column:2/4}

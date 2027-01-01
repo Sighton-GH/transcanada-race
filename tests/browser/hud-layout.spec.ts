@@ -8,12 +8,13 @@ const PANELS = ['.place-card', '.race-position', '#pursuit-status', '#heat-statu
   '.touch-steer', '.touch-pedals', '.touch-top'];
 
 /** Fills the overlay as a chase with a story, a message, a sound caption and a hot engine does, then lists what overlaps or leaves the screen. */
-const crowded = (page: Page, fraction = 0, longPlace = false) => page.evaluate(({panels, fraction, longPlace}) => {
+const crowded = (page: Page, fraction = 0, longPlace = false) => page.evaluate(async ({panels, fraction, longPlace}) => {
   const show = (selector: string, text?: string) => { const el = document.querySelector<HTMLElement>(selector)!; el.hidden = false; if (text) (el.querySelector('p,span:last-child') ?? el).textContent = text; return el; };
   show('#story'); show('#sound-caption', 'Siren to the left'); show('#pursuit-status').textContent = 'WANTED ★★★ · 3 UNITS'; show('#heat-status').textContent = 'ENGINE HOT · 128°C';
   show('#slow-status').textContent = 'SLOWED BY FLAT TYRES AND DAMAGE · FREE REPAIR AT A FUEL STOP'; show('#hold-status').textContent = 'CORNER ASSIST · SLOWING FOR THE BEND';
   show('#toast').textContent = 'Refuelling truck called. Hold a steady speed: it pulls up beside you.';
-  if (longPlace) { show('.place-card h2').textContent = 'Mount Revelstoke National Park'; show('#objective-copy').textContent = 'Continue toward the next checkpoint'; show('#story-text').textContent = 'The highway winds through the mountains. Watch for the next junction and keep an eye on the weather.'; }
+  if (longPlace) { show('.place-card h2').textContent = 'Mount Revelstoke National Park'; show('#objective-copy').textContent = 'Continue toward the next checkpoint'; show('#story-text').textContent = 'The highway winds through the mountains. Watch for the next junction and keep an eye on the weather.'; show('#energy-label').textContent='CHARGE';show('#nitro-label').textContent='BOOST · GRIP LIMIT';show('#wear-label').textContent='SPRINGS';show('#wear-value').textContent='82%';document.querySelector('#nitro-gauge')!.classList.add('nitro-grip'); }
+  await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
   const stacks=[...document.querySelectorAll<HTMLElement>('.hud-top,.hud-left,.hud-right')].filter(el=>['auto','scroll'].includes(getComputedStyle(el).overflowY));
   const overflow=Math.max(0,...stacks.map(el=>el.scrollHeight-el.clientHeight));for(const stack of stacks)stack.scrollTop=(stack.scrollHeight-stack.clientHeight)*fraction;
   const rects = panels.flatMap(selector => {
@@ -33,7 +34,15 @@ const crowded = (page: Page, fraction = 0, longPlace = false) => page.evaluate((
     for (const b of rects.slice(i + 1)) if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1) problems.push(`${a.selector} lies over ${b.selector}`);
   }
   const cut = [...document.querySelectorAll<HTMLElement>('.telemetry .resources span:not(i span), .place-card h2, .touch-pedals > div')].filter(el => el.checkVisibility() && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline').map(el => `“${el.textContent}” is cut off`);
-  return { shown: rects.map(r => r.selector), problems: [...problems, ...cut],overflow,scrolled:Math.max(0,...stacks.map(el=>el.scrollTop)) };
+  const gaugeIssues:string[]=[];
+  const textRect=(element:Element)=>{const range=document.createRange();range.selectNodeContents(element);return range.getBoundingClientRect();};
+  for(const label of document.querySelectorAll<HTMLElement>('.resources label')){
+    if(!label.checkVisibility())continue;const name=label.querySelector(':scope > span'),value=label.querySelector(':scope > b');
+    if(!name||!value)continue;const a=textRect(name),b=value.checkVisibility()?textRect(value):null,p=label.getBoundingClientRect();
+    if(b&&Math.min(a.right,b.right)-Math.max(a.left,b.left)>.5&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.5)gaugeIssues.push(`${label.id} gauge text overlaps`);
+    if(a.right>p.right+.5||a.left<p.left-.5||(b&&(b.right>p.right+.5||b.left<p.left-.5)))gaugeIssues.push(`${label.id} gauge text leaves its cell`);
+  }
+  return { shown: rects.map(r => r.selector), problems: [...problems, ...cut,...gaugeIssues],overflow,scrolled:Math.max(0,...stacks.map(el=>el.scrollTop)) };
 }, {panels:PANELS,fraction,longPlace});
 
 // One drive for the touch screen and one for the keyboard, each looked at in every size: starting a drive is what takes the time.

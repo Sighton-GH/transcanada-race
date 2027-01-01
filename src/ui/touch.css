@@ -129,10 +129,13 @@ html.touch .hud .speed-row{margin-top:0;justify-content:flex-start;white-space:n
 html.touch .hud .speed-row>*{flex:none}
 /* Two by two: the name, its number at the end of the line and the bar under both. */
 html.touch .hud .resources{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
-html.touch .hud .resources label{height:calc(6px + 14px*var(--text-scale,1));padding:0;font-size:calc(12px*var(--text-scale,1));line-height:calc(14px*var(--text-scale,1))}
-html.touch .hud .resources :is(label>span,b){width:100%;font-size:inherit}
-html.touch .hud .resources b{font-variant-numeric:tabular-nums}
-html.touch .hud .resources i{top:calc(15px*var(--text-scale,1));height:4px}
+html.touch .hud .resources label{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:3px;row-gap:2px;height:auto;min-height:calc(6px + 14px*var(--text-scale,1));padding:0;font-size:calc(12px*var(--text-scale,1));line-height:calc(14px*var(--text-scale,1));align-items:start}
+html.touch .hud .resources :is(label>span,label>b){position:static;width:auto;font-size:inherit}
+html.touch .hud .resources label>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+html.touch .hud .resources label>b{justify-self:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+html.touch .hud .resources label>i{position:static;grid-column:1/-1;width:100%;height:4px}
+html.touch .hud .resources .nitro-gauge:is(.nitro-active,.nitro-grip,.nitro-cooldown,.nitro-low,.nitro-hot,.nitro-blocked){grid-column:1/-1}
+html.touch .hud .resources .nitro-gauge:is(.nitro-active,.nitro-grip,.nitro-cooldown,.nitro-low,.nitro-hot,.nitro-blocked)>span{grid-column:1/-1}
 /* The limiter, cruise and performance show while they are on. */
 html.touch .hud .speed-controls{flex-wrap:wrap;margin-top:4px;font-size:calc(12px*var(--text-scale,1));line-height:1.2;gap:2px 10px;white-space:nowrap}
 @media (max-height:599px) and (min-aspect-ratio:1/1){
@@ -175,8 +178,8 @@ html.touch .segments button{min-height:44px}
   html.touch .hud .telemetry{max-width:390px;padding:8px 16px 13px}
   html.touch .hud .rpm-track{height:7px;margin:6px 0 10px}
   html.touch .hud .resources{gap:7px 20px}
-  html.touch .hud .resources label{height:calc(9px + 17px*var(--text-scale,1));font-size:calc(15px*var(--text-scale,1));line-height:calc(17px*var(--text-scale,1))}
-  html.touch .hud .resources i{top:calc(19px*var(--text-scale,1));height:6px}
+  html.touch .hud .resources label{min-height:calc(9px + 17px*var(--text-scale,1));font-size:calc(15px*var(--text-scale,1));line-height:calc(17px*var(--text-scale,1))}
+  html.touch .hud .resources i{height:6px}
   html.touch .hud .telemetry-head{top:11px;right:16px;font-size:calc(21px*var(--text-scale,1))}
   html.touch .hud .speed-controls{margin-top:8px;font-size:calc(14px*var(--text-scale,1))}
   .touch-top button{width:52px;height:52px}.touch-sheet{top:calc(var(--edge-t) + 62px)}
@@ -191,7 +194,7 @@ html.touch .segments button{min-height:44px}
 /* A short landscape phone: neither stack may run down into the steering, pedals or instruments.
    Each stack remains scrollable so long place names, alerts and story text do not cover the controls. */
 @media (max-height:599px) and (min-aspect-ratio:1/1){
-  html.touch .hud{--panel-floor:calc(100dvh - var(--edge-t) - var(--edge-b) - var(--pedal-h) - var(--aux-h) - var(--gap) - 8px)}
+  html.touch .hud{--panel-floor:calc(100dvh - var(--edge-t) - var(--edge-b) - max(calc(var(--pedal-h) + var(--aux-h) + var(--gap)),var(--telemetry-height,0px)) - 8px)}
   html.touch .hud :is(.hud-left,.hud-right){min-height:0;overflow-y:auto;overflow-x:hidden;pointer-events:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin}
   html.touch .hud .hud-left{max-height:max(0px,var(--panel-floor))}
   html.touch .hud .hud-right{max-height:max(0px,calc(var(--panel-floor) - 52px));max-width:218px}
@@ -208,7 +211,7 @@ html.touch .segments button{min-height:44px}
   /* One grid under the buttons, so that nothing lies over anything however many lines there are: the place and the race
      beside the map, then warnings, messages and the story, each on a row of its own below it. It ends above the dials
      and the pedals: the whole upper grid, including its map, scrolls when the content exceeds that limit. */
-  html.touch .hud .hud-top{position:absolute;top:calc(var(--edge-t) + 54px);left:var(--edge-l);right:var(--edge-r);display:grid;grid-template:auto auto auto auto auto/104px minmax(0,1fr) auto;gap:5px 8px;align-content:start;align-items:start;overflow-y:auto;overflow-x:hidden;pointer-events:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;max-height:calc(100dvh - var(--edge-t) - var(--edge-b) - var(--pedal-h) - 138px - 82px*var(--text-scale,1))}
+  html.touch .hud .hud-top{position:absolute;top:calc(var(--edge-t) + 54px);left:var(--edge-l);right:var(--edge-r);display:grid;grid-template:auto auto auto auto auto/104px minmax(0,1fr) auto;gap:5px 8px;align-content:start;align-items:start;overflow-y:auto;overflow-x:hidden;pointer-events:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;max-height:max(0px,min(calc(100dvh - var(--edge-t) - var(--edge-b) - var(--pedal-h) - 138px - 82px*var(--text-scale,1)),calc(100dvh - var(--edge-t) - 54px - var(--edge-b) - var(--pedal-h) - var(--gap) - var(--aux-h) - 16px - var(--telemetry-height,82px))))}
   html.touch .hud .map-card{position:static;grid-column:1;grid-row:1/3;align-self:start}
   html.touch .hud :is(.hud-left,.hud-right){display:contents}
   html.touch .hud .place-card{grid-column:2;grid-row:1}
@@ -240,6 +243,12 @@ html.touch .segments button{min-height:44px}
   html.touch .hud .hud-top{grid-template-rows:auto auto auto auto auto auto}
   html.touch .hud .sound-caption{grid-row:5}
   html.touch .hud .story{grid-row:6}
+  /* At 320px, put the label and percentage on separate lines rather than splitting a word.
+     A long nitro message takes the complete row while it replaces the number. */
+  html.touch .hud .telemetry{--speed-w:calc(106px*var(--text-scale,1))}
+  html.touch .hud .resources label{grid-template-columns:minmax(0,1fr);row-gap:1px}
+  html.touch .hud .resources label>b{justify-self:start}
+
 }
 
 /* What the drive has earned and cost, on top of the More sheet. */
