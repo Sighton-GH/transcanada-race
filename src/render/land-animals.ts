@@ -11,12 +11,13 @@ import { ANIMALS, ANIMAL_STRIDE, buildAnimal, FLIGHT_POINTS, POSES, type Animal 
 import type { LandThingsMaterial } from './land-things';
 
 interface Resident { readonly kind: number; readonly seed: number; readonly way: Float64Array; readonly lengthM: number; /** Metres run along its way. */ ran: number; /** Still running until this moment. */ until: number }
+interface ResidentTile {readonly herd:readonly Resident[];readonly minX:number;readonly maxX:number;readonly minZ:number;readonly maxZ:number}
 const MOST = 96, RUN_MPS: Partial<Record<Animal, number>> = { 'cow-black': 3.2, 'cow-red': 3.2, goose: 2.2, 'black-bear': 7, grizzly: 7.5 };
 /** Bears sleep through the winter, and the geese have gone. */
 const AWAY_IN_WINTER: ReadonlySet<Animal> = new Set(['black-bear', 'grizzly', 'goose']);
 
 export class LandAnimals {
-  private readonly tiles = new Set<readonly Resident[]>();
+  private readonly tiles = new Set<ResidentTile>();
   private readonly meshes: (Mesh | null)[] = ANIMALS.flatMap(() => POSES.map(() => null));
   private readonly matrices: (Float32Array | null)[] = this.meshes.map(() => null);
   private readonly counts = new Uint16Array(ANIMALS.length * POSES.length);
@@ -43,14 +44,20 @@ export class LandAnimals {
       herd.push({ kind: spots[i]!, seed: spots[i + 1]!, ran: 0, until: 0, way, lengthM });
     }
     if (!herd.length) return () => undefined;
-    this.tiles.add(herd); return () => { this.tiles.delete(herd); };
+    let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+    for(const animal of herd){const x=animal.way[0]!,z=animal.way[2]!;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);}
+    const tile={herd,minX,maxX,minZ,maxZ};
+    this.tiles.add(tile); return () => { this.tiles.delete(tile); };
   }
   update(timeS: number, eye: { readonly x: number; readonly z: number }): void {
     if (!this.reachM) { if (this.drawn) { this.drawn = 0; for (const mesh of this.meshes) mesh?.setEnabled(false); } return; }
     const last = this.last, step = last ? Math.min(.1, Math.max(0, timeS - last.at)) : 0, speed = last && step > 0 ? Math.hypot(eye.x - last.x, eye.z - last.z) / step : 0; if (!last || step > 0 || timeS < last.at) this.last = { x: eye.x, z: eye.z, at: timeS };
     this.counts.fill(0); this.drawn = 0; const ox = Math.round(eye.x / 256) * 256, oz = Math.round(eye.z / 256) * 256, reach2 = this.reachM ** 2;
-    for (const herd of this.tiles) {
-      for (const animal of herd) {
+    for (const tile of this.tiles) {
+      // Culling still uses the spawn place, as it does for each resident.
+      const x=Math.max(0,tile.minX-eye.x,eye.x-tile.maxX),z=Math.max(0,tile.minZ-eye.z,eye.z-tile.maxZ);
+      if(x*x+z*z>reach2)continue;
+      for (const animal of tile.herd) {
         const dx = animal.way[0]! - eye.x, dz = animal.way[2]! - eye.z, d2 = dx * dx + dz * dz; if (d2 > reach2) continue;
         const name = ANIMALS[animal.kind]!; if (this.winter && AWAY_IN_WINTER.has(name)) continue;
         // The nearer and faster the car, the sooner they run; some are bolder than others.

@@ -22,3 +22,22 @@ for(const end of [0,13])it('does not collapse or run in place when the grounded 
   expect(m.m[14]!+mesh.position.z).toBeCloseTo(0,3);
  }finally{animals.dispose();material.dispose();scene.dispose();engine.dispose();}
 });
+
+it('skips the resident scan for wholly distant wildlife tiles and draws them when the camera moves',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine),root=new TransformNode('root',scene),material=new LandThingsMaterial(scene),animals=new LandAnimals(material,root);
+ try{
+  const spot=(x:number,z:number)=>[ANIMALS.indexOf('deer'),.5,x,0,z,x,0,z,x,0,z,x,0,z,x,0,z];
+  animals.add(Float32Array.from(spot(100,0)),{x:0,y:0,z:0});
+  animals.add(Float32Array.from(Array.from({length:80},(_,i)=>spot(1000+i%10*5,Math.floor(i/10)*5)).flat()),{x:0,y:0,z:0});
+  const tiles=(animals as unknown as {tiles:Set<unknown>}).tiles,raw=[...tiles][1]!;
+  const residents=(Array.isArray(raw)?raw:(raw as {herd:unknown[]}).herd) as unknown[];
+  let visited=0;
+  Object.defineProperty(residents,Symbol.iterator,{value:function*(this:unknown[]){for(let i=0;i<this.length;i++){visited++;yield this[i];}}});
+  for(let i=0;i<60;i++)animals.update(10+i/60,{x:0,z:0});
+  expect(animals.drawn).toBe(1);
+  expect(visited).toBe(0);
+  animals.update(12,{x:1020,z:10});
+  expect(animals.drawn).toBe(80);
+  expect(visited).toBe(80);
+ }finally{animals.dispose();material.dispose();scene.dispose();engine.dispose();}
+});
