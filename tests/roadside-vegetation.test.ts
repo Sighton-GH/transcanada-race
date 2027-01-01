@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadJson, TREE_SPECIES as SCRIPT_SPECIES, validateVegetation, vegetationIsCurrent } from '../scripts/vegetation-stretches.mjs';
 import { FOLIAGE_SPECIES } from '../src/render/coastal-foliage';
-import { plantTileTrees, vergeEdgeM } from '../src/render/roadside-trees';
+import { plantTileTrees, vergeEdgeM, treeInstances, trunkFor } from '../src/render/roadside-trees';
 import { HOPE_HIGHWAY_1_VEGETATION as SPEC } from '../src/world/generated/hope-highway-1-vegetation';
 import { planRoadsideTrees, plannedDensity, stretchAt, waterSpanAt } from '../src/world/roadside-vegetation';
 import { WorldRoute, type RoutePackage } from '../src/world/route';
@@ -42,6 +42,25 @@ describe('planner', () => {
     const split = [...planRoadsideTrees(SPEC, 109_850, 110_617), ...planRoadsideTrees(SPEC, 110_617, 111_430)].map(key).sort();
     expect(split).toEqual(whole);
     expect(planRoadsideTrees(SPEC, 109_850, 111_430).map(key).sort()).toEqual(whole);
+  });
+
+  it('varies repeated section-local tree graphics without moving a saved collision trunk or changing its size',()=>{
+    const a=SPEC,b={...SPEC,routeId:'hwy1-hope-cache-creek-dev-v1'},c={...SPEC,routeId:'hwy1-cache-creek-kamloops-dev-v1'};
+    const physical=(trees:ReturnType<typeof planRoadsideTrees>)=>trees.map(({yaw:_yaw,...t})=>t);
+    const first=planRoadsideTrees(a,1000,1600),second=planRoadsideTrees(b,1000,1600),third=planRoadsideTrees(c,1000,1600);
+    expect(first.length).toBeGreaterThan(100);
+    expect(physical(second)).toEqual(physical(first));expect(physical(third)).toEqual(physical(first));
+    expect(second.every((t,i)=>t.yaw!==first[i]!.yaw&&t.yaw!==third[i]!.yaw&&t.yaw>=0&&t.yaw<2*Math.PI)).toBe(true);
+    const key=(t:typeof second[number])=>JSON.stringify(t);
+    expect([...planRoadsideTrees(b,1000,1323),...planRoadsideTrees(b,1323,1600)].map(key).sort()).toEqual(second.map(key).sort());
+    expect(planRoadsideTrees(b,1000,1600)).toEqual(second);
+    // The actual renderer must change the foliage card while preserving the
+    // visible trunk matrix and the cylinder used by the physics installer.
+    const i=first.findIndex(t=>t.heightM>3),p={...first[i]!,x:10,y:20,z:30},q={...second[i]!,x:10,y:20,z:30};
+    const [left]=treeInstances([p],2),[right]=treeInstances([q],2);
+    expect(left!.trunk).toEqual(right!.trunk);expect(left!.leaves).not.toEqual(right!.leaves);
+    const {source:_old,...oldTrunk}=trunkFor(p)!,{source:_new,...newTrunk}=trunkFor(q)!;
+    expect(oldTrunk).toEqual(newTrunk);
   });
 
   const density = (from: number, to: number) => ({ left: plannedDensity(SPEC, from, to, -1), right: plannedDensity(SPEC, from, to, 1) });

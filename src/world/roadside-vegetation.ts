@@ -37,6 +37,15 @@ function hash(...values: number[]) {
   }
   return h >>> 0;
 }
+// The planner's physical tree positions are stable across saves. Only the
+// rendered orientation/form choice needs a section identity: otherwise
+// identical local cells in distinct leg packages repeat the same visual trees.
+function visualRouteSalt(id: string): number {
+  if(id==='nrn-bc-hope-offline-v1')return 0; // Preserve the established Hope look.
+  let h=0x811c9dc5;
+  for(let i=0;i<id.length;i++)h=Math.imul(h^id.charCodeAt(i),16777619);
+  return h>>>0||1;
+}
 function seeded(seed: number) {
   let state = seed >>> 0;
   return () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 4294967296; };
@@ -149,7 +158,7 @@ function planLayerCell(spec: VegetationSpec, layer: VegetationLayer, layerIndex:
  * Deterministic: the result for a range is the union of the results for its pieces.
  */
 export function planRoadsideTrees(spec: VegetationSpec, fromM: number, toM: number): PlannedTree[] {
-  const out: PlannedTree[] = [], profileKeys = Object.keys(spec.profiles);
+  const out: PlannedTree[] = [], profileKeys = Object.keys(spec.profiles), salt=visualRouteSalt(spec.routeId);
   const first = Math.floor(fromM / PLAN_CELL_M) - 1, last = Math.floor(toM / PLAN_CELL_M) + 1;
   for (let cell = first; cell <= last; cell++) {
     if (cell < 0) continue;
@@ -158,7 +167,16 @@ export function planRoadsideTrees(spec: VegetationSpec, fromM: number, toM: numb
       if (!profile) continue;
       const cellTrees: PlannedTree[] = [];
       profile.layers.forEach((layer, i) => planLayerCell(spec, layer, i, cell, side, profileKeys.indexOf(key), cellTrees));
-      for (const tree of cellTrees) if (tree.station >= fromM && tree.station < toM) out.push(tree);
+      if(!salt){
+        for(const tree of cellTrees)if(tree.station>=fromM&&tree.station<toM)out.push(tree);
+      }else for(let i=0;i<cellTrees.length;i++){
+        const tree=cellTrees[i]!;
+        if(tree.station<fromM||tree.station>=toM)continue;
+        // Do not perturb the physical PRNG stream, heights, crown or trunk
+        // dimensions. The yaw drives the forest renderer's form and mirror
+        // selection as well as the fallback cards, and never the collider.
+        out.push({...tree,yaw:(tree.yaw+(hash(salt,cell,side,i)/4294967296)*Math.PI*2)%(Math.PI*2)});
+      }
     }
   }
   return out;

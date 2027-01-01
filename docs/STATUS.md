@@ -4,6 +4,11 @@
 
 
 
+
+## Roadside forest visual variety (1 January 2027; G16, G19)
+
+The old per-cell random seed lacked a leg identity, making local cells across different legs repeat tree form/rotation. A stable route-specific visual yaw salt gives the renderer distinct model/form/mirror and foliage-card choices while leaving the physical planner's random sequence, stations, offsets, species, heights, crown sizes and actual trunk collider geometry unchanged. The established Hope section retains its appearance. Comparing 290 local cells across all seven actual vegetation specifications (64,629 trees), 5,800 repeated visual signatures fall to zero, while physical tree plans are identical for all sampled cells. This improves repeated graphics without shifting obstacles or breaking saved fallen-tree positions; it does not randomize the physical forest layout.
+
 ## Divided highway north of Golden (1 January 2027; G02, G03, G16, G19)
 
 Five connected OSM ways correct the previously misaligned eastbound fork near km 802.21. The horizontal fit covers km 801.98–802.96, retains original package grade, and changes length by only +0.47 m (0.049%). Thirteen 50 m interior samples show worst eastbound map-line error 10.814→0.179 m; at 802.21 it is 0.123 m. The paired westbound profile improves the sampled worst 4.351→3.818 m but some individual westbound samples worsen to 2.744 m during the approach taper; minimum road width and median separation are retained rather than forcing exact line coincidence. Seventy-seven westbound separation values changed only local km 144.59–145.35, original heights and other survey rows preserved. The independent directed-map candidate scan now reports zero flags; this is not proof that every mapped feature, lane, grade, or visual is accurate. Geometry v9 migrates v8 saved poses through the local alignment. Recompiled 139 building records retain all identity/footprint/height data; 21 local station shifts, no water changes.
