@@ -41,7 +41,7 @@ const WAITING = 3;
 const REACH = [[1, FINE_M], [COARSE, COARSE_M]] as const;
 const clock = () => performance.now();
 
-interface LandState { /** 1 in spring: flowers in the grass. */ spring: number; /** Dry country: balsamroot; elsewhere dandelions, daisies and lupins. */ dry: number; time: number; wet: number; /** 0 for the lightest drawing (weak graphics cards), 1 for all of it. */ rich: number }
+interface LandState { /** 1 in spring: flowers in the grass. */ spring: number; /** Dry country: balsamroot; elsewhere dandelions, daisies and lupins. */ dry: number; time: number; wet: number; /** 0 for the lightest drawing (weak graphics cards), 1 for all of it. */ rich: number; up: {x:number;y:number;z:number} }
 
 const wrap = (n: number) => ((n % TABLE) + TABLE) % TABLE;
 const rows = (wgsl: boolean) => {
@@ -63,7 +63,7 @@ const lodOf = (name: string, texels: number) => { const up = Math.log2(texels).t
   return `
 ${v}landUp=1.;
 #ifdef NORMAL
-landUp=normalize(${wgsl ? 'fragmentInputs.vNormalW' : 'vNormalW'}).y;
+landUp=dot(normalize(${wgsl ? 'fragmentInputs.vNormalW' : 'vNormalW'}),${wgsl?'uniforms.landNormalUp':'landNormalUp'}.xyz);
 #endif
 ${f}landFlat=smoothstep(.9,.945,landUp);
 // Open water lies level. Where the drawn hillside stands on a mapped lake, the hill is what is seen; a brook may run down it.
@@ -137,10 +137,11 @@ class LandPlugin extends MaterialPluginBase {
   override getActiveTextures(textures: BaseTexture[]): void { textures.push(this.maps.colour, this.maps.detail, this.maps.table); }
   override hasTexture(texture: BaseTexture): boolean { return texture === this.maps.colour || texture === this.maps.detail || texture === this.maps.table; }
   override isReadyForSubMesh(): boolean { return this.corners || this.maps.colour.isReady() && this.maps.detail.isReady() && this.maps.table.isReady(); }
-  override getUniforms() { return { ubo: [{ name: 'landState', size: 4, type: 'vec4' }, { name: 'landPx', size: 1, type: 'float' }], fragment: 'uniform vec4 landState;uniform float landPx;\n' }; }
+  override getUniforms() { return { ubo: [{ name: 'landState', size: 4, type: 'vec4' }, { name: 'landPx', size: 1, type: 'float' },{name:'landNormalUp',size:4,type:'vec4'}], fragment: 'uniform vec4 landState;uniform float landPx;uniform vec4 landNormalUp;\n' }; }
   override bindForSubMesh(uniforms: UniformBuffer): void {
     uniforms.updateFloat4('landState', this.state.spring, this.state.dry, this.state.time, this.state.wet); uniforms.updateFloat('landPx', this.px.detail);
     if (this.corners) return;
+    const {up}=this.state;uniforms.updateFloat4('landNormalUp',up.x,up.y,up.z,0);
     uniforms.setTexture('landColour', this.maps.colour); uniforms.setTexture('landDetail', this.maps.detail); uniforms.setTexture('landTable', this.maps.table);
   }
   private cornerForm(shaderType: string, wgsl: boolean): { [pointName: string]: string } | null {
@@ -227,7 +228,7 @@ function startPainter(): LandPainter {
 }
 
 export class LandGround {
-  private readonly state: LandState = { spring: 0, dry: 0, time: 0, wet: 0, rich: 1 };
+  private readonly state: LandState = { spring: 0, dry: 0, time: 0, wet: 0, rich: 1, up:{x:0,y:1,z:0} };
   private readonly plugins: LandPlugin[] = [];
   private readonly squares = new Map<string, Square>();
   private readonly stale = new Set<string>();
@@ -271,6 +272,8 @@ export class LandGround {
     for (const place of this.places.values()) { const p = onLand(place, x, y, z, this.tintPosition), tint = this.corners.tintAt(place.section, p.x / SQUARE_M, p.z / SQUARE_M); if (tint) return tint; }
     return null;
   }
+  /** Actual vertical at the camera in the shared race frame. */
+  setUp(up:Readonly<{x:number;y:number;z:number}>):void{this.state.up.x=up.x;this.state.up.y=up.y;this.state.up.z=up.z;}
   setLook(look: SceneryLook, timeS: number, wetness: number, dryCountry = false): void {
     const season = landSeason(look); this.state.spring = season === 'spring' ? 1 : 0; this.state.dry = dryCountry ? 1 : 0; this.state.time = timeS % 4096; this.state.wet = wetness;
     // The old season stays on the ground until each square is painted anew.

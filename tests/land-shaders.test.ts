@@ -4,6 +4,10 @@ import { postBends, roadsidePosts } from '../src/world/roadside-damage';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
+import { LocalFrame } from '../src/world/geodesy';
+import { localVerticalAt } from '../src/world/race-vertical';
+import { RACE_FRAME_ORIGIN } from '../src/race/legs';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -50,6 +54,21 @@ describe('the shaders of the land', () => {
       const code = pluginsOf(material).find(p => p.name === 'LandGround')!.getCustomCode('fragment', language)!.CUSTOM_FRAGMENT_MAIN_BEGIN!, at = code.indexOf('#ifndef LANDRICH'), middle = code.indexOf('#else', at);
       expect(code).toMatch(/steep=1\.-smoothstep\(\.94,\.98,landUp\);/);
       for (const drawing of [code.slice(at, middle), code.slice(middle)]) { expect(drawing).toMatch(/steep\*=(smoothstep\(2\.,6\.,|landWater;)/); expect(drawing).toMatch(/landWater[^;]*=[^;]*1\.-steep/); expect(drawing).toMatch(/landCover[^;]*=[^;]*1\.-steep/); }
+    }
+  });
+  it('classifies near mapped ground steepness using true geographic up in both shader languages',()=>{
+    const frame=new LocalFrame(RACE_FRAME_ORIGIN),at=frame.toLocal({lat:51.18,lon:-115.57,height:1400}),up=localVerticalAt(frame,at).up;
+    expect(Math.hypot(up.x,up.z)).toBeGreaterThan(.02);
+    full.setUp(up);
+    for(const material of [pbr,hill]){
+      const plugin=pluginsOf(material).find(p=>p.name==='LandGround')!;
+      const values=new Map<string,number[]>();plugin.bindForSubMesh({updateFloat4:(name:string,...v:number[])=>values.set(name,v),updateFloat:()=>{},setTexture:()=>{}} as unknown as UniformBuffer,scene,engine,null as never);
+      expect(values.get('landNormalUp')).toEqual([up.x,up.y,up.z,0]);
+      for(const language of [0,1]){
+        const code=plugin.getCustomCode('fragment',language)!.CUSTOM_FRAGMENT_MAIN_BEGIN!;
+        expect(code).toMatch(/landUp=dot\(normalize\(/);
+        expect(code).toContain(language?'uniforms.landNormalUp.xyz':'landNormalUp.xyz');
+      }
     }
   });
   it('adds no picture read to the lowest ground, at a pixel or at a corner: its corners carry the land', () => {
