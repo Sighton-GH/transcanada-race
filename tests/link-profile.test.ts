@@ -36,3 +36,14 @@ it('carries both anchors across irregular sampling',()=>{
  line[2].y=1.2;
  expect(solve()).toBeNull();
 });
+
+it('does not invent takeoff on a straight uphill or downhill entry, or beyond the last row',()=>{
+ for(const gradient of [-.15,-.10,-.05,0,.05,.10,.15])for(const reverse of [false,true])for(const speed of [30,70,100,120]){
+  const line=[0,2.8,5.4,12,29.75,30.17].map(u=>({u,y:20+gradient*u}));
+  expect(launch(line,speed,reverse).worst).toBeLessThan(1e-8);
+ }
+});
+it('keeps detecting a real crest after a constant uphill approach',()=>{
+ const crest=[{u:0,y:0},{u:5,y:.6},{u:10,y:1.2},{u:15,y:.6},{u:20,y:0}];
+ for(const reverse of [false,true])expect(launch(crest,100,reverse).worst).toBeGreaterThan(.2);
+});

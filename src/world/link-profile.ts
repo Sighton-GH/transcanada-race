@@ -68,16 +68,24 @@ export function fitProfile(rows:readonly Row[], target:number[], fixed:boolean[]
 export function launch(rows:readonly Row[],speedKmh:number,reverse=false){
   const count=rows.length,order=(i:number)=>reverse?count-1-i:i;
   const row=(i:number)=>rows[order(i)],distance=(i:number)=>Math.abs(row(i).u-row(0).u);
-  const step=.02,dx=speedKmh/3.6*step;
+  const step=.02,speed=speedKmh/3.6,dx=speed*step;
   let i=1,worst=0,station=0;
-  if(count<2||!(dx>0))return {worst,station};
-  let y=row(0).y,ground=y,vy=0;
-  for(let x=dx;x<distance(count-1)+dx;x+=dx){
+  if(count<2||!Number.isFinite(dx)||!(dx>0))return {worst,station};
+  const length=distance(count-1),first=distance(1);
+  if(!(first>0)||!Number.isFinite(length))return {worst,station};
+  // The car enters already following the road's tangent. Starting with
+  // zero vertical velocity falsely launches it on any ordinary descent.
+  // Never integrate beyond the final row: there is no modeled road there.
+  let y=row(0).y,ground=y,vy=(row(1).y-y)/first*speed;
+  for(let travelled=0;travelled<length;){
+    const x=Math.min(length,travelled+dx),dt=(x-travelled)/speed;
+    if(!(dt>0))break;
+    travelled=x;
     while(i<count-1&&distance(i)<x)i++;
     const share=Math.min(1,(x-distance(i-1))/Math.max(1e-6,distance(i)-distance(i-1)));
     const next=row(i-1).y+share*(row(i).y-row(i-1).y);
-    y+=vy*step-4.905*step*step;vy-=9.81*step;
-    if(y<=next){y=next;vy=(next-ground)/step;}
+    y+=vy*dt-4.905*dt*dt;vy-=9.81*dt;
+    if(y<=next){y=next;vy=(next-ground)/dt;}
     if(y-next>worst){worst=y-next;station=order(i);}
     ground=next;
   }
