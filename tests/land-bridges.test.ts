@@ -12,9 +12,9 @@ const steps = (...points: readonly (readonly [number, number])[]) => { let u = 0
 const height = (x: number) => x < 440 ? 30 : x < 460 ? 30 - (x - 440) : x < 540 ? 10 : x < 566 ? 10 + (x - 540) : 36;
 const xs = [0, 440, 460, 540, 566, 1000], valley = { positions: xs.flatMap(x => [x, height(x), 0, x, height(x), 1000]), indices: xs.slice(1).flatMap((_, k) => { const a = k * 2; return [a, a + 1, a + 2, a + 1, a + 3, a + 2]; }) };
 const data: LandCell = { schema: 'tcr-land-cell/1', i: 0, j: 0, region: 'valley', land: [[LAND.water, [steps([462, 0], [538, 0], [538, 1000], [462, 1000], [462, 0])]]], streets: [], rails: [], rivers: [], power: [], buildings: [], things: [], bridges: [[40, 0, steps([436, 500], [500, 500], [570, 500])]] };
-const built = (bounds = { x0: 0, z0: 0, x1: 1000, z1: 1000 }) => {
+const built = (bounds = { x0: 0, z0: 0, x1: 1000, z1: 1000 }, beyondVerge: ThingsInput['beyondVerge'] = () => 60) => {
   const cell = new OpenCell(data), use = new LandUse(new Map([['0,0', useOfSquare([cell], 0, 0)]]), [cell]);
-  const input: ThingsInput = { cells: [cell], use, region: 'valley', sampler: new SurfaceSampler([valley], 48), anchor: { x: 0, y: 0, z: 0 }, bounds, beyondVerge: () => 60, toRoad: () => ({ x: 1, z: 0 }), taken: () => false, built: () => false, lowWire: () => false, railDeck: () => undefined, clearing: (x, z) => ({ x, z }), highwayLamps: [], highwayPoles: [], roadFence: [] };
+  const input: ThingsInput = { cells: [cell], use, region: 'valley', sampler: new SurfaceSampler([valley], 48), anchor: { x: 0, y: 0, z: 0 }, bounds, beyondVerge, toRoad: () => ({ x: 1, z: 0 }), taken: () => false, built: () => false, lowWire: () => false, railDeck: () => undefined, clearing: (x, z) => ({ x, z }), highwayLamps: [], highwayPoles: [], roadFence: [] };
   return buildThings(input);
 };
 
@@ -26,6 +26,13 @@ describe('bridges of the streets beside the highway', () => {
     // A car stands on it all the way, and nothing of it stands above its deck but the parapets.
     const decks = []; for (let k = 0; k < solids.length; k += THING_STRIDE) if (solids[k + 4]! > 4) decks.push(solids.slice(k, k + THING_STRIDE));
     for (let x = 437; x < 570; x += .5) { const under = decks.filter(s => Math.abs(s[0]! - x) <= s[3]!); expect(under.length, `${x} m`).toBeGreaterThan(0); for (const s of under) expect(Math.abs(s[1]! + s[5]! - (30.06 + 6 * (x - 436) / 134))).toBeLessThan(.1); }
+  });
+  it('keeps collision on a bridge with a reachable end even when its middle is outside the car collision range', () => {
+    const { solids } = built(undefined, x => x + 50);
+    const decks = [];
+    for (let k = 0; k < solids.length; k += THING_STRIDE) if (solids[k + 4]! > 4) decks.push(solids.slice(k, k + THING_STRIDE));
+    expect(decks.some(s => Math.abs(s[0]! - 437) <= s[3]!)).toBe(true);
+    expect(built(undefined, () => 600).solids.length).toBe(0);
   });
   it('is drawn by one tile alone', () => {
     const count = (bounds: ThingsInput['bounds']) => built(bounds).parts.reduce((n, p) => n + p.indices.length, 0);

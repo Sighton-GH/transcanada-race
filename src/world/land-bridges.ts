@@ -26,7 +26,10 @@ export function layStreetBridges({ cells, bounds, anchor, beyondVerge }: ThingsI
     const a = bank(0, 1), b = bank(at.length - 1, -1); if (a === undefined && b === undefined) continue;
     const from = a ?? b!, to = b ?? a!, length = at.at(-1)!.s, half = Math.max(2, half10 / 10), wide = half + PARAPET_WIDE_M, X = middle.x - anchor.x, Z = middle.z - anchor.z;
     const deck = at.map(p => ({ x: p.x - anchor.x, z: p.z - anchor.z, y: from + (to - from) * p.s / length + .06, dx: p.dx, dz: p.dz, s: p.s, bed: ground(p.x, p.z) }));
-    const near = beyondVerge(middle.x, middle.z) < CAR_REACH_M; out.begin(X, Z, false, near);
+    // A bridge may reach an accessible street even when the tile-owning
+    // midpoint is far away. Test its whole deck, with width/sample margin.
+    const near = at.some(p => beyondVerge(p.x, p.z) < CAR_REACH_M + wide + STEP_M / 2);
+    out.begin(X, Z, false, near);
     /** A beam along the whole deck between two offsets, its underside and top this far from the deck's surface. */
     const beam = (o0: number, o1: number, h0: number, h1: number, rgb: Rgb) => {
       const at = (p: (typeof deck)[number], off: number, h: number) => [p.x - p.dz * off, p.y + h, p.z + p.dx * off] as const;
