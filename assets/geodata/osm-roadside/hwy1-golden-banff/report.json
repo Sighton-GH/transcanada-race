@@ -24,7 +24,7 @@
     ],
     "elements": 1045,
     "landAreas": 649,
-    "cellsClassified": 2482,
+    "cellsClassified": 2483,
     "cells": 2754,
     "cellsByClass": {
       "water": 117,
@@ -34,10 +34,10 @@
       "farmland": 1,
       "grass": 28,
       "scrub": 64,
-      "forest": 2203
+      "forest": 2204
     },
-    "overrides": 130,
-    "waterRows": 6753,
+    "overrides": 131,
+    "waterRows": 6763,
     "buildings": 123,
     "buildingUses": {
       "canopy": 7,
@@ -324,7 +324,7 @@
     {
       "osm": "node/8296016967",
       "chainageM": 64307,
-      "lateralM": -6
+      "lateralM": -9
     },
     {
       "osm": "node/1528738756",

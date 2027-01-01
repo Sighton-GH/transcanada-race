@@ -1,6 +1,7 @@
 import { applyLaneSurvey } from './lane-survey';
 import { alignments } from './generated/alignments';
 import {ROGERS_ALIGNMENT_FROM_M,ROGERS_ROUTE_ID} from './generated/rogers-v3-westbound';
+import {YOHO_ALIGNMENT_FROM_M,YOHO_ROUTE_ID} from './generated/yoho-v4-westbound';
 import { canyon } from './generated/canyon';
 import { carriagewayWidthForLanes } from './carriageway';
 import { addedBridges } from './road-link-data';
@@ -534,9 +535,10 @@ export function prepareHopeCorridor(data: RoutePackage, aligned = true): Smoothi
 
 /** Moves a package's stations onto the mapped through road (scripts/hwy1/alignments.mjs), in place.
  * Every station keeps its chainage. The fifth number, where there is one, is a change of height in mm. */
-function applyAlignments(data: RoutePackage,legacyRogers=false): void {
+type PreviousAlignment='rogers-v3'|'yoho-v4';
+function applyAlignments(data: RoutePackage,legacy?:PreviousAlignment): void {
   for (const patch of alignments[data.id] ?? []) {
-    if(legacyRogers&&data.id===ROGERS_ROUTE_ID&&patch.from===ROGERS_ALIGNMENT_FROM_M)continue;
+    if(legacy==='rogers-v3'&&data.id===ROGERS_ROUTE_ID&&patch.from===ROGERS_ALIGNMENT_FROM_M||legacy==='yoho-v4'&&data.id===YOHO_ROUTE_ID&&patch.from===YOHO_ALIGNMENT_FROM_M)continue;
     data.moved = true;
     if (data.points[patch.first]?.chainage !== patch.from || data.points[patch.first + patch.rows.length - 1]?.chainage !== patch.to) {
       throw Error('Rebuild Highway 1 alignments for ' + data.id);
@@ -561,7 +563,7 @@ export function easeLine(data: RoutePackage) {
  * own line eased into continuous curves, with extra stations only in bends
  * (src/world/centreline-easing.ts). Ends and the scoring knot keep their exact positions.
  */
-export function easeCorridor(data: RoutePackage,legacyRogers=false): EasingReport {
+export function easeCorridor(data: RoutePackage,legacy?:PreviousAlignment): EasingReport {
   // Keep the original stations for baked tile rows and saved chainages.
   if (data.id === 'hwy1-golden-banff-dev-v1' && !data.eased) {
     for (let i = 1; i < canyon.length - 1; i++) {
@@ -575,7 +577,7 @@ export function easeCorridor(data: RoutePackage,legacyRogers=false): EasingRepor
     taperWidths(data.points.slice(0, canyon.length));
   }
   // The Hope package was moved as its corners were rounded (prepareHopeCorridor).
-  if (!data.eased && data.id !== HOPE_ROUTE_ID) applyAlignments(data,legacyRogers);
+  if (!data.eased && data.id !== HOPE_ROUTE_ID) applyAlignments(data,legacy);
   // Smoothing preserves the package footprint. Fit the surveyed through
   // lanes only when building the streamed, eased road.
   if (!data.eased) applyLaneSurvey(data);

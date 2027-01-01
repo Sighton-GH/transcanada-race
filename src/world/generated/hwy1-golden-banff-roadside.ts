@@ -12,13 +12,13 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T23:21:44Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hwy1-golden-banff-d6e5b5d8c145fb9b.json",
-  "sha256": "d6e5b5d8c145fb9b4ba23c3fb7a7690bfd6a515ec0ac551003b228bc54472d6d",
-  "bytes": 177435
+  "url": "/world/osm-roadside/hwy1-golden-banff-b27bdc8c457abf94.json",
+  "sha256": "b27bdc8c457abf9480ab43d4f644a23054c57913bdec8271222440f56c0747f8",
+  "bytes": 177609
  },
  "counts": {
-  "overrides": 130,
-  "waterRows": 6753,
+  "overrides": 131,
+  "waterRows": 6763,
   "buildings": 123
  },
  "overrides": [
@@ -256,6 +256,13 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   {
    "fromM": 56600,
    "toM": 66200,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 66500,
+   "toM": 66700,
    "side": -1,
    "profile": "subalpine-forest",
    "osmClass": "forest"

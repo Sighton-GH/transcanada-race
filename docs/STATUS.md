@@ -1,5 +1,9 @@
 # Development status
 
+## Yoho divided highway alignment near Field Brake Check (1 January 2027; G02, G03, G16, G19)
+
+Five connected pinned OSM ways correct the eastbound alignment between km 870.45 and 874.97; original grade and unrelated route rows are preserved. 77 50 m plan checks across km 871.036–874.836 show worst eastbound error 8.19 to 2.49 m and westbound 8.83 to 2.07 m, removing sixteen directional-placement flags (27 to 11). Only the local paired profile's horizontal separation was updated. Recompiling Golden–Banff roadside source data adjusts 104 local water stations and one building station while preserving all 123 building identities, footprints, heights and the remaining water stations. Geometry v5 moves old v4 poses only in the changed region, and earlier modern versions migrate each previous correction in sequence.
+
 ## Timber ventilation screens in Rogers Pass galleries (1 January 2027; G03, G23)
 
 The [US DOT snow-shed synthesis](https://rosap.ntl.bts.gov/view/dot/88623/dot_88623_DS1.pdf) identifies four Parks Canada galleries with downhill timber slats, unlike the solid Single Bench wall and the western provincial galleries. Their bay-aligned timber screens now sit between the existing concrete posts, wholly outside the paved road, with independent dark non-metallic material and solid streamed geometry. Side daylight remains possible but attenuated by the open slat pattern in both CPU and GPU lighting. The slat dimensions are illustrative; no texture or measured dimensions were imported from Google imagery.
