@@ -136,13 +136,14 @@ describe('resource conservation, boost and limiter (G07)', () => {
     }
   });
   it('regen increases EV stored energy only while removing kinetic energy and caps at capacity', () => {
-    const s = createVehicleState('aurora-e'); s.speedMps = 40; s.batteryKwh = 100;
+    const s = createVehicleState('aurora-e'), capacity = getVehicleDefinition(s.definitionId).batteryCapacityKwh;
+    s.speedMps = 40; s.batteryKwh = capacity * .83;
     const before = s.batteryKwh; const kinetic = 0.5 * getVehicleDefinition(s.definitionId).massKg * 40 ** 2;
     drive(s, 3, { throttle: 0, brake: 0.5, steer: 0 });
     expect(s.batteryKwh).toBeGreaterThan(before);
     expect(s.energyRegeneratedKwh * 3600000).toBeLessThan(kinetic);
-    s.batteryKwh = 120; drive(s, 1, { throttle: 0, brake: 1, steer: 0 });
-    expect(s.batteryKwh).toBeLessThanOrEqual(120);
+    s.batteryKwh = capacity; drive(s, 1, { throttle: 0, brake: 1, steer: 0 });
+    expect(s.batteryKwh).toBeLessThanOrEqual(capacity);
   });
   it('boost adds force, drains reserve, recovers only while inactive and is bounded', () => {
     const a = createVehicleState('atlas-v16'); a.speedMps = 90; a.gear = 6;
@@ -214,12 +215,14 @@ describe('damage and service state machines (G06/G28)', () => {
     expect(requestService(s)).toBe(false);
   });
   it('service completes at capacity without overshoot; empty vehicle remains eligible for recovery service', () => {
-    const s = createVehicleState('aurora-e'); s.batteryKwh = 0;
+    const s = createVehicleState('aurora-e'), capacity = getVehicleDefinition(s.definitionId).batteryCapacityKwh;
+    s.batteryKwh = 0;
     expect(requestService(s, 'stationary')).toBe(true);
     const env = { service: { partnerPresent: true, resource: 'electric' as const, relativeSpeedMps: 0, distanceM: 2, atStation: true } };
-    drive(s, 60, IDLE_INPUT, env);
-    expect(s.service.phase).toBe('complete'); expect(s.batteryKwh).toBeLessThanOrEqual(120); expect(s.batteryKwh).toBeGreaterThan(119);
-    expect(s.service.deliveredKwh).toBeGreaterThanOrEqual(120);
+    // The station charges at a fixed rate, so the time to fill follows the pack: 2.4 kWh a second.
+    drive(s, capacity / 2.4 + 20, IDLE_INPUT, env);
+    expect(s.service.phase).toBe('complete'); expect(s.batteryKwh).toBeLessThanOrEqual(capacity); expect(s.batteryKwh).toBeGreaterThan(capacity - 1);
+    expect(s.service.deliveredKwh).toBeGreaterThanOrEqual(capacity);
     expect(WHEEL_IDS.every(id => Number.isFinite(s.wheels[id].compressionM))).toBe(true);
   });
 });

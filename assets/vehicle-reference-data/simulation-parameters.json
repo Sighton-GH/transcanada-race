@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "mechanicalSha256": "9cccfb31a1b568bbe1de6a404d273f6d0bb902ec3998eca6c85a857642ef7a43",
+  "mechanicalSha256": "0e0680184a0d1c8b3a8a2794ada99ad833b0129ad6713ea9a5799c4ed813fcb7",
   "dossierSha256": "629214dfc3e5c266e8260ceed171bedb4a554c66632dfd417bc0495665d2a495",
   "vehicles": [
     {
@@ -1592,15 +1592,15 @@
       "parameters": [
         {
           "parameter": "batteryCapacityKwh",
-          "value": 120,
+          "value": 260,
           "unit": "kWh",
-          "classification": "reference-claim",
-          "confidence": "published-reference-value",
-          "sourceId": "nevera-model",
-          "referenceValue": 120,
-          "referenceUnit": "kWh",
-          "conversionFactor": 1,
-          "note": ""
+          "classification": "estimated",
+          "confidence": "engineering-estimate",
+          "sourceId": null,
+          "referenceValue": null,
+          "referenceUnit": null,
+          "conversionFactor": null,
+          "note": "Reference pack 120 kWh. The game runs 260 kWh so the car crosses the stage between charging stops like the petrol cars; the reference figure stays in the vehicle's reference notes."
         },
         {
           "parameter": "boostedEnvelopeMps",
@@ -3215,15 +3215,15 @@
       "parameters": [
         {
           "parameter": "batteryCapacityKwh",
-          "value": 120,
+          "value": 260,
           "unit": "kWh",
-          "classification": "reference-claim",
-          "confidence": "published-reference-value",
-          "sourceId": "battista-2023",
-          "referenceValue": 120,
-          "referenceUnit": "kWh",
-          "conversionFactor": 1,
-          "note": ""
+          "classification": "estimated",
+          "confidence": "engineering-estimate",
+          "sourceId": null,
+          "referenceValue": null,
+          "referenceUnit": null,
+          "conversionFactor": null,
+          "note": "Reference pack 120 kWh. The game runs 260 kWh so the car crosses the stage between charging stops like the petrol cars; the reference figure stays in the vehicle's reference notes."
         },
         {
           "parameter": "boostedEnvelopeMps",
