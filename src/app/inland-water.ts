@@ -1,3 +1,4 @@
+import {collapseWetBankSlivers} from '../world/wet-bank-slivers';
 import type {SectionMeeting} from '../world/section-meeting';
 import {bankCut} from '../world/river-bank';
 import {closeGround} from '../world/close-ground';
@@ -123,8 +124,10 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   const map=outline(use);
   // The parts of a split triangle keep its ground.
   const joint=jointOf(tile,near,from,to);
+  const firstBankVertex=mesh.positions.length/3;
   bankGrid(tile,map,(x,z)=>near(x,z).beyond,(x,z)=>joint(x,z,.05)<.05);
-  const {positions:p,indices}=mesh,wet=new Map<number,Wet>();
+  const {positions:p}=mesh,wet=new Map<number,Wet>();
+  let {indices}=mesh;
   const water=map.hit;
   const protect=trials.rivers!=="now",mapped=new Uint8Array(p.length/3);
   if(trials.slopes!=='now'){
@@ -323,6 +326,15 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     if(!blocked&&!culvert)p[i+1]=level-anchor.y-depth;
     else if(culvert)wet.get(i)!.depth=.35;
     else wet.get(i)!.depth=level-y;
+  }
+  // closeGround will reconstruct the material lists from the repaired mesh.
+  if(finishGround&&!mesh.groundCover){
+    indices=mesh.indices=collapseWetBankSlivers(p,indices,(a,b)=>{
+      if(a<firstBankVertex||b<firstBankVertex||!mapped[a]||!mapped[b])return false;
+      const A=wet.get(3*a),B=wet.get(3*b);
+      return !!A&&!!B&&!A.perched&&!B.perched&&Math.abs(A.y-B.y)<.01&&Math.abs(A.depth-B.depth)<.01&&
+        Math.hypot(A.vx-B.vx,A.vz-B.vz)<.02&&Math.abs(A.y-A.depth-p[3*a+1]!)<.01&&Math.abs(B.y-B.depth-p[3*b+1]!)<.01;
+    });
   }
   if(waterAudit.on){
     // Every 3 m of ground, asked of the map itself: a creek narrower than a triangle counts too.
