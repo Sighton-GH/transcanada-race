@@ -6,6 +6,9 @@ import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {LandAnimals} from '../src/render/land-animals';
 import {LandThingsMaterial} from '../src/render/land-things';
 import {ANIMALS} from '../src/world/wildlife';
+import {LocalFrame} from '../src/world/geodesy';
+import {localVerticalAt} from '../src/world/race-vertical';
+import {RACE_FRAME_ORIGIN} from '../src/race/legs';
 
 for(const end of [0,13])it('does not collapse or run in place when the grounded flight path stops at '+end+'m',()=>{
  const engine=new NullEngine(),scene=new Scene(engine),root=new TransformNode('root',scene),material=new LandThingsMaterial(scene),animals=new LandAnimals(material,root);
@@ -55,5 +58,22 @@ for(const sample of [
   const active=scene.meshes.filter(m=>m.name.startsWith('animal-deer-')&&m.isEnabled());
   expect(active).toHaveLength(1);
   expect(/-(stride|step)/.test(active[0]!.name)).toBe(sample.run);
+ }finally{animals.dispose();material.dispose();scene.dispose();engine.dispose();}
+});
+
+it('keeps standing and running wildlife upright relative to the actual ground vertical at Banff',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine),root=new TransformNode('root',scene),material=new LandThingsMaterial(scene),animals=new LandAnimals(material,root);
+ try{
+  const frame=new LocalFrame(RACE_FRAME_ORIGIN),up=localVerticalAt(frame,frame.toLocal({lat:51.18,lon:-115.57,height:1400})).up;
+  animals.add(Float32Array.of(ANIMALS.indexOf('deer'),.5,0,0,0,13,0,0,26,0,0,39,0,0,52,0,0),{x:0,y:0,z:0});
+  const check=()=>{
+   const mesh=scene.meshes.find(m=>m.name.startsWith('animal-deer-')&&m.isEnabled()) as Mesh;
+   const m=mesh.thinInstanceGetWorldMatrices()[0]!,a=m.m,scale=Math.hypot(a[4]!,a[5]!,a[6]!);
+   expect(a[4]!/scale).toBeCloseTo(up.x,5);expect(a[5]!/scale).toBeCloseTo(up.y,5);expect(a[6]!/scale).toBeCloseTo(up.z,5);
+   expect(a[0]!*up.x+a[1]!*up.y+a[2]!*up.z).toBeCloseTo(0,5);
+   expect(m.determinant()).toBeGreaterThan(.7);
+  };
+  animals.update(10,{x:-40,z:0},0,up);check();
+  animals.update(10.1,{x:-37,z:0},30,up);check();
  }finally{animals.dispose();material.dispose();scene.dispose();engine.dispose();}
 });

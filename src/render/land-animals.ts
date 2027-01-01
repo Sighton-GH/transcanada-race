@@ -49,11 +49,12 @@ export class LandAnimals {
     const tile={herd,minX,maxX,minZ,maxZ};
     this.tiles.add(tile); return () => { this.tiles.delete(tile); };
   }
-  update(timeS: number, eye: { readonly x: number; readonly z: number }, vehicleSpeedMps = 0): void {
+  update(timeS: number, eye: { readonly x: number; readonly z: number }, vehicleSpeedMps = 0, vertical: Readonly<Vec3> = {x:0,y:1,z:0}): void {
     if (!this.reachM) { this.lastTime = null; if (this.drawn) { this.drawn = 0; for (const mesh of this.meshes) mesh?.setEnabled(false); } return; }
     const step = this.lastTime === null ? 0 : Math.min(.1, Math.max(0, timeS - this.lastTime)); this.lastTime = timeS;
     // A render step is capped for animation; it is not a speed measurement. Restores and long frames may move the focus independently of the car.
     const speed = step > 0 && Number.isFinite(vehicleSpeedMps) ? Math.abs(vehicleSpeedMps) : 0;
+    const norm=Math.hypot(vertical.x,vertical.y,vertical.z),up=norm>0&&Number.isFinite(norm)?{x:vertical.x/norm,y:vertical.y/norm,z:vertical.z/norm}:{x:0,y:1,z:0};
     this.counts.fill(0); this.drawn = 0; const ox = Math.round(eye.x / 256) * 256, oz = Math.round(eye.z / 256) * 256, reach2 = this.reachM ** 2;
     for (const tile of this.tiles) {
       // Culling still uses the spawn place, as it does for each resident.
@@ -80,7 +81,8 @@ export class LandAnimals {
         const pose = moving ? (beat % 1 < .5 ? 2 : 3) : grazing && name !== 'coyote' ? 0 : 1;
         const at = this.along(animal, animal.ran), x = at.x + wx, z = at.z + wz;
         let fx: number, fz: number; if (moving) { fx = at.dx * moving; fz = at.dz * moving; } else { const a = animal.seed * 40 + Math.floor(timeS / 23 + animal.seed * 7) * 1.3; fx = Math.cos(a); fz = Math.sin(a); }
-        this.put(animal.kind * POSES.length + pose, x - ox, at.y - .03 + (moving > 0 ? Math.abs(Math.sin(beat * 6.28)) * .09 : 0), z - oz, fx, fz, .9 + .2 * ((animal.seed * 13) % 1));
+        const lift=-.03+(moving>0?Math.abs(Math.sin(beat*6.28))*.09:0);
+        this.put(animal.kind * POSES.length + pose, x - ox + up.x*lift, at.y + up.y*lift, z - oz + up.z*lift, fx, fz, .9 + .2 * ((animal.seed * 13) % 1),up);
       }
     }
     for (let k = 0; k < this.meshes.length; k++) {
@@ -104,7 +106,7 @@ export class LandAnimals {
     const last = way.length - 3;
     return { x: way[last]!, y: way[last + 1]!, z: way[last + 2]!, dx: fx, dz: fz };
   }
-  private put(index: number, x: number, y: number, z: number, fx: number, fz: number, size: number): void {
+  private put(index: number, x: number, y: number, z: number, fx: number, fz: number, size: number, up: Readonly<Vec3>): void {
     const i = this.counts[index]!; if (i >= MOST) return;
     if (!this.meshes[index]) {
       const kind = ANIMALS[Math.floor(index / POSES.length)]!, pose = POSES[index % POSES.length]!, mesh = this.material.mesh(`animal-${kind}-${pose}`, buildAnimal(kind, pose, true));
@@ -112,7 +114,14 @@ export class LandAnimals {
     }
     this.counts[index] = i + 1; this.drawn++;
     const m = this.matrices[index]!, o = i * 16; m.fill(0, o, o + 16);
-    m[o] = fx * size; m[o + 2] = fz * size; m[o + 5] = size; m[o + 8] = -fz * size; m[o + 10] = fx * size; m[o + 12] = x; m[o + 13] = y; m[o + 14] = z; m[o + 15] = 1;
+    // Project the heading onto the tangent plane, so the standing and running poses use local up.
+    const dot=fx*up.x+fz*up.z;let ax=fx-dot*up.x,ay=-dot*up.y,az=fz-dot*up.z,span=Math.hypot(ax,ay,az);
+    if(span<1e-8){ax=up.y;ay=-up.x;az=0;span=Math.hypot(ax,ay);if(span<1e-8){ax=1;ay=0;span=1;}}
+    ax/=span;ay/=span;az/=span;
+    m[o]=ax*size;m[o+1]=ay*size;m[o+2]=az*size;
+    m[o+4]=up.x*size;m[o+5]=up.y*size;m[o+6]=up.z*size;
+    m[o+8]=(ay*up.z-az*up.y)*size;m[o+9]=(az*up.x-ax*up.z)*size;m[o+10]=(ax*up.y-ay*up.x)*size;
+    m[o+12]=x;m[o+13]=y;m[o+14]=z;m[o+15]=1;
   }
   dispose(): void { for (const mesh of this.meshes) mesh?.dispose(false, false); this.tiles.clear(); }
 }

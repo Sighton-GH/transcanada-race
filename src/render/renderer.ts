@@ -619,7 +619,7 @@ export class GameRenderer {
   this.seaTime=this.replayFrame?.timeS??campaign.elapsedS;const carWeather={rain:weather.kind==='rain'?weather.intensity:0,wetness:weather.wetness,wiperActive:(weather.kind==='rain'||weather.kind==='snow')&&weather.intensity>.01,timeS:this.seaTime};player.setWeather?.(carWeather);
   const beam=this.brightness.headlights,tail=this.tailShare();
   if(this.mode==='cockpit')this.panelTime=this.panelClock.read(now,roadHere.lon).text;
-  player.setLights?.({...lightsOf(state,beam,this.seaTime),tail,clock:this.panelTime});this.weatherRain=weather.kind==='rain'?weather.intensity:0;this.world.update(this.seaTime,weather.wetness,look,state.position,this.warming,state.speedMps);
+  player.setLights?.({...lightsOf(state,beam,this.seaTime),tail,clock:this.panelTime});this.weatherRain=weather.kind==='rain'?weather.intensity:0;this.world.update(this.seaTime,weather.wetness,look,state.position,this.warming,state.speedMps,this.up);
   {const eye=this.scene.activeCamera?.globalPosition;this.world.parked?.update(eye?{x:eye.x+this.origin.x,y:eye.y+this.origin.y,z:eye.z+this.origin.z}:state.position,this.replayFrame?.timeS??campaign.elapsedS,this.settings.reducedMotion);}
   SurfaceArt.of(this.scene).bridges.update(this.route,campaign.progressM,this.origin);
   const profile=this.activeProfile();this.scene.fogMode=Scene.FOGMODE_NONE;this.light.edgePerM=this.atmosphere.farEnabled?0:1.75/profile.viewDistance;
