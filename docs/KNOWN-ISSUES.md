@@ -2,6 +2,10 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Replay scrub ownership (1 January 2027; G16, G22)
+
+- A differing pending replay request is superseded even when the newest tile is already installed. Controlled regression; real asynchronous scrub and native rendering remain open.
+
 ## Replay exit ownership (1 January 2027; G16, G22)
 
 - Replay frames and queued controls no longer request or take ownership of road during the live-drive return. Focused controller regression; long real replay and hardware rendering acceptance remain open.

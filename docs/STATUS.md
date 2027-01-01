@@ -1,5 +1,9 @@
 # Development status
 
+## Replay scrub request ownership (1 January 2027; G16, G22)
+
+Scrubbing backwards to an already installed tile while another request was pending used to wait for the obsolete request, which could evict the newest replay road. The controller now submits the newest differing demand to the coordinator, even when resident, so its generation owns the pins. The controlled regression reproduces the skipped request before correction.
+
 ## Replay exit ownership (1 January 2027; G16, G22)
 
 While restoring the live drive’s road at replay exit, an arriving animation frame could issue another replay tile request and a queued seek could cancel the exit altogether. A single exit transition now freezes replay updates and ignores seek/play controls until the live-road return finishes. The controlled actual controller regression reproduced an extra request before the fix.

@@ -754,8 +754,11 @@ export class TransCanadaGame {
   const span=(aheadM:number)=>({startChainage:Math.max(0,progressM-300),endChainage:Math.min(this.route.length,progressM+aheadM)});
   let demand:NationalDemand={chainage:progressM,velocityMps:0,latencySeconds:0,brakingDecelerationMps2:2,actorSpans:[span(600+Math.abs(speedMps)*5)]};
   if(!pilot.fitsOccupied(demand))demand={...demand,actorSpans:[span(300)]};
-  const coverage=pilot.readiness(demand);if(coverage.ready)return this.replayRoad?.promise??Promise.resolve();
-  const key=coverage.requiredTileIds.join(':');if(this.replayRoad?.key===key)return this.replayRoad.promise;
+  const coverage=pilot.readiness(demand),key=coverage.requiredTileIds.join(':');
+  if(this.replayRoad?.key===key)return this.replayRoad.promise;
+  // A different pending generation may evict the road we just scrubbed back to.
+  // Ask the coordinator to pin the newest demand, even if it is already installed.
+  if(coverage.ready&&!this.replayRoad)return Promise.resolve();
   pilot.setOccupiedCollisionSpans([]);this.handoffRequest=null;
   const request={key,promise:Promise.resolve()};this.replayRoad=request;
   request.promise=pilot.prepareCoverage(demand).then(()=>undefined,error=>{this.logbook.event('warning','replay');console.warn('Replay road could not be loaded',error);}).finally(()=>{if(this.replayRoad===request)this.replayRoad=null;});

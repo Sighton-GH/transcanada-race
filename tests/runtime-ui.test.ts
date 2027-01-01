@@ -1198,3 +1198,21 @@ it('keeps replay frames and controls from evicting the live road while replay ex
  expect(h.get('replay')).toBeNull();
  expect(h.renderer.setReplayFrame).toHaveBeenLastCalledWith(null);
 });
+
+it('supersedes a pending replay tile request even when the newly scrubbed road is already installed',async()=>{
+ const h=runtime();h.set('movingHandoff',true);
+ let finishOld:()=>void=()=>undefined;
+ const old=new Promise<void>(resolve=>{finishOld=resolve;});
+ const prepare=vi.fn((d:{chainage:number})=>d.chainage===100?old:Promise.resolve());
+ const pilot={fitsOccupied:()=>true,readiness:(d:{chainage:number})=>({ready:d.chainage===200,requiredTileIds:[d.chainage===100?'old':'new']}),prepareCoverage:prepare,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn()};
+ h.set('streamingPilot',pilot);
+ try{
+  const a=h.call<Promise<void>>('loadReplayRoad',100,0);
+  const b=h.call<Promise<void>>('loadReplayRoad',200,0);
+  finishOld();await Promise.all([a,b]);
+  // A newer generation must pin the new (already installed) tile rather
+  // than simply waiting for the old generation to finish and evict it.
+  expect(prepare.mock.calls.map(([d])=>d.chainage)).toEqual([100,200]);
+  expect(h.get('replayRoad')).toBeNull();
+ }finally{finishOld();h.set('movingHandoff',false);}
+});
