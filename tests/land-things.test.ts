@@ -640,3 +640,12 @@ it('keeps a bridge pier foundation grounded across its full width on a sloping r
   const feet=out.finish().flatMap(p=>Array.from(p.positions).filter((_,i)=>i%3===1));
   expect(Math.min(...feet)).toBeLessThan(-5.3);
 });
+
+it('matches mapped water tower collision to its supporting stalk and elevated tank, not the air underneath',()=>{
+  const mapped=new OpenCell({...data,region:'metro',land:[],streets:[],rails:[],rivers:[],power:[],barriers:[],buildings:[],things:[[THINGS.waterTower,400,400,0,0]]});
+  const built=buildThings(input({cells:[mapped],use:new LandUse(new Map(),[mapped]),region:'metro',beyondVerge:()=>100}));
+  const solids=Array.from({length:built.solids.length/8},(_,i)=>[...built.solids.slice(i*8,(i+1)*8)]);
+  expect(solids).toHaveLength(2);
+  expect(solids[0]![4]).toBeCloseTo(1.6,4);expect(solids[0]![5]).toBe(22);
+  expect(solids[1]![1]).toBe(solids[0]![1]!+22);expect(solids[1]![4]).toBe(6);expect(solids[1]![5]).toBe(8);expect(solids[1]![6]).toBe(0);
+});
