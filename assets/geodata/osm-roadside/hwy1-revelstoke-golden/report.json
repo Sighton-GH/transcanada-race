@@ -24,7 +24,7 @@
     ],
     "elements": 866,
     "landAreas": 445,
-    "cellsClassified": 2662,
+    "cellsClassified": 2661,
     "cells": 2974,
     "cellsByClass": {
       "water": 69,
@@ -34,9 +34,9 @@
       "farmland": 7,
       "grass": 14,
       "scrub": 1,
-      "forest": 2479
+      "forest": 2478
     },
-    "overrides": 114,
+    "overrides": 113,
     "waterRows": 6947,
     "buildings": 139,
     "buildingUses": {
@@ -295,21 +295,21 @@
     {
       "osm": "way/144459634",
       "chainageM": 144818,
-      "lateralM": 54,
+      "lateralM": 56,
       "name": "Petro-Canada",
       "brand": "Petro-Canada"
     },
     {
       "osm": "way/144459645",
       "chainageM": 145069,
-      "lateralM": 36,
+      "lateralM": 40,
       "name": "Shell",
       "brand": "Shell"
     },
     {
       "osm": "way/144459636",
-      "chainageM": 145188,
-      "lateralM": 38,
+      "chainageM": 145189,
+      "lateralM": 40,
       "name": "Chevron",
       "brand": "Chevron"
     },

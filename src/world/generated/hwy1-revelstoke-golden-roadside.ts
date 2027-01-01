@@ -12,12 +12,12 @@ export const HWY1_REVELSTOKE_GOLDEN_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T23:12:34Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hwy1-revelstoke-golden-7c9939066862944c.json",
-  "sha256": "7c9939066862944cf6e11cc3c782a6130b214eddbc78232fa0db7627aaee33e4",
-  "bytes": 166023
+  "url": "/world/osm-roadside/hwy1-revelstoke-golden-06930fad43cf7584.json",
+  "sha256": "06930fad43cf7584fe46e1511169bea3922b6ada6131f25d1c31074cb9f77835",
+  "bytes": 166017
  },
  "counts": {
-  "overrides": 114,
+  "overrides": 113,
   "waterRows": 6947,
   "buildings": 139
  },
@@ -770,13 +770,6 @@ export const HWY1_REVELSTOKE_GOLDEN_ROADSIDE: OsmRoadsideIndex = {
    "side": 1,
    "profile": "riparian-woodland",
    "osmClass": "wetland"
-  },
-  {
-   "fromM": 144600,
-   "toM": 144700,
-   "side": 1,
-   "profile": "town-planted",
-   "osmClass": "forest"
   },
   {
    "fromM": 144800,

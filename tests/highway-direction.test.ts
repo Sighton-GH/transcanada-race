@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import {expect,it} from 'vitest';
 import {directionCandidates} from '../scripts/highway-direction.mjs';
 it('flags a divided road lying substantially closer to the mapped opposing line even under the usual drift threshold',()=>{
@@ -13,3 +14,10 @@ it('flags a divided road lying substantially closer to the mapped opposing line 
   expect(rows[0]!.d).toBeLessThan(12); // The previous maximum-drift gate passes this.
   expect(directionCandidates(rows).map(r=>r.id)).toEqual(['wrong-side']);
 });
+
+it('keeps every sampled divided highway carriageway on the reviewed directed map line',()=>{
+  // Run the independent loaded-world scan, not the compiler's own inputs or
+  // a saved report. A newly misplaced section must break the release gate.
+  const result=execFileSync(process.execPath,['scripts/audit-highway.mjs','--direction-check','--no-output'],{encoding:'utf8',timeout:120000,maxBuffer:1024*1024});
+  expect(result).toContain('Directional placement candidates 0 []');
+},130000);

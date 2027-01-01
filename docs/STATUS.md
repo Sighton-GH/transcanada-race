@@ -3,6 +3,11 @@
 
 
 
+
+## Divided highway north of Golden (1 January 2027; G02, G03, G16, G19)
+
+Five connected OSM ways correct the previously misaligned eastbound fork near km 802.21. The horizontal fit covers km 801.98–802.96, retains original package grade, and changes length by only +0.47 m (0.049%). Thirteen 50 m interior samples show worst eastbound map-line error 10.814→0.179 m; at 802.21 it is 0.123 m. The paired westbound profile improves the sampled worst 4.351→3.818 m but some individual westbound samples worsen to 2.744 m during the approach taper; minimum road width and median separation are retained rather than forcing exact line coincidence. Seventy-seven westbound separation values changed only local km 144.59–145.35, original heights and other survey rows preserved. The independent directed-map candidate scan now reports zero flags; this is not proof that every mapped feature, lane, grade, or visual is accurate. Geometry v9 migrates v8 saved poses through the local alignment. Recompiled 139 building records retain all identity/footprint/height data; 21 local station shifts, no water changes.
+
 ## Divided highway west of Golden (1 January 2027; G02, G03, G16, G19)
 
 Two previously adjacent alignment fits tapered independently, putting both carriageways toward the opposing map line around km 781.5. A local continuous stitch over km 781.05–782.0 preserves all unrelated source rows, original grade and stationing; maximum adjacent eased-route scale error is 1.381% (below 2% tolerance). The actual map audit at 11 consecutive 50 m stations reduces maximum eastbound source-line distance 7.616→0.060 m and westbound 8.100→2.342 m; in the central six stations (781.41–781.66) westbound maximum falls to 0.743 m. Four directional-placement candidates removed, leaving one at km 802.21. Existing paired profile updates only 65 separation values within local km 123.55–124.22; grade, widths and structures are unchanged. Recompiled roadside retains all 139 building records unchanged and changes 42 local water groups. Geometry v8 migration reads the original two v7 alignment patches and archived paired profile to retain saved poses. Source-map placement is not survey precision or real hardware-rendered acceptance.
