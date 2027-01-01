@@ -19,6 +19,9 @@ export interface RailRow {
   across: readonly [number, number];
 }
 export type MedianRailKind = 'cable' | 'w-beam';
+export type RailKind = MedianRailKind | 'bridge-cap';
+/** Visually modeled rectangular galvanized cap rail on a concrete parapet. */
+export const BRIDGE_CAP = Object.freeze({heightM:.28,depthM:.075,spacingM:2.5,postSizeM:.07});
 
 export const CABLE_HEIGHTS_M = [.53, .64, .75] as const;
 export const CABLE_THICKNESS_M = .05;
@@ -26,13 +29,13 @@ export const CABLE_POST = Object.freeze({ heightM: .85, sizeM: .09, spacingM: 5 
 export const W_BEAM = Object.freeze({ bottomM: .48, topM: .79, depthM: .2, spacingM: 2, postHeightM: .75, postSizeM: .15 });
 
 /** Appends one continuous run of rail along `rows` (sorted by chainage). */
-export function appendRailRun(kind: MedianRailKind, rows: readonly RailRow[], positions: number[], uvs: number[], indices: number[], solid?: number[]): void {
+export function appendRailRun(kind: RailKind, rows: readonly RailRow[], positions: number[], uvs: number[], indices: number[], solid?: number[]): void {
   for (const _ of railRunSteps(kind, rows, positions, uvs, indices, solid)) { /* Drain for synchronous callers. */ }
 }
 
 /** Appends the same rail in bounded groups of posts and band sections. `solid` gets the faces that cars meet: a smooth wall as high and as wide as the rail, for a car's nose slips under the beam itself and stops dead at a post. */
 export interface RailContinuity {readonly preceding?:boolean;readonly following?:boolean}
-export function* railRunSteps(kind: MedianRailKind, rows: readonly RailRow[], positions: number[], uvs: number[], indices: number[], solid?: number[],continuity:RailContinuity={}): Generator<void, void> {
+export function* railRunSteps(kind: RailKind, rows: readonly RailRow[], positions: number[], uvs: number[], indices: number[], solid?: number[],continuity:RailContinuity={}): Generator<void, void> {
   if (rows.length < 2) return;
   const quad = (a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[], u0: number, u1: number) => {
     for (let winding = 0; winding < 2; winding++) {
@@ -84,13 +87,16 @@ export function* railRunSteps(kind: MedianRailKind, rows: readonly RailRow[], po
     }
   }
   if (solid) {
-    const half = kind === 'cable' ? CABLE_POST.sizeM / 2 : W_BEAM.postSizeM / 2 + W_BEAM.depthM / 2 + .02, top = kind === 'cable' ? CABLE_POST.heightM : W_BEAM.topM, first = positions.length / 3;
+    const half = kind === 'bridge-cap' ? BRIDGE_CAP.depthM/2 : kind === 'cable' ? CABLE_POST.sizeM / 2 : W_BEAM.postSizeM / 2 + W_BEAM.depthM / 2 + .02, top = kind === 'bridge-cap' ? BRIDGE_CAP.heightM : kind === 'cable' ? CABLE_POST.heightM : W_BEAM.topM, first = positions.length / 3;
     for (const row of rows) { positions.push(...lift(row.base, row.across, -half, -.3), ...lift(row.base, row.across, -half, top), ...lift(row.base, row.across, half, top), ...lift(row.base, row.across, half, -.3)); uvs.push(0, row.chainage, 0, row.chainage, 0, row.chainage, 0, row.chainage); }
     for (let i = 1; i < rows.length; i++) for (let f = 0; f < 3; f++) { const a = first + (i - 1) * 4 + f, b = a + 4; solid.push(a, b, a + 1, a + 1, b, b + 1); }
     for (const end of [...(continuity.preceding?[]:[first]),...(continuity.following?[]:[first+(rows.length-1)*4])]) solid.push(end, end + 1, end + 2, end, end + 2, end + 3);
     yield;
   }
-  if (kind === 'cable') {
+  if (kind === 'bridge-cap') {
+    yield* posts(BRIDGE_CAP.spacingM,BRIDGE_CAP.heightM,BRIDGE_CAP.postSizeM);
+    yield* band(BRIDGE_CAP.heightM-.06,BRIDGE_CAP.heightM,BRIDGE_CAP.depthM/2);
+  } else if (kind === 'cable') {
     yield* posts(CABLE_POST.spacingM, CABLE_POST.heightM, CABLE_POST.sizeM);
     for (const h of CABLE_HEIGHTS_M) yield* band(h - CABLE_THICKNESS_M / 2, h + CABLE_THICKNESS_M / 2, CABLE_THICKNESS_M / 2);
   } else {

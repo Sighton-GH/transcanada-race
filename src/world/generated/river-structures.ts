@@ -193,7 +193,7 @@ export const rivers: Readonly<Record<string, readonly {name:string;kind:string;l
     }
   ]
 };
-export const directionalBridges: Readonly<Record<string, readonly {from:number;to:number;east:{way:number;from:number;to:number};west:{way:number;from:number;to:number};material:'steel'|'concrete';rail:readonly (readonly [number,number,number,number])[]}[]>> = {
+export const directionalBridges: Readonly<Record<string, readonly {from:number;to:number;east:{way:number;from:number;to:number};west:{way:number;from:number;to:number};material:'steel'|'concrete';outerCapRail?:true;rail:readonly (readonly [number,number,number,number])[]}[]>> = {
   "hwy1-golden-banff-dev-v1": [
     {
       "from": 73176.41,
@@ -274,6 +274,7 @@ export const directionalBridges: Readonly<Record<string, readonly {from:number;t
         "to": 80823.08
       },
       "material": "concrete",
+      "outerCapRail": true,
       "rail": [
         [
           8914.5,

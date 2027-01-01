@@ -31,10 +31,12 @@ const crossings = [
 export const output='src/world/generated/river-structures.ts';
 // Paired bridges where the skew makes a common span inaccurate. Geometry,
 // direction and all extents come from the pinned OSM ways, not edited stations.
-const directionalPairs = [{ids:[1028559017,1028559015],material:'steel'},{ids:[53026839,53026847],material:'concrete'},{ids:[269994566,269994543],material:'concrete'}];
+// The 53026839/53026847 pair has a visible metal cap rail on each outside
+// concrete parapet (field imagery review documented in DATA-PROVENANCE.md).
+const directionalPairs = [{ids:[1028559017,1028559015],material:'steel'},{ids:[53026839,53026847],material:'concrete',outerCapRail:true},{ids:[269994566,269994543],material:'concrete'}];
 function compileDirectional(ways,sections){
   const result={},mapped=JSON.parse(gunzipSync(readFileSync(config.mappedCells??'tools/surroundings/land-cells.json.gz')));
-  for(const {ids,material} of directionalPairs){
+  for(const {ids,material,outerCapRail} of directionalPairs){
     const paths=ids.map(id=>{
       const w=ways.find(w=>w.id===id);
       if(w?.tags.bridge!=='yes'||!['yes','-1'].includes(w.tags.oneway)||!/(?:^| )1(?:;|$)/.test(w.tags.ref))throw Error('Not a directed Highway 1 bridge '+id);
@@ -76,7 +78,7 @@ function compileDirectional(ways,sections){
     }
     const round=x=>Math.round(x*100)/100;
     const span=s=>({way:s.id,from:round(s.from),to:round(s.to)});
-    (result[route.id]??=[]).push({from:Math.floor(from*100)/100,to:Math.ceil(to*100)/100,east:span(east),west:span(west),material,rail});
+    (result[route.id]??=[]).push({from:Math.floor(from*100)/100,to:Math.ceil(to*100)/100,east:span(east),west:span(west),material,...(outerCapRail?{outerCapRail:true}:{}),rail});
   }
   return result;
 }
@@ -101,7 +103,7 @@ export function compile() {
   }
   return `// scripts/river-structures.mjs • © OpenStreetMap contributors ODbL 1.0, BC MOT_ROAD_STRUCTURE_SP OGL-BC
 export const rivers: Readonly<Record<string, readonly {name:string;kind:string;lat:number;lon:number;from:number;to:number;source:string}[]>> = ${JSON.stringify(result,null,2)};
-export const directionalBridges: Readonly<Record<string, readonly {from:number;to:number;east:{way:number;from:number;to:number};west:{way:number;from:number;to:number};material:'steel'|'concrete';rail:readonly (readonly [number,number,number,number])[]}[]>> = ${JSON.stringify(compileDirectional(ways,sections),null,2)};
+export const directionalBridges: Readonly<Record<string, readonly {from:number;to:number;east:{way:number;from:number;to:number};west:{way:number;from:number;to:number};material:'steel'|'concrete';outerCapRail?:true;rail:readonly (readonly [number,number,number,number])[]}[]>> = ${JSON.stringify(compileDirectional(ways,sections),null,2)};
 `;
 }
 if(import.meta.url==='file://'+process.argv[1]) writeFileSync(output,compile());

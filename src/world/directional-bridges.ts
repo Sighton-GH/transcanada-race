@@ -23,6 +23,11 @@ export function mappedDeckSides(route:WorldRoute,s:number):DeckSides|undefined{
   if(!spans){spans=route.sections.flatMap(section=>(directionalBridges[section.route.id]??[]).map(pair=>({pair,offset:section.offsetM,from:Math.max(section.startM,pair.from+section.offsetM),to:Math.min(section.endM,pair.to+section.offsetM)})).filter(p=>p.from<=p.to));joinedCache.set(route,spans);}
   for(const p of spans)if(s>=p.from-1e-6&&s<=p.to+1e-6)return flags(p.pair,s-p.offset);
 }
+/** Source-observed outer rail on a directional deck; no guessed style elsewhere. */
+export function mappedOuterCapRail(route:WorldRoute,s:number,side:keyof DeckSides):boolean{
+  const section=route.sections.length?route.sectionAt(s):undefined,at=s-(section?.offsetM??0);
+  return !!directionalBridges[section?.route.id??route.id]?.some(p=>p.outerCapRail&&at>=p[side].from-1e-6&&at<=p[side].to+1e-6);
+}
 /** The physical deck boundaries in the current route frame (not the raw NRN flags). */
 export function deckBoundaryStations(route:WorldRoute,start:number,end:number,side?:keyof DeckSides):number[]{
   const sections=route.sections.length?route.sections:[route.sectionAt(start)];

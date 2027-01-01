@@ -2,7 +2,7 @@ import {paveRows,pavingEdges} from './lane-paving';
 import {trials} from '../trials/pack-3';
 import { westboundProfile, westRise } from './westbound';
 import { rivers } from './generated/river-structures';
-import { deckBoundaryStations, mappedDeckSides, railUnderDirectionalDeck } from './directional-bridges';
+import { deckBoundaryStations, mappedDeckSides, mappedOuterCapRail, railUnderDirectionalDeck } from './directional-bridges';
 import { canyonDeck } from './canyon';
 import type { RouteSample, WorldRoute } from './route';
 import { openingSection, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M, oppositeCarriageway, UNDIVIDED_VERGE_M } from './carriageway';
@@ -631,6 +631,26 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     run.push({ chainage: row.chainage, base: [row.left[0] + row.outLeft[0] * d, (y0 + y1) / 2 - o!.median.swaleDepthM, row.left[2] + row.outLeft[1] * d], across: row.outLeft });
   }
   if (runKind) yield* flushRail(runKind,run);
+  // A sourced outer cap rail sits on the concrete, not in the roadway or
+  // median. Keep posts continuous across tile seams and stop at deck ends.
+  for(const side of ['east','west'] as const){
+    let cap:RailRow[]=[];
+    const flush=function*(){
+      if(cap.length<2)return;
+      const first=cap[0]!.chainage,last=cap.at(-1)!.chainage;
+      yield* railRunSteps('bridge-cap',cap,rp,ru,ri,rs,{
+        preceding:Math.abs(first-rows[0]!.chainage)<.01&&mappedOuterCapRail(route,first-.01,side),
+        following:Math.abs(last-rows.at(-1)!.chainage)<.01&&mappedOuterCapRail(route,last+.01,side),
+      });
+    };
+    for(const row of rows){
+      const east=side==='east',on=(east?row.bridgeEast:row.bridgeWest&&!!row.opposite)&&!row.tunnel&&!open(row,east?1:0)&&mappedOuterCapRail(route,row.chainage,side);
+      if(!on){yield* flush();cap=[];continue;}
+      const edge=east?row.right:outerLeft(row),o=east?row.outRight:row.outLeft;
+      cap.push({chainage:row.chainage,base:[edge[0]+o[0]*BARRIER_WIDTH_M/2,edge[1]+BARRIER_HEIGHT_M,edge[2]+o[1]*BARRIER_WIDTH_M/2],across:o});
+    }
+    yield* flush();
+  }
   // Tunnel linings and portals, in the barrier surface (concrete; collides from both sides).
   if (lined) {
     const liningRows: LiningRow[] = [];
