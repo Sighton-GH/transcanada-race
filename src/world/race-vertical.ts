@@ -35,8 +35,8 @@ const leans = new WeakMap<object, Map<number, Vec3>>();
  * so it is worked out once per kilometre.
  */
 export function levelAcross(route: { readonly frame: LocalFrame; readonly length: number; sample(chainage: number): { x: number; y: number; z: number; heading: number } }, chainage: number, heading = route.sample(chainage).heading): number {
-  let known = leans.get(route.frame); if (!known) leans.set(route.frame, known = new Map());
-  const key = Math.round(chainage / LEAN_STEP_M); let up = known.get(key);
+  let known = leans.get(route); if (!known) leans.set(route, known = new Map());
+  const key = Math.round(Math.max(0,Math.min(route.length,chainage)) / LEAN_STEP_M); let up = known.get(key);
   if (!up) { const at = route.sample(Math.max(0, Math.min(route.length, key * LEAN_STEP_M))); known.set(key, up = localVerticalAt(route.frame, { x: at.x, y: at.y, z: at.z }).up); }
   return -(up.x * Math.cos(heading) - up.z * Math.sin(heading)) / up.y;
 }

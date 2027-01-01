@@ -46,6 +46,14 @@ describe('G02/G19 one frame over the whole race route', () => {
       expect(Math.cos(heading) * up.x + rise * up.y - Math.sin(heading) * up.z).toBeCloseTo(0, 9); expect(Math.abs(rise)).toBeLessThan(.05);
     }
   });
+  it('keeps independent local-vertical caches for routes in the same geographic frame',()=>{
+    const heading=0,west=frame.toLocal({lat:49.375,lon:-123.272,height:0}),east=frame.toLocal({lat:51.178,lon:-115.571,height:0});
+    const a={frame,length:1000,sample:()=>({...west,heading})},b={frame,length:1000,sample:()=>({...east,heading})};
+    const expected=(at:typeof west)=>{const {up}=localVerticalAt(frame,at);return -up.x/up.y;};
+    expect(levelAcross(a,500)).toBeCloseTo(expected(west),9);
+    expect(levelAcross(b,500)).toBeCloseTo(expected(east),9);
+    expect(levelAcross(a,500)).toBeCloseTo(expected(west),9);
+  });
   it('G09 sets oncoming traffic down on its own carriageway, not in it or above it', async () => {
     const { route } = await loadRaceWorld(raceWorldFetch()), metadata: RouteMetadata = { id: route.id, hash: '', lengthM: route.length, availableLengthM: route.length, complete: false };
     for (const [playerM, spawnM] of [[30_000, 30_950], [45_000, 45_930], [61_000, 61_940]] as const) {
