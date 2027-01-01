@@ -414,3 +414,19 @@ it('does not fill a residential street with a house whose walls cross mapped pav
   const blocked=buildThings({...fixture,clearing:(x,z)=>x>cx!+1&&x<cx!+10&&Math.abs(z-cz!)<10?null:{x,z}});
   expect(solids(blocked).some(s=>s[0]===cx&&s[2]===cz&&s[3]!>4&&s[4]!>4)).toBe(false);
 });
+
+import {LocalFrame} from '../src/world/geodesy';
+import {WorldRoute} from '../src/world/route';
+it('gives fallback residential houses one owner across overlapping terrain tiles',()=>{
+  const residential=new OpenCell({...data,region:'metro',land:[[LAND.residential,box(0,0,1000,1000)]],rails:[],rivers:[],power:[],barriers:[],buildings:[],things:[]});
+  const origin={lat:49.3,lon:-123.1,height:0},frame=new LocalFrame(origin);
+  const route=new WorldRoute({schemaVersion:1,id:'fill-house-ownership-fixture',title:'Fixture road',fullRouteComplete:false,elevationStatus:'flat fixture',sourceIds:['fixture'],origin,points:Array.from({length:101},(_,i)=>({...frame.toGlobal({x:500,y:0,z:i*10}),chainage:i*10,width:8,sourceId:'fixture'}))});
+  const fixture=input({route,cells:[residential],use:new LandUse(new Map([['0,0',useOfSquare([residential],0,0)]]),[residential]),region:'metro',beyondVerge:()=>100});
+  const houses=(interval:readonly [number,number])=>{
+    const s=buildThings({...fixture,interval});return Array.from({length:s.solids.length/8},(_,i)=>[...s.solids.slice(i*8,(i+1)*8)]).filter(p=>p[3]!>4&&p[4]!>4).map(p=>p[0]+','+p[2]);
+  };
+  const whole=houses([0,1000]),parts=[...houses([0,500]),...houses([500,1000])];
+  expect(whole.length).toBeGreaterThan(10);
+  expect(new Set(parts).size).toBe(parts.length);
+  expect(parts.sort()).toEqual(whole.sort());
+});
