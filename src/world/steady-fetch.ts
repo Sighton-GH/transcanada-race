@@ -12,12 +12,15 @@ export const RETRY_DELAYS_MS: readonly number[] = [1000, 4000];
 /** `fetcher`, given up with a TimeoutError once nothing has arrived for `stallMs`. A slow download that keeps coming is left alone. */
 export function stallLimited(fetcher: typeof fetch, stallMs = STALL_MS): typeof fetch {
   return async (input, init) => {
-    const controller = new AbortController(), outer = init?.signal;
+    // A Request carries its own signal unless the caller supplied an override.
+    const outer = init?.signal !== undefined ? init.signal : input instanceof Request ? input.signal : undefined;
+    outer?.throwIfAborted();
+    const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = () => { clearTimeout(timer); outer?.removeEventListener('abort', cancelled); };
     const cancelled = () => { stop(); controller.abort(outer?.reason); };
     const alive = () => { clearTimeout(timer); timer = setTimeout(() => { stop(); controller.abort(new DOMException('The server stopped sending', 'TimeoutError')); }, stallMs); };
-    if (outer?.aborted) controller.abort(outer.reason); else outer?.addEventListener('abort', cancelled, { once: true });
+    outer?.addEventListener('abort', cancelled, { once: true });
     alive();
     try {
       // The race also covers a fetcher that does not listen to the signal.
