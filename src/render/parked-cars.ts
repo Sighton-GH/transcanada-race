@@ -110,7 +110,16 @@ export class ParkedCars {
   constructor(private readonly scene: Scene, private readonly root: TransformNode) {
     const m = this.material = new PBRMaterial('parked-cars', scene); m.albedoColor = Color3.White(); m.metallic = 0; m.roughness = .5; new ParkedPlugin(m);
   }
-  setDetail(level: number, seenM: number): void { if (level !== this.level) for (const [key, batch] of this.batches) if (!key.startsWith('hull')) { batch.mesh.dispose(false, false); this.batches.delete(key); } this.level = level; this.seenM = Math.max(LEAST_SEEN_M, seenM); this.stale = true; }
+  setDetail(level: number, seenM: number): void {
+    if (level !== this.level) {
+      for (const [key, batch] of this.batches) if (!key.startsWith('hull')) { batch.mesh.dispose(false, false); this.batches.delete(key); }
+      // These are graphics objects, not the saved strike records. Rebuild
+      // them at the selected level on the next update, preserving the damage.
+      for (const {visual} of this.struck.values()) visual.dispose();
+      this.struck.clear();
+    }
+    this.level = level; this.seenM = Math.max(LEAST_SEEN_M, seenM); this.stale = true;
+  }
   add(id: string, parked: ArrayLike<number>, things: Float32Array, up?: ParkedCar['up']): () => void {
     const cars = parkedCars(id, parked, things, up); if (!cars.length) return () => undefined;
     this.tiles.set(id, cars); this.stale = true; return () => { if (this.tiles.get(id) === cars) { this.tiles.delete(id); this.stale = true; } };

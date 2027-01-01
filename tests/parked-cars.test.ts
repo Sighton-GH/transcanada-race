@@ -7,7 +7,7 @@ import { PhysicsWorld } from '../src/app/physics-world';
 import type { SceneBody } from '../src/app/scene-body';
 import type { RigidBody } from '@dimforge/rapier3d-compat';
 import { roadModels } from '../src/render/road-models';
-import { standingShape } from '../src/render/actor-visual';
+import { standingShape, type ActorVisual } from '../src/render/actor-visual';
 import { hullShape, ParkedCars, withShade } from '../src/render/parked-cars';
 import { createVehicleState, getVehicleDefinition, IDLE_INPUT, VEHICLES } from '../src/vehicles';
 import { ThingBuilder } from '../src/world/land-things';
@@ -179,6 +179,25 @@ describe('parked cars', () => {
       uploads.mockClear();cars.update(eye,4.1,false);expect(uploads).toHaveBeenCalledTimes(0);
       cars.update(eye,3.2,false);expect(cars.drawn).toBe(2);
       cars.update(eye,8,false);expect(cars.drawn).toBe(1);
+      cars.dispose();
+    }finally{scene.dispose();engine.dispose();}
+  });
+  it('rebuilds an already damaged parked car when the graphics detail drops',()=>{
+    const engine=new NullEngine(),scene=new Scene(engine),root=new TransformNode('root',scene);
+    try{
+      const cars=new ParkedCars(scene,root),car=standing(0,20,10,0),pose={x:20,y:.7,z:10,turn:{x:0,y:0,z:0,w:1}},damage=createVehicleState(VEHICLES[0]!,{x:0,y:0,z:0}).damage;
+      damage.body=.4;struckCars.set(car.id,{car,middleM:.7,pose,track:[{timeS:1,pose}],damage,hits:1});
+      const eye={x:0,y:2,z:0},own=()=>(cars as unknown as {struck:Map<string,{visual:ActorVisual;hits:number}>}).struck.get(car.id)!;
+      const vertices=(visual:ActorVisual)=>visual.meshes.reduce((n,m)=>n+m.getTotalVertices(),0);
+      cars.setDetail(5,400);cars.update(eye,2,false);
+      const high=own().visual,highCount=vertices(high);
+      cars.setDetail(1,400);cars.update(eye,2,false);
+      const low=own();
+      expect(high.root.isDisposed()).toBe(true);
+      expect(low.visual).not.toBe(high);
+      expect(vertices(low.visual)).toBeLessThan(highCount);
+      expect(low.hits).toBe(1);
+      expect(low.visual.root.position.x).toBeCloseTo(pose.x);
       cars.dispose();
     }finally{scene.dispose();engine.dispose();}
   });
