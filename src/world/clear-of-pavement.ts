@@ -8,6 +8,7 @@ import type { WorldRoute } from './route';
 import { westboundProfile } from './westbound';
 import { crossSection } from './carriageway';
 import { OPPOSITE_CROSSFALL } from './corridor-grading';
+import { landBetween } from './medians';
 
 /** Free ground between a post and the pavement, metres. */
 export const POST_ROOM_M = .8;
@@ -51,9 +52,14 @@ const RAIL_NEAR_M = 9;
 export function clearingBeside(route: WorldRoute, near: (x: number, z: number) => { chainage: number; lateral: number }): Clearing {
   const free = (x: number, z: number, room: number, span?: { foot: number; top: number }): boolean => {
     const { chainage, lateral } = near(x, z), s = Math.max(0, Math.min(route.length, Math.round(chainage))), over = (y: number) => !!span && y > span.top + 1.5;
-    const right = highwaySide(route, s, 1), left = highwaySide(route, s, -1), deck = route.sample(s).structure === 'bridge';
+    const right = highwaySide(route, s, 1), left = highwaySide(route, s, -1), sample = route.sample(s), deck = sample.structure === 'bridge';
+    // A genuinely separated pair of roads can have natural terrain between them.
+    // Keep the same safety buffer as the corridor ground, instead of treating
+    // the entire combined footprint as one enormous slab of pavement.
+    const gap = lateral < 0 ? landBetween(route, s, sample.width) : undefined;
+    const between = gap !== undefined && -lateral > gap[0] + room && -lateral < gap[1] - room;
     // A deck reaches out to its parapets, past the pavement.
-    if (tunnelTopAt(route, s) === undefined && lateral < (deck ? right.verge : right.paved) + room && lateral > (deck ? left.verge : left.paved) - room && !over(right.height)) return false;
+    if (!between && tunnelTopAt(route, s) === undefined && lateral < (deck ? right.verge : right.paved) + room && lateral > (deck ? left.verge : left.paved) - room && !over(right.height)) return false;
     return !linkPavementAt(route, x, z, chainage, room).some(hit => !(hit.row.bridge && over(hit.y)));
   };
   return (x, z, reach, room = POST_ROOM_M, span) => {

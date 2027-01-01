@@ -207,3 +207,16 @@ it('checks overhead wire clearance above the mapped westbound roadway, not the e
   }
   expect(checked).toBeGreaterThan(0);
 });
+
+it('keeps genuinely open land between independently mapped carriageways available without allowing posts through the pavement', async () => {
+  const { clearingBeside } = await import('../src/world/clear-of-pavement');
+  const s = 121844, east = route.sample(s), west = westboundAt(route, s)!;
+  expect(west.gapM).toBeGreaterThan(40);
+  const c = crossSection(east.width);
+  const clearing = clearingBeside(route, (x, z) => route.project(x, z, s, 20));
+  const at = (offset: number) => ({ x: east.x + Math.cos(east.heading) * offset, z: east.z - Math.sin(east.heading) * offset });
+  const median = at((c.pavedLeftM + west.pavedInnerM) / 2);
+  expect(clearing(median.x, median.z, 0, .8)).toEqual(median);
+  expect(clearing(east.x, east.z, 0, .8)).toBeNull();
+  expect(clearing(west.x, west.z, 0, .8)).toBeNull();
+});
