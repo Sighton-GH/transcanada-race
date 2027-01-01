@@ -142,6 +142,23 @@ describe('parked cars', () => {
       cars.dispose();
     }finally{scene.dispose();engine.dispose();}
   });
+  it('keeps a displaced struck car visible outside its original loaded tile',()=>{
+    const engine=new NullEngine(),scene=new Scene(engine),root=new TransformNode('root',scene);
+    try{
+      const cars=new ParkedCars(scene,root);cars.setDetail(3,400);
+      const car=standing(0,1000,0,0),pose={x:200,y:.7,z:0,turn:{x:0,y:0,z:0,w:1}};
+      struckCars.set(car.id,{car,middleM:.7,pose,track:[{timeS:1,pose}],damage:createVehicleState(VEHICLES[0]!,{x:0,y:0,z:0}).damage,hits:1});
+      const copies=()=>scene.meshes.reduce((n,m)=>n+(m.name.startsWith('parked-')&&m.isEnabled()?(m as unknown as {thinInstanceCount:number}).thinInstanceCount:0),0);
+      const detailed=()=>(cars as unknown as {struck:Map<string,unknown>}).struck.size;
+      // The original parking tile has already left the streamed world.
+      cars.update({x:0,y:2,z:0},2,false);expect(copies()).toBe(1);expect(detailed()).toBe(0);
+      cars.update({x:150,y:2,z:0},2,false);expect(copies()).toBe(0);expect(detailed()).toBe(1);
+      cars.update({x:0,y:2,z:0},2,false);expect(copies()).toBe(1);expect(detailed()).toBe(0);
+      // Replay before the impact must not show that future displaced car.
+      cars.update({x:0,y:2,z:0},0,false);expect(copies()).toBe(0);expect(detailed()).toBe(0);
+      cars.dispose();
+    }finally{scene.dispose();engine.dispose();}
+  });
   it('are drawn as the traffic, light far off, and each just once', () => {
     const engine = new NullEngine(), scene = new Scene(engine), root = new TransformNode('root', scene);
     try {

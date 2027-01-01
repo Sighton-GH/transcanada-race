@@ -139,11 +139,17 @@ export class ParkedCars {
   private gather(eye: Readonly<{ x: number; y: number; z: number }>, places: ReadonlyMap<string, CarPose>): void {
     this.stale = false; Object.assign(this.made, eye); for (const batch of this.batches.values()) batch.count = 0;
     const near: { car: ParkedCar; d: number }[] = [], far: ParkedCar[] = [], reach = NEAR_M[this.level]!, seen2 = this.seenM ** 2;
-    for (const cars of this.tiles.values()) for (const car of cars) {
+    const displaced=new Set(places.keys());
+    const consider=(car:ParkedCar)=>{
       const pose = places.get(car.id), d2 = ((pose ?? car).x - eye.x) ** 2 + ((pose ?? car).z - eye.z) ** 2, large = HULL_OF[car.kind]! < 0;
-      if (d2 > seen2 || pose && this.wholeStruck.has(car.id)) continue;
+      if (d2 > seen2 || pose && this.wholeStruck.has(car.id)) return;
       if (d2 < reach * reach || large) near.push({ car, d: large ? Math.sqrt(d2) - reach : Math.sqrt(d2) }); else far.push(car);
-    }
+    };
+    for (const cars of this.tiles.values())for(const car of cars){displaced.delete(car.id);consider(car);}
+    // Struck cars belong to their current position, not the streamed tile in
+    // which they originally stood. Preserve a distant hull as well as the full
+    // damaged model when the original tile is absent.
+    for(const id of displaced)consider(struckCars.get(id)!.car);
     near.sort((a, b) => a.d - b.d);
     near.forEach(({ car, d }, i) => { const large = HULL_OF[car.kind]! < 0; if (i >= MOST_NEAR[this.level]! && !large) far.push(car); else this.put(`${!large && i < MOST_WHOLE && d < WHOLE_M[this.level]! ? 'whole' : 'plain'}-${car.kind}`, car, places.get(car.id)); });
     for (const car of far) this.put(`hull-${HULL_OF[car.kind]}`, car, places.get(car.id));
