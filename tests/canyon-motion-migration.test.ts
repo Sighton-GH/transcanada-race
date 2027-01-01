@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { alignments } from '../src/world/generated/alignments';
-import { migrateCanyonSave, oldRoad } from '../src/world/canyon-migration';
+import { migrateCanyonSave, migrateCanyonReplay, oldRoad } from '../src/world/canyon-migration';
 import { prepareHopeCorridor, easeCorridor, WorldRoute, type RoutePackage } from '../src/world/route';
 import { createVehicleState } from '../src/vehicles';
 import { createCampaign } from '../src/race/campaign';
 import type { GameSnapshot } from '../src/storage/save';
+import { createWorldActors, type WorldGroundActor } from '../src/ai/world-actors';
+import type { ReplayData, ReplayVehicle } from '../src/race/replay';
 import type { VehicleState } from '../src/vehicles/types';
 
 function fixture(){
@@ -41,4 +43,27 @@ it('rotates saved world angular velocity with the corrected legacy road pose and
     expect(item.vehicle.yawRate).toBe(.8);
   }
   const once=structuredClone(save); migrateCanyonSave(route,save);expect(save).toEqual(once);
+});
+
+
+it('preserves trailer articulation but turns world trailer motion for saved traffic and replays',()=>{
+  const {route,save,turn,station}=fixture(), p=save.vehicle.position;
+  const rig=createVehicleState('traffic-semi',p);rig.heading=save.vehicle.heading;
+  const relative=[0,.2,-8,0,0,0,1], velocity=[20,1,3], spin=[.1,.3,-.2], springs=[.01,.02,.03,.04];
+  const original=[...relative,...velocity,...spin,...springs];
+  rig.trailerPoses=[...original];rig.hitches=[0,.7,.1,.3];
+  const actors=save.campaign.worldActors=createWorldActors(1);
+  const actor:WorldGroundActor={id:'semi-test',kind:'civilian',model:'semi',status:'cruising',vehicle:rig,progressM:station,laneOffsetM:0,direction:1,targetSpeedMps:20,active:true,lane:0,bornS:0,emergencyLights:false,lightPhaseS:0,initialTargetSpeedMps:20,damageRecorded:0,lastImpactS:0,history:[]};
+  actors.ground=[actor];save.recovery=structuredClone(save);
+  const recorded:ReplayVehicle={id:actor.id,carId:rig.definitionId,actorKind:'civilian',model:'semi',...p,heading:rig.heading,speedMps:20,steer:0,wheelAngle:0,damage:0,trailerPoses:[...original],hitches:[...rig.hitches]};
+  const replay={canyonVersion:1,frames:[{progressM:station,vehicles:[recorded]}]} as ReplayData;
+  const rotate=(v:number[])=>[v[0]!*Math.cos(turn)+v[2]!*Math.sin(turn),v[1]!,v[2]!*Math.cos(turn)-v[0]!*Math.sin(turn)];
+  const expected=[...relative,...rotate(velocity),...rotate(spin),...springs];
+  migrateCanyonSave(route,save);migrateCanyonReplay(route,replay);
+  for(const updated of [rig,save.recovery!.campaign.worldActors!.ground[0]!.vehicle,recorded]){
+    expect(updated.trailerPoses).toHaveLength(17);
+    for(let i=0;i<expected.length;i++)expect(updated.trailerPoses![i]).toBeCloseTo(expected[i]!,7);
+    expect(updated.hitches).toEqual([0,.7,.1,.3]);
+  }
+  const once=structuredClone(replay); migrateCanyonReplay(route,replay);expect(replay).toEqual(once);
 });

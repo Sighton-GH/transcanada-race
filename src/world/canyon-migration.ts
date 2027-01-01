@@ -32,7 +32,7 @@ function move(
   route: WorldRoute,
   progress: number,
   position: Vec3,
-  pose: { heading: number; rotation?: Quaternion; angularVelocity?: Vec3 },
+  pose: { heading: number; rotation?: Quaternion; angularVelocity?: Vec3; trailerPoses?: number[] },
   player: boolean,
   version?: number,
   traffic?: WorldGroundActor | 'replay',
@@ -79,6 +79,16 @@ function move(
   // Spin is stored in the world frame, unlike the car's local yaw rate.
   const spin = pose.angularVelocity;
   if (spin) pose.angularVelocity = { x: spin.x * c + spin.z * d, y: spin.y, z: spin.z * c - spin.x * d };
+  // Trailer centres, joint angles and rotations are tractor-relative.
+  // Their velocity and angular velocity triples, however, are world-space.
+  const trailers = pose.trailerPoses;
+  if (trailers) for (let k = 0; k + 16 < trailers.length; k += 17) {
+    for (const i of [k + 7, k + 10]) {
+      const x = trailers[i]!, z = trailers[i + 2]!;
+      trailers[i] = x * c + z * d;
+      trailers[i + 2] = z * c - x * d;
+    }
+  }
   const q = pose.rotation;
   if (q) {
     const u = Math.cos(turn / 2),
