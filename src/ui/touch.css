@@ -241,6 +241,8 @@ html.touch input[type=range]{height:44px}
      ("NITRO100%"). The speed number's gutter gives up 22 px instead, so the readings keep a real gap and the
      strip stays exactly as tall as it was. */
   html.touch .hud .telemetry{--speed-w:calc(96px*var(--text-scale,1))}
+  /* The gear buttons take the steering pad's width, so their right edge cannot slip under the handbrake. */
+  html.touch .touch-gears button{width:calc((var(--pad-w) - var(--gap))/2)}
   /* Watching: the strip is pushed up to clear the watch banner and Take control, and the autopilot instruction
      then wraps under it. The banner carries the same instruction, so only that one message gives way. */
   /* #toast is a sibling of .hud in the page, but setMode() moves it into #hud-notices while driving
