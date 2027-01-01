@@ -136,8 +136,11 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
   const owns = (x: number, z: number) => x >= bounds.x0 && x < bounds.x1 && z >= bounds.z0 && z < bounds.z1;
   const ground = (x: number, z: number) => sampler.sample(x - anchor.x, z - anchor.z);
   const single = (x: number, y: number, z: number, species: number, height: number, mode: number, shade: number) => {
-    const q = species % 4, w = input.cardWidthM(species) * height / 20.3;
-    cards.turning(x, y - .1, z, w, height * 1.035, CARD.species + (species >> 2), mode, shade, input.broadleaf(species) ? CARD_LEAF.broadleaf : CARD_LEAF.evergreen, q / 4 + .004, (q + 1) / 4 - .004);
+    const q = species % 4, w = input.cardWidthM(species) * height / 20.3, u0=q/4+.004,u1=(q+1)/4-.004;
+    // Mirror single-tree portraits at stable section-frame positions, as with clumps.
+    // This varies the silhouette without changing species, geometry, or the chosen atlas slot.
+    const mirror=hash(Math.round((x+anchor.x)*4),Math.round((z+anchor.z)*4),121)<.5;
+    cards.turning(x, y - .1, z, w, height * 1.035, CARD.species + (species >> 2), mode, shade, input.broadleaf(species) ? CARD_LEAF.broadleaf : CARD_LEAF.evergreen, mirror?u1:u0,mirror?u0:u1);
   };
   /** A tree that stands for itself near the camera. The first kinds of the forest are the planted ones, in the same order. */
   const stand = (x: number, y: number, z: number, species: number, height: number) => { input.close?.push(x, y + anchor.y, z, height, species + .999 * hash(Math.round(x * 4), Math.round(z * 4), 119)); };

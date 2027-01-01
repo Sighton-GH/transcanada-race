@@ -76,6 +76,23 @@ describe('what grows on the land (D37, G29)', () => {
     expect(solid.filter(x=>x < TREES_BY_LOOK_M || x >= CAR_REACH_M)).toEqual([]);
     expect(feet(result,(layer,mode)=>layer >= CARD.species && mode===CARD_MODE.beyondClose).every(([x])=>x>=TREES_BY_LOOK_M&&x<CAR_REACH_M)).toBe(true);
   });
+  it('mirrors repeated individual tree portraits deterministically without changing their species or placement',()=>{
+    const trees=Array.from({length:32},(_,i)=>({x:100+i*12,y:5,z:400,speciesIndex:5,heightM:20,species:'tree'}));
+    const own=(origin:{x:number;y:number;z:number})=>{
+      const parts=scatterLand({use,region:'valley',sampler,anchor:origin,bounds,beyondVerge:()=>null,taken:()=>false,room:()=>Infinity,bushTaken:()=>false,trees,cardWidthM:()=>8,broadleaf:()=>false});
+      return parts.flatMap(p=>Array.from({length:p.positions.length/12},(_,i)=>{
+        const k=i*16,j=i*12;
+        return {x:p.positions[j]!+origin.x,y:p.positions[j+1]!+origin.y,z:p.positions[j+2]!+origin.z,layer:p.kind[k]!,mode:p.kind[k+1]!,u:[p.shape[k+2]!,p.shape[k+6]!]};
+      })).filter(p=>p.layer===CARD.species+(5>>2)).sort((a,b)=>a.x-b.x);
+    };
+    const result=own(anchor);expect(result).toHaveLength(trees.length);
+    expect(result.map(p=>p.x)).toEqual(trees.map(p=>p.x));
+    expect(result.every(p=>Math.abs(p.y-4.9)<1e-5&&p.z===400&&p.mode===CARD_MODE.beyondTrees)).toBe(true);
+    expect(result.filter(p=>p.u[0]!<p.u[1]!).length).toBeGreaterThan(5);
+    expect(result.filter(p=>p.u[0]!>p.u[1]!).length).toBeGreaterThan(5);
+    expect(result.every(p=>Math.abs(Math.min(...p.u)-.254)<1e-6&&Math.abs(Math.max(...p.u)-.496)<1e-6)).toBe(true);
+    expect(own({x:64,y:0,z:32})).toEqual(result);
+  });
   it('plants nothing in water, on streets or on the tracks', () => {
     for (const [x, , z] of feet(cards(), () => true)) expect([LAND.water, LAND.street, LAND.rail]).not.toContain(use.at(x, z));
   });
