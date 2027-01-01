@@ -87,7 +87,7 @@ export interface PilotGrading {
   ground?: (x: number, z: number) => number | undefined;
 }
 /** Surfaces graded at runtime beside the package's road, terrain and shoulder. */
-type RuntimeSurfaceKind = 'barrier' | 'rail' | 'structure' | 'weathering-steel' | 'water-silty' | 'water-clear' | 'water-sea' | 'building' | 'roof' | 'sign' | 'sign-metal';
+type RuntimeSurfaceKind = 'barrier' | 'rail' | 'structure' | 'shed-timber' | 'weathering-steel' | 'water-silty' | 'water-clear' | 'water-sea' | 'building' | 'roof' | 'sign' | 'sign-metal';
 /** What an outside camera looks over or through (camera-solids.ts). */
 const LOW_KINDS: ReadonlySet<string> = new Set<RuntimeSurfaceKind>(['barrier', 'rail', 'sign', 'sign-metal']);
 interface PilotSurfaceLease {
@@ -396,6 +396,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   if(interchange?.pedestrianRail)rail=joinSurfaces(rail,interchange.pedestrianRail);
   const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[]; solid?: Uint32Array }, boolean]> = [
     ['barrier', graded.barrier, false], ['rail', rail, false], ['structure', structure, false],
+    ...(extra?.timber.indices.length?[['shed-timber',extra.timber,false] as [RuntimeSurfaceKind,typeof extra.timber,boolean]]:[]),
     ...waterSurfacesOfTile(route, crossings, frame, anchor, [tile.startChainage, tile.endChainage], berth).map(w => [`water-${w.tone}`, w, true] as [RuntimeSurfaceKind, typeof w, boolean]),
   ];
   if(interchange?.weatheringSteel)runtime.push(['weathering-steel',interchange.weatheringSteel,false]);
@@ -502,11 +503,11 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
  * Overpass and tunnel pieces of a tile (src/world/highway-structures.ts): deck pavement is
  * appended to the road surface and earth to the terrain; returns the concrete and steel.
  */
-function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], road: PilotSurfaceLease, shoulder:PilotSurfaceLease, terrain: PilotSurfaceLease, approaches?: ReadonlyMap<string, OverpassApproach>): { structure: { positions: Float32Array; indices: Uint32Array; uvs: number[] }; steel: { positions: Float32Array; indices: Uint32Array; uvs: number[] } } | null {
+function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], road: PilotSurfaceLease, shoulder:PilotSurfaceLease, terrain: PilotSurfaceLease, approaches?: ReadonlyMap<string, OverpassApproach>): { structure: { positions: Float32Array; indices: Uint32Array; uvs: number[] }; steel: { positions: Float32Array; indices: Uint32Array; uvs: number[] };timber:{positions:Float32Array;indices:Uint32Array;uvs:number[]} } | null {
   const pieces = buildStructureTile({ route, anchor, interval, approaches, terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices } });
-  if (!pieces.structure.indices.length && !pieces.ground.indices.length && !pieces.road.indices.length && !pieces.steel.indices.length) return null;
+  if (!pieces.structure.indices.length && !pieces.ground.indices.length && !pieces.road.indices.length && !pieces.steel.indices.length&&!pieces.timber.indices.length) return null;
   const finite = (p: Float32Array) => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES);
-  if (![pieces.road, pieces.ground, pieces.structure, pieces.steel].every(piece => finite(piece.positions))) throw new Error('Highway structure geometry exceeds the installed coordinate bounds');
+  if (![pieces.road, pieces.ground, pieces.structure, pieces.steel,pieces.timber].every(piece => finite(piece.positions))) throw new Error('Highway structure geometry exceeds the installed coordinate bounds');
   const append = (lease: PilotSurfaceLease, extra: { positions: Float32Array; indices: Uint32Array }, uvs: readonly number[]) => {
     if (!extra.indices.length) return;
     const base = lease.mesh.positions.length / 3, positions = new Float32Array(lease.mesh.positions.length + extra.positions.length);
@@ -524,7 +525,7 @@ function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonl
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), groundUvs: number[] = [];
   for (let i = 0; i < pieces.ground.positions.length; i += 3) groundUvs.push(...uvAt(pieces.ground.positions[i]!, pieces.ground.positions[i + 2]!));
   append(terrain, pieces.ground, groundUvs);
-  return { structure: pieces.structure, steel: pieces.steel };
+  return { structure: pieces.structure, steel: pieces.steel,timber:pieces.timber };
 }
 
 /** Keep dense junctions within the same tile budget. Nothing references

@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 // @ts-expect-error Offline compiler.
 import { compile, output } from '../scripts/pass-structures.mjs';
 import { sheds } from '../src/world/generated/pass-structures';
-import { closedSnowShed } from '../src/world/snow-shed-design';
+import { closedSnowShed,slattedSnowShed } from '../src/world/snow-shed-design';
 import {crossSection} from '../src/world/carriageway';
 import {oppositeAt} from '../src/world/medians';
 import { buildStructureTile } from '../src/world/highway-structures';
@@ -46,7 +46,7 @@ it('admits light between the columns only where the gallery has an open side',as
     // eastbound centre (the latter both move when the mapped lane is corrected).
     const divided=route.hasOppositeCarriageway(p.chainage),left=divided?oppositeAt(route,p.chainage,p.width).pavedOuterM+.3:-p.width*.48,right=divided?crossSection(p.width).pavedRightM-.3:p.width*.48;
     const valley=open>0?right:left,hill=open>0?left:right;
-    if(closedSnowShed(ids))expect(at(valley),String(from)).toBeLessThan(.02);else expect(at(valley),String(from)).toBeGreaterThan(.25);
+    if(closedSnowShed(ids))expect(at(valley),String(from)).toBeLessThan(.02);else if(slattedSnowShed(ids)){expect(at(valley),String(from)).toBeGreaterThan(.12);expect(at(valley),String(from)).toBeLessThan(.5);}else expect(at(valley),String(from)).toBeGreaterThan(.25);
     expect(at(hill),String(from)).toBeLessThan(.02);
   }
 });
@@ -68,4 +68,21 @@ it('keeps the Single Bench gallery shut on its downslope side as the documented 
   if(q.lateral>crossSection(q.sample.width).pavedRightM){if(h<1)low++;if(h>6)high++;}
  }
  expect(low).toBeGreaterThan(0);expect(high).toBeGreaterThan(0);
+},30000);
+
+it('uses timber ventilation slats only in the four documented open Parks Canada galleries',async()=>{
+ const race=await raceWorld(),route=race.sections.at(-2)!.world.route;
+ for(const {from,to,ids} of sheds){
+  const at=(from+to)/2,anchor=route.sample(at),pieces=buildStructureTile({route,anchor,interval:[at-5,at+5]});
+  const timber=Reflect.get(pieces,'timber') as {positions:Float32Array;indices:Uint32Array}|undefined;
+  const expected=from>=70_000&&!closedSnowShed(ids);
+  if(expected){
+   expect(timber?.indices.length,String(from)).toBeGreaterThan(0);
+   const p=timber!.positions;
+   for(let i=0;i<p.length;i+=3){
+    const q=route.project(anchor.x+p[i]!,anchor.z+p[i+2]!,at,30);
+    expect(q.lateral,String(from)).toBeGreaterThan(crossSection(q.sample.width).pavedRightM);
+   }
+  }else expect(timber?.indices.length??0,String(from)).toBe(0);
+ }
 },30000);

@@ -74,3 +74,20 @@ it('installs the actual median columns as both drawn and solid streamed geometry
  }
  expect(columnVertices).toBeGreaterThan(20);
 },180_000);
+
+it('streams the real Rogers Pass timber screens with identical collision and render surfaces',async()=>{
+ const {drawnTiles}=await import('./support/ground-tiles'),{createHash}=await import('node:crypto'),{crossSection}=await import('../src/world/carriageway');
+ const hash=(a:Float32Array,b:ArrayLike<number>)=>createHash('sha256').update(Buffer.from(a.buffer,a.byteOffset,a.byteLength)).update(Buffer.from(Uint32Array.from(b).buffer)).digest('hex');
+ const collision=new Set<string>(),at=729_020;
+ const {race,tiles}=await drawnTiles([[at-25,at+25]],(mesh,terrain)=>{if(!terrain)collision.add(hash(mesh.positions,mesh.indices));});
+ let checked=0;
+ for(const tile of tiles)for(const surf of tile.surfaces){
+  if(surf.kind!=='shed-timber')continue;
+  expect(collision.has(hash(surf.positions,surf.indices))).toBe(true);
+  for(let i=0;i<surf.positions.length;i+=3){
+   const p=surf.positions,q=race.route.project(p[i]!+tile.anchor.x,p[i+2]!+tile.anchor.z,at,200);
+   if(Math.abs(q.chainage-at)<35){expect(q.lateral).toBeGreaterThan(crossSection(q.sample.width).pavedRightM);checked++;}
+  }
+ }
+ expect(checked).toBeGreaterThan(100);
+},180000);

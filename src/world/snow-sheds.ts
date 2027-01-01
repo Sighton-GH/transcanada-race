@@ -1,7 +1,7 @@
 import { frameAt, type MeshBuilder, type Vec } from './interchanges';
 import { crossSection } from './carriageway';
 import { oppositeAt } from './medians';
-import { closedSnowShed } from './snow-shed-design';
+import { closedSnowShed,slattedSnowShed } from './snow-shed-design';
 import type { WorldRoute } from './route';
 import { passRoute, sheds } from './generated/active-inventory';
 import { roadside, strip } from './canyon';
@@ -29,11 +29,11 @@ function medianSupport(route:WorldRoute,mesh:MeshBuilder,from:number,to:number,s
 
 /** The wall follows the uphill shoulder. The valley side has a header over
  * separate columns, leaving daylight between them. All pieces use concrete. */
-export function buildSheds(route: WorldRoute,start:number,end:number,mesh:MeshBuilder) {
+export function buildSheds(route: WorldRoute,start:number,end:number,mesh:MeshBuilder,timber:MeshBuilder) {
   if(route.id!==passRoute) return;
   for(const {from,to,open,ids} of sheds) {
     if(to<=start || from>=end) continue;
-    const closed=closedSnowShed(ids),count=Math.ceil((to-from)/8), step=(to-from)/count;
+    const closed=closedSnowShed(ids),slatted=slattedSnowShed(ids),count=Math.ceil((to-from)/8), step=(to-from)/count;
     for(let i=0;i<count;i++){
       const a=from+i*step, b=from+(i+1)*step;
       if(a>=end || b<=start) continue;
@@ -58,6 +58,18 @@ export function buildSheds(route: WorldRoute,start:number,end:number,mesh:MeshBu
       // Unlike the other seven galleries, Single Bench closes the downhill wall.
       if(closed)mesh.box([r(.1,-1),n(.1,-1),n(1,-1),r(1,-1),r(.1,6.35),n(.1,6.35),n(1,6.35),r(1,6.35)],{near:s>from,far:t<to});
       else strip(mesh,r,n,.1,1,5.65,6.35);
+      if(slatted){
+        // Weathered timber ventilation screens between the existing concrete
+        // posts. Anchor them to the gallery's physical bay, not each tile.
+        const first=a+.8,last=i===count-1?b-.8:b,lo=Math.max(start,first),hi=Math.min(end,last);
+        if(lo<hi){
+          const left=roadside(route,lo,open),right=roadside(route,hi,open);
+          for(let row=0;row<8;row++){
+            const low=.68+row*.59,high=low+.30;
+            timber.box([left(.18,low),right(.18,low),right(.32,low),left(.32,low),left(.18,high),right(.18,high),right(.32,high),left(.32,high)],{near:lo>first,far:hi<last});
+          }
+        }
+      }
       if(from>=PARKS_GALLERIES_FROM_M)for(const x of i===count-1?[a,b-SUPPORT_LENGTH_M]:[a])
         medianSupport(route,mesh,x,x+SUPPORT_LENGTH_M,start,end);
       if(!closed)for(const x of i===count-1?[a,b-.8]:[a]) {

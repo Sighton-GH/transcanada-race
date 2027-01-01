@@ -71,3 +71,8 @@ export const WATER_ALBEDO = Object.freeze({
 export function riverWaterSurfaces(scene:Scene):Record<keyof typeof WATER_ALBEDO,ScannedSurface> {
  return {silty:flatSurface(scene,'river-water-silty',WATER_ALBEDO.silty,.19),clear:flatSurface(scene,'river-water-clear',WATER_ALBEDO.clear,.19),sea:flatSurface(scene,'river-water-sea',WATER_ALBEDO.sea,.19)};
 }
+
+/** Dark weathered timber, non-metallic and untextured. */
+export function shedTimberSurface(scene:Scene):ScannedSurface {
+ return flatSurface(scene,'shed-timber',{r:.18,g:.115,b:.071},.95);
+}

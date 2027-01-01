@@ -48,7 +48,7 @@ export interface Lamp {
 export interface TunnelPiece {readonly ax:number;readonly ay:number;readonly az:number;readonly bx:number;readonly by:number;readonly bz:number;
  readonly halfWidthM:number;readonly heightM:number;
  /** Distance of each end from the tunnel's first portal, and the tunnel's length. */
- readonly from:number;readonly to:number;readonly length:number;readonly lining:TunnelLining;readonly openSide?:number}
+ readonly from:number;readonly to:number;readonly length:number;readonly lining:TunnelLining;readonly openSide?:number;readonly slatted?:boolean}
 /** How a tunnel is built and lit: the tiled city tunnel, the concrete-lined ones of the Fraser Canyon, the snow sheds of the mountains. */
 export type TunnelLining='tiled'|'canyon'|'shed';
 /** Lamps by lining: metres from one to the next, height over the road, share of the half width they hang at, strength (a lamp over the distance squared), colour. */
@@ -116,7 +116,7 @@ export class SceneLight {
  }
  setTunnels(pieces:readonly TunnelPiece[]):void{
   const n=this.tunnelCount=Math.min(TUNNEL_CAPACITY,pieces.length),d=this.data;
-  for(let i=0;i<n;i++){const p=pieces[i]!;write4(d,cell(4,i),p.ax,p.ay,p.az,p.halfWidthM);write4(d,cell(5,i),p.bx,p.by,p.bz,p.heightM);write4(d,cell(6,i),p.from,p.to,p.length,p.openSide===0?5:p.openSide===1?4:LININGS.indexOf(p.lining)+1);}
+  for(let i=0;i<n;i++){const p=pieces[i]!;write4(d,cell(4,i),p.ax,p.ay,p.az,p.halfWidthM);write4(d,cell(5,i),p.bx,p.by,p.bz,p.heightM);write4(d,cell(6,i),p.from,p.to,p.length,p.openSide===0?5:p.slatted?(p.openSide===1?7:6):p.openSide===1?4:LININGS.indexOf(p.lining)+1);}
  }
  /** Rough density of nearby overhead lamps, for light scattered back by low cloud. That is the light of a whole town: a gap in the street lights does not take it off the sky. */
  townGlow=0;
@@ -197,11 +197,12 @@ float slOpenAt(vec3 p){
    if(abs(side)<a.w+.6&&up>-1.5&&up<b.w+.45){vec4 s=texelAt(slLamps,i,6);float along=mix(s.x,s.y,t);float inside=max(0.,min(along,s.z-along));float sky=exp(-inside*.11);
     // Values 3 and 4 denote a left and a right gallery in the existing lamp texture.
     // The roof blocks the zenith. Daylight enters across the valley shoulder.
-    if(s.w>2.5&&s.w<4.5){
-     float across=side;if(s.w<3.5){across=-side;}
+    if(s.w>2.5&&(s.w<4.5||s.w>5.5)){
+     float across=side;if(s.w<3.5||s.w==6.){across=-side;}
      float bays=ceil(s.z/8.);
      float aperture=smoothstep(.05,.19,abs(fract((along-.4)*bays/s.z+.5)-.5));
-     sky=max(sky,smoothstep(.06,.98,across/a.w)*(.18+.56*aperture));
+     float slatLight=1.;if(s.w>5.5){slatLight=.55;}
+     sky=max(sky,smoothstep(.06,.98,across/a.w)*(.18+.56*aperture)*slatLight);
     }
     open=min(open,sky);slBore=vec4(side,up,along,s.w);slBoreAxis=axis;slBoreSize=vec3(a.w,b.w,s.z);}
   }

@@ -241,6 +241,8 @@ export interface StructureTile {
   structure: TileSurface;
   /** Steel: railings, fences, rails, overhead line masts. */
   steel: TileSurface;
+  /** Timber ventilation slats on documented Rogers Pass galleries. */
+  timber: TileSurface;
   stats: { overpasses: number; tunnelRows: number; portals: number };
 }
 
@@ -256,9 +258,9 @@ export interface StructureTileInput {
 
 export function buildStructureTile(input: StructureTileInput): StructureTile {
   const { route, anchor } = input, [start, end] = input.interval;
-  const road = new MeshBuilder(anchor), ground = new MeshBuilder(anchor), structure = new MeshBuilder(anchor), steel = new MeshBuilder(anchor);
+  const road = new MeshBuilder(anchor), ground = new MeshBuilder(anchor), structure = new MeshBuilder(anchor), steel = new MeshBuilder(anchor),timber=new MeshBuilder(anchor);
   buildCanyon(route, start, end, structure, steel);
-  buildSheds(route, start, end, structure);
+  buildSheds(route, start, end, structure,timber);
   buildRiverSpans(route, start, end, structure, steel);
   const stats = { overpasses: 0, tunnelRows: 0, portals: 0 };
   const sampler = input.terrain && input.terrain.positions.length >= 9 ? new SurfaceSampler([input.terrain], 32) : null;
@@ -278,7 +280,7 @@ export function buildStructureTile(input: StructureTileInput): StructureTile {
     if (bridge.kind === 'cable-stayed') buildCableStayed(route, bridge, start, end, structure, steel, groundAt);
     else buildDeckTruss(route, bridge, start, end, steel);
   }
-  return { road: road.surface(), ground: ground.surface(), structure: structure.surface(), steel: steel.surface(), stats };
+  return { road: road.surface(), ground: ground.surface(), structure: structure.surface(), steel: steel.surface(),timber:timber.surface(), stats };
 }
 
 type GroundAt = (x: number, z: number) => number | undefined;

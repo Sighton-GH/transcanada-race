@@ -124,7 +124,7 @@ export function partitionSolidSurface(positions:ArrayLike<number>,sourceIndices:
  return groupPartitions(positions,indices,flatSurfaceNormals(positions,indices),uvs,colors,sizeM,thin,track);
 }
 /** Streamed surface kinds (src/render/world.ts) that are solid structures rather than ground. */
-export const SOLID_SURFACE_KINDS:ReadonlySet<string>=new Set(['barrier','rail','structure','sign','sign-metal']);
+export const SOLID_SURFACE_KINDS:ReadonlySet<string>=new Set(['barrier','rail','structure','shed-timber','sign','sign-metal']);
 /** Only steel has thin members: gravel counts its texture in ground metres, which are just as far below nought in the west of a section.
  * Render partitions of a streamed surface of this kind: ground faces up, structures keep their faces. */
 export function partitionStreamedSurface(kind:string,positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[]=[],normals?:readonly number[]):PartitionLists[] {

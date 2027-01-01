@@ -541,3 +541,15 @@ it('uploads at most two sign pages per live frame and never shows stale slots',(
  world.update(0,0,'summer');expect(visible()).toBe(16);
  world.update(1,0,'summer');expect(visible()).toBe(17);
 });
+
+it('preserves timber slat faces and switches their dedicated material with quality',()=>{
+ const {scene,world}=worldFixture(QUALITY.Minimum,'streamed');
+ const tile=tileSurface(100),dispose=world.installStreamedSurface('timber-test','shed-timber',tile.surface,tile.uvs);
+ const meshes=scene.meshes.filter(m=>m.name.startsWith('streamed-shed-timber-timber-test-')) as Mesh[];
+ expect(meshes.length).toBeGreaterThan(0);
+ expect(meshes.every(m=>m.material instanceof StandardMaterial&&m.material.name.startsWith('shed-timber'))).toBe(true);
+ expect(meshTriangleKeys(meshes)).toEqual(triangleKeys(tile.surface.positions,tile.surface.indices));
+ world.setQuality(QUALITY.High);
+ expect(meshes.every(m=>m.material instanceof PBRMaterial&&m.material.name==='shed-timber')).toBe(true);
+ dispose();expect(meshes.every(m=>m.isDisposed())).toBe(true);world.dispose();
+});

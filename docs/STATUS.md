@@ -1,5 +1,9 @@
 # Development status
 
+## Timber ventilation screens in Rogers Pass galleries (1 January 2027; G03, G23)
+
+The [US DOT snow-shed synthesis](https://rosap.ntl.bts.gov/view/dot/88623/dot_88623_DS1.pdf) identifies four Parks Canada galleries with downhill timber slats, unlike the solid Single Bench wall and the western provincial galleries. Their bay-aligned timber screens now sit between the existing concrete posts, wholly outside the paved road, with independent dark non-metallic material and solid streamed geometry. Side daylight remains possible but attenuated by the open slat pattern in both CPU and GPU lighting. The slat dimensions are illustrative; no texture or measured dimensions were imported from Google imagery.
+
 ## Public police branding regression test (1 January 2027)
 
 The name audit incorrectly treated a wildlife navigation comment containing the ordinary lower-case word waypoint as obsolete police branding. It now distinguishes proper-name and agency-context matches from ordinary navigation terminology and existing private renderer identifiers, preserving the actual roster and public-name checks.
