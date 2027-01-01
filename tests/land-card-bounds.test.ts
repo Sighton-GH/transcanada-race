@@ -86,3 +86,25 @@ it('aligns vegetation billboards and lighting to the actual geographic up at Ban
   cards.dispose();
  }finally{restore();scene.dispose();engine.dispose();}
 });
+
+it('does not jump the vegetation wind phase at a floating origin shift or long-run time wrap',()=>{
+ const {engine,scene,restore}=nullScene();
+ try{
+  const cards=new LandCards(scene,Array.from({length:15},()=>document.createElement('canvas')),8);
+  const plugin=(cards.material as unknown as {pluginManager:{_plugins:MaterialPluginBase[]}}).pluginManager._plugins.find(p=>p.name==='LandCards')!;
+  for(const language of [0,1]){
+   const shader=plugin.getCustomCode('vertex',language)!.CUSTOM_VERTEX_UPDATE_WORLDPOS!;
+   const phase=shader.match(/sway=sin\(([^;]*)\)\*\.006/)?.[1];
+   expect(phase).toContain(language?'vertexInputs.position.x':'position.x');
+   expect(phase).not.toContain('worldPos');
+  }
+  const phaseAt=(time:number)=>{
+   cards.setLook('summer',time);let phase=NaN;
+   plugin.bindForSubMesh({updateFloat4:(key:string,...v:number[])=>{if(key==='cardSeason')phase=v[2]!*1.3;},setTexture:()=>{}} as unknown as UniformBuffer,scene,engine,null as never);
+   return Math.sin(phase);
+  };
+  expect(Math.abs(phaseAt(4096.001)-phaseAt(4095.999))).toBeLessThan(.003);
+  expect(Math.abs(phaseAt(1e6)-Math.sin(1.3e6))).toBeLessThan(1e-8);
+  cards.dispose();
+ }finally{restore();scene.dispose();engine.dispose();}
+});
