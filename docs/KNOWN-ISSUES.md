@@ -55,6 +55,7 @@ Found by `tests/visual-glitches.test.ts` and by looking all round at places on t
 - Two short pieces of road became steep where they now reach the road they end on: a side road at km 934.55 (18%) and the ramp at km 46.56.
 - Things far from the road at km 3.6, 117.4, 280.1, 465.5 and 551.2, and one side of two buildings at km 106.3 and 194.8, stand up to a few metres over a steep bank.
   Now: the km 117.381 retail awning was floating 2.13 m above its ground. Candidate 43ece79 retains its original roof collider and adds two grounded structural posts (actual streamed checks pass); its specific exception is removed. The other locations remain separate checks.
+  Now: the km 280.063 mapped street bridge pier had one side 1.29 m above its ground. Candidate 1db7b41 buries its full-width foundation using actual terrain samples; its centre, width and height stay unchanged, and the actual streamed test has no remaining floating fault there. Its exception is removed.
 - People who get out of vehicles are not in a recording, so a replay shows none.
 - The tests see shapes, not pictures: colours, light, shadows, flicker and motion stay a check by hand on a real graphics card.
 
