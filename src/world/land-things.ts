@@ -515,7 +515,7 @@ function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=
       const y=ground(p.x,p.z);
       if(y===undefined||input.built(p.x,p.z)||!input.clearing(p.x,p.z,0,2))continue;
       const key=Math.round(p.x/5)+','+Math.round(p.z/5);
-      if(done.has(key))continue;
+      if(done.has(key)||!ownsRoutePoint(input.route,input.interval,p.x,p.z))continue;
       if(side){
         const under=ground(p.x-2*dx,p.z-2*dz);
         if(under===undefined||under<y+Math.min(1.15,line.half*.55)*1.56+.1)continue;

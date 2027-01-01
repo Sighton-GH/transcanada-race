@@ -537,3 +537,14 @@ it('does not duplicate cut-hay bales in overlapping terrain tiles',()=>{
   expect(whole.length).toBeLessThan(140);
   expect(parts.sort()).toEqual(whole.sort());
 });
+
+it('does not duplicate collidable culverts in adjacent terrain tiles',()=>{
+  const brook=new OpenCell({...data,region:'metro',land:[],streets:[],rails:[],rivers:[[20,steps([300,400],[700,400])]],power:[],barriers:[],buildings:[],things:[]});
+  const origin={lat:49.3,lon:-123.1,height:0},frame=new LocalFrame(origin);
+  const route=new WorldRoute({schemaVersion:1,id:'culvert-ownership-fixture',title:'Fixture road',fullRouteComplete:false,elevationStatus:'flat fixture',sourceIds:['fixture'],origin,points:Array.from({length:101},(_,i)=>({...frame.toGlobal({x:500,y:0,z:i*10}),chainage:i*10,width:8,sourceId:'fixture'}))});
+  const fixture=input({route,cells:[brook],use:new LandUse(new Map(),[brook]),region:'metro'});
+  const mouths=(interval:readonly [number,number])=>[...buildThings({...fixture,interval}).solids];
+  const whole=mouths([0,1000]),parts=[...mouths([0,500]),...mouths([500,1000])];
+  expect(whole.length).toBe(16);
+  expect(parts).toEqual(whole);
+});
