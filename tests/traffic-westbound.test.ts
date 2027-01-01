@@ -190,3 +190,20 @@ it('uses the westbound road’s own sight limits where the Banff carriageways di
   }
   expect(deviations).toEqual([]);
 });
+
+it('checks overhead wire clearance above the mapped westbound roadway, not the eastbound road', async () => {
+  const { lowWireBeside } = await import('../src/world/clear-of-pavement');
+  const { highwaySide } = await import('../src/world/road-links');
+  let checked = 0;
+  for (let s = 120000; s <= 124000; s += 50) {
+    const west = westboundAt(route, s);
+    if (!west || west.gapM < 40 || west.structure === 'tunnel') continue;
+    const edge = highwaySide(route, s, -1), y = edge.height + .02 * (west.centreM - edge.paved);
+    if (Math.abs(y - highwaySide(route, s, 1).height) < 3) continue;
+    const low = lowWireBeside(route, () => ({ chainage: s, lateral: west.centreM }));
+    expect(low(west.x, y + 4.5, west.z), 'site ' + s).toBe(true);
+    expect(low(west.x, y + 5.5, west.z), 'site ' + s).toBe(false);
+    checked++;
+  }
+  expect(checked).toBeGreaterThan(0);
+});

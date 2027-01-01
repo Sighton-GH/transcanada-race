@@ -5,6 +5,9 @@
  */
 import { highwaySide, linkPavementAt, tunnelTopAt } from './road-links';
 import type { WorldRoute } from './route';
+import { westboundProfile } from './westbound';
+import { crossSection } from './carriageway';
+import { OPPOSITE_CROSSFALL } from './corridor-grading';
 
 /** Free ground between a post and the pavement, metres. */
 export const POST_ROOM_M = .8;
@@ -21,7 +24,17 @@ export type LowWire = (x: number, y: number, z: number) => boolean;
 export function lowWireBeside(route: WorldRoute, near: (x: number, z: number) => { chainage: number; lateral: number }): LowWire {
   return (x, y, z) => {
     const { chainage, lateral } = near(x, z), s = Math.max(0, Math.min(route.length, Math.round(chainage))), low = (road: number) => y < road + WIRE_OVER_M && y > road - 2;
-    if (tunnelTopAt(route, s) === undefined && lateral < highwaySide(route, s, 1).paved + WIRE_ROOM_M && lateral > highwaySide(route, s, -1).paved - WIRE_ROOM_M && low(highwaySide(route, s, 1).height)) return true;
+    const east = highwaySide(route, s, 1), west = highwaySide(route, s, -1);
+    const width = route.hasOppositeCarriageway(s) && route.dividedShare(s) >= 1 ? route.sample(s).width : undefined;
+    const mapped = width === undefined ? undefined : westboundProfile(route.id, s, width);
+    if (mapped && width !== undefined) {
+      const inside = crossSection(width).pavedLeftM;
+      if (tunnelTopAt(route, s) === undefined && lateral < east.paved + WIRE_ROOM_M && lateral > inside - WIRE_ROOM_M && low(east.height)) return true;
+      // On independent carriageways the westbound pavement can be many metres
+      // above or below the eastbound one, with natural land between them.
+      if (mapped.structure !== 'tunnel' && lateral > mapped.pavedOuterM - WIRE_ROOM_M && lateral < mapped.pavedInnerM + WIRE_ROOM_M &&
+        low(west.height + OPPOSITE_CROSSFALL * (Math.min(mapped.pavedInnerM, Math.max(mapped.pavedOuterM, lateral)) - mapped.pavedOuterM))) return true;
+    } else if (tunnelTopAt(route, s) === undefined && lateral < east.paved + WIRE_ROOM_M && lateral > west.paved - WIRE_ROOM_M && low(east.height)) return true;
     return linkPavementAt(route, x, z, chainage, WIRE_ROOM_M).some(hit => low(hit.y));
   };
 }
