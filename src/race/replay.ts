@@ -270,6 +270,7 @@ export function importReplay(text: string, datasetId: string, routeHash: string)
   // well below 8MiB. Validate the bounded envelope separately, then each frame.
   const envelope = { ...data } as Partial<ReplayData>; delete envelope.frames; assertJsonValue(envelope);
   if (data.version !== 1) throw new Error('Unsupported replay version');
+  if (data.canyonVersion !== undefined && data.canyonVersion !== 1 && data.canyonVersion !== 2) throw new Error('Unsupported replay road geometry version');
   if (!identifier(data.datasetId) || !identifier(data.routeHash) || data.datasetId !== datasetId || data.routeHash !== routeHash) throw new Error('Replay belongs to a different world dataset');
   if (!Number.isInteger(data.capacity) || data.capacity < 2 || data.capacity > MAX_REPLAY_FRAMES || !Number.isFinite(data.sampleHz) || data.sampleHz < 1 || data.sampleHz > 30 || !Array.isArray(data.frames) || data.frames.length > data.capacity) throw new Error('Invalid replay bounds');
   let previous = -1;

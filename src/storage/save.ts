@@ -216,6 +216,7 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
 export function validateSnapshot(value: unknown, compatibility: SaveCompatibility = {}): asserts value is GameSnapshot {
   assertJsonValue(value);
   if (!isRecord(value) || value.schemaVersion !== SAVE_SCHEMA_VERSION) throw new SaveError('version', 'This save uses an unsupported version; it has not been overwritten');
+  if (value.canyonVersion !== undefined && value.canyonVersion !== 1 && value.canyonVersion !== 2) throw new SaveError('version', 'Unsupported road geometry version; the existing save was preserved');
   for (const key of ['releaseId', 'datasetId', 'routeHash', 'settingsRef']) requireString(value[key], key);
   validateCampaign(value.campaign);
   if (value.campaign.datasetId !== null && value.campaign.datasetId !== value.datasetId) throw new SaveError('world', 'Campaign and save world identifiers disagree');

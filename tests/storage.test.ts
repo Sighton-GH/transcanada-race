@@ -83,6 +83,19 @@ describe('save integrity, schema and compatibility', () => {
     const clock = snapshot(); clock.campaign.worldUtcMs += 1000;
     expect(() => validateSnapshot(clock)).toThrow(/clock/);
   });
+  it.each([0,3,99,'2',null])('rejects an unsupported road geometry version %s in a save or recovery before migration',async version=>{
+    const source=snapshot();Object.assign(source,{canyonVersion:version});
+    expect(()=>validateSnapshot(source)).toThrow(/road geometry version/i);
+    await expect(encodeSave(source)).rejects.toMatchObject({code:'version'});
+    const normal=snapshot();normal.recovery=Object.assign(snapshot(),{canyonVersion:version});
+    expect(()=>validateSnapshot(normal)).toThrow(/road geometry version/i);
+    const raw=JSON.parse(await encodeSave(snapshot()));raw.snapshot.canyonVersion=version;
+    await expect(decodeSave(JSON.stringify(raw))).rejects.toMatchObject({code:'version'});
+  });
+  it.each([1,2] as const)('round-trips supported road geometry version %s',async canyonVersion=>{
+    const source:GameSnapshot={...snapshot(),canyonVersion};source.recovery={...snapshot(),canyonVersion};
+    expect(await decodeSave(await encodeSave(source))).toEqual(source);
+  });
   it('rejects unsafe object keys, giant saves and JSON coercion of unsupported data', async () => {
     await expect(decodeSave('{"__proto__":{"polluted":true}}')).rejects.toThrow(/forbidden/);
     await expect(decodeSave(' '.repeat(4 * 1024 * 1024 + 2048))).rejects.toThrow(/large/);
