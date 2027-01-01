@@ -91,10 +91,11 @@ export function withShade(shape: Shape, kind: number): Shape {
 
 /** A car that was hit: a whole one, made when it is first needed. */
 interface Struck { visual: ActorVisual; state: VehicleState; hits: number; flash: boolean | null }
+interface ParkedTile {readonly cars:readonly ParkedCar[];readonly minX:number;readonly maxX:number;readonly minZ:number;readonly maxZ:number}
 
 export class ParkedCars {
   readonly material: PBRMaterial;
-  private readonly tiles = new Map<string, readonly ParkedCar[]>();
+  private readonly tiles = new Map<string, ParkedTile>();
   private readonly batches = new Map<string, Batch>();
   private readonly struck = new Map<string, Struck>();
   private seenM = 650;
@@ -122,7 +123,10 @@ export class ParkedCars {
   }
   add(id: string, parked: ArrayLike<number>, things: Float32Array, up?: ParkedCar['up']): () => void {
     const cars = parkedCars(id, parked, things, up); if (!cars.length) return () => undefined;
-    this.tiles.set(id, cars); this.stale = true; return () => { if (this.tiles.get(id) === cars) { this.tiles.delete(id); this.stale = true; } };
+    let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+    for(const car of cars){minX=Math.min(minX,car.x);maxX=Math.max(maxX,car.x);minZ=Math.min(minZ,car.z);maxZ=Math.max(maxZ,car.z);}
+    const tile={cars,minX,maxX,minZ,maxZ};
+    this.tiles.set(id, tile); this.stale = true; return () => { if (this.tiles.get(id) === tile) { this.tiles.delete(id); this.stale = true; } };
   }
   /** A copy far away, so that the shaders are ready before the first car comes near. */
   rehearse(): Mesh {
@@ -167,7 +171,14 @@ export class ParkedCars {
       if (pose && this.wholeStruck.has(car.id)) return;
       if (d2 < reach * reach || large) near.push({ car, d: large ? Math.sqrt(d2) - reach : Math.sqrt(d2) }); else far.push(car);
     };
-    for (const cars of this.tiles.values())for(const car of cars){displaced.delete(car.id);consider(car);}
+    for(const tile of this.tiles.values()){
+      // The static bay positions are bounded once at insertion. Struck
+      // cars from a skipped tile remain in displaced and are considered
+      // at their replay/current pose below.
+      const dx=Math.max(0,tile.minX-eye.x,eye.x-tile.maxX),dz=Math.max(0,tile.minZ-eye.z,eye.z-tile.maxZ);
+      if(dx*dx+dz*dz>seen2)continue;
+      for(const car of tile.cars){displaced.delete(car.id);consider(car);}
+    }
     // Struck cars belong to their current position, not the streamed tile in
     // which they originally stood. Preserve a distant hull as well as the full
     // damaged model when the original tile is absent.
