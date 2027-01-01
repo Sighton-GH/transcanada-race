@@ -14,7 +14,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
-import { FADES, LINE_PARTS, type LandThingPart } from '../world/land-things';
+import { FADES, type LandThingPart } from '../world/land-things';
 import { skyShare } from './land-cards';
 import { PLAIN_PANE, roomFunctions, roomGlow } from './facade-rooms';
 
@@ -109,7 +109,7 @@ export class LandThingsMaterial {
   private smallM = 700;
   private farM = 5000;
   /** Every mesh of the land with its part. */
-  private readonly meshes = new Map<Mesh, Pick<LandThingPart, 'small' | 'firm'> & { readonly total: number; readonly terminal: boolean; /** Poles or their wires, one part for the whole tile. */ readonly lines: boolean }>();
+  private readonly meshes = new Map<Mesh, Pick<LandThingPart, 'small' | 'firm'> & { readonly total: number; readonly terminal: boolean }>();
   constructor(private readonly scene: Scene) {
     const make = (name: string) => { const material = new StandardMaterial(name, scene); material.diffuseColor = Color3.White(); material.specularColor = new Color3(.05, .05, .05); material.specularPower = 40; material.backFaceCulling = false; material.twoSidedLighting = false; new LandThingPlugin(material, this.state); return material; };
     this.material = make('land-things'); this.fine = make('land-wires'); this.fine.transparencyMode = Material.MATERIAL_ALPHABLEND; this.fine.disableDepthWrite = true;
@@ -123,7 +123,7 @@ export class LandThingsMaterial {
   setDistance(farM: number, smallM: number): void { this.farM = farM; this.smallM = smallM; this.state.wiresM = Math.max(1, smallM); this.state.tallWiresM = Math.max(1, farM); for (const mesh of this.meshes.keys()) this.range(mesh); }
   private range(mesh: Mesh): void {
     // Distances are measured to the middle of a part, so its near things need as much more as it is wide.
-    const { small, firm, terminal, lines } = this.meshes.get(mesh)!, reach = terminal ? Math.max(650, this.farM) : small ? this.smallM : this.farM, wide = lines && reach > 0 ? mesh.getBoundingInfo().boundingSphere.radius : 0, near = firm ? mesh.getBoundingInfo().boundingSphere.radius + FIRM_SEEN_M : 0;
+    const { small, firm, terminal } = this.meshes.get(mesh)!, reach = terminal ? Math.max(650, this.farM) : small ? this.smallM : this.farM, wide = reach > 0 ? mesh.getBoundingInfo().boundingSphere.radius : 0, near = firm ? mesh.getBoundingInfo().boundingSphere.radius + FIRM_SEEN_M : 0;
     mesh.isVisible = reach > 0 || firm > 0; for (const part of mesh.subMeshes) {
       // A part that draws only some of its triangles needs bounds of its own: without them blended things, wires and thin posts, stop the picture.
       part.indexCount = reach > 0 ? mesh.getTotalIndices() : Math.min(firm,mesh.getTotalIndices()); part.setBoundingInfo(mesh.getBoundingInfo());
@@ -161,6 +161,6 @@ export class LandThingsMaterial {
     return mesh;
   }
   /** A part of a tile: it shows as far as the graphics level says. */
-  tilePart(name: string, part: LandThingPart): Mesh { const mesh = this.mesh(name, part); this.meshes.set(mesh, { small: part.small, firm: part.firm, total: part.indices.length, terminal: part.key.startsWith('terminal'), lines: LINE_PARTS.has(part.key) }); this.range(mesh); mesh.onDisposeObservable.addOnce(() => { this.meshes.delete(mesh); }); return mesh; }
+  tilePart(name: string, part: LandThingPart): Mesh { const mesh = this.mesh(name, part); this.meshes.set(mesh, { small: part.small, firm: part.firm, total: part.indices.length, terminal: part.key.startsWith('terminal') }); this.range(mesh); mesh.onDisposeObservable.addOnce(() => { this.meshes.delete(mesh); }); return mesh; }
   dispose(): void { this.material.dispose(); this.fine.dispose(); }
 }

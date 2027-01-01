@@ -1,5 +1,7 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { ThingBuilder } from '../src/world/land-things';
+import { FACE, ThingBuilder } from '../src/world/land-things';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { postBends, roadsidePosts } from '../src/world/roadside-damage';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import type { Material } from '@babylonjs/core/Materials/material';
@@ -168,4 +170,25 @@ it('rehearses the animal layout before the first resident appears',()=>{
  expect(animals.drawn).toBe(0);
  mesh.dispose();animals.setDistance(0);expect(animals.rehearse()).toBeUndefined();
  animals.dispose();root.dispose();material.dispose();
+});
+
+it('keeps ordinary roadside objects visible when the near edge of their part is in range',()=>{
+ const material=new LandThingsMaterial(scene),camera=new FreeCamera('part-range',new Vector3(-100,1,0),scene);
+ try{
+  material.setDistance(1000,420);
+  for(const small of [true,false]){
+   const out=new ThingBuilder(),dist=small?740:1350;
+   for(const x of [80,dist]){out.begin(x,0,small);out.box(x,0,0,4,2,2,0,[80,80,80],[80,80,80],FACE.plain,.5,0,0);}
+   const parts=out.finish();expect(parts).toHaveLength(1);expect(parts[0]!.firm).toBe(0);
+   const mesh=material.tilePart('ordinary-part',parts[0]!);mesh.computeWorldMatrix(true);
+   const range=small?420:1000;
+   camera.position.set(small?-100:-450,1,0);camera.computeWorldMatrix();
+   expect(camera.position.x*-1+80).toBeLessThan(range);
+   expect(mesh.getBoundingInfo().boundingSphere.centerWorld.subtract(camera.globalPosition).length()).toBeGreaterThan(range);
+   expect(mesh.getLOD(camera)).toBe(mesh);
+   camera.position.set(-3000,1,0);camera.computeWorldMatrix();
+   expect(mesh.getLOD(camera)).toBeNull();
+   mesh.dispose();
+  }
+ }finally{camera.dispose();material.dispose();}
 });
