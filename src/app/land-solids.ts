@@ -175,7 +175,9 @@ export class LandSolidField {
           });
         }
         if(!tree||resolved.has(i))continue;
-        resolved.set(i,fall);this.felled.set(tile.number*TILE+i,tree);this.down.set(tree,fall);
+        const key=tile.number*TILE+i;
+        resolved.set(i,fall);this.felled.set(key,tree);this.down.set(tree,fall);
+        const entry=this.active.get(key);if(entry)this.lie(key,entry.solid,entry.collider);
         const list=i<tile.forestCount?tile.forest:tile.land.close;
         let map=landFalls.get(list);if(!map)landFalls.set(list,map=new Map());
         map.set(i<tile.forestCount?i:i-tile.forestCount,fall);

@@ -1,5 +1,5 @@
 import {hitByTree,restingAngle} from '../src/app/tree-landing';
-import {postBends,roadsidePosts,signPosts,watchSign} from '../src/world/roadside-damage';
+import {frameSupports,postBends,roadsidePosts,signPosts,watchSign} from '../src/world/roadside-damage';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PhysicsWorld } from '../src/app/physics-world';
 import type { SolidTrunk } from '../src/app/tree-colliders';
@@ -268,4 +268,29 @@ it('restores fallen planted trunks by recorded position when tile tree indices c
  expect(world.trees.down.size).toBe(0);
  world.trees.standAgain();world.trees.restoreFalls([['changed',0,{dx:1,dz:0,seconds:1,angle:1}]]);
  expect([...world.trees.down.keys()].map(t=>[t.x,t.z])).toEqual([[30,70]]);
+});
+
+it('immediately restores the active roadside tree collider to its saved fall',async()=>{
+ const world=await car(0),t=trunkFor(tree('red-alder',8,10,20))!;
+ world.trees.addTile('restored',[t]);world.trees.update(0,0);
+ const collider=()=>{let found:import('@dimforge/rapier3d-compat').Collider|undefined;world.world.forEachCollider(c=>{if(world.trees.trunkOf(c)===t)found=c;});if(!found)throw new Error('missing promoted trunk');return found;};
+ const fall={atX:t.x,atZ:t.z,dx:1,dz:0,seconds:2,angle:Math.PI/2,rest:Math.PI/2};
+ world.trees.restoreFalls([['restored',0,fall]]);
+ expect(collider().isEnabled()).toBe(true);
+ expect(Math.abs(collider().rotation().z)).toBeCloseTo(Math.SQRT1_2,5);
+ world.trees.standAgain();world.trees.restoreFalls([['restored',0,{...fall,seconds:.2,angle:.3}]]);
+ expect(collider().isEnabled()).toBe(false);
+});
+
+it('disables every promoted support of a sign restored in its fallen pose',async()=>{
+ const world=await car(0);
+ const posts=[-1,1].map(x=>({x,y:0,z:20,radiusM:.055,heightM:4,fullHeightM:4,speciesIndex:0}));
+ let bent=false;
+ for(const t of posts){frameSupports.set(t,posts);postBends.set(t,f=>{bent=!!f;});}
+ world.trees.addTile('sign',posts);world.trees.update(0,0);
+ const enabled=()=>{const values:boolean[]=[];world.world.forEachCollider(c=>{if(posts.some(t=>world.trees.trunkOf(c)===t))values.push(c.isEnabled());});return values;};
+ expect(enabled()).toEqual([true,true]);
+ world.trees.restoreFalls([['sign',0,{atX:-1,atZ:20,dx:1,dz:0,seconds:2,angle:1,rest:1}]]);
+ expect(bent).toBe(true);expect(enabled()).toEqual([false,false]);
+ world.trees.standAgain();expect(bent).toBe(false);expect(enabled()).toEqual([true,true]);
 });

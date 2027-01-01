@@ -230,9 +230,13 @@ export class TreeColliderField {
       if(!t)continue;
       this.down.set(t,f);
       if(postBends.has(t)){
-        for(const other of frameSupports.get(t)??[t])this.broken.add(other);
+        for(const other of frameSupports.get(t)??[t]){this.broken.add(other);this.active.get(other)?.setEnabled(false);}
         postBends.get(t)?.(f);
-      }else falls.set(t.source??t,f);
+      }else{
+        falls.set(t.source??t,f);
+        if(f.angle>=(f.rest??Math.PI/2))this.land(t,f);
+        else this.active.get(t)?.setEnabled(false);
+      }
     }
   }
   standAgain(){
