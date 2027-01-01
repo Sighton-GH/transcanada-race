@@ -54,6 +54,7 @@ export interface AtmosphereState {sun:Vec3Like;overcast:number;fog:number;rain:n
 export class Atmosphere {
  readonly sky:Mesh;readonly farTerrain:FarTerrain;readonly dome:SkyDome;
  private readonly farCamera:FreeCamera;private target:RenderTargetTexture|null=null;private layer:Layer|null=null;
+ private farLayout:{ratio:number;real:boolean;samples:number}|null=null;
  private profile:QualityProfile|null=null;private sunDir=new Vector3(0,1,0);private lastSky=new Vector3(0,-2,0);private lastOvercast=-1;private lastEnv=new Vector3(0,-2,0);private lastEnvOvercast=-1;private environmentJob:Generator<void,RawCubeTexture|null,void>|null=null;private environmentTexture:RawCubeTexture|null=null;
  private beforeRender:Observer<Scene>|null=null;
  /** Local east-up-north at the player in the route frame: the sky, clouds and sun are drawn in it (src/world/race-vertical.ts). */
@@ -86,16 +87,21 @@ export class Atmosphere {
   this.profile=profile;const far=profile.farView>0;
   this.sky.layerMask=far?FAR_LAYER:NEAR_LAYERS;this.dome.setLevel(profile.detail);
   this.farTerrain.forest.setShare(farForestShare(profile));
-  this.target?.dispose();this.target=null;this.layer?.dispose();this.layer=null;
-  if(far){
+  const caps=this.scene.getEngine().getCaps(),layout=far?{ratio:profile.farView,real:profile.post>0&&Boolean(caps.textureHalfFloatRender),samples:caps.maxMSAASamples>=4?4:1}:null;
+  const previous=this.farLayout;
+  // Adaptive view distance/tree density changes do not change the far pass's attachments.
+  // Preserve its render list and pipelines; syncFarCamera still handles resizing and new tiles.
+  if(layout&&previous&&this.target&&this.layer&&previous.ratio===layout.ratio&&previous.real===layout.real&&previous.samples===layout.samples)return;
+  if(!layout&&!this.target&&!this.layer)return;
+  this.target?.dispose();this.target=null;this.layer?.dispose();this.layer=null;this.farLayout=null;
+  if(layout){
    // With a finishing pass the picture is in real light, brighter than white in the sky: eight bits would cut it off and band it.
-   const real=profile.post>0&&this.scene.getEngine().getCaps().textureHalfFloatRender;
-   const rtt=new RenderTargetTexture('far-view',{ratio:profile.farView*this.scale},this.scene,false,true,real?Constants.TEXTURETYPE_HALF_FLOAT:Constants.TEXTURETYPE_UNSIGNED_BYTE);rtt.activeCamera=this.farCamera;
+   const rtt=new RenderTargetTexture('far-view',{ratio:layout.ratio*this.scale},this.scene,false,true,layout.real?Constants.TEXTURETYPE_HALF_FLOAT:Constants.TEXTURETYPE_UNSIGNED_BYTE);rtt.activeCamera=this.farCamera;
    // It is drawn smaller than the screen: without smoothing, every ridge against the sky climbs in steps.
-   if(this.scene.getEngine().getCaps().maxMSAASamples>=4)rtt.samples=4;
+   if(layout.samples>1)rtt.samples=layout.samples;
    rtt.renderList=this.farMeshes();leaveOut(rtt,mesh=>mesh.isInFrustum(this.scene.frustumPlanes));rtt.clearColor=new Color4(0.5,0.55,0.6,1);
    this.scene.customRenderTargets.push(rtt);this.target=rtt;this.sizedFor=this.screen();
-   const layer=new Layer('far-view-background',null,this.scene,true);layer.texture=rtt;layer.layerMask=NEAR_LAYERS;layer.alphaBlendingMode=Constants.ALPHA_DISABLE;/* it covers the whole screen, and its fourth channel holds distances (look/contact-shade.ts) */this.layer=layer;
+   const layer=new Layer('far-view-background',null,this.scene,true);layer.texture=rtt;layer.layerMask=NEAR_LAYERS;layer.alphaBlendingMode=Constants.ALPHA_DISABLE;/* it covers the whole screen, and its fourth channel holds distances (look/contact-shade.ts) */this.layer=layer;this.farLayout=layout;
   }
  }
  /**

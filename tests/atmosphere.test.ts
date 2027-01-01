@@ -198,6 +198,28 @@ describe('atmosphere on the renderer scene', () => {
       expect(atmosphere.sunLight[1] > 0).toBe(overcast === 0);
     }
   });
+  it('keeps compatible far-view passes through adaptive profile changes without losing their render list', () => {
+    const { scene, atmosphere } = fixture(), caps=scene.getEngine().getCaps();
+    caps.maxMSAASamples=1;caps.textureHalfFloatRender=false;
+    atmosphere.setQuality(QUALITY.High);
+    const first=scene.customRenderTargets[0]!, listed=first.renderList, layer=scene.layers.find(l=>l.name==='far-view-background');
+    expect(layer).toBeDefined();
+    for(const profile of [QUALITY.High,{...QUALITY.High,viewDistance:2400,trees:400,farTerrainStep:3}]){
+      atmosphere.setQuality(profile);
+      expect(scene.customRenderTargets).toHaveLength(1);expect(scene.customRenderTargets[0]===first).toBe(true);
+      expect(first.renderList===listed).toBe(true);expect(scene.layers.find(l=>l.name==='far-view-background')===layer).toBe(true);
+    }
+    atmosphere.setQuality({...QUALITY.High,farView:.5});
+    const smaller=scene.customRenderTargets[0]!;expect(smaller!==first).toBe(true);
+    caps.maxMSAASamples=4;atmosphere.setQuality({...QUALITY.High,farView:.5});
+    const smoothed=scene.customRenderTargets[0]!;expect(smoothed!==smaller).toBe(true);expect(smoothed.samples).toBe(4);
+    // An HDR format change must rebuild, unlike an unchanged layout.
+    caps.textureHalfFloatRender=true;atmosphere.setQuality({...QUALITY.High,farView:.5});
+    expect(atmosphere.farPicture===scene.customRenderTargets[0]).toBe(true);
+    expect(scene.customRenderTargets[0]!==smoothed).toBe(true);
+    atmosphere.setQuality(QUALITY.Minimum);expect(scene.customRenderTargets).toHaveLength(0);
+    expect(scene.layers.some(l=>l.name==='far-view-background')).toBe(false);
+  });
   it('sizes the far view again when the window grows or a phone is turned', () => {
     const { scene, atmosphere } = fixture(); atmosphere.setQuality(QUALITY.High); new FreeCamera('eye', Vector3.Zero(), scene);
     const engine = scene.getEngine() as NullEngine, drawn = () => { const far = scene.customRenderTargets[0]!; return [far.getRenderWidth(), far.getRenderHeight()]; }; let screen = [800, 400];
