@@ -1,5 +1,5 @@
 import {layout} from './generated/route-sites';
-import type { Rgb, ThingBuilder, ThingsInput } from './land-things';
+import { ownsRoutePoint, type Rgb, type ThingBuilder, type ThingsInput } from './land-things';
 export const summitArches=[[-1.35,2.05,5.4,0],[1.95,1.18,3.45,.8]] as const;
 
 /** © OpenStreetMap contributors, ODbL 1.0. OSM map API nodes and way 30689315.
@@ -57,6 +57,7 @@ export function roadsideMemorials(input: ThingsInput, out: ThingBuilder) {
       })
     )
       continue;
+    if (!ownsRoutePoint(route,input.interval,X,Z)) continue;
     const d = input.toRoad(X, Z),
       angle = Math.atan2(-d.x, d.z);
     out.begin(x, z, kind !== 'summit');

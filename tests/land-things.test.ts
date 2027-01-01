@@ -565,3 +565,15 @@ it('gives mapped wall panels and fixed wall colliders a single terrain owner wit
   expect(ends[0]![0]).toBeCloseTo(450,3);expect(ends[1]![1]).toBeCloseTo(550,3);
   expect(ends[0]![1]).toBeCloseTo(ends[1]![0],3);
 });
+
+it('keeps the actual mapped Fraser Canyon memorial plaque unique across overlapping terrain tiles',()=>{
+  const origin={lat:49.7779467,lon:-121.4425597,height:260},frame=new LocalFrame(origin);
+  const route=new WorldRoute({schemaVersion:1,id:'memorial-ownership-fixture',title:'Fixture road beside actual source plaque',fullRouteComplete:false,elevationStatus:'flat fixture',sourceIds:['fixture'],origin,points:Array.from({length:21},(_,i)=>({...frame.toGlobal({x:25,y:0,z:-100+i*10}),chainage:i*10,width:8,sourceId:'fixture'}))});
+  const fixture=input({route,cells:[],use:new LandUse(new Map()),region:'canyon',beyondVerge:()=>25,
+    sampler:{sample:()=>undefined,sampleHeight:(x,z)=>Math.abs(x)<50&&Math.abs(z)<50?0:undefined},
+    bounds:{x0:-50,z0:-50,x1:50,z1:50}});
+  const draw=(interval:readonly [number,number])=>{const out=new ThingBuilder();roadsideMemorials({...fixture,interval},out);return out.finish().reduce((n,p)=>n+p.indices.length,0);};
+  const whole=draw([0,200]);
+  expect(whole).toBeGreaterThan(0);
+  expect(draw([0,100])+draw([100,200])).toBe(whole);
+});
