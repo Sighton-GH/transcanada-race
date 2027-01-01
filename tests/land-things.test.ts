@@ -261,3 +261,19 @@ it('assigns each disturbance stump to exactly one adjacent forest tile', async (
   expect(right.every(p => p.x >= 500 && p.x < 600 && p.z >= 100 && p.z < 200)).toBe(true);
   expect(new Set([...left, ...right].map(p => p.x + ',' + p.z)).size).toBe(left.length + right.length);
 });
+
+it('creates high-elevation forest disturbance even when the package origin is itself above sea level', async () => {
+  const { forestWork } = await import('../src/world/forest-work');
+  const { LocalFrame } = await import('../src/world/geodesy');
+  const { forestGap } = await import('../src/world/field-layout');
+  const origin = new LocalFrame({ lat: 51.4536593375, lon: -116.2825193125, height: 1627.4122966457783 });
+  const route = { frame: origin } as ThingsInput['route'];
+  const woodland = { at: () => LAND.wood, disturbance: () => 0 } as unknown as LandUse;
+  const area = { x0: 160, x1: 250, z0: 0, z1: 80 };
+  const high = origin.toGlobal({ x: 200, y: 5, z: 40 }).height;
+  expect(high).toBeGreaterThan(1600);
+  expect(forestGap('rockies', 200, 40, high, 0, 0)).toBe(2);
+  const out = new ThingBuilder();
+  forestWork(input({ route, region: 'rockies', cells: [], use: woodland, bounds: area, beyondVerge: () => 30 }), out);
+  expect(out.solidCount).toBeGreaterThan(0);
+});

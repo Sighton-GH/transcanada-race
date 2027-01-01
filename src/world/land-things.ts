@@ -1,3 +1,4 @@
+import {landElevationM} from './land-elevation';
 import {linkPavementAt} from './road-links';
 import { parkCars } from './parked-cars';
 import {exposedRoots} from './rock-pieces';
@@ -288,7 +289,7 @@ export function buildThings(input: ThingsInput): LandThings {
       const d=input.beyondVerge(x,z);
       if(d<12||d>150||!inside(x,z)||input.taken(x,z))continue;
       const hit=sampler.sample(x-anchor.x,z-anchor.z);
-      if(!hit||!habitat(use.region(x,z)??input.region,Math.sqrt(Math.max(0,1-hit.normal.y**2)),hit.height+anchor.y,use.waterWithin(x,z,6)).scree)continue;
+      if(!hit||!habitat(use.region(x,z)??input.region,Math.sqrt(Math.max(0,1-hit.normal.y**2)),landElevationM(input.route?.frame,x,hit.height+anchor.y,z),use.waterWithin(x,z,6)).scree)continue;
       for(let j=0;j<4;j++){
         const X=x+hash(a,b,93+j)*4,Z=z+hash(a,b,99+j)*4,Y=ground(X,Z);
         if(Y===undefined||input.taken(X,Z)||!input.clearing(X,Z,0,2)||use.at(X,Z)!==kind)continue;

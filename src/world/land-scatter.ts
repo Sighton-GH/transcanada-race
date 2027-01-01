@@ -1,3 +1,4 @@
+import {landElevationM} from './land-elevation';
 import {cropSpans,forestGap} from './field-layout';
 import {townAt} from "./town-look";
 import {walk as walkStreet} from "./land-wires";
@@ -189,9 +190,10 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
       const sample=ground(x,z);
       if(!sample)continue;
       const wet=use.waterWithin(x,z,24),steep=Math.sqrt(Math.max(0,1-sample.normal.y**2));
-      const h=habitat(region,steep,sample.height+anchor.y,wet);
+      const altitude=landElevationM(input.route?.frame,x,sample.height+anchor.y,z);
+      const h=habitat(region,steep,altitude,wet);
       const grove=trials.slopes==='c'?shelter(x,z,sample.normal.z,wet):trials.slopes==='b'?hash(Math.floor(a/3),Math.floor(b/3),41):.5;
-      const opening=use.disturbance(x,z)||forestGap(region,x,z,sample.height+anchor.y,steep,wash(x,z));
+      const opening=use.disturbance(x,z)||forestGap(region,x,z,altitude,steep,wash(x,z));
       if(opening===1)share=0;
       if(opening===2){share*=.035;leafy=true;}
       if(opening===3){share*=.14;leafy=false;}
@@ -274,7 +276,7 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
     if(trials.slopes!=='now'){
       const hit=input.sampler.sample(x-anchor.x,z-anchor.z);
       if(!hit)continue;
-      const h=habitat(region,Math.sqrt(Math.max(0,1-hit.normal.y**2)),hit.height+anchor.y,use.waterWithin(x,z,16));
+      const h=habitat(region,Math.sqrt(Math.max(0,1-hit.normal.y**2)),landElevationM(input.route?.frame,x,hit.height+anchor.y,z),use.waterWithin(x,z,16));
       if(trials.slopes==='c'){
         const {x:nx,z:nz}=hit.normal;
         const cover=shelter(x,z,nz,use.waterWithin(x,z,16));
