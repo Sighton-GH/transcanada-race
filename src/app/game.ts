@@ -761,7 +761,7 @@ export class TransCanadaGame {
   if(coverage.ready&&!this.replayRoad)return Promise.resolve();
   pilot.setOccupiedCollisionSpans([]);this.handoffRequest=null;
   const request={key,promise:Promise.resolve()};this.replayRoad=request;
-  request.promise=pilot.prepareCoverage(demand).then(()=>undefined,error=>{this.logbook.event('warning','replay');console.warn('Replay road could not be loaded',error);}).finally(()=>{if(this.replayRoad===request)this.replayRoad=null;});
+  request.promise=pilot.prepareCoverage(demand).then(()=>undefined,error=>{if(this.replayRoad!==request)return;this.logbook.event('warning','replay');console.warn('Replay road could not be loaded',error);}).finally(()=>{if(this.replayRoad===request)this.replayRoad=null;});
   return request.promise;
  }
  /** Puts the paused drive's own road back after a replay. */

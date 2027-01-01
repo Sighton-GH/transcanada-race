@@ -1216,3 +1216,18 @@ it('supersedes a pending replay tile request even when the newly scrubbed road i
   expect(h.get('replayRoad')).toBeNull();
  }finally{finishOld();h.set('movingHandoff',false);}
 });
+
+it('does not report an expected superseded replay download as a genuine road failure',async()=>{
+ const h=runtime(),warn=vi.spyOn(console,'warn').mockImplementation(()=>undefined);h.set('movingHandoff',true);
+ let rejectOld:(e:Error)=>void=()=>undefined;
+ const old=new Promise<void>((_resolve,reject)=>{rejectOld=reject;});
+ const pilot={fitsOccupied:()=>true,readiness:(d:{chainage:number})=>({ready:false,requiredTileIds:[String(d.chainage)]}),prepareCoverage:vi.fn((d:{chainage:number})=>d.chainage===100?old:d.chainage===300?Promise.reject(new Error('real network error')):Promise.resolve()),setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn()};
+ h.set('streamingPilot',pilot);
+ try{
+  const a=h.call<Promise<void>>('loadReplayRoad',100,0),b=h.call<Promise<void>>('loadReplayRoad',200,0);
+  rejectOld(new Error('superseded generation'));await Promise.all([a,b]);
+  expect(warn).not.toHaveBeenCalled();
+  await h.call<Promise<void>>('loadReplayRoad',300,0);
+  expect(warn).toHaveBeenCalledOnce();expect(warn.mock.calls[0]![0]).toMatch(/Replay road could not be loaded/);
+ }finally{h.set('movingHandoff',false);}
+});

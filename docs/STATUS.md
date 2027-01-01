@@ -1,5 +1,9 @@
 # Development status
 
+## Replay request cancellation diagnostics (1 January 2027; G16, G22)
+
+When seeking caused a newer replay tile request to supersede an older one, the older rejection was logged as a current road-download failure. Only the currently owned request now reports an error; a genuine current-request failure is still reported. The controlled controller regression reproduces false warning before correction and checks current error reporting.
+
 ## Replay scrub request ownership (1 January 2027; G16, G22)
 
 Scrubbing backwards to an already installed tile while another request was pending used to wait for the obsolete request, which could evict the newest replay road. The controller now submits the newest differing demand to the coordinator, even when resident, so its generation owns the pins. The controlled regression reproduces the skipped request before correction.
