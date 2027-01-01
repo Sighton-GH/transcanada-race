@@ -17,6 +17,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { build as esbuild } from 'esbuild';
 import { ROOT } from '../osm/roadside-common.mjs';
 import { SECTIONS, clampOutline, clipLine } from './land-common.mjs';
+import { supplementWaterways } from './waterway-supplements.mjs';
 
 const MAPPED = resolve(ROOT, config.mappedCells??'tools/surroundings/land-cells.json.gz'), INDEX = resolve(ROOT, 'src/world/generated/land-cells.ts'), ROADS = resolve(ROOT, config.roads);
 const fileOf = (key, sha256) => `cell-${key.replace(',', '_').replaceAll('-', 'm')}-${sha256.slice(0, 12)}.json`;
@@ -34,12 +35,15 @@ async function sectionsOf(m) {
 }
 /** Every section's fitted cells as files: { folder, routeId, files: Map(key, { name, text, sha256 }) }. */
 export async function fitAll(log = () => {}, only) {
-  const m = await game(), routes = await sectionsOf(m), mapped = JSON.parse(gunzipSync(readFileSync(MAPPED))), roads = JSON.parse(gunzipSync(readFileSync(ROADS))).ways, out = [];
+  const m = await game(), routes = await sectionsOf(m), mapped = JSON.parse(gunzipSync(readFileSync(MAPPED))), roads = JSON.parse(gunzipSync(readFileSync(ROADS))).ways, supplements = JSON.parse(readFileSync(resolve(ROOT, 'tools/surroundings/waterway-supplements.json'), 'utf8')), out = [];
   for (const [n, route] of routes.entries()) {
     if (only && !only.includes(SECTIONS[n].id)) continue;
     const box = [Infinity, -Infinity, Infinity, -Infinity]; for (let s = 0; s <= route.length; s += 500) { const g = route.frame.toGlobal(route.sample(s)); box[0] = Math.min(box[0], g.lat); box[1] = Math.max(box[1], g.lat); box[2] = Math.min(box[2], g.lon); box[3] = Math.max(box[3], g.lon); }
     const near = roads.filter(w => w.points.some(p => p[0] > box[0] - .02 && p[0] < box[1] + .02 && p[1] > box[2] - .03 && p[1] < box[3] + .03));
-    const { cells, counts } = m.fitLand(route, mapped[route.id], near, { clamp: clampOutline, clipLine }), files = new Map();
+    const cellsAsMapped=mapped[route.id];
+    const additions=supplementWaterways(route,cellsAsMapped,supplements);
+    for(const q of additions) log(`Mapped waterway ${q.way}: ${q.count} missing runs in ${q.key}, ${q.metres.toFixed(1)} m`);
+    const { cells, counts } = m.fitLand(route, cellsAsMapped, near, { clamp: clampOutline, clipLine }), files = new Map();
     for (const [key, cell] of Object.entries(cells)) { const text = JSON.stringify(cell), sha256 = createHash('sha256').update(text).digest('hex'); files.set(key, { name: fileOf(key, sha256), text, sha256 }); }
     out.push({ routeId: route.id, folder: resolve(ROOT, SECTIONS[n].world, 'land'), files });
     log(`${SECTIONS[n].id.padEnd(24)} ${files.size} cells, ${([...files.values()].reduce((a, f) => a + f.text.length, 0) / 1e6).toFixed(2)} MB; ${counts.moved} lines moved, up to ${counts.most.toFixed(0)} m; ${(counts.hidden / 1000).toFixed(1)} km of streets under built roads, ${(counts.added / 1000).toFixed(1)} km of roads added, ${counts.joined} ends joined`);

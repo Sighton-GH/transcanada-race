@@ -135,17 +135,19 @@ export function outline(use:LandUse){
 const BANK_CORNERS=16000,GROUND_FACES=58000;
 export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,
   /** Whether a point lies where two road pieces meet. Both must cut the ground there alike, however long their own shores are. */
-  joint:(x:number,z:number)=>boolean=()=>false){
+  joint:(x:number,z:number)=>boolean=()=>false,
+  /** Checked narrow waterways below mapped bridges require a finer shoreline. */
+  detail?:(x:number,z:number)=>boolean){
   // A long shore gets a coarser bank instead of more corners.
   const room=Math.max(4000,Math.min(BANK_CORNERS,(GROUND_FACES-tile.mesh.indices.length/3)/2));
   const edges=shoreEdges(tile,map,distance);
   for(const [coarse,each] of COARSER){
     // Not even tried where it can't be expected to fit: every try costs as much as the cut itself.
     if(edges*each>room)continue;
-    const made=shoreCut(tile,map,distance,joint,coarse,room);
+    const made=shoreCut(tile,map,distance,joint,detail,coarse,room);
     if(made!==undefined)return made;
   }
-  return shoreCut(tile,map,distance,joint,4.5,room,false);
+  return shoreCut(tile,map,distance,joint,detail,4.5,room,false);
 }
 /** How much coarser a long shore may be cut, and the corners it then takes for every length of `shoreEdges` (measured over 24 pieces of the highway). */
 const COARSER=[[1,1.65],[1.2,1.38],[1.45,1.1],[1.8,.9],[2.4,.68],[3.2,.42]] as const;
@@ -167,10 +169,11 @@ function shoreEdges(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z
 /** Cuts the ground at the banks. Only an edge that a bank or a brook can cross needs a corner of its own: open water is flat, and
  * dry ground has its shape already. */
 function shoreCut(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,joint:(x:number,z:number)=>boolean,
-  wanted:number,room:number,whole=true){
+  detail:((x:number,z:number)=>boolean)|undefined,wanted:number,room:number,whole=true){
   return refine(tile,7,(x,z,len,_grade,ax,az,bx,bz)=>{
-    if(len<=1.5||!map.bank(x,z,len*.5))return 0;
-    const away=distance(x,z),coarse=wanted>1&&joint(x,z)?1:wanted;
+    if(len<=(detail ? .75 : 1.5)||!map.bank(x,z,len*.5))return 0;
+    const fine=detail?.(x,z)??false;if(!fine&&len<=1.5)return 0;
+    const away=distance(x,z),coarse=fine ? .5 : wanted>1&&joint(x,z)?1:wanted;
     // From the road nobody sees two metres of bank at the foot of the valley.
     if(len<(away>180?6:away>60?3:1.5)*coarse)return 0;
     if(len<12*coarse){

@@ -1,4 +1,5 @@
 import { mappedDeckSides } from '../world/directional-bridges';
+import { directionalBridges } from '../world/generated/river-structures';
 import {collapseWetBankSlivers} from '../world/wet-bank-slivers';
 import type {SectionMeeting} from '../world/section-meeting';
 import {bankCut} from '../world/river-bank';
@@ -13,6 +14,9 @@ import type { SurfaceMesh } from '../render/world';
 import { planeCoordinates, waterCrossingsFor, waterPlane } from '../world/water-crossings';
 import { riverLevelAt, sceneryFor } from '../world/canyon-scenery';
 import { clearingBeside } from '../world/clear-of-pavement';
+import { crossSection, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M } from '../world/carriageway';
+import { westboundProfile } from '../world/westbound';
+import { linkPavementAt } from '../world/road-links';
 import { onStationGround } from '../world/fuel-stations';
 import type { Vec3 } from '../world/geodesy';
 import { LAND } from '../world/land-classes';
@@ -126,7 +130,11 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   // The parts of a split triangle keep its ground.
   const joint=jointOf(tile,near,from,to);
   const firstBankVertex=mesh.positions.length/3;
-  bankGrid(tile,map,(x,z)=>near(x,z).beyond,(x,z)=>joint(x,z,.05)<.05);
+  const checked=!!directionalBridges[route.id]?.length||route.sections.some(section=>!!directionalBridges[section.route.id]?.length);
+  bankGrid(tile,map,(x,z)=>near(x,z).beyond,(x,z)=>joint(x,z,.05)<.05,checked?(x,z)=>{
+    const at=near(x,z),sides=mappedDeckSides(route,at.chainage);
+    return at.beyond<6&&!!sides&&(sides.east||sides.west)&&!map.river(x,z);
+  }:undefined);
   const {positions:p}=mesh,wet=new Map<number,Wet>();
   let {indices}=mesh;
   const water=map.hit;
@@ -299,13 +307,29 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     }
     if(height===undefined||!Number.isFinite(height)||!protect&&(height-original>5||height-original< -18))continue;
     let level=y+height-original;
-    const deck=route.sample(chainage).structure==='bridge'||!!mappedDeckSides(route,chainage)?.west;
+    const sample=route.sample(chainage),sides=mappedDeckSides(route,chainage),deck=sample.structure==='bridge'||!!sides?.west;
+    // Separate deck footprints can bound a genuine open channel. The usual
+    // combined highway setback incorrectly treats the entire skew median as
+    // one solid road. Allow only mapped water safely between real parapets,
+    // outside any nearby mapped link, and interpolate the two bed approaches.
+    const w=land===LAND.water&&sides?.east&&sides.west&&!map.river(x,z)?westboundProfile(route.id,chainage,sample.width):undefined;
+    const eastEdge=w?crossSection(sample.width).vergeLeftM-MEDIAN_BARRIER_WIDTH_M:Infinity;
+    const westEdge=w?w.pavedInnerM+MEDIAN_VERGE_M+MEDIAN_BARRIER_WIDTH_M:-Infinity;
+    const openMedian=!!w&&lateral>westEdge&&lateral<eastEdge&&!linkPavementAt(route,x,z,chainage,.5).length;
+    if(openMedian&&bed){
+      // Road normal is a stable cross-median coordinate even where the brook
+      // is skewed. Require both endpoint samples to be in the mapped channel.
+      const nx=Math.cos(sample.heading),nz=-Math.sin(sample.heading);
+      const edgeBed=(d:number)=>{const X=x+(d-lateral)*nx,Z=z+(d-lateral)*nz;return water(X,Z)?bed.sampleHeight(X-anchor.x,Z-anchor.z):undefined;};
+      const a=edgeBed(westEdge-.8),b=edgeBed(eastEdge+.8);
+      if(a!==undefined&&b!==undefined){const t=(lateral-westEdge+.8)/(eastEdge-westEdge+1.6);level=Math.max(y-DUG_M,Math.min(y+HANGING_M,anchor.y+a+(b-a)*t+.12));}
+    }
     // Under a high bridge the land's coarse heights fill a gorge that the river has cut: there it is dug out like anywhere else.
-    const cut=deck&&!!main&&y-level>4&&route.sample(chainage).y-y>3;
-    const blocked=!cut&&protect&&(!free(x,z,0,SETBACK_M)||nearBuilding(buildings,x,z,18)||onStationGround(route,chainage,lateral,SETBACK_M));
+    const cut=deck&&!!main&&y-level>4&&sample.y-y>3;
+    const blocked=!openMedian&&!cut&&protect&&(!free(x,z,0,SETBACK_M)||nearBuilding(buildings,x,z,18)||onStationGround(route,chainage,lateral,SETBACK_M));
     const culvert=!deck&&beyond<8&&(reach?.width??4)<20;
     if(culvert)level=Math.min(level,route.sample(chainage).y-1.1);
-    if(!culvert&&!free(x,z,0,protect?SETBACK_M:4,{foot:level,top:level})||onStationGround(route,chainage,lateral,protect?SETBACK_M:6)||nearBuilding(buildings,x,z,protect?18:5))continue;
+    if(!culvert&&!openMedian&&!free(x,z,0,protect?SETBACK_M:4,{foot:level,top:level})||onStationGround(route,chainage,lateral,protect?SETBACK_M:6)||nearBuilding(buildings,x,z,protect?18:5))continue;
     if(!culvert&&blocked&&level<=y){
       // The bed under an existing bridge is immutable inside the setback.
       // High over the river it is the bridge's own bank, and no water comes down over that.
