@@ -51,7 +51,7 @@ describe('G15/G16 the screen\'s own pixels', () => {
 const engines: NullEngine[] = [], quiet = { addEventListener: () => {}, removeEventListener: () => {} };
 afterEach(() => { for (const engine of engines.splice(0)) engine.dispose(); vi.unstubAllGlobals(); });
 /** What the renderer sizes the picture by, private parts included. */
-interface Sizing { settings: Settings; lastScale: number; readonly drawnSize: { width: number; height: number }; chosenScale(): number | null; applyScale(scale: number): void; fitCanvas(): void }
+interface Sizing { settings: Settings; lastScale: number; readonly drawnSize: { width: number; height: number }; chosenScale(): number | null; applyScale(scale: number): void; fitCanvas(): void; checkDisplay():void }
 /** The parts of the renderer that size the picture, on a canvas and a screen of a given size. */
 function drawing(quality: QualityName, { canvas = [2560, 1440], screen = [2560, 1440], ratio = 1, zoom = 1, mobile = false } = {}) {
   const engine = new NullEngine(); engines.push(engine); const page = { clientWidth: canvas[0]!, clientHeight: canvas[1]! }; let level = 1;
@@ -103,6 +103,17 @@ describe('G15/G16 a resolution set by hand', () => {
     const d = drawing('High', { canvas: [2560, 1300] }); d.choose(1080); Object.assign(d.page, { clientHeight: 1440 }); d.renderer.fitCanvas(); expect(d.drawn()).toBe('1920x1080');
     vi.stubGlobal('devicePixelRatio', 1.25); vi.stubGlobal('window', { ...quiet, devicePixelRatio: 1.25, outerWidth: 2560, innerWidth: 2048 }); Object.assign(d.page, { clientWidth: 2048, clientHeight: 1152 }); d.renderer.fitCanvas(); expect(d.drawn()).toBe('1920x1080');
     const free = drawing('Extreme'); free.choose(0); const scale = vi.spyOn(free.renderer, 'applyScale'); free.renderer.fitCanvas(); expect(scale).not.toHaveBeenCalled(); expect(free.drawn()).toBe('3200x1800');
+  });
+  it('updates an automatic picture on a different device ratio without rebuilding on a stable screen',()=>{
+    const d=drawing('Extreme');expect(d.choose(0)).toBe('3200x1800');
+    const apply=vi.spyOn(d.renderer,'applyScale');
+    vi.stubGlobal('devicePixelRatio',2);vi.stubGlobal('window',{...quiet,devicePixelRatio:2,outerWidth:2560,innerWidth:2560});
+    // The window has the same CSS size, but twice as many physical pixels.
+    d.renderer.fitCanvas();expect(d.drawn()).toBe('6400x3600');expect(apply).toHaveBeenCalledOnce();
+    d.renderer.fitCanvas();expect(apply).toHaveBeenCalledOnce();
+    vi.stubGlobal('devicePixelRatio',1);vi.stubGlobal('window',{...quiet,devicePixelRatio:1,outerWidth:2560,innerWidth:2560});
+    d.renderer.checkDisplay();expect(d.drawn()).toBe('3200x1800');expect(apply).toHaveBeenCalledTimes(2);
+    d.renderer.checkDisplay();expect(apply).toHaveBeenCalledTimes(2);
   });
   it('rounds up what a share of the screen comes a hair short of', () => {
     for (const [height, lines] of [[1080, 900], [1440, 900], [2160, 720], [1440, 1080]] as const) { const scale = resolutionScale({ width: height * 16 / 9, height, ratio: 1 }, lines, 2); expect(Math.floor(height * scale)).toBe(lines); expect(scale - lines / height).toBeLessThan(2e-6); }

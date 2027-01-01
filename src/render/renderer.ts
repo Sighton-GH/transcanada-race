@@ -296,14 +296,22 @@ export class GameRenderer {
  }
  /** The scale of the resolution the player has set by hand, or null where the graphics quality sets it. */
  private chosenScale():number|null{const lines=this.settings.resolutionLines,screen=lines?thisScreen():null;return screen?resolutionScale(screen,lines,this.maxPixelRatio):null;}
- /** The window has another size, or the page another zoom: a resolution set by hand is worked out again for it. */
- private fitCanvas(){const chosen=this.chosenScale();if(chosen!==null){this.lastScale=chosen;this.applyScale(chosen);}this.engine.resize();}
+ /** Device pixel ratio can change on a monitor switch or page zoom, even if the CSS canvas size doesn't. */
+ private appliedPixelRatio=0;private appliedScreenWidth=0;private appliedScreenHeight=0;
+ private checkDisplay(){
+  if(typeof window==='undefined')return;
+  const manual=this.settings.resolutionLines>0&&typeof screen!=='undefined';
+  if(this.appliedPixelRatio!==(typeof devicePixelRatio==='undefined'?1:devicePixelRatio||1)||manual&&(this.appliedScreenWidth!==screen.width||this.appliedScreenHeight!==screen.height))this.fitCanvas();
+ }
+ /** The window has another size, or the page another zoom: update explicit resolution or the device pixel scale. */
+ private fitCanvas(){const chosen=this.chosenScale();if(chosen!==null){this.lastScale=chosen;this.applyScale(chosen);}else if(this.appliedPixelRatio!==(typeof devicePixelRatio==='undefined'?1:devicePixelRatio||1))this.applyScale(this.lastScale);this.engine.resize();}
  /** The size the 3D picture is drawn at now, before it is brought to the size of the canvas. */
  get drawnSize(){const share=this.post.upscaling?this.post.scaling:1;return {width:Math.floor(this.engine.getRenderWidth(true)*share),height:Math.floor(this.engine.getRenderHeight(true)*share)};}
  /** Below full resolution the picture is upscaled (post.ts) instead of stretched by the browser, except on Minimum, which has no anti-aliasing for it to work on. */
  private applyScale(scale:number){
   if(this.post.reconstructs)scale=Math.min(.82,scale)
-  const upscale=scale<1&&this.activeProfile().shadows>0?scale:1;this.engine.setHardwareScalingLevel(hardwareScaling(devicePixelRatio,scale/upscale,this.maxPixelRatio));this.post.setScale(upscale);this.atmosphere.setScale(upscale);}
+  this.appliedPixelRatio=typeof devicePixelRatio==='undefined'?1:devicePixelRatio||1;this.appliedScreenWidth=typeof screen==='undefined'?0:screen.width;this.appliedScreenHeight=typeof screen==='undefined'?0:screen.height;
+  const upscale=scale<1&&this.activeProfile().shadows>0?scale:1;this.engine.setHardwareScalingLevel(hardwareScaling(this.appliedPixelRatio,scale/upscale,this.maxPixelRatio));this.post.setScale(upscale);this.atmosphere.setScale(upscale);}
  /** Auto's lowest resolution: AMD's "quality" setting of FSR (two thirds each way, 56% fewer pixels) where the picture is upscaled. */
  private autoFloor(){const floor=adaptiveFloor(devicePixelRatio,this.maxPixelRatio);return this.activeProfile().shadows>0?Math.min(floor,UPSCALED_FLOOR):floor;}
  /** The chosen field of view, opened up on a screen taller than wide (quality.ts). */
@@ -732,7 +740,7 @@ export class GameRenderer {
  /** The time of day leapt and the reflections have not been worked out whole since. */private skyOwed=false;
  private refreshEnvironment(force:boolean){const env=this.atmosphere.environment(Math.min(64,this.reflectionSize),force);if(!env)return;this.scene.environmentTexture?.dispose();this.scene.environmentTexture=env;}
  /** `wantedFps`: the frame rate Auto quality works toward, which the frame rate limit and the screen set together. */
- render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;this.adaptive.prepared=this.preparedTier;if(this.levelDue&&this.adaptive.needsWhole(nowS)&&this.onLevelNeeded){this.onLevelNeeded();return false;}if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.adaptive.tier!==this.autoTier){this.setLevelWhileDriving();this.onLevelChange?.();}else if(!this.settings.resolutionLines&&Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}
+ render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;this.checkDisplay();if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;this.adaptive.prepared=this.preparedTier;if(this.levelDue&&this.adaptive.needsWhole(nowS)&&this.onLevelNeeded){this.onLevelNeeded();return false;}if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.adaptive.tier!==this.autoTier){this.setLevelWhileDriving();this.onLevelChange?.();}else if(!this.settings.resolutionLines&&Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}
   this.post.focus(this.mode==='photo'?photoOptions.focus:0,photoOptions.lens);
   this.applyVisualUpdates();this.post.beginFrame(frameMs/1000,this.weatherRain,this.sprayers.length);this.drawFrame();
   if(this.arrivalPending){
