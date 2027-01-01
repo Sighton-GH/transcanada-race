@@ -107,15 +107,17 @@ export class NightLights {
   const at=(c:LitCar,ahead:number,across:number,up:number)=>({x:c.x+c.forward[0]*ahead+c.right[0]*across+c.up[0]*up,y:c.y+c.forward[1]*ahead+c.right[1]*across+c.up[1]*up,z:c.z+c.forward[2]*ahead+c.right[2]*across+c.up[2]*up});
   // Cache each distance for this frame and reuse the records, rather than
   // repeating hypot in every comparison and again when drawing each car.
-  const cars=this.rankedCars;
+  const cars=this.rankedCars,active=s.headlights>.02||s.cars.some(c=>c.beaconS!==undefined||c.braking&&!c.wrecked);
+  if(active){
   for(let i=0;i<s.cars.length;i++){
    const car=s.cars[i]!,distance=away(car.x,car.y,car.z),entry=cars[i];
    if(entry){entry.car=car;entry.distance=distance;}else cars.push({car,distance});
   }
   cars.length=s.cars.length;
   cars.sort((a,b)=>(a.car.player?-1:a.distance)-(b.car.player?-1:b.distance));
+  }else cars.length=0;
   let heads=0;const most=Math.max(1,level.lamps-(s.street>0?level.street:0));
-  if(s.headlights>.02||cars.some(({car:c})=>c.beaconS!==undefined||c.braking&&!c.wrecked))for(const {car:c,distance:d} of cars){
+  if(active)for(const {car:c,distance:d} of cars){
    const on=c.wrecked?0:s.headlights,headX=c.head?.across??c.halfWidthM*.72,headY=c.head?.up??.62,tailX=c.tail?.across??c.halfWidthM*.7,tailY=c.tail?.up??.72,two=c.player&&s.detail>=3;
    if(on>.02){
     // One lamp stands for both where the pair can't be told apart.

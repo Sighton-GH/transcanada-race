@@ -117,6 +117,14 @@ describe('lamps at night', () => {
     }
     expect(LAMP_LEVELS.at(-1)!.lamps).toBeLessThanOrEqual(LAMP_CAPACITY); expect(lights.update({ ...night(5, cars), headlights: 0, street: 0 })).toEqual([]); lights.dispose(); scene.dispose();
   });
+  it('does no car light distance work in clear daylight when no car has a lamp or brake signal on', () => {
+    const scene=emptyScene(),lights=new NightLights(scene),cars=Array.from({length:61},(_,i)=>car(i*7,i===0?{player:true}:{}));
+    const spy=vi.spyOn(Math,'hypot');
+    try{
+      expect(lights.update({...night(5,cars,0),headlights:0,daylight:3})).toEqual([]);
+      expect(lights.glows).toBe(0);expect(spy.mock.calls.filter(a=>a.length===3)).toHaveLength(0);
+    }finally{spy.mockRestore();lights.dispose();scene.dispose();}
+  });
   it('ranks a dense set of cars using one distance measurement per car', () => {
     const scene = emptyScene(), lights = new NightLights(scene), cars = [car(0,{player:true}),...Array.from({length:60},(_,i)=>car(4000+((i*37)%60)*10))];
     const spy=vi.spyOn(Math,'hypot');
