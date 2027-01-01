@@ -1258,3 +1258,19 @@ it('holds replay playback and the last drawn car until its requested road is rea
   expect(document.querySelector('#replay-time')?.textContent).not.toContain('Loading');
  }finally{finish();raf.mockRestore();h.set('running',false);h.set('movingHandoff',false);}
 });
+
+it('takes ownership of an installed replay road from a pending gameplay prefetch',async()=>{
+ const h=runtime();h.set('movingHandoff',true);
+ const prepare=vi.fn(async(_d:{chainage:number})=>undefined),clearPins=vi.fn();
+ h.set('streamingPilot',{fitsOccupied:()=>true,readiness:()=>({ready:true,requiredTileIds:['replay']}),prepareCoverage:prepare,setOccupiedCollisionSpans:clearPins,dispose:vi.fn()});
+ h.set('handoffRequest',{key:'drive',tileIds:['drive'],inFlight:true,promise:new Promise(()=>undefined)});
+ try{
+  await h.call<Promise<void>>('loadReplayRoad',200,0);
+  expect(prepare).toHaveBeenCalledOnce();
+  expect(prepare.mock.calls[0]?.[0]).toMatchObject({chainage:200});
+  expect(clearPins).toHaveBeenCalledWith([]);
+  expect(h.get('handoffRequest')).toBeNull();
+  await h.call<Promise<void>>('loadReplayRoad',200,0);
+  expect(prepare).toHaveBeenCalledOnce();
+ }finally{h.set('movingHandoff',false);}
+});

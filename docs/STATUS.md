@@ -1,5 +1,9 @@
 # Development status
 
+## Replay takes ownership from the live prefetch (1 January 2027; G16, G22)
+
+Opening a replay whose first road was already installed could skip the request even while a gameplay prefetch was still in progress. That generation could finish later and retire the replay road. The initial replay demand now supersedes any active gameplay generation, including when the replay tile is ready. The regression also verifies that subsequent ready replay frames do not repeat the preparation.
+
 ## Whole-route map edge audit timeout (1 January 2027; G02, G22)
 
 The exhaustive map-edge test traverses hundreds of mapped ramps and more than 900 km of road. Under concurrent test load it exceeded the default 20-second test timeout despite its geometry assertions passing on rerun. Only this whole-route correctness audit now has an explicit 120-second wall-clock allowance, matching other full-route geometry checks; its coverage and assertions are unchanged. The allowance is not a gameplay performance target.
