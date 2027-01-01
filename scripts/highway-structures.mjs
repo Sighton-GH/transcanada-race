@@ -172,7 +172,7 @@ export function signatureBridges(route) {
   const fromM = at(49.30292303,-123.02657754);
   return [
     {kind:'cable-stayed',name:'Port Mann Bridge',fromM:at(49.22721242,-122.82052076),toM:at(49.21116598,-122.80841966),
-      towersM:[port-235,port+235],pylonAboveDeckM:75,mainSpanM:470,backSpanM:190,cablesPerFan:36},
+      towersM:[port-235,port+235],pylonAboveDeckM:75,mainSpanM:470,backSpanM:190,cablesPerFan:18},
     {kind:'deck-truss',name:'Ironworkers Memorial Second Narrows Crossing',fromM,toM:at(49.29103956,-123.02649417),
       trussFromM:fromM+60,mainFromM:narrows-167.5,mainToM:narrows+167.5,armM:140,panelM:15,approachDepthM:7,midDepthM:9,pierDepthM:34},
   ];

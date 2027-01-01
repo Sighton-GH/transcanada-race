@@ -1266,7 +1266,7 @@ export const HOPE_HIGHWAY_1_STRUCTURES: HighwayStructureData = {
       "pylonAboveDeckM": 75,
       "mainSpanM": 470,
       "backSpanM": 190,
-      "cablesPerFan": 36
+      "cablesPerFan": 18
     },
     {
       "kind": "deck-truss",

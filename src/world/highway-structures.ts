@@ -701,14 +701,22 @@ function buildCableStayed(route: WorldRoute, bridge: CableStayedSpec, start: num
     }
     // The tower through the deck, kept inside the median shoulders so the lanes stay clear.
     structure.box([...ring(deckY - 2, 1.5, 3), ...ring(deckY + 1.2, 1.5, 3)], { top: true, bottom: true });
-    // Two planes of cables, one on each side of the tower, fanning to the median.
+    // Four planes of stays, one at each inner and outer deck edge. Each
+    // plane fans toward both adjacent spans (8 fans of 18 stays per tower).
+    // The outboard anchors must follow the local deck edges, not the median.
+    // This is a visual model, not a surveyed stay-anchor schedule.
+    const planes = (s: number) => {
+      const g=frameAt(route,s),east=crossSection(g.width),west=oppositeAt(route,s,g.width);
+      return [west.vergeOuterM+.12,west.pavedInnerM+.18,east.vergeLeftM+.12,east.vergeRightM-.12] as const;
+    };
     for (const side of [-1, 1] as const) {
       const reach = side > 0 === (tower === Math.min(...bridge.towersM)) ? bridge.mainSpanM / 2 - 6 : bridge.backSpanM;
-      for (const plane of [-.9, .9]) {
+      for (let plane=0;plane<4;plane++) {
         for (let k = 0; k < bridge.cablesPerFan; k++) {
           const t = k / (bridge.cablesPerFan - 1), dist = 16 + t * (reach - 16), anchorY = topY - 4 - (1 - t) * 30;
           const s = tower + side * dist, deck = frameAt(route, s).y + ROAD_SURFACE_RISE_M + .9;
-          cable(steel, at(tower + side * .9, median + plane, anchorY), at(s, median + plane, deck), .16);
+          const towerAnchor=[-.96,-.45,.45,.96][plane]!;
+          cable(steel, at(tower + side * .9, median + towerAnchor, anchorY), at(s, planes(s)[plane]!, deck), .16);
         }
       }
     }

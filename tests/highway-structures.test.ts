@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { partitionStreamedSurface, THIN_PARTITION } from '../src/render/mesh-geometry';
-import { crossSection } from '../src/world/carriageway';
+import { crossSection,INSIDE_SHOULDER_M,OUTSIDE_SHOULDER_M } from '../src/world/carriageway';
 import { loadWorld } from '../src/world/load-world';
 import { oppositeAt } from '../src/world/medians';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
@@ -135,8 +135,8 @@ describe('Port Mann and Second Narrows', () => {
     for (const tower of portMann!.kind === 'cable-stayed' ? portMann!.towersM : []) {
       expect(route.sample(tower).structure).toBe('bridge');
       const tile = buildStructureTile({ route, anchor: { x: 0, y: 0, z: 0 }, interval: [tower - 1, tower + 1] });
-      // 36 cables a fan, four fans a tower.
-      expect(tile.steel.indices.length / 3).toBeGreaterThanOrEqual(4 * 36 * 8);
+      // 18 stays per modeled fan, four planes in both directions.
+      expect(tile.steel.indices.length / 3).toBeGreaterThanOrEqual(8 * 18 * 8);
       // The tower through the deck stays within the inside shoulders.
       const f = route.sample(tower), c = crossSection(f.width), o = oppositeAt(route, tower, f.width), p = tile.structure.positions;
       for (let i = 0; i < p.length; i += 3) {
@@ -148,13 +148,13 @@ describe('Port Mann and Second Narrows', () => {
     // The cables are drawn on their own, so that they stay whole lines from far off: every normal points away from the middle of its cable.
     const towers = portMann!.kind === 'cable-stayed' ? portMann!.towersM : [], hung = buildStructureTile({ route, anchor: { x: 0, y: 0, z: 0 }, interval: [towers[0]! - 1, towers[0]! + 1] }).steel;
     const thin = partitionStreamedSurface('rail', hung.positions, hung.indices, hung.uvs).filter(part => part.key.startsWith(THIN_PARTITION));
-    expect(thin.reduce((sum, part) => sum + part.indices.length / 3, 0)).toBe(4 * 36 * 8);
+    expect(thin.reduce((sum, part) => sum + part.indices.length / 3, 0)).toBe(8 * 18 * 8);
     // Gravel far in the west of a section has texture coordinates as low as a cable's marks, and stays gravel.
     for (const kind of ['shoulder', 'terrain', 'barrier']) expect(partitionStreamedSurface(kind, [0, 0, 0, 0, 0, 1, 1, 0, 0], [0, 1, 2], [-17288, 0, -17288, 1, -17287, 0]).map(part => part.key)).toEqual(['0,0']);
     const key = (p: ArrayLike<number>, i: number) => [0, 1, 2].map(k => p[i * 3 + k]!.toFixed(3)).join();
     const drawn = new Map(thin.flatMap(({ positions, normals, uvs }) => Array.from({ length: positions.length / 3 }, (_, i) => [key(positions, i), { normal: normals.slice(i * 3, i * 3 + 3), u: uvs[i * 2]! }] as const)));
     const p = hung.positions, ends = Array.from({ length: p.length / 12 }, (_, i) => i * 4).filter(i => hung.uvs[i * 2]! < THIN_LINE_U); // Four corners at each end of a cable.
-    expect(ends).toHaveLength(2 * 4 * 36);
+    expect(ends).toHaveLength(2 * 8 * 18);
     for (const first of ends) for (let i = first; i < first + 4; i++) {
       const out = [0, 1, 2].map(k => p[i * 3 + k]! - (p[first * 3 + k]! + p[first * 3 + 3 + k]! + p[first * 3 + 6 + k]! + p[first * 3 + 9 + k]!) / 4), { normal, u } = drawn.get(key(p, i))!;
       expect(THIN_LINE_U - u).toBeCloseTo(.08, 6); expect(out.reduce((sum, value, k) => sum + value * normal[k]!, 0) / Math.hypot(...out)).toBeGreaterThan(.9);
@@ -169,6 +169,35 @@ describe('Port Mann and Second Narrows', () => {
       expect(s[i + 1]!, 'truss below the deck').toBeLessThan(at.sample.y);
     }
   });
+  it('anchors all four Port Mann stay planes at the deck edges and clears the modeled travel lanes',async()=>{
+    const route=await hope(),bridge=signatureBridgesFor(route).find(b=>b.kind==='cable-stayed')!;
+    expect(bridge.cablesPerFan).toBe(18);
+    const failures:unknown[]=[];let minimum=Infinity,cables=0;
+    for(const tower of bridge.towersM){
+      const steel=buildStructureTile({route,anchor:{x:0,y:0,z:0},interval:[tower-1,tower+1]}).steel,p=steel.positions;
+      const ends=Array.from({length:p.length/12},(_,i)=>i*4).filter(i=>steel.uvs[i*2]!<THIN_LINE_U);
+      const centre=(i:number)=>({x:(p[3*i]!+p[3*i+3]!+p[3*i+6]!+p[3*i+9]!)/4,y:(p[3*i+1]!+p[3*i+4]!+p[3*i+7]!+p[3*i+10]!)/4,z:(p[3*i+2]!+p[3*i+5]!+p[3*i+8]!+p[3*i+11]!)/4});
+      const counts=new Map<string,number>();
+      for(let i=0;i<ends.length;i+=2){
+        const a=centre(ends[i]!),b=centre(ends[i+1]!),at=route.project(b.x,b.z,tower,300),east=crossSection(at.sample.width),west=oppositeAt(route,at.chainage,at.sample.width);
+        const expected=[west.vergeOuterM+.12,west.pavedInnerM+.18,east.vergeLeftM+.12,east.vergeRightM-.12];
+        const index=expected.reduce((best,value,k)=>Math.abs(value-at.lateral)<Math.abs(expected[best]!-at.lateral)?k:best,0);
+        const key=Math.sign(at.chainage-tower)+':'+index;counts.set(key,(counts.get(key)??0)+1);
+        if(Math.abs(expected[index]!-at.lateral)>.4)failures.push({anchor:at.lateral,expected:expected[index],tower});
+        // Check the cable centreline and its thickness through the actual
+        // route's travel-lane envelope, including its diagonal approach.
+        for(let j=0;j<=50;j++){
+          const t=j/50,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t,y=a.y+(b.y-a.y)*t,q=route.project(x,z,tower+(at.chainage-tower)*t,40);
+          const c=crossSection(q.sample.width),w=oppositeAt(route,q.chainage,q.sample.width),l=q.lateral;
+          const inLanes=l>=c.leftEdgeM-.1&&l<=c.rightEdgeM+.1||l>=w.pavedOuterM+OUTSIDE_SHOULDER_M-.1&&l<=w.pavedInnerM-INSIDE_SHOULDER_M+.1;
+          if(inLanes)minimum=Math.min(minimum,y-q.sample.y-ROAD_SURFACE_RISE_M-.12);
+        }
+        cables++;
+      }
+      expect(counts.size).toBe(8);expect([...counts.values()]).toEqual(Array(8).fill(18));
+    }
+    console.log({cables,minimum,failures});expect(cables).toBe(288);expect(failures).toEqual([]);expect(minimum).toBeGreaterThan(4.8);
+  },60000);
   it('keeps the truss whole across the tiles, and off Railway Street, which passes under the start of the bridge', async () => {
     const route = await hope(), bridge = signatureBridgesFor(route).find(b => b.kind === 'deck-truss')!, anchor = { x: 0, y: 0, z: 0 }, size = (from: number, to: number) => buildStructureTile({ route, anchor, interval: [from, to] }).steel.indices.length;
     for (const cut of [23_200, 23_419.5, 23_600]) expect(size(bridge.fromM, cut) + size(cut, bridge.toM)).toBe(size(bridge.fromM, bridge.toM));
