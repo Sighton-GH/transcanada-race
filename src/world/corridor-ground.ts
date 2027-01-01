@@ -1,5 +1,6 @@
 import {railOverpassGrades} from './generated/rail-overpass-grades';
 import { deckBoundaryStations, mappedDeckSides } from './directional-bridges';
+import { commonBridgeBoundaryStations,mappedCommonBridgeAt } from './common-bridge-overrides';
 import { clipAtJoin, OVERLAP_M } from './join-clip';
 import type { SectionMeeting } from './section-meeting';
 /**
@@ -310,7 +311,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   // `layout` is made from the route alone, so neighbouring tiles divide the ground alike; `bodies` follows the pavement as drawn.
   const bodies = new GroundBodies(), layout = new GroundBodies(), plain: CorridorRow[] = [], rows: CorridorRow[] = [], sp = input.shoulder, covered = coveredSpans(route), lined = tunnelSpans(route), openTunnels = [...covered, ...(input.undivided ? lined : [])];
   for (let i = 0; i + 5 < sp.length; i += 6) {
-    const station=input.stations?.[i/6],s=station!==undefined&&mappedDeckSides(route,station)?station:undefined;
+    const station=input.stations?.[i/6],s=station!==undefined&&(mappedDeckSides(route,station)||mappedCommonBridgeAt(route,station)!==undefined)?station:undefined;
     const row = corridorRow(input, [sp[i]!, sp[i + 1]!, sp[i + 2]!], [sp[i + 3]!, sp[i + 4]!, sp[i + 5]!],s===undefined?undefined:{chainage:s,sample:route.sample(s)});
     if (row.chainage > start - 1e-3 && row.chainage < end + 1e-3) rows.push(row);
   }
@@ -321,7 +322,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   for (const [from, to] of new NearestRoad(stations, route.length, [x0 - near, x1 + near, z0 - near, z1 + near]).runs()) {
     const rangeFrom=Math.max(0,from-COARSE*STATION_M),rangeTo=Math.min(route.length,to+COARSE*STATION_M);
     const nominal:number[]=[];for(let s=from-COARSE*STATION_M;s<=to+COARSE*STATION_M;s+=STATION_M)if(s>=0&&s<=route.length)nominal.push(s);
-    const extra=deckBoundaryStations(route,rangeFrom,rangeTo).filter(s=>!nominal.some(n=>Math.abs(n-s)<1e-6));
+    const extra=[...deckBoundaryStations(route,rangeFrom,rangeTo),...commonBridgeBoundaryStations(route,rangeFrom,rangeTo)].filter(s=>!nominal.some(n=>Math.abs(n-s)<1e-6));
     for (const s of [...nominal,...extra].sort((a,b)=>a-b)) {
       if (s < 0 || s > route.length) continue;
       const p = route.sample(s), c = openingSection(p.width, share(s)), cos = Math.cos(p.heading), sin = Math.sin(p.heading), y = p.y + SHOULDER_SURFACE_RISE_M - anchor.y;

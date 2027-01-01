@@ -1,5 +1,5 @@
 // scripts/river-structures.mjs • © OpenStreetMap contributors ODbL 1.0, BC MOT_ROAD_STRUCTURE_SP OGL-BC
-export const rivers: Readonly<Record<string, readonly {name:string;kind:string;lat:number;lon:number;from:number;to:number;source:string}[]>> = {
+export const rivers: Readonly<Record<string, readonly {name:string;kind:string;lat:number;lon:number;from:number;to:number;source:string;replaceRaw?:readonly [number,number]}[]>> = {
   "hwy1-hope-cache-creek-dev-v1": [
     {
       "name": "Jackass Mountain",
@@ -93,9 +93,13 @@ export const rivers: Readonly<Record<string, readonly {name:string;kind:string;l
       "kind": "girder",
       "lat": 51.479878,
       "lon": -117.357903,
-      "from": 103430,
-      "to": 103654,
-      "source": "OSM 1230740028/1230740031"
+      "from": 103433.59,
+      "to": 103618.59,
+      "source": "OSM 1230740028/1230740031",
+      "replaceRaw": [
+        103430,
+        103660.95
+      ]
     },
     {
       "name": "DONALD",

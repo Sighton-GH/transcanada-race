@@ -98,11 +98,31 @@ export function compile() {
       .sort((a,b)=>a.points[0].distance-b.points[0].distance);
     const {id,points}=matches[0], ss=points.map(p=>Math.round(p.chainage));
     const [lat,lon]=ends[0];
-    (result[id]??=[]).push({name,kind,lat,lon,from:Math.min(...ss),to:Math.max(...ss),
-      source:ids.length?'OSM '+ids.join('/'):'BC '+records[0].properties.BMIS_STRUCTURE_NUMBER});
+    let from=Math.min(...ss),to=Math.max(...ss),replaceRaw;
+    if(name==='Quartz Creek'){
+      // BC project and construction survey: 185 m structure; the August
+      // 2026 visual review confirms the two approach joints are about
+      // 184.4 m apart. Keep OSM's road alignment, not its longer bridge tag.
+      const route=sections.find(r=>r.id===id),project=routeProjector(route,250);
+      const joints=[{lat:51.479830,lon:-117.360998},{lat:51.479750,lon:-117.358380}].map(j=>project(j));
+      if(joints.some(p=>!p||p.distance>8)||Math.abs(joints[1].chainage-joints[0].chainage-185)>4)throw Error('Quartz Creek bridge joints off mapped alignment');
+      let a=from,b=to;
+      for(let i=0;i<route.points.length-1;i++){
+        const p=route.points[i],q=route.points[i+1];
+        if(p.structure!=='bridge'||p.chainage>=to||q.chainage<=from)continue;
+        let first=i,last=i;while(first>0&&route.points[first-1].structure==='bridge')first--;
+        while(last+1<route.points.length-1&&route.points[last+1].structure==='bridge')last++;
+        a=Math.min(a,route.points[first].chainage);b=Math.max(b,route.points[last+1].chainage);i=last;
+      }
+      const mid=(joints[0].chainage+joints[1].chainage)/2;
+      from=Math.round((mid-185/2)*100)/100;to=from+185;
+      replaceRaw=[Math.floor(Math.min(a,from)*100)/100,Math.ceil(Math.max(b,to)*100)/100];
+    }
+    (result[id]??=[]).push({name,kind,lat,lon,from,to,
+      source:ids.length?'OSM '+ids.join('/'):'BC '+records[0].properties.BMIS_STRUCTURE_NUMBER,...(replaceRaw?{replaceRaw}: {})});
   }
   return `// scripts/river-structures.mjs • © OpenStreetMap contributors ODbL 1.0, BC MOT_ROAD_STRUCTURE_SP OGL-BC
-export const rivers: Readonly<Record<string, readonly {name:string;kind:string;lat:number;lon:number;from:number;to:number;source:string}[]>> = ${JSON.stringify(result,null,2)};
+export const rivers: Readonly<Record<string, readonly {name:string;kind:string;lat:number;lon:number;from:number;to:number;source:string;replaceRaw?:readonly [number,number]}[]>> = ${JSON.stringify(result,null,2)};
 export const directionalBridges: Readonly<Record<string, readonly {from:number;to:number;east:{way:number;from:number;to:number};west:{way:number;from:number;to:number};material:'steel'|'concrete';outerCapRail?:true;rail:readonly (readonly [number,number,number,number])[]}[]>> = ${JSON.stringify(compileDirectional(ways,sections),null,2)};
 `;
 }

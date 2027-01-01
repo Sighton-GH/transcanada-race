@@ -3,6 +3,7 @@ import {trials} from '../trials/pack-3';
 import { westboundProfile, westRise } from './westbound';
 import { rivers } from './generated/river-structures';
 import { deckBoundaryStations, mappedDeckSides, mappedOuterCapRail, railUnderDirectionalDeck } from './directional-bridges';
+import { commonBridgeBoundaryStations,mappedCommonBridgeAt } from './common-bridge-overrides';
 import { canyonDeck } from './canyon';
 import type { RouteSample, WorldRoute } from './route';
 import { openingSection, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M, oppositeCarriageway, UNDIVIDED_VERGE_M } from './carriageway';
@@ -318,7 +319,7 @@ export function corridorStrips(input: { route: WorldRoute; anchor: Readonly<{ x:
   if (!baked || !own || input.road.length !== baked.length * 6 || input.shoulder.length !== baked.length * 6) return null;
   // Only the runtime strips get extra stations. Never change the source's
   // baked mesh row count or create an extra seam at a tile boundary.
-  const insert=deckBoundaryStations(route,start,end).filter(s=>s>start+1e-6&&s<end-1e-6&&!own.some(r=>Math.abs(r.chainage-s)<1e-6));
+  const insert=[...deckBoundaryStations(route,start,end),...commonBridgeBoundaryStations(route,start,end)].filter(s=>s>start+1e-6&&s<end-1e-6&&!own.some(r=>Math.abs(r.chainage-s)<1e-6));
   const rows=insert.length?[...own]:own;
   for(const s of insert){
     const k=own.findIndex(r=>r.chainage>s);if(k<1)continue;
@@ -390,7 +391,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   const count = sp.length / 6;
   for (let i = 0; i < count; i++) {
     if (i % 128 === 0) yield;
-    const station=input.stations?.[i],s=station!==undefined&&mappedDeckSides(route,station)?station:undefined;
+    const station=input.stations?.[i],s=station!==undefined&&(mappedDeckSides(route,station)||mappedCommonBridgeAt(route,station)!==undefined)?station:undefined;
     rows.push(corridorRow(input, [sp[i * 6]!, sp[i * 6 + 1]!, sp[i * 6 + 2]!], [sp[i * 6 + 3]!, sp[i * 6 + 4]!, sp[i * 6 + 5]!],s===undefined?undefined:{chainage:s,sample:route.sample(s)}));
   }
   const pairOnBridge = rows.map(r => r.bridgeEast);

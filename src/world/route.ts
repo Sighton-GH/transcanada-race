@@ -13,6 +13,7 @@ import { carriagewayWidthForLanes } from './carriageway';
 import { addedBridges } from './road-link-data';
 import { rivers } from './generated/river-structures';
 import { deckBoundaryStations, mappedDeckSides } from './directional-bridges';
+import { commonBridgeBoundaryStations,mappedCommonBridgeAt } from './common-bridge-overrides';
 import { canyon as canyonInfrastructure, canyonRoute } from './generated/canyon-structures';
 import { LocalFrame, assertGeodetic, geodesicDistance } from './geodesy';
 import type { Geodetic, Vec3 } from './geodesy';
@@ -398,12 +399,13 @@ export class WorldRoute {
     return { x: mixed(n, a + STATION_X, b + STATION_X, t), y: mixed(n, a + STATION_Y, b + STATION_Y, t), z: mixed(n, a + STATION_Z, b + STATION_Z, t), lat: mixed(n, a + STATION_LAT, b + STATION_LAT, t), lon: mixed(n, a + STATION_LON, b + STATION_LON, t), height: mixed(n, a + STATION_HEIGHT, b + STATION_HEIGHT, t), chainage: s, width: mixed(n, a + STATION_WIDTH, b + STATION_WIDTH, t), sourceId: stations.sourceId(low), structure: this.structureAt(stations.structure(low), s), heading: Math.atan2(dx, dz), grade: (n[b + STATION_Y]! - n[a + STATION_Y]!) / Math.max(0.001, Math.hypot(dx, dz)) };
   }
   /** Exact mapped directional deck boundaries for expansion joints. */
-  bridgeBoundaryStations(start:number,end:number,side:'east'|'west'='east'):number[]{return deckBoundaryStations(this,start,end,side);}
-  mappedBridgeAt(s:number):boolean{return !!mappedDeckSides(this,s);}
+  bridgeBoundaryStations(start:number,end:number,side:'east'|'west'='east'):number[]{return [...deckBoundaryStations(this,start,end,side),...commonBridgeBoundaryStations(this,start,end)].sort((a,b)=>a-b);}
+  mappedBridgeAt(s:number):boolean{return !!mappedDeckSides(this,s)||mappedCommonBridgeAt(this,s)!==undefined;}
   private structureAt(own: RouteCoordinate['structure'], s: number): NonNullable<RouteCoordinate['structure']> {
     if (own === 'tunnel') return own;
     const mapped=mappedDeckSides(this,s);
     if(mapped) return mapped.east?'bridge':'road';
+    const common=mappedCommonBridgeAt(this,s);if(common!==undefined)return common?'bridge':'road';
     if (own === 'bridge') return own;
     // Disjoint ordered spans: find the last one starting at or before s.
     const spans=this.effectiveBridges;
