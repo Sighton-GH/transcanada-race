@@ -48,6 +48,19 @@ it('never writes over a drive another tab has saved since, unless told to', asyn
   // The drive that was replaced on purpose is still the backup.
   const live = f.data.get('current'); f.data.set('current', 'broken'); expect((await two.load())!.snapshot.campaign.elapsedS).toBe(300); f.data.set('current', live);
 });
+it('preserves an existing drive if another tab could not read storage during startup', async () => {
+  const f = new FakeIDB(); vi.stubGlobal('indexedDB', f);
+  const owner = new BrowserSaveStore(), unseen = new BrowserSaveStore();
+  await owner.save(snap(100), { keepOthers: true });
+  // A fresh store has no known saved copy (as after a failed initial read).
+  expect(await unseen.changedElsewhere()).toBe(true);
+  await expect(unseen.save(snap(0, 2), { keepOthers: true })).rejects.toMatchObject({ code: 'conflict' });
+  expect((await owner.load())!.snapshot.campaign.elapsedS).toBe(100);
+  // The owner can explicitly read, then continue or intentionally replace it.
+  expect((await unseen.load())!.snapshot.campaign.elapsedS).toBe(100);
+  await unseen.save(snap(200), { keepOthers: true });
+  expect((await owner.load())!.snapshot.campaign.elapsedS).toBe(200);
+});
 it('lets only one of two saves made at the same moment through', async () => {
   const f = new FakeIDB(); vi.stubGlobal('indexedDB', f); const one = new BrowserSaveStore(), two = new BrowserSaveStore(); await one.load(); await two.load();
   const done = await Promise.allSettled([one.save(snap(1), { keepOthers: true }), two.save(snap(2, 2), { keepOthers: true })]);

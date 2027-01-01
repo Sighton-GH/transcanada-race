@@ -2,6 +2,13 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Comprehensive audit, 31 December 2026 (G08, G09, G15, G16)
+
+- **Legacy binding conflict:** a saved arrow can perform its normal driving action and an unrelated remapped action. Candidate fix and focused test pass; full-candidate/browser validation pending.
+- **Unread save overwrite:** a tab with no known copy can replace another drive if startup storage access failed. Candidate fix and focused test pass; native browser and full suite pending.
+- **Display transition:** synthetic 144 Hz to 60 Hz callbacks retain the old target for Auto graphics. A 60 fps sequence with low simulated rendering work temporarily reduced resolution to 75%, while a fresh 60 Hz sequence did not. Requires a genuine display-change check and a safe way to distinguish it from a struggling computer; do not claim a native-hardware reproduction.
+- **Performance:** exact-state traffic step optimization passed focused tests. Measure whole-game costs and hardware separately; no release-level speed claim.
+
 ## What is open today (27 December 2026)
 
 This file is a log: the newest entries stand on top, and old ones stay as they were written. Many faults below are fixed. Where

@@ -214,8 +214,12 @@ export function stepTraffic(state: TrafficState, dt: number, environment: Traffi
     // Enough vehicles come in to keep the road as full as the place and hour ask, however fast the player goes through:
     // from ahead, oncoming ones and those the player is catching; from behind, those faster than the player.
     const perM = trafficDensity(state.density, environment) / 1000, speed = environment.playerSpeedMps ?? 0;
-    const flow = (direction: 1 | -1) => { const own = lanes.filter(l => l.direction === direction); return own.length ? own.reduce((sum, l) => sum + l.speedLimitMps, 0) / own.length : 0; };
-    const along = flow(1), against = flow(-1);
+    let alongSum = 0, againstSum = 0, alongCount = 0, againstCount = 0;
+    for (const lane of lanes) {
+      if (lane.direction === 1) { alongSum += lane.speedLimitMps; alongCount++; }
+      else { againstSum += lane.speedLimitMps; againstCount++; }
+    }
+    const along = alongCount ? alongSum / alongCount : 0, against = againstCount ? againstSum / againstCount : 0;
     const oncoming = against ? perM * Math.max(0, against + speed) : 0, caught = along ? perM * Math.max(0, speed - along) : 0, catching = along ? perM * Math.max(0, along - speed) : 0;
     const total = oncoming + caught + catching;
     state.owed = Math.min(2, (state.owed ?? 1) + total * dt);
@@ -230,14 +234,25 @@ export function stepTraffic(state: TrafficState, dt: number, environment: Traffi
     }
   }
   const grip = clamp(environment.grip ?? 1, .15, 1.2);
-  const snapshots: TrafficObstacle[] = [...state.agents.map(v => ({ progressM: v.progressM, lane: v.lane, direction: v.direction, speedMps: v.speedMps, lengthM: v.lengthM })), ...(environment.obstacles ?? [])];
+  // Build the pre-step snapshots only if an unmanaged vehicle needs them. Bucket by lane while retaining
+  // the original vehicle/obstacle order, so equal bumper-gap ties and following decisions stay identical.
+  let snapshots: Map<number, TrafficObstacle[]> | undefined;
   for (const vehicle of state.agents) {
     if (environment.managedIds?.has(vehicle.id)) continue;
+    if (!snapshots) {
+      snapshots = new Map();
+      const add = (other: TrafficObstacle) => {
+        const own = snapshots!.get(other.lane);
+        if (own) own.push(other); else snapshots!.set(other.lane, [other]);
+      };
+      for (const v of state.agents) add({ progressM: v.progressM, lane: v.lane, direction: v.direction, speedMps: v.speedMps, lengthM: v.lengthM });
+      for (const other of environment.obstacles ?? []) add(other);
+    }
     const lane = lanes.find(l => l.id === vehicle.lane);
     if (!lane || lane.direction !== vehicle.direction) throw new Error('Traffic vehicle no longer matches the authoritative lane graph');
     let nearestGap = Infinity; let leadSpeed = vehicle.desiredSpeedMps;
-    for (const other of snapshots) {
-      if (other.lane !== vehicle.lane || other.direction !== vehicle.direction) continue;
+    for (const other of snapshots.get(vehicle.lane) ?? []) {
+      if (other.direction !== vehicle.direction) continue;
       const signed = (other.progressM - vehicle.progressM) * vehicle.direction;
       if (signed <= .000001) continue;
       const gap = signed - (other.lengthM + vehicle.lengthM) * .5;
