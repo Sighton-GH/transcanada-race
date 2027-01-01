@@ -41,17 +41,21 @@ export function edgeAprons(pavement: readonly ApronSurface[], ground: ApronSurfa
   const capacity = sheets.reduce((n, s) => n + s.indices.length, 0);
   const first = new Uint32Array(sheets.reduce((n, s) => n + s.positions.length / 3, 0));
   const next = new Uint32Array(capacity), start = new Uint32Array(capacity), end = new Uint32Array(capacity);
-  const face = new Int32Array(capacity);
+  const face = new Int32Array(capacity), naturalEdge = new Uint8Array(capacity);
+  // A steep natural face is not a missing piece of terrain. Keep its edges
+  // for adjacent natural faces, without making it a climbable pavement edge.
+  const steepGroundEdges = new Set<number>(), edgeKey = (a: number, b: number) => Math.min(a,b) * first.length + Math.max(a,b);
   let count = 0;
-  function add(a: number, b: number, opposite: number): void {
+  function add(a: number, b: number, opposite: number, natural: boolean): void {
     const lo = Math.min(a, b), hi = Math.max(a, b);
     for (let i = first[lo]! - 1; i >= 0; i = next[i]! - 1) {
       if (start[i] === hi || end[i] === hi) { face[i] = -1; return; }
     }
     next[count] = first[lo]!; first[lo] = count + 1;
-    start[count] = a; end[count] = b; face[count++] = opposite;
+    start[count] = a; end[count] = b; naturalEdge[count] = natural ? 1 : 0; face[count++] = opposite;
   }
-  for (const { positions: p, indices } of sheets) {
+  for (const [sheet, { positions: p, indices }] of sheets.entries()) {
+    const natural = sheet === pavement.length;
     const own = new Int32Array(p.length / 3).fill(-1);
     const corner = (v: number) => {
       if (own[v]! >= 0) return own[v]!;
@@ -65,14 +69,19 @@ export function edgeAprons(pavement: readonly ApronSurface[], ground: ApronSurfa
     };
     for (let i = 0; i + 2 < indices.length; i += 3) {
       const a = corner(indices[i]!), b = corner(indices[i + 1]!), c = corner(indices[i + 2]!);
-      if (a === b || b === c || c === a || tooSteep(corners[a]!, corners[b]!, corners[c]!)) continue;
-      add(a, b, c); add(b, c, a); add(c, a, b);
+      if (a === b || b === c || c === a) continue;
+      if (tooSteep(corners[a]!, corners[b]!, corners[c]!)) {
+        if (natural) { steepGroundEdges.add(edgeKey(a,b)); steepGroundEdges.add(edgeKey(b,c)); steepGroundEdges.add(edgeKey(c,a)); }
+        continue;
+      }
+      add(a, b, c, natural); add(b, c, a, natural); add(c, a, b, natural);
     }
   }
   const edges: { a: number; b: number; ox: number; oz: number }[] = [];
   for (let i = 0; i < count; i++) {
     if (face[i]! < 0) continue;
     const a = start[i]!, b = end[i]!, inside = corners[face[i]!]!, inX = inside.x, inZ = inside.z;
+    if (naturalEdge[i] && steepGroundEdges.has(edgeKey(a,b))) continue;
     const p = corners[a]!, q = corners[b]!, dx = q.x - p.x, dz = q.z - p.z, long = Math.hypot(dx, dz); if (long < .02) continue;
     const s = (inX - p.x) * dz - (inZ - p.z) * dx > 0 ? -1 : 1, ox = s * dz / long, oz = -s * dx / long;
     if (goesOn?.((p.x + q.x) / 2 + ox * LOOK_M, (p.z + q.z) / 2 + oz * LOOK_M)) continue;
