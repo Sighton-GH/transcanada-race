@@ -2,6 +2,15 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Comprehensive audit continuation, 31 December 2026 (G02, G09, G15, G16, G23)
+
+- **Map report integrity:** custom filenames could destroy the separate water report. Focused CLI fixtures pass. The known-fault gate still keys only a kind, side and 250 m bucket, so it may miss a more severe or additional fault in a known bucket; detailed baseline and strict comparison are needed.
+- **Posted limit consistency:** gameplay was enforcing a leg-wide constant despite changing inventory signs. Candidate uses the local posted zone and tests a real limit boundary. Independently verify sign placement, traffic speed behaviour, road geometry and real rendered views.
+- **Streaming landscape after transient faults:** incomplete cell classifications were cached and an evicted failed promise could delete a replacement. Both focused regressions pass; real streaming and graphics regression checks remain pending.
+- **Rendering settings:** unrelated sliders rebuilt rendering passes repeatedly; candidate avoids that work, preserves full layout changes and explicit Auto warmup. Measure actual GPU stalls and rendering results. Compatible far-view target recreation, device pixel ratio/display changes and stalled road cache writes warrant separate review.
+- **Release proof:** the winter scene script now asserts actual selections. Original ignored selections or missing controls falsely succeeded. Fixtures pass; native browser run and candidate full verification remain outstanding.
+- **Geography:** sampled eastbound alignment is generally within 12 m on the current pinned OSM extract, but matching carriageway direction and geometry matter. Km 20.95–21.00 near North Vancouver is specifically wrong at opposing carriageway level; verify connected OSM ways and remodel both profiles together. Bridge tags at km 292–296 conflict with the tagged provincial structure inventory; identify actual bridge extents instead of manufacturing a long deck. Directed hydrographic networks and a consistent vertical datum are still needed for the Fraser/Thompson false water-level profiles. No Google imagery used as reconstruction data.
+
 ## Comprehensive audit, 31 December 2026 (G08, G09, G15, G16)
 
 - **Legacy binding conflict:** a saved arrow can perform its normal driving action and an unrelated remapped action. Candidate fix and focused test pass; full-candidate/browser validation pending.

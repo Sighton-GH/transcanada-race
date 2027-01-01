@@ -1,5 +1,18 @@
 # Development status
 
+## Comprehensive audit continuation: map, settings and streaming (31 December 2026; G02, G09, G15, G16, G23)
+
+Separate commits on the audit branch; nothing merged to main. The untouched live base `0be57f4a44dd799fa40226be1e1f365d6291584c` passed `npm run verify`: typecheck, lint, 3,560 tests passed, 89 skipped across 460 test files, clean build, artifact budget and requirements register. This is baseline evidence, not candidate/release acceptance.
+
+- `8718207`: custom `audit:map --out` used to overwrite the water report or write it into a renamed directory. One-tile fixture exercising the actual CLI changes four failures to five passes, retaining both reports.
+- `c34c3e0`: pursuit and the race/director's posted-limit metadata use the same section-local sign inventory as the drawn road, including between section metadata refreshes. The [BC Kicking Horse Canyon project](https://www.kickinghorsecanyon.ca/construction/traffic-management/) confirms the Phase 4 limit of 100 km/h. A 90 km/h constant for the entire Golden–Banff leg disagreed with the 100 km/h sign. Two focused regressions failed the baseline; 28 related tests passed after the fix. The deliberate lane graph/speed model remains unchanged; geographic sign boundary accuracy needs separate verification.
+- `b9c2be9`: winter/Christmas release script now makes the actual menu choices and asserts the campaign state both at start and after a mid-drive summer selection. Four mocked corrupt/ignored choices used to pass silently; all five cases and thirteen other release-runner checks passed after correction.
+- `634013c`: changing audio, bindings, FOV or other non-layout settings no longer repeatedly rebuilds all world/shadow/post resources. Full initialization and explicit deferred Auto warmup still rebuild, in-place layout changes are detected, and FOV/settings update immediately. The original fixture rebuilt six times for one layout; now once. 25 related tests passed, not a measured FPS claim.
+- `910c4b4`: missing/partial land cells after transient network failures no longer poison cached classifications. Real classification fixture reverted from blank to woods on the next read, while truly unmapped squares remain cached.
+- `b34cbdb`: an old failed land-cell promise after LRU eviction no longer deletes a replacement read. The original fixture started an extra read; replacement promise identity is now preserved. Four land-cache regression cases pass.
+
+Geographic verification of the current joined route used the game's actual sampled route and the repository's pinned December 23 OSM extract (Open Database Licence attribution applies). 18,879 stations at 50 m spacing, zero unmatched or eastbound nearest-segment offsets over 12 m; worst 11.91 m. This is a sampled alignment check, not a lane-level or terrain accuracy certificate. Specifically at km 20.95–21.00, the line is almost coincident with a westbound OSM way and the model west centre is 13.25 m from the appropriate way. The pinned OSM bridge tags around km 292–296 conflict with a provincial retaining-wall inventory; do not make a bridge there without authoritative span verification. Geographic reconstruction and visual validation remain open.
+
 ## Comprehensive audit: legacy controls, save conflicts and traffic step (31 December 2026; G08, G09, G15, G16)
 
 Candidate on `dot/comprehensive-bug-audit`, based on live `0be57f4a44dd799fa40226be1e1f365d6291584c`. This is an incremental audit, not a release or full-coverage claim.
