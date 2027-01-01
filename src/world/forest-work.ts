@@ -18,7 +18,7 @@ export function forestWork(input:ThingsInput,out:ThingBuilder){
   };
   // Ruts stay on mapped forest tracks, never on an adjacent public road.
   for(const cell of input.cells)cell.streets.forEach((line,i)=>{
-    if(cell.data.streets[i][0]!==STREETS.track||line.x0>bounds.x1||line.x1<bounds.x0||line.z0>bounds.z1||line.z1<bounds.z0)return;
+    if(cell.data.streets[i][0]!==STREETS.track||line.x0>bounds.x1+.76||line.x1<bounds.x0-.76||line.z0>bounds.z1+.76||line.z1<bounds.z0-.76)return;
     for(const sign of [-1,1]){
       let prev:{x:number;y:number;z:number}|undefined;
       for(const p of walk(line,3,0)){
@@ -29,8 +29,13 @@ export function forestWork(input:ThingsInput,out:ThingBuilder){
         }
         const q={x:x-anchor.x,y:y+.033,z:z-anchor.z};
         if(prev&&Math.abs(prev.y-q.y)<.7){
-          out.begin(q.x,q.z,true);
-          out.line(prev,q,.096,[91,76,59],true);
+          // The track can cross several tiles; own a completed segment by its
+          // midpoint so neighbours neither duplicate it nor cut it at the seam.
+          const mx=anchor.x+(prev.x+q.x)/2,mz=anchor.z+(prev.z+q.z)/2;
+          if(mx>=bounds.x0&&mx<bounds.x1&&mz>=bounds.z0&&mz<bounds.z1){
+            out.begin(q.x,q.z,true);
+            out.line(prev,q,.096,[91,76,59],true);
+          }
         }
         prev=q;
       }

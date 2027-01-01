@@ -331,3 +331,18 @@ it('does not render duplicate agricultural rows across neighbouring tiles', () =
   expect(left.filter(x => right.includes(x))).toEqual([]);
   expect([...left, ...right].sort()).toEqual(build(550, 790).sort());
 });
+
+it('draws each forest-track rut segment on one tile without a seam gap', async () => {
+  const { forestWork } = await import('../src/world/forest-work');
+  const track = new OpenCell({ ...data, land: [], streets: [[STREETS.track, 40, 0, steps([400, 150], [600, 150]), 1]], rails: [], barriers: [], power: [] });
+  const woodland = { at: () => LAND.wood, disturbance: () => 0, waterWithin: () => false } as unknown as LandUse;
+  const build = (x0: number, x1: number) => {
+    const out = new ThingBuilder();
+    forestWork(input({ region: 'rockies', cells: [track], use: woodland, bounds: { x0, x1, z0: 100, z1: 200 }, beyondVerge: () => 30 }), out);
+    return out.finish().reduce((n, p) => n + p.indices.length, 0);
+  };
+  const left = build(400, 500), right = build(500, 600), all = build(400, 600);
+  expect(left).toBeGreaterThan(0);
+  expect(right).toBeGreaterThan(0);
+  expect(left + right).toBe(all);
+});
