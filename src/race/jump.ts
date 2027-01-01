@@ -29,7 +29,8 @@ export function landingM(wantedM: number, finishM: number, rivals = false, block
   if (!Number.isFinite(wantedM)) throw new Error('Choose a place on the road');
   const last = Math.max(0, finishM - JUMP_FINISH_ROOM_M), at = Math.max(0, Math.min(last, wantedM)), gridM = rivals ? GRID_SIZE * GRID_ROW_M : 0;
   const clear = (m: number) => { for (let d = 0; d < gridM; d += 50) if (blocked(m + d)) return false; return !blocked(m + gridM); };
-  for (let off = 0; off <= SEARCH_M; off += SEARCH_STEP_M) for (const m of off ? [at - off, at + off] : [at]) if (m >= 0 && m <= last && clear(m)) return m;
+  // Ahead of the picked place first: a jump never lands short of the town the player chose when the road beyond it is free.
+  for (let off = 0; off <= SEARCH_M; off += SEARCH_STEP_M) for (const m of off ? [at + off, at - off] : [at]) if (m >= 0 && m <= last && clear(m)) return m;
   return at;
 }
 

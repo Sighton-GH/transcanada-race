@@ -44,6 +44,11 @@ describe('where a jump lands', () => {
     const works = (m: number) => m > 50_000 && m < 50_600; expect(landingM(50_100, FINISH, false, works)).toBe(50_000); expect(landingM(50_500, FINISH, false, works)).toBe(50_600);
     const grid = landingM(50_100, FINISH, true, works); for (let d = 0; d <= 190; d += 10) expect(works(grid + d)).toBe(false); expect(Math.abs(grid - 50_100)).toBeLessThan(501);
   });
+  it('lands past the chosen place rather than short of it when the road beyond is free', () => {
+    const works = (m: number) => m > 50_000 && m < 50_100;
+    // Clear at 50_000 and at 50_100: it takes 50_100, the place ahead, not the one behind.
+    expect(landingM(50_050, FINISH, false, works)).toBe(50_100);
+  });
 });
 
 describe('going on from another place', () => {
