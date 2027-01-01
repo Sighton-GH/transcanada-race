@@ -102,6 +102,7 @@ export class ParkedCars {
   private stale = true;
   private readonly made = { x: NaN, y: 0, z: NaN };
   private struckKey = '';
+  private wholeStruck = new Set<string>();
   private readonly hue = PARKED_PAINTS.map(hex => { const c = Color3.FromHexString(hex).toLinearSpace(); return [c.r, c.g, c.b] as const; });
   drawn = 0;
   constructor(private readonly scene: Scene, private readonly root: TransformNode) {
@@ -121,15 +122,26 @@ export class ParkedCars {
     let key = '', moving = false; const places = new Map<string, CarPose>();
     for (const [id, entry] of struckCars) { const pose = struckAt(entry, nowS); if (!pose) continue; places.set(id, pose); key += id + entry.hits; if (Math.abs(pose.x - entry.pose.x) + Math.abs(pose.z - entry.pose.z) > .001 || nowS - (entry.track.at(-1)?.timeS ?? -9) < .5) moving = true; }
     if (key !== this.struckKey) { this.struckKey = key; this.stale = true; }
+    // Spend the limited damage-model budget on the closest cars, not on the
+    // most recently inserted strikes anywhere in the drive.
+    const nearby: { id:string; d2:number }[]=[];
+    for(const [id,pose] of places){
+      const d2=(pose.x-eye.x)**2+(pose.z-eye.z)**2;
+      if(d2<STRUCK_DRAWN_M**2)nearby.push({id,d2});
+    }
+    nearby.sort((a,b)=>a.d2-b.d2);
+    const whole=new Set(nearby.slice(0,MOST_STRUCK).map(({id})=>id));
+    if(whole.size!==this.wholeStruck.size||[...whole].some(id=>!this.wholeStruck.has(id)))this.stale=true;
+    this.wholeStruck=whole;
     if (this.stale || moving || Math.hypot(eye.x - this.made.x, eye.z - this.made.z) > REFRESH_M) this.gather(eye, places);
-    if (places.size || this.struck.size) this.drawStruck(eye, places, nowS, reducedMotion);
+    if (places.size || this.struck.size) this.drawStruck(places, nowS, reducedMotion);
   }
   private gather(eye: Readonly<{ x: number; y: number; z: number }>, places: ReadonlyMap<string, CarPose>): void {
     this.stale = false; Object.assign(this.made, eye); for (const batch of this.batches.values()) batch.count = 0;
     const near: { car: ParkedCar; d: number }[] = [], far: ParkedCar[] = [], reach = NEAR_M[this.level]!, seen2 = this.seenM ** 2;
     for (const cars of this.tiles.values()) for (const car of cars) {
       const pose = places.get(car.id), d2 = ((pose ?? car).x - eye.x) ** 2 + ((pose ?? car).z - eye.z) ** 2, large = HULL_OF[car.kind]! < 0;
-      if (d2 > seen2 || pose && this.whole(car, Math.sqrt(d2), places)) continue;
+      if (d2 > seen2 || pose && this.wholeStruck.has(car.id)) continue;
       if (d2 < reach * reach || large) near.push({ car, d: large ? Math.sqrt(d2) - reach : Math.sqrt(d2) }); else far.push(car);
     }
     near.sort((a, b) => a.d - b.d);
@@ -138,8 +150,6 @@ export class ParkedCars {
     this.drawn = near.length + far.length;
     for (const batch of this.batches.values()) this.send(batch);
   }
-  /** Whether a struck car is close enough to be drawn as one with its dents; the nearest are. */
-  private whole(car: ParkedCar, away: number, places: ReadonlyMap<string, CarPose>): boolean { return away < STRUCK_DRAWN_M && [...places.keys()].slice(-MOST_STRUCK).includes(car.id); }
   private batch(key: string, shape: () => Shape): Batch {
     let batch = this.batches.get(key); if (batch) return batch;
     const { positions, normals, tones, indices } = shape(), mesh = new Mesh('parked-' + key, this.scene), engine = this.scene.getEngine();
@@ -171,10 +181,11 @@ export class ParkedCars {
     const { mesh, count } = batch; if (!count) { if (mesh.isEnabled(false)) mesh.setEnabled(false); return; }
     mesh.position.set(this.made.x || 0, this.made.y || 0, this.made.z || 0); mesh.setEnabled(true); mesh.thinInstanceCount = count; mesh.thinInstanceBufferUpdated('matrix'); mesh.thinInstanceBufferUpdated('parkedPaint');
   }
-  private drawStruck(eye: Readonly<{ x: number; y: number; z: number }>, places: ReadonlyMap<string, CarPose>, nowS: number, reducedMotion: boolean): void {
-    const live = new Set<string>();
-    for (const [id, pose] of places) {
-      const entry = struckCars.get(id)!, { car } = entry; if (!this.whole(car, Math.hypot(pose.x - eye.x, pose.z - eye.z), places)) continue; live.add(id);
+  private drawStruck(places: ReadonlyMap<string, CarPose>, nowS: number, reducedMotion: boolean): void {
+    const live = this.wholeStruck;
+    for (const id of live) {
+      const pose=places.get(id)!;
+      const entry = struckCars.get(id)!, { car } = entry;
       let one = this.struck.get(id); const kind = PARKED_KINDS[car.kind]!;
       if (!one) {
         const def = getVehicleDefinition(kind.def), state = createVehicleState(def, { x: 0, y: 0, z: 0 }), visual = createActorVisual(this.scene, def, this.level, kind.model, id); state.cosmetics.paint = PARKED_PAINTS[car.paint % PARKED_PAINTS.length]!; visual.skin.crew(false);

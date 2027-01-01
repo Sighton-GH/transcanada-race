@@ -120,6 +120,28 @@ describe('parked cars', () => {
     // A corrected earlier time starts a new track, not a blank period.
     moveStruck(entry,position(3),12);expect(struckAt(entry,11)).toBeNull();expect(struckAt(entry,12)!.x).toBe(3);
   });
+  it('keeps the nearest damage models even after many other parked cars were struck',()=>{
+    const engine=new NullEngine(),scene=new Scene(engine),root=new TransformNode('root',scene);
+    try{
+      const cars=new ParkedCars(scene,root);cars.setDetail(3,400);
+      const things=new Float32Array(12*THING_STRIDE),parked:number[]=[];
+      for(let i=0;i<12;i++){
+        const x=i===0?2:i===11?500:20+i*8;
+        things.set([x,0,0,2,1,1.5,.3,0],i*THING_STRIDE);parked.push(i,0,3);
+      }
+      cars.add('t',parked,things);
+      for(const car of parkedCars('t',parked,things)){
+        const pose={x:car.x,y:.7,z:car.z,turn:{x:0,y:0,z:0,w:1}};
+        struckCars.set(car.id,{car,middleM:.7,pose,track:[{timeS:1,pose}],damage:createVehicleState(VEHICLES[0]!,{x:0,y:0,z:0}).damage,hits:1});
+      }
+      const rendered=()=>[...(cars as unknown as {struck:Map<string,unknown>}).struck.keys()];
+      cars.update({x:0,y:2,z:0},2,false);
+      expect(rendered()).toHaveLength(10);expect(rendered()).toContain('t:0');expect(rendered()).not.toContain('t:10');expect(rendered()).not.toContain('t:11');
+      cars.update({x:110,y:2,z:0},2,false);
+      expect(rendered()).toHaveLength(10);expect(rendered()).not.toContain('t:0');expect(rendered()).toContain('t:10');
+      cars.dispose();
+    }finally{scene.dispose();engine.dispose();}
+  });
   it('are drawn as the traffic, light far off, and each just once', () => {
     const engine = new NullEngine(), scene = new Scene(engine), root = new TransformNode('root', scene);
     try {
