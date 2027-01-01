@@ -1,0 +1,28 @@
+import { expect, it, vi } from 'vitest';
+import { LandCells } from '../src/world/land-cells';
+import { OpenCell } from '../src/world/land-map';
+
+it('does not evict a newer read when an older evicted read eventually fails', async () => {
+  const opened = new OpenCell({ schema: 'tcr-land-cell/1', i: 0, j: 0, region: 'north-shore', land: [], streets: [], rails: [], rivers: [], power: [], buildings: [], things: [] });
+  const cells = new LandCells('fixture', vi.fn());
+  const internal = cells as unknown as { cell(key:string):Promise<OpenCell|null>; read(key:string):Promise<OpenCell> };
+  let failOld!: (reason:Error)=>void, finishNew!: (value:OpenCell)=>void, reads = 0;
+  internal.read = async key => {
+    if (key !== 'old') return opened;
+    reads++;
+    if (reads === 1) return new Promise<OpenCell>((_,reject)=>{ failOld=reject; });
+    if (reads === 2) return new Promise<OpenCell>(resolve=>{ finishNew=resolve; });
+    return opened;
+  };
+  const warn = vi.spyOn(console,'warn').mockImplementation(()=>{});
+  try {
+    const old = internal.cell('old');
+    for (let i=0;i<16;i++) await internal.cell('new-'+i);
+    const replacement = internal.cell('old');
+    failOld(new Error('transient read failure'));
+    expect(await old).toBeNull();
+    expect(internal.cell('old')).toBe(replacement);
+    finishNew(opened);expect(await replacement).toBe(opened);
+    expect(reads).toBe(2);
+  } finally { warn.mockRestore(); }
+});

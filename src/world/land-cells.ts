@@ -32,7 +32,8 @@ export class LandCells {
     if (had) { this.open.delete(key); this.open.set(key, had); return had; }
     const made = this.read(key).catch((error: unknown) => {
       // Tried again when it is next needed: a dropped connection repairs itself while the car drives on.
-      this.open.delete(key);
+      // An older in-flight read may have been evicted and replaced while awaiting the network.
+      if (this.open.get(key) === made) this.open.delete(key);
       if (!this.signal?.aborted) console.warn(`The land beside the road could not be read (${key})`, error);
       return null;
     });
