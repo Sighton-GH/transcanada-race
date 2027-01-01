@@ -103,6 +103,8 @@ export class ParkedCars {
   private readonly made = { x: NaN, y: 0, z: NaN };
   private struckKey = '';
   private wholeStruck = new Set<string>();
+  /** Struck cars that were within the last gathered view, including distant hulls. */
+  private readonly gatheredStruck = new Set<string>();
   private readonly hue = PARKED_PAINTS.map(hex => { const c = Color3.FromHexString(hex).toLinearSpace(); return [c.r, c.g, c.b] as const; });
   drawn = 0;
   constructor(private readonly scene: Scene, private readonly root: TransformNode) {
@@ -120,7 +122,16 @@ export class ParkedCars {
   /** `eye` in the route's frame, `origin` of the drawn world; `nowS` of the drive, or of the replay that is shown. */
   update(eye: Readonly<{ x: number; y: number; z: number }>, nowS: number, reducedMotion: boolean): void {
     let key = '', moving = false; const places = new Map<string, CarPose>();
-    for (const [id, entry] of struckCars) { const pose = struckAt(entry, nowS); if (!pose) continue; places.set(id, pose); key += id + entry.hits; if (Math.abs(pose.x - entry.pose.x) + Math.abs(pose.z - entry.pose.z) > .001 || nowS - (entry.track.at(-1)?.timeS ?? -9) < .5) moving = true; }
+    const seen2=this.seenM**2;
+    for (const [id, entry] of struckCars) {
+      const pose = struckAt(entry, nowS); if (!pose) continue; places.set(id, pose); key += id + entry.hits;
+      const visible=(pose.x-eye.x)**2+(pose.z-eye.z)**2<=seen2, gathered=this.gatheredStruck.has(id);
+      // A remote crash or replay pose must not trigger an upload of every
+      // parked car around this camera. A visibility change still needs one
+      // rebuild, even if the replay jumped straight past the moving frames.
+      if(visible!==gathered)this.stale=true;
+      if(visible&&(Math.abs(pose.x-entry.pose.x)+Math.abs(pose.z-entry.pose.z)>.001||nowS-(entry.track.at(-1)?.timeS??-9)<.5))moving=true;
+    }
     if (key !== this.struckKey) { this.struckKey = key; this.stale = true; }
     // Spend the limited damage-model budget on the closest cars, not on the
     // most recently inserted strikes anywhere in the drive.
@@ -137,12 +148,14 @@ export class ParkedCars {
     if (places.size || this.struck.size) this.drawStruck(places, nowS, reducedMotion);
   }
   private gather(eye: Readonly<{ x: number; y: number; z: number }>, places: ReadonlyMap<string, CarPose>): void {
-    this.stale = false; Object.assign(this.made, eye); for (const batch of this.batches.values()) batch.count = 0;
+    this.stale = false; this.gatheredStruck.clear(); Object.assign(this.made, eye); for (const batch of this.batches.values()) batch.count = 0;
     const near: { car: ParkedCar; d: number }[] = [], far: ParkedCar[] = [], reach = NEAR_M[this.level]!, seen2 = this.seenM ** 2;
     const displaced=new Set(places.keys());
     const consider=(car:ParkedCar)=>{
       const pose = places.get(car.id), d2 = ((pose ?? car).x - eye.x) ** 2 + ((pose ?? car).z - eye.z) ** 2, large = HULL_OF[car.kind]! < 0;
-      if (d2 > seen2 || pose && this.wholeStruck.has(car.id)) return;
+      if (d2 > seen2) return;
+      if (pose) this.gatheredStruck.add(car.id);
+      if (pose && this.wholeStruck.has(car.id)) return;
       if (d2 < reach * reach || large) near.push({ car, d: large ? Math.sqrt(d2) - reach : Math.sqrt(d2) }); else far.push(car);
     };
     for (const cars of this.tiles.values())for(const car of cars){displaced.delete(car.id);consider(car);}

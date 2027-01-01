@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
+import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { PhysicsWorld } from '../src/app/physics-world';
 import type { SceneBody } from '../src/app/scene-body';
@@ -156,6 +157,28 @@ describe('parked cars', () => {
       cars.update({x:0,y:2,z:0},2,false);expect(copies()).toBe(1);expect(detailed()).toBe(0);
       // Replay before the impact must not show that future displaced car.
       cars.update({x:0,y:2,z:0},0,false);expect(copies()).toBe(0);expect(detailed()).toBe(0);
+      cars.dispose();
+    }finally{scene.dispose();engine.dispose();}
+  });
+  it('does not re-upload visible parked cars for offscreen replay motion, but still tracks entry and exit',()=>{
+    const engine=new NullEngine(),scene=new Scene(engine),root=new TransformNode('root',scene);
+    try{
+      const cars=new ParkedCars(scene,root);cars.setDetail(3,400);
+      cars.add('t',[0,0,3],Float32Array.of(180,0,20,2,1,1.5,.3,0));
+      const car=standing(0,1000,0,0,99),pose=(x:number)=>({x,y:.7,z:0,turn:{x:0,y:0,z:0,w:1}}),last=pose(1000);
+      struckCars.set(car.id,{car,middleM:.7,pose:last,track:[{timeS:1,pose:pose(1100)},{timeS:2,pose:pose(1200)},{timeS:3,pose:pose(200)},{timeS:4,pose:last}],damage:createVehicleState(VEHICLES[0]!,{x:0,y:0,z:0}).damage,hits:1});
+      const eye={x:0,y:2,z:0};cars.update(eye,1,false);
+      expect(cars.drawn).toBe(1);
+      const mesh=scene.meshes.find(m=>m.name.startsWith('parked-hull')&&m.isEnabled()) as Mesh;
+      const uploads=vi.spyOn(mesh,'thinInstanceBufferUpdated');
+      for(let i=1;i<=60;i++)cars.update(eye,1+i/40,false);
+      expect(uploads).toHaveBeenCalledTimes(0);
+      expect(cars.drawn).toBe(1);
+      cars.update(eye,3,false);expect(cars.drawn).toBe(2);
+      cars.update(eye,4,false);expect(cars.drawn).toBe(1);
+      uploads.mockClear();cars.update(eye,4.1,false);expect(uploads).toHaveBeenCalledTimes(0);
+      cars.update(eye,3.2,false);expect(cars.drawn).toBe(2);
+      cars.update(eye,8,false);expect(cars.drawn).toBe(1);
       cars.dispose();
     }finally{scene.dispose();engine.dispose();}
   });
