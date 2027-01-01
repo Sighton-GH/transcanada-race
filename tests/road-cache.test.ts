@@ -64,3 +64,20 @@ it.each(['cancel','deadline'] as const)('an explicit download has a bounded wait
     expect(put).toHaveBeenCalledTimes(1);
   }finally{vi.useRealTimers();}
 });
+it('limits pending best-effort drive cache writes instead of retaining each road response forever',async()=>{
+  const pending:(()=>void)[]=[];
+  const put=vi.fn(()=>new Promise<void>(resolve=>pending.push(resolve)));
+  const cache={match:async()=>undefined,put,delete:async()=>true};
+  vi.stubGlobal('caches',{open:async()=>cache});
+  try{
+    const groups=await Promise.all([1,2,3,4,5].map(async n=>{const data=new Uint8Array([n]);return {data,tile:{id:'road'+n,bytes:1,sha256:await sha256(data.buffer)}};}));
+    for(const group of groups)expect(await roadBytes(group.tile,async()=>new Response(group.data),undefined,'drive')).toEqual(group.data);
+    // The network is still usable, even if storage never answers.
+    expect(put).toHaveBeenCalledTimes(2);
+    pending.splice(0).forEach(resolve=>resolve());await new Promise(resolve=>setTimeout(resolve,0));
+    expect(await roadBytes(groups[4]!.tile,async()=>new Response(groups[4]!.data),undefined,'drive')).toEqual(groups[4]!.data);
+    expect(put).toHaveBeenCalledTimes(3);
+    // Another demand for the same hash while its write is pending must not allocate another response.
+    await roadBytes(groups[4]!.tile,async()=>new Response(groups[4]!.data),undefined,'drive');expect(put).toHaveBeenCalledTimes(3);
+  }finally{pending.splice(0).forEach(resolve=>resolve());await new Promise(resolve=>setTimeout(resolve,0));}
+});

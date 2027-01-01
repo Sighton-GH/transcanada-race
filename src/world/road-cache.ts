@@ -9,6 +9,8 @@ const url=(road:Road)=>'/__road/'+road.sha256;
 const LOOKUP_MS=1500;
 /** Larger cache writes on slower storage take longer than a lookup, but are still bounded. */
 const WRITE_MS=20_000;
+/** The drive never waits for these optional writes, so cap the retained response bodies. */
+const DRIVE_WRITES=2,pendingDriveWrites=new Set<string>();
 function soon<T>(work:Promise<T>,signal?:AbortSignal,timeout=LOOKUP_MS):Promise<T>{
   let timer:ReturnType<typeof setTimeout>|undefined;
   let cancelled:(()=>void)|undefined;
@@ -49,10 +51,16 @@ export async function roadBytes(road:Road,load:()=>Promise<Response>,signal?:Abo
   const data=await checked(await load(),road,signal);
   signal?.throwIfAborted();
   if(cache){
-    const write=cache.put(url(road),new Response(data));
+    const key=url(road);
     // Cache.put itself cannot be aborted; stop waiting and do not count an unconfirmed write.
-    if(policy==='download')await soon(write,signal,WRITE_MS);
-    else void write.catch(()=>undefined);
+    if(policy==='download')await soon(cache.put(key,new Response(data)),signal,WRITE_MS);
+    else if(pendingDriveWrites.size<DRIVE_WRITES&&!pendingDriveWrites.has(key)){
+      pendingDriveWrites.add(key);
+      // A stuck store must not accumulate one retained Response per driven tile. Leave these
+      // slots occupied until the browser actually settles the writes; road reads still work.
+      try{void Promise.resolve(cache.put(key,new Response(data))).catch(()=>undefined).finally(()=>pendingDriveWrites.delete(key));}
+      catch{pendingDriveWrites.delete(key);}
+    }
   }
   return data;
 }
