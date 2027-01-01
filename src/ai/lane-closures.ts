@@ -57,7 +57,9 @@ export const CLOSURE_DRIVING = {
 export interface ClosureRoadUser { progressM: number; speedMps: number; laneOffsetM: number; direction: 1 | -1; racing: boolean;
   /** Traffic with no body in the world: it can ask for a turn but can never occupy the one open lane. */
   bodiless?: boolean }
-interface Turn { ours: boolean; sinceS: number; oursInside: boolean; theirsInside: boolean; oursBody: boolean; theirsBody: boolean; oursWait: boolean }
+interface Turn { ours: boolean; sinceS: number; oursInside: boolean; theirsInside: boolean; oursBody: boolean; theirsBody: boolean; oursWait: boolean;
+  /** When a racer standing at the line took the lane ahead of the queue, and the quiet that follows one pin. */
+  pinSinceS?: number; pinQuietUntilS?: number }
 const FREE: Turn = { ours: true, sinceS: 0, oursInside: false, theirsInside: false, oursBody: false, theirsBody: false, oursWait: false };
 
 export class LaneClosures {
@@ -258,7 +260,15 @@ export class LaneClosures {
       }
       const longS = elapsedS - turn.sinceS, wasOurs = turn.ours, empty = !turn.oursInside && !turn.theirsInside;
       turn.oursWait = oursWaitingRacer;
-      if (racer || oursWaitingRacer) turn.ours = true;
+      // A racer standing at its line gets the lane next, but not for good: a parked racer would otherwise hold the light for as long
+      // as it stands there and the queue at the closure would never be served. The pin lasts one turn; after it the turn goes round
+      // as usual, and a new pin waits a turn of its own, so a racer that keeps waiting still gets the lane next without starving the
+      // queue. A racer that is still coming keeps the lane outright: it will pass, so it cannot hold anything for long.
+      if (oursWaitingRacer) { if (turn.pinSinceS === undefined && (turn.pinQuietUntilS ?? -Infinity) <= elapsedS) turn.pinSinceS = elapsedS; }
+      else turn.pinSinceS = undefined;
+      const pinned = turn.pinSinceS !== undefined && elapsedS - turn.pinSinceS < D.turnS;
+      if (turn.pinSinceS !== undefined && !pinned) { turn.pinQuietUntilS = elapsedS + D.turnS; turn.pinSinceS = undefined; }
+      if (racer || pinned) turn.ours = true;
       else if (empty) {
         // The lane is free: hand it to the side that is waiting, and to the other side once this one has had its turn.
         const mine = turn.ours ? oursNear : theirsNear, other = turn.ours ? theirsNear : oursNear;
