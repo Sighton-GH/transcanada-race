@@ -939,6 +939,11 @@ describe('two tabs and one saved drive',()=>{
   expect(document.querySelector('.dialog-pause')!.textContent).not.toContain('Another tab');
   expect(document.querySelector('[data-action="save-other"]')!.textContent).toBe('Open the saved drive');
   expect(document.querySelector('[data-action="save-here"]')).not.toBeNull();expect(document.querySelector('[data-action="save-other"]')).not.toBeNull();
+  // Two messages are queued ahead of this one (the first save's, then the conflict's): let them go, the way the timer
+  // does on the page, so this reads the message this step produced.
+  const drain=()=>{const toast=document.querySelector<HTMLElement>('#toast')!;let guard=0;
+    while(!toast.hidden&&guard++<10)h.game.ui.dismissToast(toast.textContent!);};
+  drain();
   await h.call('action','save-here');expect(box.current!.campaign.elapsedS).toBe(60);expect(document.querySelector('[data-action="save-here"]')).toBeNull();
   expect(document.querySelector('#toast')!.textContent).toContain('The drive it replaced is kept');
   drive(h,70);await h.call('action','save');expect(box.current!.campaign.elapsedS).toBe(70);

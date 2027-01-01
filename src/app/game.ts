@@ -1305,7 +1305,7 @@ export class TransCanadaGame {
     this.repairRefused=false;
     const outcome=requestRepair(this.vehicle,campaignWallet(this.campaign),this.isAtStation(this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350)));if(outcome.paid)this.repairing=this.vehicle;
     this.audio.playUI(outcome.ok?'service':'error');this.ui.toast(outcome.message);break;}
-   case 'save':if(!this.canSave()){this.ui.toast('Save after the vehicle is safely on the road. Your recovery checkpoint is unchanged.');break;}try{await this.persist();this.ui.toast('This drive is saved. The drive it replaced is kept.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;
+   case 'save':if(!this.canSave()){this.ui.toast('Save after the vehicle is safely on the road. Your recovery checkpoint is unchanged.');break;}try{await this.persist();this.ui.toast('Drive saved to this browser.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;
    case 'save-here':if(this.mode!=='paused')break;
     // Where the car cannot be saved, nothing is written: the other tab's drive is left alone until the player really chooses.
     if(!this.canSave()&&this.campaign.status!=='finished'){this.ui.toast('The car cannot be saved where it stands. Drive back onto the road and press Keep this drive again.');break;}
