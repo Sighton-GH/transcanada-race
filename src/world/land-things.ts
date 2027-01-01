@@ -478,11 +478,12 @@ function streetLamps({ route,interval,cells, use, bounds, beyondVerge, built }: 
 
 const BALE_STEP_M = 19, MOST_BALES = 140;
 /** Bales on the mown hay fields, near the road only. */
-function stackBales({ use, bounds, beyondVerge, clearing, anchor }: ThingsInput, out: ThingBuilder, ground: (x: number, z: number) => number | undefined): void {
+function stackBales({ use, bounds, beyondVerge, clearing, anchor, route, interval }: ThingsInput, out: ThingBuilder, ground: (x: number, z: number) => number | undefined): void {
   let bales = 0;
   for (let a = Math.floor(bounds.x0 / BALE_STEP_M); a <= bounds.x1 / BALE_STEP_M && bales < MOST_BALES; a++) for (let b = Math.floor(bounds.z0 / BALE_STEP_M); b <= bounds.z1 / BALE_STEP_M && bales < MOST_BALES; b++) {
     const x = (a + .2 + .6 * hash(a, b, 101)) * BALE_STEP_M, z = (b + .2 + .6 * hash(a, b, 103)) * BALE_STEP_M, field = use.field(x, z); if (field?.crop !== 'cut-hay' || field.edgeM < 9 || hash(field.id, 105) < .4 || hash(a, b, 107) > .55) continue;
     const away = beyondVerge(x, z); if (away < 12 || away > SMALL_REACH_M || !clearing(x, z, 0, 1.5)) continue; const y = ground(x, z); if (y === undefined) continue;
+    if(!ownsRoutePoint(route,interval,x,z))continue;
     const turn = field.bearing + (hash(a, b, 109) - .5) * .5; bales++; out.begin(x - anchor.x, z - anchor.z, true, true); out.solid(x - anchor.x, y, z - anchor.z, .66, .62, 1.4, .3, turn); bale(out, x - anchor.x, y, z - anchor.z, turn, hash(field.id, 111) < .5 ? [232, 234, 230] : [178, 158, 104]);
   }
 }

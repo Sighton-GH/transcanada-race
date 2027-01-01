@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { barriers, roadFences, type RoadFencePoint } from '../src/world/land-barriers';
 import { RAIL_LINES } from '../src/world/generated/land-cells';
 import { BARRIERS, LAND, STREETS, THINGS } from '../src/world/land-classes';
-import { LAND_STEP_M, OpenCell, useOfSquare, type LandCell } from '../src/world/land-map';
+import { LAND_STEP_M, OpenCell, landHash, useOfSquare, type LandCell } from '../src/world/land-map';
 import { CARD, CARD_MODE, TREES_BY_LOOK_M, scatterLand, type LandCardPart } from '../src/world/land-scatter';
 import { buildThings, FACE, ThingBuilder, type LandThingPart, type ThingsInput } from '../src/world/land-things';
 import { frontage as buildFrontage } from '../src/world/land-homes';
@@ -519,5 +519,21 @@ it('does not duplicate modelled residential street lamps across overlapping terr
   };
   const whole=lights([0,1000]),parts=[...lights([0,500]),...lights([500,1000])];
   expect(whole.length).toBeGreaterThan(5);
+  expect(parts.sort()).toEqual(whole.sort());
+});
+
+
+it('does not duplicate cut-hay bales in overlapping terrain tiles',()=>{
+  const seed=Array.from({length:50},(_,i)=>i).find(i=>landHash(i,105)>.4)!;
+  const mapped=new OpenCell({...data,region:'valley',land:[[LAND.field,box(600,350,800,650),'cut-hay',0,seed,6]],streets:[],rails:[],rivers:[],power:[],barriers:[],buildings:[],things:[]});
+  const origin={lat:49.3,lon:-123.1,height:0},frame=new LocalFrame(origin);
+  const route=new WorldRoute({schemaVersion:1,id:'bale-ownership-fixture',title:'Fixture road',fullRouteComplete:false,elevationStatus:'flat fixture',sourceIds:['fixture'],origin,points:Array.from({length:101},(_,i)=>({...frame.toGlobal({x:500,y:0,z:i*10}),chainage:i*10,width:8,sourceId:'fixture'}))});
+  const fixture=input({route,cells:[mapped],use:new LandUse(new Map([['0,0',useOfSquare([mapped],0,0)]]),[mapped]),region:'valley',beyondVerge:()=>100});
+  const bales=(interval:readonly [number,number])=>{
+    const s=buildThings({...fixture,interval});return Array.from({length:s.solids.length/8},(_,i)=>[...s.solids.slice(i*8,(i+1)*8)]).filter(p=>Math.abs(p[3]!-.66)<.01&&Math.abs(p[4]!-.62)<.01).map(p=>p[0]+','+p[2]);
+  };
+  const whole=bales([0,1000]),parts=[...bales([0,500]),...bales([500,1000])];
+  expect(whole.length).toBeGreaterThan(10);
+  expect(whole.length).toBeLessThan(140);
   expect(parts.sort()).toEqual(whole.sort());
 });
