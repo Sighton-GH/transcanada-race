@@ -100,7 +100,7 @@ import {fitOrbit,orbitLimitM,WATCH_CAMERA,WatchCameraRig} from './watch-camera';
 import type {OrbitPose} from './menu-camera';
 const UPSCALED_FLOOR=.67;
 import {ChaseFollow} from './chase-camera';
-import {CameraRoom,type CameraSolids} from './camera-room';
+import {cameraFootprintRadius,CameraRoom,type CameraSolids} from './camera-room';
 import {checkReadyNowAndThen} from './ready-check';
 import {DEPTH_OPTIONS,NEAR_M} from './depth';
 import type {BodyPresenter} from '../app/drive-presentation';
@@ -548,7 +548,7 @@ export class GameRenderer {
  private keepOutside(pos:Vector3,target:Vector3,wreck:boolean,dt:number){
   if(!this.cameraSolids)return;
   const up=this.up??Vector3.Up(),centre=pos.add(up.scale(.9)),eye=this.camera.position,o=this.origin,far=(v:Vector3)=>({x:v.x+o.x,y:v.y+o.y,z:v.z+o.z}),here=far(eye);
-  const at=this.room.place(this.cameraSolids,far(centre),here,up,dt);if(at===here)return;
+  const radius=cameraFootprintRadius(this.camera.minZ,this.camera.fov,this.engine.getAspectRatio(this.camera)),at=this.room.place(this.cameraSolids,far(centre),here,up,dt,radius);if(at===here)return;
   const from=eye.clone();eye.set(at.x-o.x,at.y-o.y,at.z-o.z);this.chaseOffset.addInPlace(eye).subtractInPlace(from);
   // From above, or from close by, it looks down to where the car is in the picture as well as the way ahead of it.
   const near=Vector3.Distance(eye,centre),share=wreck?1:.6*Math.max(Math.min(1,this.room.raise/.8),1-Math.min(1,near/6));

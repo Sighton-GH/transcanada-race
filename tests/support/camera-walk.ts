@@ -7,7 +7,8 @@ import RAPIER, { type Collider } from '@dimforge/rapier3d-compat';
 import { PhysicsWorld } from '../../src/app/physics-world';
 import { WorldCameraSolids } from '../../src/app/camera-solids';
 import { solidPart } from '../../src/app/surface-pieces';
-import { CameraRoom, raised, type Point } from '../../src/render/camera-room';
+import { CameraRoom, cameraFootprintRadius, raised, type Point } from '../../src/render/camera-room';
+import { NEAR_M } from '../../src/render/depth';
 import { createVehicleState, getVehicleDefinition } from '../../src/vehicles';
 import { FACE } from '../../src/world/land-things';
 import { SurfaceSampler } from '../../src/world/surface-sampler';
@@ -86,7 +87,7 @@ export class CameraWalk {
     const def = getVehicleDefinition('atlas-v16'), centre = { x: car.x, y: car.y + def.cogHeightM + VIEW.centreM, z: car.z }, back = VIEW.backM * zoom, high = VIEW.upM * zoom - VIEW.centreM;
     const h = car.heading + yaw, up = { x: 0, y: 1, z: 0 }, wanted = raised({ x: -Math.sin(h) * back, y: high, z: -Math.cos(h) * back }, up, pitch), eye = { x: centre.x + wanted.x, y: centre.y + wanted.y, z: centre.z + wanted.z };
     if (!kept) return { centre, eye, raise: 0 };
-    const room = new CameraRoom(); let at = eye; for (let i = 0; i < 40; i++) at = room.place(this.solids, centre, eye, up, .1);
+    const room = new CameraRoom(); let at = eye; for (let i = 0; i < 40; i++) at = room.place(this.solids, centre, eye, up, .1, cameraFootprintRadius(NEAR_M.drive, 65 * Math.PI / 180, 16 / 9));
     return { centre, eye: at, raise: room.raise };
   }
 }

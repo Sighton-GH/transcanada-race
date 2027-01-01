@@ -6,9 +6,11 @@
  *   TCR_CAMERA_ROUTE=0:959000 npx vitest run tests/camera-room.test.ts
  */
 import { afterEach, describe, expect, it } from 'vitest';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { GameRenderer } from '../src/render/renderer';
 import { WorldCameraSolids } from '../src/app/camera-solids';
 import { PhysicsWorld } from '../src/app/physics-world';
-import { CameraRoom, raised, type CameraSolids, type Point } from '../src/render/camera-room';
+import { CAMERA_ROOM, CameraRoom, cameraFootprintRadius, raised, type CameraSolids, type Point } from '../src/render/camera-room';
 import { THINNED } from '../src/render/look/forest';
 import { createVehicleState } from '../src/vehicles';
 import { solidLand } from '../src/world/solid-land';
@@ -23,6 +25,34 @@ const wall = (z: number, high: number): CameraSolids => ({
 const open: CameraSolids = { reach: (_from, _way, farM) => farM, buried: () => 0 };
 
 describe('where an outside camera finds room', () => {
+  it('keeps the wide-angle near-plane corners clear of nearby solid walls', () => {
+    const near = .4, fov = 95 * Math.PI / 180, aspect = 16 / 9, halfHeight = near * Math.tan(fov / 2);
+    const corner = Math.hypot(near, halfHeight, halfHeight * aspect), radius = cameraFootprintRadius(near, fov, aspect);
+    expect(corner).toBeGreaterThan(CAMERA_ROOM.radiusM);
+    expect(radius).toBeGreaterThanOrEqual(corner);
+    const sideWall: CameraSolids = {
+      reach: (_from, _way, farM, r) => r > .7 ? Math.min(6, farM) : farM,
+      buried: () => 0
+    };
+    expect(new CameraRoom().place(sideWall, CENTRE, EYE, UP, 1 / 60)).toBe(EYE);
+    expect(far(new CameraRoom().place(sideWall, CENTRE, EYE, UP, 1 / 60, radius), CENTRE)).toBeCloseTo(6);
+    expect(cameraFootprintRadius(near, fov, 21 / 9)).toBeGreaterThan(radius);
+  });
+  it('the renderer forwards the current aspect and field of view to camera collision', () => {
+    const sideWall: CameraSolids = {
+      reach: (_from, _way, farM, r) => r > .7 ? Math.min(6, farM) : farM, buried: () => 0
+    };
+    const keepOutside = (GameRenderer.prototype as unknown as { keepOutside(pos: Vector3, target: Vector3, wreck: boolean, dt: number): void }).keepOutside;
+    const testCamera = (degrees: number, aspect: number) => {
+      const pos = new Vector3(0, .5, 0), target = new Vector3(0, 1, 12);
+      const camera = { position: new Vector3(EYE.x, EYE.y, EYE.z), fov: degrees * Math.PI / 180, minZ: .4, setTarget: () => undefined };
+      const frame = { camera, engine: { getAspectRatio: () => aspect }, cameraSolids: sideWall, room: new CameraRoom(), origin: Vector3.Zero(), up: Vector3.Up(), chaseOffset: Vector3.Zero() };
+      keepOutside.call(frame, pos, target, false, 1 / 60);
+      return camera.position.z;
+    };
+    expect(testCamera(45, 16 / 9)).toBe(EYE.z);
+    expect(testCamera(95, 16 / 9)).toBeGreaterThan(EYE.z + 1);
+  });
   it('leaves the camera alone where nothing is in the way', () => { expect(new CameraRoom().place(open, CENTRE, EYE, UP, 1 / 60)).toBe(EYE); });
   it('is never behind the wall, from the first frame on, and goes up where there is no room', () => {
     const room = new CameraRoom(), house = wall(-2.5, 6); let at = EYE;
@@ -57,6 +87,12 @@ describe('what stops it', () => {
   const HOUSE = [0, 0, -12, 6, 5, 3, 2, 0];
   it.each([['a house', HOUSE, true], ['a silo', [0, 0, -9, 0, 3, 12, 1, 0], true], ['a lamp post', [0, 0, -6, 0, .13, 9, 1, 0], false], ['a fence', [0, 0, -6, 8, .06, 1.8, 0, 0], false], ['a parked car', [0, 0, -6, 2.3, .9, 1.4, 0, 0], false]])('%s: %s', async (_name, things, stops) => {
     const solids = await field(things as number[]), way = { x: 0, y: .1, z: -.995 }; expect(solids.reach(CENTRE, way, 9, .4) < 9).toBe(stops);
+  });
+  it('a real solid-house fixture catches wide projection corners missed by the old fixed ball', async () => {
+    const house = await field([3.25, 0, -8, 2, 2, 3, 0, 0]), from = { x: 0, y: 1.4, z: 0 }, way = { x: 0, y: 0, z: -1 };
+    const radius = cameraFootprintRadius(.4, 95 * Math.PI / 180, 16 / 9);
+    expect(house.reach(from, way, 9, CAMERA_ROOM.radiusM)).toBe(9);
+    expect(house.reach(from, way, 9, radius)).toBeLessThan(9);
   });
   it('the ground, and the roof of a house over its eaves', async () => {
     const solids = await field(HOUSE); expect(solids.reach(CENTRE, { x: 0, y: -.6, z: .8 }, 20, .4)).toBeLessThan(2.4); expect(solids.reach({ x: 0, y: 4.2, z: 0 }, { x: 0, y: 0, z: -1 }, 20, .4)).toBeLessThan(8);

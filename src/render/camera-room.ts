@@ -28,6 +28,13 @@ export const CAMERA_ROOM = {
   raisePerS: 5, lowerPerS: 2, outPerS: 3,
 } as const;
 
+/** The ball must cover the corners of the camera's near plane, not just its eye. Babylon uses vertical FOV. */
+export function cameraFootprintRadius(nearM: number, verticalFov: number, aspect: number): number {
+  if (!(nearM > 0 && verticalFov > 0 && verticalFov < Math.PI && aspect > 0) || ![nearM, verticalFov, aspect].every(Number.isFinite)) return CAMERA_ROOM.radiusM;
+  const halfHeight = nearM * Math.tan(verticalFov / 2);
+  return Math.max(CAMERA_ROOM.radiusM, Math.hypot(nearM, halfHeight, halfHeight * aspect));
+}
+
 const add = (a: Point, b: Point, k: number): Point => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
 const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y + a.z * b.z;
 /** `way` turned up by an angle in its own upright plane, never past straight up. */
@@ -45,10 +52,10 @@ export class CameraRoom {
   private heldM: number | null = null;
   reset(): void { this.raise = 0; this.heldM = null; }
   /** Where the camera stands instead of `eye`, round `centre` at the car. The same point comes back where there is room. */
-  place(solids: CameraSolids, centre: Point, eye: Point, up: Point, dt: number): Point {
+  place(solids: CameraSolids, centre: Point, eye: Point, up: Point, dt: number, radiusM: number = CAMERA_ROOM.radiusM): Point {
     const wanted = Math.hypot(eye.x - centre.x, eye.y - centre.y, eye.z - centre.z); if (!(wanted > .01)) return eye;
     const way = { x: (eye.x - centre.x) / wanted, y: (eye.y - centre.y) / wanted, z: (eye.z - centre.z) / wanted };
-    const { radiusM, enoughM, spareM, raises, raisePerS, lowerPerS, outPerS } = CAMERA_ROOM, reach = (angle: number) => solids.reach(centre, raised(way, up, angle), wanted, radiusM);
+    const { enoughM, spareM, raises, raisePerS, lowerPerS, outPerS } = CAMERA_ROOM, reach = (angle: number) => solids.reach(centre, raised(way, up, angle), wanted, radiusM);
     let room = reach(0), goal = 0;
     const enough = Math.min(wanted, enoughM + (this.raise > 0 ? spareM : 0));
     if (room < enough) {
