@@ -85,3 +85,14 @@ it('reflects normal streamed building facades but excludes the expensive detail 
   expect(drawn()).toContain('streamed-building-tile17-brick');
   expect(drawn()).not.toContain('streamed-building-detail-tile17-brick');
 });
+
+it('includes a nearby staged surface as soon as it becomes visible',async()=>{
+  const {scene,drawn}=by(0,3);
+  const mesh=CreateBox('streamed-terrain-staged',{size:8},scene);mesh.position.set(0,8,85);mesh.computeWorldMatrix(true);mesh.setEnabled(false);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(drawn()).not.toContain(mesh.name);
+  mesh.setEnabled(true);
+  expect(drawn()).toContain(mesh.name);
+  mesh.setEnabled(false);
+  expect(drawn()).not.toContain(mesh.name);
+});

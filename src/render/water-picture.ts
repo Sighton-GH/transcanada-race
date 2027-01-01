@@ -94,7 +94,9 @@ export class WaterPicture {
   c.position.set(eye.x-up.x*down,eye.y-up.y*down,eye.z-up.z*down);c.upVector.copyFrom(camera.getDirection(Vector3.Up()));c.setTarget(c.position.add(ahead));c.fov=camera.fov;c.fovMode=camera.fovMode;c.maxZ=SHORE_REACH_M+400;
   if(!wasDrawing||scene.getFrameId()-this.listed>20||Math.hypot(eye.x-this.listEye.x,eye.z-this.listEye.z)>100){
    this.listed=scene.getFrameId();this.listEye.copyFrom(eye);const {near}=this;near.length=0;
-   for(const mesh of this.shore){if(!mesh.isEnabled())continue;const ball=mesh.getBoundingInfo().boundingSphere;if(mesh.hasThinInstances||Math.hypot(ball.centerWorld.x-eye.x,ball.centerWorld.z-eye.z)-ball.radiusWorld<SHORE_REACH_M)near.push(mesh);}
+   // Staged meshes enter the scene disabled and can become visible after
+   // this list is built. Actual drawing still checks their enabled state.
+   for(const mesh of this.shore){const ball=mesh.getBoundingInfo().boundingSphere;if(mesh.hasThinInstances||Math.hypot(ball.centerWorld.x-eye.x,ball.centerWorld.z-eye.z)-ball.radiusWorld<SHORE_REACH_M)near.push(mesh);}
   }
  }
  /** The shores that the camera down there has before it. */
