@@ -24,6 +24,7 @@ export function roadsideStops(
 ) {
   const { anchor, bounds, use, sampler } = input;
   let extraRigs = 4;
+  const owns=(x:number,z:number)=>x>=bounds.x0&&x<bounds.x1&&z>=bounds.z0&&z<bounds.z1;
   for (const site of SITES) {
     const point = (v: number[]) => route.frame.toLocal({ lat: v[0]!, lon: v[1]!, height: v[2]! });
     const ring=site.ring.map(point),lane=LANES[site.way]?.map(point)??[];
@@ -61,6 +62,8 @@ export function roadsideStops(
       out.begin(p.x - anchor.x, p.z - anchor.z, false);
       const n = Math.ceil(len / 3);
       for (let k = 0; k < n; k++) {
+        // Even if both samplers can read the same patch, one tile owns it.
+        const t=(k+.5)/n;if(!owns(p.x+t*dx,p.z+t*dz))continue;
         const a = edge(k / n, -half),
           b = edge((k + 1) / n, -half),
           c = edge((k + 1) / n, half),
@@ -101,6 +104,7 @@ export function roadsideStops(
       };
       out.begin(cx-anchor.x,cz-anchor.z,true);
       for(let a=-l;a<l;a+=step)for(let b=-w;b<w;b+=step){
+        const centre=local(a+step/2,b+step/2);if(!owns(centre.x,centre.z))continue;
         const p=seat(a,b),q=seat(a,b+step),r=seat(a+step,b+step),s=seat(a+step,b);
         if(!p||!q||!r||!s)continue;
         if([q,r,s].every(v=>Math.abs(v[1]-p[1])<.25))out.face([p,q,r,s],[96,95,93]);

@@ -67,3 +67,26 @@ it('opens only the entry and exit on the mapped side of both highway pullouts', 
     }
   }
 }, 90000);
+
+it('draws every mapped Hope weighbridge lane and apron patch exactly once across neighbouring tiles', () => {
+  const site = SITES.find(q=>q.way===262313439)!;
+  const [lat,lon,height] = site.ring[0]!;
+  const frame = new LocalFrame({lat:lat!,lon:lon!,height:height!});
+  const points = [...site.ring,...LANES[site.way]!].map(([lat,lon,height])=>frame.toLocal({lat:lat!,lon:lon!,height:height!}));
+  const border = { x0: Math.min(...points.map(p=>p.x))-10, x1: Math.max(...points.map(p=>p.x))+10, z0: Math.min(...points.map(p=>p.z))-10, z1: Math.max(...points.map(p=>p.z))+10 };
+  const mid = (border.x0+border.x1)/2;
+  const draw = (x0:number,x1:number) => {
+    const out = new ThingBuilder(), use = new LandUse(new Map()), patches:string[]=[];
+    const face = out.face.bind(out);
+    out.face = (...args: Parameters<ThingBuilder['face']>) => {
+      if(args[0].length===4&&args[0].every(p=>p[1]===.045||p[1]===.041))patches.push(JSON.stringify(args[0]));
+      return face(...args);
+    };
+    roadsideStops({frame},{anchor:{x:0,y:0,z:0},bounds:{...border,x0,x1},use,sampler:{sampleHeight:()=>0,sample:()=>undefined},built:()=>false,beyondVerge:()=>30,clearing:(x,z)=>({x,z})},out,[]);
+    return patches.sort();
+  };
+  const all=draw(border.x0,border.x1),left=draw(border.x0,mid),right=draw(mid,border.x1);
+  expect(left.length).toBeGreaterThan(0);expect(right.length).toBeGreaterThan(0);
+  expect(left.filter(p=>right.includes(p))).toEqual([]);
+  expect([...left,...right].sort()).toEqual(all);
+});
