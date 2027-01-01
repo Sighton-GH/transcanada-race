@@ -12,6 +12,7 @@ import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import {Constants} from '@babylonjs/core/Engines/constants';
 import {Color3} from '@babylonjs/core/Maths/math.color';
+import {extractMinAndMax} from '@babylonjs/core/Maths/math.functions';
 import type {Scene} from '@babylonjs/core/scene';
 import {LAMP_CAPACITY,type Lamp,type Rgb3} from './scene-light';
 
@@ -187,7 +188,7 @@ export class NightLights {
   this.drawn=Math.min(MOST_GLOWS,glows.length);
   // Retain the preallocated GPU/CPU buffers for restoration, but draw only
   // the live quad prefix, not 600 billboards worth of degenerate triangles.
-  this.mesh.subMeshes[0]!.indexCount=this.drawn*6;
+  const part=this.mesh.subMeshes[0]!;part.indexCount=this.drawn*6;
   this.mesh.setEnabled(this.drawn>0);if(!this.drawn)return;
   if(glows.length>MOST_GLOWS)glows.sort((a,b)=>Math.hypot(a.x-eye.x,a.z-eye.z)-Math.hypot(b.x-eye.x,b.z-eye.z));
   const p=this.positions,c=this.colours;p.fill(0,this.drawn*12);
@@ -201,6 +202,11 @@ export class NightLights {
    [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a,b],k)=>{const o=(i*4+k)*3;p[o]=x+(rx*a!+ux*b!)*h;p[o+1]=y+uy*b!*h;p[o+2]=z+(rz*a!+uz*b!)*h;c.set([g.colour[0],g.colour[1],g.colour[2],1],(i*4+k)*4);});
   }
   this.mesh.updateVerticesData(VertexBuffer.PositionKind,p);this.mesh.updateVerticesData(VertexBuffer.ColorKind,c);
+  // A shortened index range is no longer a global Babylon submesh.
+  // Its transparent sort requires its own bounds; measure the live prefix,
+  // excluding the zero-filled unused pool, and reuse the mesh's bounds.
+  const {minimum,maximum}=extractMinAndMax(p,0,this.drawn*4),bounds=this.mesh.getBoundingInfo();
+  bounds.reConstruct(minimum,maximum,this.mesh.computeWorldMatrix());part.setBoundingInfo(bounds);
  }
  dispose():void{this.mesh.dispose();this.material.dispose();this.picture.dispose();this.street.clear();this.rankedCars.length=0;}
 }

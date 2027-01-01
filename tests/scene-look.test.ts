@@ -5,6 +5,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { dialectProblems, toGlsl, toWgsl } from '../src/render/look/shader-dialect';
 import * as forestShaders from '../src/render/look/forest-shaders';
 import { HAZE, LAMP_CAPACITY, LIGHT_FUNCTIONS, SceneLight, TUNNEL_CAPACITY, TUNNEL_LAMPS } from '../src/render/look/scene-light';
@@ -126,6 +127,24 @@ describe('lamps at night', () => {
     lights.update({...night(5,[],0),headlights:0});
     expect(mesh.subMeshes[0]!.indexCount).toBe(0);expect(mesh.isEnabled()).toBe(false);
     lights.dispose();scene.dispose();
+  });
+  it('renders and bounds a changing active prefix of transparent lamp glows', () => {
+    const scene=emptyScene(),lights=new NightLights(scene),mesh=scene.getMeshByName('lamp-glows')!;
+    const camera=new FreeCamera('test-eye',new Vector3(0,3,-6),scene);camera.setTarget(new Vector3(0,0,50));scene.activeCamera=camera;
+    try{
+      for(const cars of [[car(30,{player:true})],[car(50,{player:true}),car(90)],[],[car(120,{player:true})]]){
+        lights.update({...night(5,cars,0),headlights:cars.length?1:0});
+        // RenderingGroup sorts transparent submeshes by their world-space bounding sphere.
+        expect(()=>scene.render()).not.toThrow();
+        if(!cars.length){expect(mesh.isEnabled()).toBe(false);continue;}
+        const bounds=mesh.subMeshes[0]!.getBoundingInfo(),positions=mesh.getVerticesData('position')!;
+        expect(bounds).toBeDefined();expect(bounds.boundingSphere.centerWorld.z).toBeGreaterThan(cars[0]!.z-4);
+        for(let i=0;i<lights.glows*12;i+=3){
+          const at=new Vector3(positions[i]!,positions[i+1]!,positions[i+2]!);
+          expect(bounds.boundingBox.intersectsPoint(at)).toBe(true);
+        }
+      }
+    }finally{lights.dispose();scene.dispose();}
   });
   it('does no car light distance work in clear daylight when no car has a lamp or brake signal on', () => {
     const scene=emptyScene(),lights=new NightLights(scene),cars=Array.from({length:61},(_,i)=>car(i*7,i===0?{player:true}:{}));
