@@ -22,7 +22,7 @@ import type {SceneryLook} from './scenery-look';
 export type SnowKind='ground'|'road'|'object'|'conifer'|'broadleaf';
 /** The drift pattern repeats after this many metres; every noise cell divides it, so it repeats without a seam. */
 export const SNOW_PATTERN_M=1024;
-interface SnowState {amount:number;x:number;z:number;
+interface SnowState {amount:number;x:number;z:number;up:[number,number,number];
  /** Snow by height: how far a scene point is above the snow line, in shares of the height it thins out over, is dot(plane.xyz, point) + plane.w. */plane:[number,number,number,number]}
 
 /** Position of the floating origin inside one repeat of the pattern. */
@@ -62,7 +62,7 @@ function shareCode(kind:SnowKind,wgsl:boolean):string{
  const lane=kind!=='road'?'':`${num}across=lkPave.x*3.;${num}inLane=abs(fract((across-1.82)/3.7)*3.7-1.85);snowLane=clamp(1.-exp(-pow((inLane-.9)/.42,2.)),0.,1.)*(.3+.3*drift+.2*grain);if(across<1.5){snowLane=1.;}\n`;
  // On the road traffic draws the snow out along the lanes.
  const at=kind==='road'?`${vec}at=${wgsl?'vec2f':'vec2'}(lkPave.x*24.,lkPave.y*3.);`:`${vec}at=${position}.xz+${state}.yz;`;
- return `\n{${num}up=normalize(${normal}).y;${at}${num}lift=dot(${plane}.xyz,${position})+${plane}.w;if(${state}.x>0.||lift>-.4){${num}drift=snowNoise(at,128.);${num}grain=snowNoise(at,640.);${set}lies=clamp(lift+.5+(drift*.6+grain*.4-.5)*.7,0.,1.);lies=lies*lies*(3.-2.*lies);snowDeep=max(${state}.x,lies${kind==='road'?'*.55':''});${lane}snowShare=clamp(${share},0.,1.)*snowDeep*smoothstep(.15,.8,slOpen);snowTone=drift*.6+grain*.4;}}\n`;
+ return `\n{${num}up=dot(normalize(${normal}),${wgsl?'uniforms.snowUp':'snowUp'}.xyz);${at}${num}lift=dot(${plane}.xyz,${position})+${plane}.w;if(${state}.x>0.||lift>-.4){${num}drift=snowNoise(at,128.);${num}grain=snowNoise(at,640.);${set}lies=clamp(lift+.5+(drift*.6+grain*.4-.5)*.7,0.,1.);lies=lies*lies*(3.-2.*lies);snowDeep=max(${state}.x,lies${kind==='road'?'*.55':''});${lane}snowShare=clamp(${share},0.,1.)*snowDeep*smoothstep(.15,.8,slOpen);snowTone=drift*.6+grain*.4;}}\n`;
 }
 const PREFIX='SnowCover-';
 class SnowCoverPlugin extends MaterialPluginBase {
@@ -72,8 +72,8 @@ class SnowCoverPlugin extends MaterialPluginBase {
  /** One class name for each kind: Babylon keeps compiled shaders by it. */
  override getClassName():string{return this.name;}
  override isCompatible(shaderLanguage:number):boolean{return shaderLanguage===0||shaderLanguage===1;}
- override getUniforms(){return {ubo:[{name:'snowState',size:4,type:'vec4'},{name:'snowPlane',size:4,type:'vec4'}],fragment:'uniform vec4 snowState;\nuniform vec4 snowPlane;\n'};}
- override bindForSubMesh(uniforms:UniformBuffer):void{uniforms.updateFloat4('snowState',this.state.amount,this.state.x,this.state.z,0);uniforms.updateFloat4('snowPlane',...this.state.plane);}
+ override getUniforms(){return {ubo:[{name:'snowState',size:4,type:'vec4'},{name:'snowPlane',size:4,type:'vec4'},{name:'snowUp',size:4,type:'vec4'}],fragment:'uniform vec4 snowState;\nuniform vec4 snowPlane;\nuniform vec4 snowUp;\n'};}
+ override bindForSubMesh(uniforms:UniformBuffer):void{uniforms.updateFloat4('snowState',this.state.amount,this.state.x,this.state.z,0);uniforms.updateFloat4('snowPlane',...this.state.plane);uniforms.updateFloat4('snowUp',...this.state.up,0);}
  override getCustomCode(shaderType:string,shaderLanguage=0):{[pointName:string]:string}|null{
   if(shaderType!=='fragment')return null;
   const {kind}=this,wgsl=shaderLanguage===1,pbr=this._material instanceof PBRMaterial,v3=wgsl?'vec3f':'vec3';
@@ -96,13 +96,13 @@ class SnowCoverPlugin extends MaterialPluginBase {
   // Trees: the painted sprays that catch the light carry the snow, so it lies on boughs and not as a wash. A leafy crown is frosted grey-brown underneath.
   const num=wgsl?'let ':'float ',normal=wgsl?'fragmentInputs.vNormalW':'vNormalW',under=kind==='broadleaf'?`mix(baseColor.rgb,${v3}(dot(baseColor.rgb,${v3}(.4,.45,.15)))*${v3}(1.05,.98,.92),.85*${amount})`:'baseColor.rgb';
   return {...code,
-   CUSTOM_FRAGMENT_UPDATE_DIFFUSE:`\n{snowDeep=max(${wgsl?'uniforms.snowState.x':'snowState.x'},smoothstep(-.5,.5,dot(${plane}.xyz,${position})+${plane}.w));${num}light=dot(baseColor.rgb,${v3}(.3,.59,.11));${num}up=normalize(${normal}).y;snowShare=clamp(${SHARE[kind]},0.,1.)*${amount};${set('baseColor',`mix(${under},${v3}(.89,.925,.97),snowShare)`)}}\n`};
+   CUSTOM_FRAGMENT_UPDATE_DIFFUSE:`\n{snowDeep=max(${wgsl?'uniforms.snowState.x':'snowState.x'},smoothstep(-.5,.5,dot(${plane}.xyz,${position})+${plane}.w));${num}light=dot(baseColor.rgb,${v3}(.3,.59,.11));${num}up=dot(normalize(${normal}),${wgsl?'uniforms.snowUp':'snowUp'}.xyz);snowShare=clamp(${SHARE[kind]},0.,1.)*${amount};${set('baseColor',`mix(${under},${v3}(.89,.925,.97),snowShare)`)}}\n`};
  }
 }
 
 /** The snow of one world: one amount and one origin shared by every surface it lies on. */
 export class SnowCover {
- private readonly state:SnowState={amount:0,x:0,z:0,plane:[0,0,0,-10]};private look:SceneryLook='summer';private fallen=0;
+ private readonly state:SnowState={amount:0,x:0,z:0,up:[0,1,0],plane:[0,0,0,-10]};private look:SceneryLook='summer';private fallen=0;
  /** Lets snow lie on these materials. Call it once for each, before they are first drawn. */
  on(kind:SnowKind,...materials:readonly Material[]):void{for(const material of materials)new SnowCoverPlugin(material,kind,this.state);}
  setLook(look:SceneryLook):void{this.look=look;this.settle();}
@@ -111,6 +111,7 @@ export class SnowCover {
  private settle():void{this.state.amount=this.look==='christmas'?1:this.fallen;}
  /** Snow by height: the snow line above sea level, and a point of the scene whose height above sea level is known. */
  setHeight(lineM:number,at:Readonly<{x:number;y:number;z:number}>,heightM:number,up:Readonly<{x:number;y:number;z:number}>):void{
+  this.state.up=[up.x,up.y,up.z];
   const k=1/SNOW_FADE_M;this.state.plane=Number.isFinite(lineM)?[up.x*k,up.y*k,up.z*k,(heightM-lineM-up.x*at.x-up.y*at.y-up.z*at.z)*k]:[0,0,0,-10];
  }
  /** `root` is where the route frame stands in the scene (minus the floating origin). */

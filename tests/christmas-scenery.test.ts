@@ -22,6 +22,9 @@ import { WeatherVisual } from '../src/render/weather';
 import { QUALITY } from '../src/render/quality';
 import { nullScene, nullWorld } from './support/null-scene';
 import { LocalFrame } from '../src/world/geodesy';
+import { localVerticalAt } from '../src/world/race-vertical';
+import { RACE_FRAME_ORIGIN } from '../src/race/legs';
+import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { WorldRoute } from '../src/world/route';
 import { TerrainGrid } from '../src/world/terrain';
 import { FacadeWriter } from '../src/world/facade-mesh';
@@ -83,6 +86,23 @@ describe('lying snow', () => {
     }
     // Babylon keys compiled shaders by class name: two kinds under one name would share one shader.
     expect(names.size).toBe(kinds.length);
+  });
+  it('measures snow-holding slopes against the local vertical, even in forced Christmas snow',()=>{
+    const scene=emptyScene(),snow=new SnowCover(),frame=new LocalFrame(RACE_FRAME_ORIGIN),p=frame.toLocal({lat:51.18,lon:-115.57,height:1400}),up=localVerticalAt(frame,p).up;
+    expect(Math.hypot(up.x,up.z)).toBeGreaterThan(.02);
+    for(const [kind,material] of [['ground',new PBRMaterial('snow-ground',scene)],['conifer',new StandardMaterial('snow-conifer',scene)]] as const){
+      snow.on(kind,material);const plugin=material.pluginManager!.getPlugin('SnowCover-'+kind)!;
+      for(const line of [1000,-Infinity]){
+        snow.setHeight(line,Vector3.Zero(),1400,up);
+        const values=new Map<string,number[]>();plugin.bindForSubMesh({updateFloat4:(name:string,...v:number[])=>values.set(name,v)} as unknown as UniformBuffer,scene,scene.getEngine(),null as never);
+        expect(values.get('snowUp')).toEqual([up.x,up.y,up.z,0]);
+        for(const language of [0,1]){
+          const code=Object.values(plugin.getCustomCode('fragment',language)!).join(' ');
+          expect(code).toContain(language?'uniforms.snowUp.xyz':'snowUp.xyz');
+          expect(code).toMatch(/dot\(normalize\(/);
+        }
+      }
+    }
   });
   it('lies only at Christmas, and stays put when the floating origin moves', () => {
     const snow = new SnowCover(); expect(snow.amount).toBe(0);
