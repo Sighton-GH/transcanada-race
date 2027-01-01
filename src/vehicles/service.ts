@@ -128,13 +128,14 @@ export function stepSupportTruck(state: VehicleState, road: SupportTruckRoad, dt
 
 /** True when the truck is out on the road and close enough to be drawn. */
 export function supportTruckVisible(service: Readonly<ServiceState>): boolean {
-  return !!service.truck && service.truck.gapM > -SUPPORT_TRUCK.joinBehindM + .5;
+  return !!service.truck && !service.truck.outsideRoute && service.truck.gapM > -SUPPORT_TRUCK.joinBehindM + .5;
 }
 
 export function validSupportTruck(truck: unknown): truck is SupportTruckState {
   if (!truck || typeof truck !== 'object') return false;
   const t = truck as Record<string, unknown>;
   if (t.side !== -1 && t.side !== 1) return false;
+  if(t.outsideRoute!==undefined&&typeof t.outsideRoute!=='boolean')return false;
   if (!['gapM', 'speedMps', 'lateralM', 'x', 'y', 'z', 'heading', 'boom'].every(key => typeof t[key] === 'number' && Number.isFinite(t[key]))) return false;
   // Written since 23 December 2026; a truck saved before that has none of them.
   const optional = (value: unknown, limit: number) => value === undefined || typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= limit;

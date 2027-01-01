@@ -16,7 +16,7 @@ import { captureVehiclePresentation, replayVehicleState } from '../src/render/re
 import { NOZZLE, SupportTruckVisual } from '../src/render/support-truck';
 import { importReplay, sampleReplay, type ReplayData, type ReplayFrame } from '../src/race/replay';
 import { createWeather } from '../src/race/weather';
-import { cancelService, createVehicleState, getVehicleDefinition, requestService, stepService, stepSupportTruck, SUPPORT_TRUCK, supportTruckSide, validateVehicleState, VEHICLE_FIXED_DT as dt, VEHICLES, type VehicleState } from '../src/vehicles';
+import { cancelService, createVehicleState, getVehicleDefinition, requestService, stepService, stepSupportTruck, SUPPORT_TRUCK, supportTruckSide, supportTruckVisible, validateVehicleState, VEHICLE_FIXED_DT as dt, VEHICLES, type VehicleState } from '../src/vehicles';
 import { crossSection } from '../src/world/carriageway';
 import { onStationGround, type FuelStation } from '../src/world/fuel-stations';
 import { LocalFrame, geodesicDistance } from '../src/world/geodesy';
@@ -423,4 +423,47 @@ describe('G03/G28 fuel stops sit on their road', () => {
     const divided = supportTruckRoad(road({ width: 11 }), 500, 1.8);
     expect(divided.leftLimitM).toBeLessThan(0); expect(divided.rightLimitM).toBeGreaterThan(crossSection(11).pavedRightM);
   });
+});
+
+describe('support truck at the limits of the loaded route',()=>{
+  it('keeps an approaching truck outside the start and finish from materialising at a clamped endpoint',()=>{
+    const route=road(),car=createVehicleState('atlas-v16');car.fuelL=10;
+    expect(requestService(car,'mobile')).toBe(true);
+    car.service.phase='approaching';
+    advanceSupportTruck(car,route,0,ROAD.carLateralM,[],dt);
+    const truck=car.service.truck!;
+    truck.gapM=-20;truck.speedMps=0;
+    const before=advanceSupportTruck(car,route,0,ROAD.carLateralM,[],dt);
+    expect(truck.gapM).toBeLessThan(0);
+    expect(before?.partnerPresent).toBe(false);
+    expect(supportTruckVisible(car.service)).toBe(false);
+    const along=advanceSupportTruck(car,route,100,ROAD.carLateralM,[],dt);
+    expect(along?.partnerPresent).toBe(true);
+    expect(supportTruckVisible(car.service)).toBe(true);
+    truck.gapM=5;truck.speedMps=0;
+    const past=advanceSupportTruck(car,route,route.length,ROAD.carLateralM,[],dt);
+    expect(truck.gapM).toBeGreaterThan(0);
+    expect(past?.partnerPresent).toBe(false);
+    expect(supportTruckVisible(car.service)).toBe(false);
+  });
+});
+
+it('removes both the real truck collider and render root when the logical truck passes an endpoint',async()=>{
+ const route=road({lengthM:300}),car=createVehicleState('atlas-v16',{x:0,y:.7,z:0});car.fuelL=10;requestService(car,'mobile');car.service.phase='approaching';
+ advanceSupportTruck(car,route,0,ROAD.carLateralM,[],dt);
+ const truck=car.service.truck!;truck.gapM=-20;
+ const world=await PhysicsWorld.create({positions:new Float32Array([-500,0,-500,500,0,-500,-500,0,500,500,0,500]),indices:new Uint32Array([0,2,1,1,2,3])},null,car);
+ const engine=new NullEngine(),scene=new Scene(engine),visual=new SupportTruckVisual(scene);
+ const update=(at:number)=>{placeSupportTruck(car,route,at);world.truck.update(car);visual.update(car,{x:0,y:0,z:0},0,true);};
+ try{
+  update(0);
+  expect(world.truck.present).toBe(false);expect(visual.root.isEnabled()).toBe(false);
+  expect(validateVehicleState(structuredClone(car))).toBe(true);
+  const bad=structuredClone(car);Object.assign(bad.service.truck!,{outsideRoute:'true'});expect(validateVehicleState(bad)).toBe(false);
+  update(100);
+  expect(world.truck.present).toBe(true);expect(visual.root.isEnabled()).toBe(true);
+  expect(truck).not.toHaveProperty('outsideRoute');
+  truck.gapM=5;update(route.length);
+  expect(world.truck.present).toBe(false);expect(visual.root.isEnabled()).toBe(false);
+ }finally{visual.dispose();scene.dispose();engine.dispose();world.dispose();}
 });
