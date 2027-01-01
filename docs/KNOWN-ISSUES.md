@@ -2,6 +2,10 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Replay road readiness (1 January 2027; G16, G22)
+
+- The controller now holds replay playback time and frame updates while the road is not ready. Native visual/network acceptance and replay audio under a prolonged loading hold remain open.
+
 ## Replay request cancellation diagnostics (1 January 2027; G16, G22)
 
 - Superseded replay request failures are no longer reported as the current road failure; real current failures retain diagnostics. Native asynchronous network acceptance remains open.

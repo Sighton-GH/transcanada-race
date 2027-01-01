@@ -709,14 +709,14 @@ export class TransCanadaGame {
    if(this.presentationLive()&&performance.now()-this.lastDrawnMs>MAX_UNSEEN_MS)this.clock.hold(performance.now());
    if(this.presentationLive()){const at=performance.now(),slice=simulationSliceMs(frameMs);this.advanceDrive(at,slice);this.simulationRate.sample(at,this.clock.totalSteps);}timed(WORK.step);
    if(trace){const end=performance.now();trace.clockMs+=end-measuredAt;measuredAt=end;}
-   if(this.mode==='replay'&&this.replay){if(this.replayPlaying){this.replayTime=Math.min(this.replay.frames.at(-1)!.timeS,this.replayTime+dt);if(this.replayTime>=this.replay.frames.at(-1)!.timeS){this.replayPlaying=false;void this.audio.pause().catch(error=>console.warn('Audio pause failed',error));}}this.renderReplay(dt);}else{if(this.mode==='driving'){const view=this.crash.view(this.campaign.paused?0:dt);this.renderer.setCrash(view,this.crash.drainBursts());this.ui.crashBanner(view.message);}
+   if(this.mode==='replay'&&this.replay){const end=this.replay.frames.at(-1)!.timeS,at=this.replayPlaying?Math.min(end,this.replayTime+dt):this.replayTime;const shown=this.renderReplay(dt,at);if(shown&&this.replayPlaying&&this.replayTime>=end){this.replayPlaying=false;void this.audio.pause().catch(error=>console.warn('Audio pause failed',error));}}else{if(this.mode==='driving'){const view=this.crash.view(this.campaign.paused?0:dt);this.renderer.setCrash(view,this.crash.drainBursts());this.ui.crashBanner(view.message);}
     const live=this.presentationLive(),visual=live?this.drivePresentation.sample(now,this.clock.stepSeconds,this.vehicle):this.vehicle;this.renderer.setPresenter(live?this.drivePresentation:null);
     if(this.mode!=='driving')this.syncVertical();
     this.renderer.garageView=this.mode==='menu'&&this.ui.modal==='garage';
     this.renderer.update(visual,this.campaign,live?Math.min(.1,this.drivePresentation.frameSeconds):dt,visual.rotation??this.physics.body.rotation());
    }measure('updateMs');timed(WORK.update);
    if(this.mode==='driving'&&!this.campaign.paused){const def=getVehicleDefinition(this.vehicle.definitionId),sound=vehicleSound(this.vehicle,this.drivenThrottle??this.input.sample(0).throttle),scene=this.audioScenes.live(this.campaign.elapsedS,this.audioListener(),this.physicalAgents.states,this.worldActors.scene);this.audio.update({speedMps:this.vehicle.speedMps,rpm:sound.rpm,redline:def.redlineRpm,throttle:sound.load,slip:sound.slip,nitro:sound.nitro,electric:def.propulsion==='electric',cylinders:def.cylinders,hybrid:def.propulsion==='hybrid',singleSpeed:def.gearRatios.length===1,crackle:def.turbocharged&&def.cylinders>=8,turbo:def.turbocharged?sound.turbo:0,gear:sound.gear,rain:rainOf(this.campaign),pursuit:this.campaign.pursuit.heat/100,cockpit:this.renderer.cameraMode==='cockpit',scrape:this.physics.scrape&&this.vehicle.elapsedS-this.physics.scrape.elapsedS<.1?this.physics.scrape:null,...roadAudio(this.route,this.campaign.progressM,this.vehicle.position,def,this.campaign,this.renderer.world.trainM,this.vehicle.wheels),timeS:this.campaign.elapsedS},scene);this.audio.response?.(this.campaign,this.vehicle);this.audioCaptions(scene);}
-   measure('audioMs');timed(WORK.sound);this.pace.observe(frameMs,typeof screen==='undefined'?undefined:screen);if(this.pace.due(now-this.lastRender,this.settings.targetFps)){const presentedFrameMs=this.lastRender?now-this.lastRender:null;if(this.renderer.render(presentedFrameMs??frameMs,this.pace.wantedFps(this.settings.targetFps),startedMs,this.mode==='driving'?{busy:this.processorBusy.take(startedMs),rate:this.simulationRate.recent}:null)!==false){this.lastRender=now;this.lastDrawnMs=performance.now();if(this.mode==='driving'&&!this.campaign.paused&&presentedFrameMs!==null){this.metrics.push(presentedFrameMs);if(this.metrics.length>7200)this.metrics.shift();}}if(this.levelChanged&&this.presentationLive()){const at=performance.now();this.clock.drop(at,0);this.lastPresentationRafMs=null;this.lastPresentationSeenMs=at;}this.levelChanged=false;}measure('drawMs');timed(WORK.draw);
+   measure('audioMs');timed(WORK.sound);this.pace.observe(frameMs,typeof screen==='undefined'?undefined:screen);const waitingReplay=this.mode==='replay'&&(this.replayExiting||!this.replayRoadIsReady);if(waitingReplay)this.lastRender=0;else if(this.pace.due(now-this.lastRender,this.settings.targetFps)){const presentedFrameMs=this.lastRender?now-this.lastRender:null;if(this.renderer.render(presentedFrameMs??frameMs,this.pace.wantedFps(this.settings.targetFps),startedMs,this.mode==='driving'?{busy:this.processorBusy.take(startedMs),rate:this.simulationRate.recent}:null)!==false){this.lastRender=now;this.lastDrawnMs=performance.now();if(this.mode==='driving'&&!this.campaign.paused&&presentedFrameMs!==null){this.metrics.push(presentedFrameMs);if(this.metrics.length>7200)this.metrics.shift();}}if(this.levelChanged&&this.presentationLive()){const at=performance.now();this.clock.drop(at,0);this.lastPresentationRafMs=null;this.lastPresentationSeenMs=at;}this.levelChanged=false;}measure('drawMs');timed(WORK.draw);
    if(this.mode==='driving')this.ui.hudUpdate(this.vehicle,this.campaign,this.performanceMode,now,this.direction.reverse,this.nitroDriver,this.repairing===this.vehicle);
    this.ui.edgeWarning(this.mode==='driving'&&this.nearEdge?`Edge of the map. Turn back, or ${this.touch.active?'tap ↻':`press ${keyLabel(this.settings.bindings.reset)}`} to return to the road.`:null);
    this.countdown.present(this.mode==='driving'?this.campaign:null,this.ui,this.audio);
@@ -747,14 +747,14 @@ export class TransCanadaGame {
   if(!caption){this.lastAudioCaption='';return;}
   if(caption!==this.lastAudioCaption&&scene.timeS>=this.nextAudioCaptionS){this.ui.toast(`[Sound] ${caption}`);this.lastAudioCaption=caption;this.nextAudioCaptionS=scene.timeS+5;}
  }
- private replayRoad:{key:string;promise:Promise<void>}|null=null;
+ private replayRoad:{key:string;promise:Promise<void>}|null=null;private replayRoadIsReady=true;
  /** Loads the road under a replayed car: a recording reaches back several kilometres, farther than the drive keeps road. The simulation is stopped meanwhile. */
  private loadReplayRoad(progressM:number,speedMps:number):Promise<void>{
-  const pilot=this.streamingPilot;if(!this.movingHandoff||!pilot)return Promise.resolve();
+  const pilot=this.streamingPilot;if(!this.movingHandoff||!pilot){this.replayRoadIsReady=true;return Promise.resolve();}
   const span=(aheadM:number)=>({startChainage:Math.max(0,progressM-300),endChainage:Math.min(this.route.length,progressM+aheadM)});
   let demand:NationalDemand={chainage:progressM,velocityMps:0,latencySeconds:0,brakingDecelerationMps2:2,actorSpans:[span(600+Math.abs(speedMps)*5)]};
   if(!pilot.fitsOccupied(demand))demand={...demand,actorSpans:[span(300)]};
-  const coverage=pilot.readiness(demand),key=coverage.requiredTileIds.join(':');
+  const coverage=pilot.readiness(demand),key=coverage.requiredTileIds.join(':');this.replayRoadIsReady=coverage.ready;
   if(this.replayRoad?.key===key)return this.replayRoad.promise;
   // A different pending generation may evict the road we just scrubbed back to.
   // Ask the coordinator to pin the newest demand, even if it is already installed.
@@ -777,15 +777,19 @@ export class TransCanadaGame {
   try{await pilot.prepareCoverage(demand);}catch(error){console.warn('Road for the paused drive could not be loaded',error);}
   this.pinHandoffBodies(pilot,this.handoffBodies(p),grip);
  }
- private renderReplay(dt:number){
+ private renderReplay(dt:number,at=this.replayTime):boolean{
   // The last replay image can stay on screen while the live drive's road returns.
   // Do not issue another replay coverage request or mutate its surroundings.
-  if(this.replayExiting)return;
-  const frame=sampleReplay(this.replay!,this.replayTime);if(!frame)return;
-  const player=frame.vehicles.find(v=>v.id==='player');if(!player)return;
+  if(this.replayExiting)return false;
+  const frame=sampleReplay(this.replay!,at);if(!frame)return false;
+  const player=frame.vehicles.find(v=>v.id==='player');if(!player)return false;
+  void this.loadReplayRoad(frame.progressM,player.speedMps);
+  // Keep the previous complete frame and its time while the required road is
+  // arriving. Playback advances only on a drawable frame, never into a hole.
+  if(!this.replayRoadIsReady){const output=document.querySelector('#replay-time');if(output&&output.textContent!=='Loading road…')output.textContent='Loading road…';return false;}
+  this.replayTime=at;
   const vehicle=replayVehicleState(player);
   const campaign={...this.campaign,elapsedS:frame.timeS,worldUtcMs:frame.worldUtcMs,weather:frame.weather,progressM:frame.progressM,season:frame.season??'summer',scenery:frame.scenery,sceneryNow:undefined,seasonNow:undefined,roadScenes:frame.roadScenes,timeOfDay:frame.skyUtcMs===undefined?undefined:{mode:'day' as const,utcMs:frame.skyUtcMs,atS:frame.timeS}};
-  void this.loadReplayRoad(frame.progressM,player.speedMps);
   const damage=frame.surroundings;
   if(damage&&damage.at!==this.damageCursor){
    this.beforeReplayDamage??=this.physics.surroundings(this.campaign.elapsedS);
@@ -796,7 +800,7 @@ export class TransCanadaGame {
   this.renderer.setReplayFrame(frame);this.renderer.update(vehicle,campaign,dt,player.rotation);
   if(this.replayPlaying){const def=getVehicleDefinition(player.carId),sound=replayVehicleSound(player),scene=this.audioScenes.replay(frame,this.audioListener(player));this.audio.update({speedMps:player.speedMps,rpm:sound.rpm,redline:def.redlineRpm,throttle:sound.load,slip:sound.slip,nitro:sound.nitro,electric:def.propulsion==='electric',cylinders:def.cylinders,hybrid:def.propulsion==='hybrid',singleSpeed:def.gearRatios.length===1,crackle:def.turbocharged&&def.cylinders>=8,turbo:def.turbocharged?sound.turbo:0,gear:sound.gear,rain:rainOf(campaign),pursuit:(frame.pursuitHeat??0)/100,cockpit:this.renderer.cameraMode==='cockpit',...roadAudio(this.route,frame.progressM,player,def,campaign,this.renderer.world.trainM),timeS:frame.timeS},scene);this.audioCaptions(scene);}
   const slider=document.querySelector<HTMLInputElement>('#replay-cursor');if(slider)slider.value=String(this.replayTime);
-  const output=document.querySelector('#replay-time');if(output)output.textContent=duration(this.replayTime);
+  const output=document.querySelector('#replay-time');if(output)output.textContent=duration(this.replayTime);return true;
  }
  private restoreReplayVisual(){
   if(this.beforeReplayDamage){

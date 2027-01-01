@@ -1,5 +1,9 @@
 # Development status
 
+## Replay playback holds for the road (1 January 2027; G16, G22)
+
+A playing replay previously advanced its clock and updated the car even when the required tile was still being prepared. The timeline and last complete frame now hold until that demand is ready, with scene drawing held so retired tiles cannot expose a hole behind the previous pose, and the time readout indicates loading rather than showing progress through missing road. The controlled actual-controller regression confirms that several unavailable frames do not accumulate playback time, and the next ready frame advances once.
+
 ## Replay request cancellation diagnostics (1 January 2027; G16, G22)
 
 When seeking caused a newer replay tile request to supersede an older one, the older rejection was logged as a current road-download failure. Only the currently owned request now reports an error; a genuine current-request failure is still reported. The controlled controller regression reproduces false warning before correction and checks current error reporting.

@@ -1231,3 +1231,30 @@ it('does not report an expected superseded replay download as a genuine road fai
   expect(warn).toHaveBeenCalledOnce();expect(warn.mock.calls[0]![0]).toMatch(/Replay road could not be loaded/);
  }finally{h.set('movingHandoff',false);}
 });
+
+it('holds replay playback and the last drawn car until its requested road is ready',async()=>{
+ const h=runtime();
+ h.call<void>('recordReplayFrame',{throttle:.2,brake:0,steer:0});
+ h.game.campaign.elapsedS=1;h.game.campaign.worldUtcMs+=1000;
+ h.call<void>('recordReplayFrame',{throttle:.2,brake:0,steer:0});
+ await h.call('action','replay');
+ let ready=false,finish:()=>void=()=>undefined;
+ const load=new Promise<void>(resolve=>{finish=resolve;});
+ const pilot={fitsOccupied:()=>true,readiness:()=>({ready,requiredTileIds:['next']}),prepareCoverage:vi.fn(()=>load),setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn()};
+ h.set('streamingPilot',pilot);h.set('movingHandoff',true);
+ h.set('replayPlaying',true);h.set('running',true);h.set('lastFrame',1000);
+ const raf=vi.spyOn(globalThis,'requestAnimationFrame').mockReturnValue(0);
+ h.renderer.update.mockClear();h.renderer.render.mockClear();
+ try{
+  h.call<void>('tick',1050);
+  expect(h.get('replayTime')).toBe(0);
+  expect(h.renderer.update).not.toHaveBeenCalled();expect(h.renderer.render).not.toHaveBeenCalled();
+  expect(document.querySelector('#replay-time')?.textContent).toContain('Loading');
+  h.call<void>('tick',1100);expect(h.get('replayTime')).toBe(0);
+  ready=true;finish();await (h.get('replayRoad') as {promise:Promise<void>}|null)?.promise;
+  h.call<void>('tick',1150);
+  expect(h.get('replayTime')).toBeCloseTo(.05);
+  expect(h.renderer.update).toHaveBeenCalledOnce();
+  expect(document.querySelector('#replay-time')?.textContent).not.toContain('Loading');
+ }finally{finish();raf.mockRestore();h.set('running',false);h.set('movingHandoff',false);}
+});
