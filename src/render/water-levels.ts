@@ -17,16 +17,19 @@ const EVERY_S=.4;
 
 export class WaterLevels {
  private readonly grounds=new Map<Mesh,Ground>();private lastS=-1;private level:number|null=null;
+ private lastView:{eye:Vec3Like;ahead:Vec3Like;up:Vec3Like}|null=null;
  /** The sea: a point on it and its vertical, in the route's frame. */sea:{readonly at:Vec3Like;readonly up:Vec3Like}|null=null;
  constructor(private readonly shores:ShoreLookup){}
  addSheet(mesh:Mesh):void{
   const p=mesh.getVerticesData('position')!,o=mesh.position,points:number[]=[];
   for(let i=0;i<p.length;i+=3*Math.ceil(p.length/(3*KEPT)))points.push(p[i]!+o.x,p[i+1]!+o.y,p[i+2]!+o.z);
   this.grounds.set(mesh,{mesh,coords:[],positions:[],points:Float32Array.from(points),seen:Infinity});
-  mesh.onDisposeObservable.addOnce(()=>{this.grounds.delete(mesh);});
+  this.lastS=-1;
+  mesh.onDisposeObservable.addOnce(()=>this.remove(mesh));
  }
  /** A piece of ground that carries land coordinates (three numbers a corner). */
- add(mesh:Mesh,coords:ArrayLike<number>,positions:ArrayLike<number>):void{this.grounds.set(mesh,{mesh,coords,positions,points:new Float32Array(0),seen:-1});mesh.onDisposeObservable.addOnce(()=>{this.grounds.delete(mesh);});}
+ add(mesh:Mesh,coords:ArrayLike<number>,positions:ArrayLike<number>):void{this.grounds.set(mesh,{mesh,coords,positions,points:new Float32Array(0),seen:-1});mesh.onDisposeObservable.addOnce(()=>this.remove(mesh));}
+ private remove(mesh:Mesh):void{if(this.grounds.get(mesh)?.points.length)this.lastS=-1;this.grounds.delete(mesh);}
  private pending:{ground:Ground;revision:number;cursor:number;found:number[]}|null=null;
  private read(g:Ground):void{
   const job=this.pending??={ground:g,revision:this.shores.revision,cursor:0,found:[]};
@@ -55,7 +58,14 @@ export class WaterLevels {
   if(this.pending&&this.grounds.get(this.pending.ground.mesh)!==this.pending.ground)this.pending=null;
   if(this.pending)this.read(this.pending.ground);
   else for(const g of this.grounds.values())if(g.seen!==Infinity&&g.seen!==this.shores.revision){this.read(g);break;}
-  if(this.lastS>=0&&timeS>=this.lastS&&timeS-this.lastS<EVERY_S)return this.level;this.lastS=timeS;
+  const last=this.lastView,dot=(a:Vec3Like,b:Vec3Like)=>a.x*b.x+a.y*b.y+a.z*b.z;
+  const moved=!last||Math.hypot(eye.x-last.eye.x,eye.y-last.eye.y,eye.z-last.eye.z)>50||dot(ahead,last.ahead)<.966||dot(up,last.up)<.996;
+  if(!moved&&this.lastS>=0&&timeS>=this.lastS&&timeS-this.lastS<EVERY_S)return this.level;
+  // The old lake's height cannot be blended into a new view after a
+  // teleport or a sharp change of heading. Ordinary motion stays throttled.
+  if(moved)this.level=null;
+  const copy=(v:Vec3Like)=>({x:v.x,y:v.y,z:v.z});
+  this.lastView={eye:copy(eye),ahead:copy(ahead),up:copy(up)};this.lastS=timeS;
   const {heights,weights}=this,top=eye.x*up.x+eye.y*up.y+eye.z*up.z;heights.length=weights.length=0;let total=0;
   for(const g of this.grounds.values()){if(!g.mesh.isEnabled())continue;const p=g.points;for(let i=0;i<p.length;i+=3){
    const x=p[i]!-eye.x,y=p[i+1]!-eye.y,z=p[i+2]!-eye.z,far=Math.hypot(x,y,z);if(far>REACH_M||x*ahead.x+y*ahead.y+z*ahead.z<far*.3)continue;

@@ -8,6 +8,7 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { LandGround } from '../src/render/land-ground';
 import { createLandMaterial, createLandNoise, LandState } from '../src/render/land-shader';
@@ -123,6 +124,28 @@ describe('how high the water stands', () => {
     place(levels, tile(-30, 1500)); expect(settle(levels)).toBeCloseTo(2, 3); expect(settle(levels, { x: 0, y: 20, z: 900 })).toBeCloseTo(-30, 3);
     // Behind the camera, or above it, nothing is mirrored.
     expect(settle(levels, { x: 0, y: 20, z: 2600 })).toBeNull(); expect(settle(levels, { x: 0, y: 1, z: 0 })).toBeCloseTo(-30, 3);
+  });
+  it('selects the new reflected water immediately after a sharp turn or map relocation', () => {
+    fresh();const levels=new WaterLevels({revision:1,shoreAt:()=>8});
+    place(levels,tile(2,400));place(levels,tile(-30,-400));
+    const eye=new Vector3(0,20,0),forward=new Vector3(0,0,1),vertical=new Vector3(0,1,0);
+    for(let i=0;i<12;i++)levels.look(eye,forward,vertical,i);
+    expect(levels.look(eye,forward,vertical,11)).toBeCloseTo(2);
+    forward.z=-1;expect(levels.look(eye,forward,vertical,11.1)).toBeCloseTo(-30);
+    eye.x=4000;expect(levels.look(eye,forward,vertical,11.2)).toBeNull();
+  });
+  it('does not retain the reflection of an unloaded water source until the next timed lookup', () => {
+    fresh();const levels=new WaterLevels({revision:1,shoreAt:()=>8}),mesh=place(levels,tile(2,400));
+    expect(settle(levels)).toBeCloseTo(2);
+    mesh.dispose();
+    expect(levels.look({x:0,y:20,z:0},ahead,up,11.1)).toBeNull();
+  });
+  it('uses a newly streamed explicit water sheet without waiting on an old empty cache', () => {
+    fresh();const levels=new WaterLevels({revision:1,shoreAt:()=>null}),eye={x:0,y:20,z:0};
+    expect(levels.look(eye,ahead,up,10)).toBeNull();
+    const mesh=new Mesh('water-sheet',scene!);mesh.setVerticesData('position',tile(4,400));
+    levels.addSheet(mesh);
+    expect(levels.look(eye,ahead,up,10.1)).toBeCloseTo(4);
   });
   it('bounds shore work, discards unloaded scans and rotates through changing map revisions', () => {
     fresh(); let calls=0;
