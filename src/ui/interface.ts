@@ -69,6 +69,8 @@ const HOT_ENGINE_C=110;
 const HELD_LINE_MS=1500;
 /** How the game marks a sound caption among its messages. */
 const SOUND_CAPTION='[Sound] ';
+/** How long a message stays up, the least time one gets before another takes its place, and how many can wait. */
+const TOAST_MS=5500,TOAST_MIN_MS=1400,TOAST_QUEUE_MAX=3;
 /** Race time during which a new drive shows the driving keys. */
 const DRIVE_KEYS_S=30;
 /** How long the keys along the bottom stay up after the mouse last moved, and at the start of a drive. */
@@ -96,7 +98,7 @@ const NO_3D_GRAPHICS=/WebGL ?2? (is unavailable|not supported)|(unable|failed) t
 const NO_WEBASSEMBLY=/WebAssembly|wasm|CompileError|LinkError|unsafe-eval/i;
 export class GameUI {
  /** Why the better graphics engine was not used (src/render/renderer.ts): said in the pause menu, not over a new player's first drive. */graphicsNote='';
- canvas:HTMLCanvasElement;private app:HTMLElement;private menu:HTMLElement;private hud:HTMLElement;private overlay:HTMLElement;private toastElement:HTMLElement;private toastTimer=0;
+ canvas:HTMLCanvasElement;private app:HTMLElement;private menu:HTMLElement;private hud:HTMLElement;private overlay:HTMLElement;private toastElement:HTMLElement;private toastTimer=0;private toastQueue:string[]=[];private toastUntil=0;
  private abort=new AbortController();private previousFocus:HTMLElement|null=null;private minimap:Minimap|null=null;private mapCostMs=0;private mapEveryMs=33;private mapZoom:MinimapZoom='near';private lastMap=0;private mapLoad:Promise<void>|null=null;private readonly places=new PlaceTracker();private currentArea:MapArea|null=null;private signTimer=0;private mapKeyFree=true;
  /** World actors for police markers on the corner map; set by the game. */
  mapTraffic:(()=>Iterable<MapTrafficActor>)|null=null;
@@ -150,12 +152,16 @@ export class GameUI {
  /** Where the focus moves with arrow keys or a controller; null while driving. */
  private menuRoot():HTMLElement|null{return this.modal?this.overlay:!this.menu.hidden?this.menu:!this.app.querySelector<HTMLElement>('#photo-tools')!.hidden?this.app.querySelector<HTMLElement>('#photo-tools'):null;}
  /** `progress` 0 to 1 fills the bar; without it the bar only shows that work goes on. */
- loading(text:string,progress?:number){
+ loading(text:string,progress?:number,onCancel?:()=>void){
   this.app.querySelector('#loading')!.removeAttribute('hidden');this.app.querySelector('#loading-text')!.textContent=text;
+  // A load the player may back out of offers the way out; a load they may not leaves no button behind.
+  const cancel=this.app.querySelector<HTMLButtonElement>('#loading-cancel')!;
+  cancel.hidden=!onCancel;
+  cancel.onclick=onCancel?()=>{cancel.hidden=true;this.app.querySelector('#loading-text')!.textContent='Cancelling…';onCancel();}:null;
   const line=this.app.querySelector<HTMLElement>('#loading-line')!;line.classList.toggle('measured',progress!==undefined);
   if(progress===undefined)line.removeAttribute('aria-valuenow');else{line.setAttribute('aria-valuenow',String(Math.round(progress*100)));line.querySelector<HTMLElement>('i')!.style.transform=`scaleX(${progress})`;}
  }
- loaded(){this.app.querySelector('#loading')!.setAttribute('hidden','');}
+ loaded(){this.app.querySelector('#loading')!.setAttribute('hidden','');this.app.querySelector<HTMLButtonElement>('#loading-cancel')!.hidden=true;}
  ready(route:WorldRoute,manifest:WorldManifest,api:string){
   this.hopeApproach=route.endsAtHope && route.length<=1000;
   // The page opens with the race's words; the shorter development builds say what they are.
@@ -472,10 +478,22 @@ export class GameUI {
  edgeWarning(text:string|null){this.toggle('#edge-warning',text!==null);if(text!==null)this.text('#edge-warning',text);}
  private crashText:string|null|undefined;
  crashBanner(text:string|null){if(text===this.crashText)return;this.crashText=text;const banner=this.app.querySelector<HTMLElement>('#crash-banner');if(!banner)return;banner.hidden=text===null;if(text!==null&&banner.textContent!==text)banner.textContent=text;}
- dismissToast(text:string){if(this.toastElement.textContent===text){clearTimeout(this.toastTimer);this.toastElement.hidden=true;}}
+ dismissToast(text:string){if(this.toastElement.textContent===text){clearTimeout(this.toastTimer);this.toastElement.hidden=true;this.toastUntil=0;const next=this.toastQueue.shift();if(next!==undefined)this.showToast(next);}}
  /** A sound in words, on a line of its own so it never takes the place of a message. */
  private caption(text:string){this.node('#sound-caption-text').textContent=text;const line=this.node('#sound-caption');line.hidden=false;clearTimeout(this.captionTimer);this.captionTimer=window.setTimeout(()=>{line.hidden=true;},4000);}
- toast(text:string){if(text.startsWith(SOUND_CAPTION)&&!this.hud.hidden){this.caption(text.slice(SOUND_CAPTION.length).replace(/Fictional s/g,'S'));return;}clearTimeout(this.toastTimer);this.toastElement.hidden=false;this.toastElement.textContent=text;this.toastTimer=window.setTimeout(()=>this.toastElement.hidden=true,5500);}
+ toast(text:string){if(text.startsWith(SOUND_CAPTION)&&!this.hud.hidden){this.caption(text.slice(SOUND_CAPTION.length).replace(/Fictional s/g,'S'));return;}
+  // A message that arrives while another is up waits its turn, so a burst of news does not wipe the line before it.
+  if(this.toastElement.hidden){this.showToast(text);return;}
+  if(this.toastElement.textContent===text||this.toastQueue.includes(text))return;
+  if(this.toastQueue.length<TOAST_QUEUE_MAX)this.toastQueue.push(text);
+  this.scheduleToast(Math.max(0,this.toastUntil-Date.now()));
+ }
+ private showToast(text:string){this.toastElement.hidden=false;this.toastElement.textContent=text;this.toastUntil=Date.now()+TOAST_MIN_MS;this.scheduleToast(this.toastQueue.length?TOAST_MIN_MS:TOAST_MS);}
+ private scheduleToast(delay:number){clearTimeout(this.toastTimer);this.toastTimer=window.setTimeout(()=>{
+   const next=this.toastQueue.shift();
+   if(next===undefined){this.toastElement.hidden=true;this.toastUntil=0;return;}
+   this.showToast(next);
+ },delay);}
  /** Why the game stopped by itself, folded away, to copy for whoever looks into it (src/app/stop-report.ts). */
  private stopDetails(details?:string){return details?`<details class="stop-details"><summary>Show details</summary><pre tabindex="0">${esc(details)}</pre></details><button class="secondary stop-copy" data-copy-details>Copy details</button>`:'';}
  private wireDetails(){

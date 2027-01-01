@@ -185,7 +185,7 @@ export function stepService(state: VehicleState, environment: VehicleEnvironment
   const partner = environment.service;
   if (service.phase === 'requested') { service.phase = 'approaching'; service.phaseTimeS = 0; }
   if (service.phase === 'approaching') {
-    if (service.phaseTimeS > 90) { cancelService(state, service.mode === 'mobile' ? `The support truck could not reach you. Slow below ${Math.round(SUPPORT_TRUCK.topSpeedMps * 3.6)} km/h and call it again, or stop at a fuel station.` : 'Support unavailable. Stop at a fuel station or restore your checkpoint.'); return; }
+    if (service.phaseTimeS > 90) { cancelService(state, service.mode === 'mobile' ? `The support truck could not reach you. Slow below ${Math.round(SUPPORT_TRUCK.topSpeedMps * 3.6)} km/h and call it again, or pull in at a fuel stop.` : 'Support unavailable. Pull in at a fuel stop or restore your checkpoint.'); return; }
     if (!partner?.partnerPresent) return;
     if (partner.resource !== service.resource) { cancelService(state, 'Incompatible energy service'); return; }
     if (service.mode === 'stationary' && (!partner.atStation || Math.abs(state.speedMps) > 0.5)) return;

@@ -150,6 +150,25 @@ describe('driving overlay', () => {
     expect($('.hud-left').contains($('#toast'))).toBe(true); expect($('.hud-left').contains($('#sound-caption'))).toBe(true);
     vi.advanceTimersByTime(4100); expect($('#sound-caption').hidden).toBe(true); expect($('#toast').hidden).toBe(false);
   });
+  it('reads messages that arrive together one after another, instead of letting the last wipe the rest', () => {
+    vi.useFakeTimers(); drive();
+    ui.toast('Fuel stop ahead.'); ui.toast('A support truck is on its way.'); ui.toast('Brakes hot. Ease off.');
+    // The first message keeps the screen for its minimum time; the others wait rather than replace it on arrival.
+    expect($('#toast').textContent).toBe('Fuel stop ahead.'); expect($('#toast').hidden).toBe(false);
+    vi.advanceTimersByTime(1400); expect($('#toast').textContent).toBe('A support truck is on its way.');
+    vi.advanceTimersByTime(1400); expect($('#toast').textContent).toBe('Brakes hot. Ease off.');
+    // The last one is up for the full time, then the line goes away.
+    vi.advanceTimersByTime(5400); expect($('#toast').hidden).toBe(false);
+    vi.advanceTimersByTime(200); expect($('#toast').hidden).toBe(true);
+  });
+  it('never queues the same message twice, and holds no more than three waiting', () => {
+    vi.useFakeTimers(); drive();
+    ui.toast('First.'); ui.toast('Second.'); ui.toast('Second.'); ui.toast('Third.'); ui.toast('Fourth.'); ui.toast('Fifth.');
+    const seen: string[] = [];
+    for (let i = 0; i < 8; i++) { seen.push($('#toast').textContent!); vi.advanceTimersByTime(1400); }
+    expect(seen.slice(0, 4)).toEqual(['First.', 'Second.', 'Third.', 'Fourth.']);
+    expect(seen).not.toContain('Fifth.');
+  });
   it('takes the message out of the overlay with the drive, so it can still be read', () => {
     drive(); ui.setMode('paused'); expect($('#toast').parentElement!.id).toBe('app');
     ui.toast('[Sound] Impact ahead'); expect($('#toast').textContent).toBe('[Sound] Impact ahead');
@@ -214,5 +233,27 @@ describe('cars in the garage', () => {
     }
     ui.garage(vehicle()); const drawn = all('.car-card').map(card => card.querySelector('path')!.getAttribute('d'));
     expect(new Set(drawn).size).toBe(VEHICLES.length);
+  });
+});
+
+describe('the loading card', () => {
+  it('offers a way out only where the player may back out, and says it is cancelling', () => {
+    const asked: number[] = [];
+    ui.loading('Loading the road near Hope…', undefined, () => asked.push(1));
+    const cancel = $('#loading-cancel') as HTMLButtonElement;
+    expect(cancel.hidden).toBe(false);
+    cancel.click();
+    expect(asked).toEqual([1]); expect(cancel.hidden).toBe(true); expect($('#loading-text').textContent).toBe('Cancelling…');
+    // The button goes with the card, and a load nobody may cancel leaves no button at all.
+    ui.loaded(); expect($('#loading').hidden).toBe(true); expect(cancel.hidden).toBe(true);
+    ui.loading('Preparing your drive'); expect(cancel.hidden).toBe(true); expect(cancel.onclick).toBeNull();
+  });
+  it('shows counted progress where the load counts, and the plain bar where it does not', () => {
+    ui.loading('Verifying geographic source packages… 3 of 9', 3 / 9);
+    const line = $('#loading-line');
+    expect(line.classList.contains('measured')).toBe(true); expect(line.getAttribute('aria-valuenow')).toBe('33');
+    expect(line.querySelector<HTMLElement>('i')!.style.transform).toContain('0.33');
+    ui.loading('Loading the road near Hope…');
+    expect(line.classList.contains('measured')).toBe(false); expect(line.hasAttribute('aria-valuenow')).toBe(false);
   });
 });

@@ -15,7 +15,7 @@ function road(): WorldRoute {
     const geo = frame.toGlobal({ x, y: 0, z: s });
     if (points.length) chainage += geodesicDistance(points.at(-1)!, geo);
     points.push({ ...geo, chainage, width: 9, sourceId: 'synthetic-hold-fixture' });
-    x += 0; z += 0;
+    x += 0; z += 0; void z;
   }
   return new WorldRoute({ schemaVersion: 1, id: 'synthetic-hold', title: 'Synthetic shared-lane hold fixture', fullRouteComplete: false, elevationStatus: 'flat test fixture',
     sourceIds: ['synthetic-hold-fixture'], origin, points, undivided: true });

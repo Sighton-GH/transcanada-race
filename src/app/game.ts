@@ -1177,11 +1177,16 @@ export class TransCanadaGame {
   if(this.mode!=='paused'||!this.canJump()||!Number.isFinite(wantedM))return;
   const before=this.snapshot(),checkpoint=this.checkpoint,rivals=before.campaign.rivals.length>0,atM=landingM(wantedM,this.hopeFinish!.line,rivals,m=>this.laneClosures?.covers(m)??false);
   const next=jumpTo(before.campaign,before.vehicle,this.route,atM,this.routeMetadata.chapters),there:GameSnapshot<VehicleState>={...before,...next,globalPosition:this.route.frame.toGlobal(next.vehicle.position)},near=nearestPlace(atM).name;
-  this.stopLog.note(`map jump to km ${Math.round(atM/1000)}`);this.ui.loading(`Loading the road near ${near}…`);
-  try{await this.restore(withRecovery(there,there),false,audioReady);if(this.unfinished)throw new Error('The road there is not ready');}
+  this.stopLog.note(`map jump to km ${Math.round(atM/1000)}`);
+  // The road load cannot be interrupted, so Cancel is honoured the moment it settles: the same restore that puts the
+  // drive back after a failed jump puts it back here, and the world is never left half built.
+  let cancelled=false;
+  this.ui.loading(`Loading the road near ${near}…`,undefined,()=>{cancelled=true;});
+  try{await this.restore(withRecovery(there,there),false,audioReady);if(cancelled)throw new Error('The jump was cancelled');if(this.unfinished)throw new Error('The road there is not ready');}
   catch(error){
-   console.warn('The road at the chosen place could not be loaded',error);
+   if(!cancelled)console.warn('The road at the chosen place could not be loaded',error);
    await this.restore(withRecovery(before,checkpoint));
+   if(cancelled){if(!this.unfinished)this.pause('Jump cancelled. You are back where you were.');return;}
    if(!this.unfinished)this.pause(`The road near ${near} could not be loaded, so you are back where you were. Check your connection and try again.`,this.report('road-unavailable',`The road near ${near} could not be loaded.`,error));return;
   }finally{this.ui.loaded();}
   if((this.mode as string)==='driving')this.ui.toast(`You are at km ${Math.round(atM/1000)}, near ${near}. ${rivals?'The field has lined up for a new start.':'The tank is full.'}`);
@@ -1287,7 +1292,7 @@ export class TransCanadaGame {
     this.repairRefused=false;
     const outcome=requestRepair(this.vehicle,campaignWallet(this.campaign),this.isAtStation(this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350)));if(outcome.paid)this.repairing=this.vehicle;
     this.audio.playUI(outcome.ok?'service':'error');this.ui.toast(outcome.message);break;}
-   case 'save':if(!this.canSave()){this.ui.toast('Save after the vehicle is safely on the road. Your recovery checkpoint is unchanged.');break;}try{await this.persist();this.ui.toast('Drive saved to this browser.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;
+   case 'save':if(!this.canSave()){this.ui.toast('Save after the vehicle is safely on the road. Your recovery checkpoint is unchanged.');break;}try{await this.persist();this.ui.toast('This drive is saved. The drive it replaced is kept.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;
    case 'save-here':if(this.mode!=='paused')break;
     // Where the car cannot be saved, nothing is written: the other tab's drive is left alone until the player really chooses.
     if(!this.canSave()&&this.campaign.status!=='finished'){this.ui.toast('The car cannot be saved where it stands. Drive back onto the road and press Keep this drive again.');break;}
