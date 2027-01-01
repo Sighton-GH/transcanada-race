@@ -1064,7 +1064,7 @@ export class WorldActorManager {
     const centre=this.pastClosure(actor,near?twoWayLaneCentres(width, eastHasExtra(this.route, actor.progressM)).ours[0]!:carriagewayLayout(width).laneCentresM[0]!,closures,snapshot);
     // From a roadblock it sets off slowly: it keeps its lane until nobody comes up fast from behind, then crosses over.
     const v=actor.vehicle.speedMps,crossing=actor.status==='withdrawing'&&v<CROSS_OVER.slowMps&&Math.abs(actor.laneOffsetM-centre)>.3&&
-      this.coordinator.obstacles.some(o=>o.id!==actor.id&&o.speedMps>v+CROSS_OVER.fasterMps&&o.progressM<actor.progressM&&actor.progressM-o.progressM<(o.speedMps-v)*CROSS_OVER.gapS);
+      this.coordinator.obstacles.some(o=>o.id!==actor.id&&o.direction===actor.direction&&o.speedMps>v+CROSS_OVER.fasterMps&&o.progressM<actor.progressM&&actor.progressM-o.progressM<(o.speedMps-v)*CROSS_OVER.gapS);
     if(crossing){keepLaneLimits(actor,this.laneLimits(undefined,actor.progressM,def.widthM,true));return;}
     actor.laneOffsetM=easeLateral(actor.laneOffsetM,centre,actor.vehicle.speedMps,VEHICLE_FIXED_DT);
     if(Math.abs(actor.laneOffsetM-centre)<.3||closures?.sharedLaneM(actor.progressM,actor.laneOffsetM)!==undefined)delete actor.laneLimitsM;else keepLaneLimits(actor,this.laneLimits(undefined,actor.progressM,def.widthM,true));
