@@ -44,7 +44,9 @@ export function landmarkRoofs(buildings: readonly PlacedBuilding[], anchor: Vec3
         if (!(high - low < 9)) continue;
         const x = q.cx - anchor.x,
           z = q.cz - anchor.z;
-        out.begin(x, z, false);
+        // These fallback wings have fixed collision bodies, so their
+        // rendered geometry must remain visible at every quality setting.
+        out.begin(x, z, false, true);
         out.box(
           x,
           low,

@@ -589,3 +589,16 @@ it('keeps valid rail track when neighbouring mapped records collapse to a point'
   const whole=draw([valid]);expect(whole.length).toBeGreaterThan(0);
   expect(draw([collapsed,single,valid])).toEqual(whole);
 });
+
+import { landmarkRoofs } from '../src/world/land-landmarks';
+
+it('keeps the actual Three Valley Gap fallback hotel wing colliders visible on minimum graphics',()=>{
+  const origin={lat:50.9339702,lon:-118.4475088,height:500},frame=new LocalFrame(origin);
+  const route=new WorldRoute({schemaVersion:1,id:'hotel-wing-fixture',title:'Fixture beside actual hotel source',fullRouteComplete:false,elevationStatus:'flat fixture',sourceIds:['fixture'],origin,points:Array.from({length:101},(_,i)=>({...frame.toGlobal({x:-100,y:0,z:-500+i*10}),chainage:i*10,width:8,sourceId:'fixture'}))});
+  const out=new ThingBuilder();
+  const fixture=input({route,cells:[],use:new LandUse(new Map()),region:'monashee',beyondVerge:()=>100,sampler:{sample:()=>undefined,sampleHeight:()=>0},bounds:{x0:-500,z0:-500,x1:500,z1:500}});
+  landmarkRoofs([],anchor,out,fixture);
+  expect(out.standing.length).toBeGreaterThan(0);
+  const parts=out.finish();
+  expect(parts.reduce((n,p)=>n+p.firm,0)).toBe(parts.reduce((n,p)=>n+p.indices.length,0));
+});
