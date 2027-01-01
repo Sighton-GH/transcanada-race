@@ -38,6 +38,15 @@ const ready=new Promise<void>(resolve=>{
     };
   }catch{memoryOnly();}
 });
+/** Once a write fails, the recorder's memory-only indicator stays true for this
+ * session. Stop repeatedly queuing writes against the failed database. */
+function stopPersistence(){
+  const current=db;
+  if(!current)return;
+  db=undefined;
+  current.close();
+  postMessage('volatile');
+}
 function persist(entry:Entry){
   entries.push(entry);
   if(entries.length>12000)entries.shift();
@@ -58,14 +67,14 @@ function persist(entry:Entry){
   try{
     if(!db)return;
     const tx=db.transaction('journal','readwrite');
-    tx.onabort=()=>postMessage('volatile');
+    tx.onabort=stopPersistence;
     const store=tx.objectStore('journal');
     store.put(entry,serial);
     store.delete(serial-12000);
     // Older chunks retain their statistics and stalls. Marks own their own copy.
     if(old)store.put(old.entry,old.key);
     if(expired>=0)store.put(entries[expired],serial-entries.length+1+expired);
-  }catch{postMessage('volatile');}
+  }catch{stopPersistence();}
 }
 function download(){
   const chunks:Uint8Array<ArrayBuffer>[]=[], encoder=new TextEncoder();

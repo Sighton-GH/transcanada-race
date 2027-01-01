@@ -35,3 +35,26 @@ it('also releases recording if opening the existing journal cursor never finishe
     expect(JSON.parse(await blob.text()).entries).toEqual([{at:10,event:'start'}]);
   }finally{vi.clearAllTimers();vi.useRealTimers();vi.unstubAllGlobals();vi.resetModules();}
 });
+it.each(['abort','throw'] as const)('switches to memory after a persistent journal write %s instead of retrying every event',async kind=>{
+  vi.resetModules();vi.useFakeTimers();const request:{onsuccess?:()=>void;result?:unknown}={},read:{onsuccess?:()=>void;result?:unknown}={},output:unknown[]=[];
+  const close=vi.fn(),write:{onabort?:()=>void;objectStore?:()=>unknown}={objectStore:()=>({put:vi.fn(),delete:vi.fn()})};
+  const transaction=vi.fn((_name:string,mode?:string)=>{
+    if(mode!=='readwrite')return {objectStore:()=>({openCursor:()=>read})};
+    if(kind==='throw')throw new Error('Storage unavailable');
+    return write;
+  });
+  request.result={close,transaction};
+  vi.stubGlobal('self',{});vi.stubGlobal('indexedDB',{open:()=>request});vi.stubGlobal('postMessage',(data:unknown)=>output.push(data));
+  try{
+    await import('../src/diagnostics/journal.worker');request.onsuccess?.();read.result=null;read.onsuccess?.();
+    const send=(data:unknown)=>self.onmessage!({data} as MessageEvent);
+    await send({at:1,event:'start'});
+    if(kind==='abort'){write.onabort?.();write.onabort?.();}
+    await send({at:2,event:'next'});await send({at:3,event:'next again'});await send('save');
+    expect(transaction.mock.calls.filter(([,mode])=>mode==='readwrite')).toHaveLength(1);
+    expect(close).toHaveBeenCalledOnce();
+    expect(output.filter(x=>x==='volatile')).toHaveLength(1);
+    const blob=output.find(x=>x instanceof Blob) as Blob;
+    expect(JSON.parse(await blob.text()).entries.map((entry:{at:number})=>entry.at)).toEqual([1,2,3]);
+  }finally{vi.clearAllTimers();vi.useRealTimers();vi.unstubAllGlobals();vi.resetModules();}
+});
