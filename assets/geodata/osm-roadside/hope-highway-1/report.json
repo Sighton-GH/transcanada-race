@@ -40,21 +40,21 @@
     ],
     "elements": 31413,
     "landAreas": 5762,
-    "cellsClassified": 2773,
+    "cellsClassified": 2772,
     "cells": 3428,
     "cellsByClass": {
       "water": 121,
       "wetland": 2,
       "built": 401,
-      "residential": 582,
+      "residential": 581,
       "farmland": 597,
       "grass": 324,
       "scrub": 127,
       "forest": 619
     },
     "overrides": 463,
-    "waterRows": 3364,
-    "buildings": 13718,
+    "waterRows": 3363,
+    "buildings": 13720,
     "buildingUses": {
       "apartments": 74,
       "barn": 4,
@@ -66,7 +66,7 @@
       "garage": 275,
       "greenhouse": 9,
       "hotel": 15,
-      "house": 2319,
+      "house": 2315,
       "industrial": 179,
       "mobile": 41,
       "motel": 8,
@@ -75,14 +75,14 @@
       "shed": 30,
       "tank": 5,
       "terrace": 324,
-      "unknown": 10060
+      "unknown": 10066
     },
     "buildingHeights": {
-      "lidar": 12849,
+      "lidar": 12847,
       "height": 4,
       "levels": 85,
       "type": 349,
-      "default": 431
+      "default": 435
     }
   },
   "rawChunks": [
@@ -1007,18 +1007,18 @@
     {
       "osm": "node/7647580343",
       "chainageM": 20543,
-      "lateralM": 3,
+      "lateralM": 0,
       "ref": "21"
     },
     {
       "osm": "node/7877420116",
       "chainageM": 21116,
-      "lateralM": -45
+      "lateralM": -50
     },
     {
       "osm": "node/257839413",
-      "chainageM": 21375,
-      "lateralM": -24
+      "chainageM": 21376,
+      "lateralM": -28
     },
     {
       "osm": "node/9038691455",

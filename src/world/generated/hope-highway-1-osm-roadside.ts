@@ -12,14 +12,14 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T21:45:23Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hope-highway-1-dd647e8f577d5a1b.json",
-  "sha256": "dd647e8f577d5a1b85eede472d2f3f1e691e55e6c7a091c14a9d1ba54ac5a1dc",
-  "bytes": 3690950
+  "url": "/world/osm-roadside/hope-highway-1-bfb7e2c29852660d.json",
+  "sha256": "bfb7e2c29852660d35b5e6afb3b8c8db5432b040749b1d04fdf11b5613a2b424",
+  "bytes": 3691588
  },
  "counts": {
   "overrides": 463,
-  "waterRows": 3364,
-  "buildings": 13718
+  "waterRows": 3363,
+  "buildings": 13720
  },
  "overrides": [
   {
@@ -136,7 +136,7 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 20900,
-   "toM": 21100,
+   "toM": 21000,
    "side": -1,
    "profile": "built-up-belt",
    "osmClass": "residential"
