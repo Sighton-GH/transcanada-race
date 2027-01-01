@@ -60,24 +60,7 @@ export async function realGame(store = new MemoryStore(), files: typeof fetch = 
   game.startSimulation = () => { game.clock.resume(); }; // the test calls step() itself
   return { game, store, errors, toasts };
 }
-/**
- * Fixed steps as the clock runs them. Waits for road tiles as the live loop does; the drive's clock stands still
- * meanwhile, so a wait is no step: how far a drive gets never depends on how fast this computer loads.
- */
-export async function drive(game: any, ticks: number, each?: (i: number) => boolean | void) {
-  for (let i = 0, waits = 0; i < ticks; i++) {
-    if (game.mode !== 'driving') return i;
-    if (game.step(1 / 120) === false) {
-      if (game.mode !== 'driving') return i;
-      if (++waits > 3000) throw new Error('road never came');
-      await new Promise(r => setTimeout(r, 1)); i--; continue;
-    }
-    waits = 0;
-    if (each?.(i)) return i;
-    if (i % 600 === 0) await new Promise(r => setTimeout(r, 0));
-  }
-  return ticks;
-}
+export { drive } from './simulation-driver';
 /** A drive that reached `at` (fixture: only the place and clock are set by hand), loaded through the game's own restore.
  *  Roadworks and crash scenes stand somewhere else in every drive and these drivers know nothing of them: only with `scenes`. */
 export async function placeAt(game: any, at: number, o: { speed?: number; lane?: number; elapsedS?: number; rivalGapM?: number; seed?: number; scenes?: boolean } = {}) {
