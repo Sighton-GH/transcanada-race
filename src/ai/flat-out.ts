@@ -86,6 +86,8 @@ function travel({ other, gainMps2 }: Mover, t: number): number {
 }
 
 export interface FlatOutContext { bypass?:Bypass; progressM: number; endM: number; elapsedS: number; grip?: number; obstacles: readonly RouteFollowerObstacle[]; /** Speed to stay under, slowing now if above it (before a fuel stop). */ maxMps?: number;
+  /** One lane is open through a shared closure here: the path stays in it between these two chainages. */
+  laneRange?: { fromM: number; toM: number; offsetM: number };
   /** The car has all of the autopilot's extra grip, downforce and spring rate (autodrive-help.ts). */
   helped?: boolean }
 export interface FlatOutStep extends RouteFollowerControl { dodging: boolean; pathOffsetM: number }
@@ -191,6 +193,16 @@ export class FlatOutDriver {
         if(context.bypass.vergeM&&weight===1)low[i]=goal-.32;
       }
     }
+    // Through a shared closure's one open lane the path stays in that lane: the closed lane is not a way past.
+    if (context.laneRange) {
+      const { fromM, toM, offsetM } = context.laneRange;
+      for (let i = 0; i < n; i++) {
+        const s = (first + i) * GRID_M;
+        if (s < fromM || s > toM) continue;
+        low[i] = Math.min(Math.max(low[i]!, offsetM - .55), high[i]!);
+        high[i] = Math.max(Math.min(high[i]!, offsetM + .55), low[i]!);
+      }
+    }
     // The path starts where the last one is, or from the car itself after a knock or a hand-back.
     const keep = old && old.first <= first && first + 4 <= old.first + old.n, held = 4;
     const oldAt = (i: number) => old!.offset[first + i - old!.first]!;
@@ -253,7 +265,11 @@ export class FlatOutDriver {
     for (let pass = 0; pass < 8; pass++) {
       let worst = 0;
       for (let i = Math.max(1, held); i < n - 1; i++) {
-        const d = offset[i + 1]! - 2 * offset[i]! + offset[i - 1]!, over = Math.abs(d) - bendMax;
+        // Measured from the road's own line: a step in its centre is not a bend the tyres must hold, a dodge is.
+        // Only a real move across the road (half a metre or more off the line) is held back; a squeeze past a car at
+        // speed is a few centimetres and stays as sharp as the driver can make it.
+        if (Math.abs(offset[i]! - wish[i]!) < 1.2) continue;
+        const d = (offset[i + 1]! - wish[i + 1]!) - 2 * (offset[i]! - wish[i]!) + (offset[i - 1]! - wish[i - 1]!), over = Math.abs(d) - bendMax;
         if (over > 0) { offset[i]! += Math.sign(d) * over * .5; worst = Math.max(worst, over); }
       }
       if (worst < 1e-3) break;
@@ -389,8 +405,7 @@ export class FlatOutDriver {
     // Sideways rate it may use: no faster than the tyres can build in one grid step at this speed, and never more
     // than sidewaysMps. At 370 km/h the old ceiling of two cells a step asked for about 10 m/s across the road,
     // which is 6 g: the car ran wide out of its dodge at km 563 and off the road.
-    const sideMps = Math.min(D.sidewaysMps, Math.sqrt(across * GRID_M * .5));
-    const reach = Math.max(1, Math.floor(sideMps * GRID_M / Math.max(6, speed) / cellM));
+    const reach = Math.max(1, Math.ceil(D.sidewaysMps * GRID_M / Math.max(6, speed) / cellM));
     for (let i = from0 + 1; i <= last; i++) {
       const ranges = closed[i]!, lo = low[i]!, hi = high[i]!, was = old && first + i < old.first + old.n && first + i >= old.first ? old.offset[first + i - old.first]! : wish[i]!;
       const later = times[i]! - times[from0]!, spread = push * later * later / 2 + cellM, onward = 2 * middle - before - bend[i - 1]!; before = middle; middle = onward;

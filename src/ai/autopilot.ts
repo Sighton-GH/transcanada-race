@@ -420,7 +420,10 @@ export class Autopilot {
   }
   /** Flat out: the fastest path and speed the tyres and the traffic allow (flat-out.ts). */
   private flatOut(state: VehicleState, route: WorldRoute, context: AutopilotContext, lateral: number, others: readonly RouteFollowerObstacle[], maxMps: number,bypass?:Bypass): FlatOutStep {
-    const step = this.driver.step(state, route, { progressM: context.progressM, endM: context.endM, elapsedS: context.elapsedS, grip: (context.grip??1)*(bypass?.vergeM ? .8 : 1), obstacles: others, maxMps, bypass, helped: (context.autodriveHelp ?? 0) >= 1 }, lateral);
+    // A shared closure ahead: its one open lane is the only way through, at any speed.
+    const shared = context.laneClosures?.scenes.find(s => s.shared && context.progressM > s.taperFromM - 260 && context.progressM < s.endM + 20);
+    const laneRange = shared ? { fromM: shared.taperFromM - 120, toM: shared.endM + 10, offsetM: shared.openLaneM } : undefined;
+    const step = this.driver.step(state, route, { progressM: context.progressM, endM: context.endM, elapsedS: context.elapsedS, grip: (context.grip??1)*(bypass?.vergeM ? .8 : 1), obstacles: others, maxMps, bypass, laneRange, helped: (context.autodriveHelp ?? 0) >= 1 }, lateral);
     this.dodging = step.dodging;
     return step;
   }
