@@ -41,6 +41,16 @@ describe('power lines (G29)', () => {
     // Prepared again while the other still stands, a tile leaves the span over the border to it.
     book.close('a'); expect(spans(tile(cells, {}, 0, 285, book, 'a'))).toBe(spans(a));
   });
+  for(const reverse of [false,true])it('owns a mapped pole exactly on the tile boundary, including reverse loading '+reverse,()=>{
+    const cells=[street(12)],book=new LineBook(),bounds={x0:-1000,x1:9000,z0:0,z1:260};
+    const a=()=>tile(cells,{bounds},0,260,book,'a');
+    const b=()=>tile(cells,{bounds:{...bounds,z0:260,z1:1000}},260,1000,book,'b');
+    const tiles=reverse?[b(),a()]:[a(),b()];
+    expect(tiles.reduce((n,t)=>n+poles(t),0)).toBe(12);
+    const spans=tiles.flatMap(t=>t.things.parts.flatMap(p=>p.wires??[])).filter(w=>w.from&&w.to);
+    expect(spans).toHaveLength(44);
+    expect(audit(...tiles).loose).toEqual([]);
+  });
   it('hang above a road that crosses, on taller poles', () => {
     const road = (y: number) => (_x: number, at: number, z: number) => Math.abs(z - 235) < 14 && at < y + 5 && at > y - 2, low = tile([street(9)]), made = tile([street(9)], { lowWire: road(8) }), over = ({ things }: Made) => { let least = Infinity; for (const p of things.parts) if (p.wires) for (let k = 0; k < p.positions.length; k += 3) if (Math.abs(p.positions[k + 2]! - 235) < 30) least = Math.min(least, p.positions[k + 1]!); return least; };
     expect(over(low)).toBeLessThan(13); expect(over(made)).toBeGreaterThan(12.9); expect(audit(made).loose).toEqual([]); expect(poles(made)).toBe(9);

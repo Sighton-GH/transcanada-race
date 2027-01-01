@@ -93,7 +93,8 @@ export function buildLines(input: ThingsInput, out: ThingBuilder, ground: Ground
     // Past the end of a section the next one plans its own.
     if (input.past?.(site.x, site.z)) { all.set(site.id, null); return null; }
     let made: Standing | null | undefined = book.pole(sheet, site.id);
-    if (made === undefined && site.x > bounds.x0 && site.x < bounds.x1 && site.z > bounds.z0 && site.z < bounds.z1) {
+    // A site exactly on a shared edge belongs to the tile on its lower-bound side.
+    if (made === undefined && site.x >= bounds.x0 && site.x < bounds.x1 && site.z >= bounds.z0 && site.z < bounds.z1) {
       const large = site.kind === 'pylon', here = height(site.x, site.z), at = here === undefined ? null : site.ruled && !large ? clearing(site.x, site.z, 0) : clearing(site.x, site.z, large ? PYLON_MOVE_M : POLE_MOVE_M, large ? PYLON_FOOT_M : undefined), y = at && (at.x !== site.x || at.z !== site.z) ? height(at.x, at.z) : here;
       if (y !== undefined) {
         // The highway's own line stands on the outer edge of the verge, any other beyond it.
