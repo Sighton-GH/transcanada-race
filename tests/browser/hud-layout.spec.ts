@@ -28,9 +28,11 @@ for (const { name, touch, sizes } of [
   { name: 'a phone held upright', touch: true, sizes: [[360, 640, 1], [360, 780, 1.4], [320, 700, 1.4], [844, 390, 1]] },
   { name: 'a window with a keyboard', touch: false, sizes: [[360, 780, 1], [500, 900, 1.4], [1440, 900, 1]] },
 ] as const) test.describe(name, () => {
-  test.use({ viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: touch, isMobile: touch });
-  test(`G24 keeps the driving screen's panels apart on ${name}`, async ({ page, browserName }, info) => {
-    test.skip(browserName !== 'chromium', 'The layout check uses Chromium.');
+  // Skipped here rather than inside the test: Playwright refuses `isMobile` in Firefox and fails while creating the
+  // context, before a skip inside the test body could take effect, which is how this check failed in the weekly run.
+  test.skip(({ browserName }) => browserName !== 'chromium', 'The layout check uses Chromium.');
+  test.use({ viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: touch, ...(touch ? { isMobile: true } : {}) });
+  test(`G24 keeps the driving screen's panels apart on ${name}`, async ({ page }, info) => {
     await ready(page, 'Minimum');
     await page.evaluate(() => document.querySelector<HTMLElement>('[data-action="new"]')!.click()); await page.evaluate(() => document.querySelector<HTMLElement>('[data-action="begin"]')!.click());
     await expect.poll(() => page.evaluate(() => { const t = window.__tcr.driveTelemetry(); return t.mode === 'driving' && !t.paused; }), { timeout: 60_000 }).toBe(true);
