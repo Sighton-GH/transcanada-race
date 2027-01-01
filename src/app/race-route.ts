@@ -11,6 +11,7 @@ import type { GameSnapshot } from '../storage';
 import type { VehicleState } from '../vehicles';
 import { LocalFrame, type RigidFrameTransform } from '../world/geodesy';
 import type { WorldRoute } from '../world/route';
+import { postedSpeedAt } from '../world/road-signs';
 
 /** Browser save store of the one-stage race. */
 export const RACE_SAVE_STORE = 'transcanada-race-saves-v2';
@@ -30,9 +31,13 @@ export function twoWayLanes(leg: Pick<RaceLeg, 'roadSpeedKmh'>): readonly Traffi
  */
 export function raceMetadata(base: RouteMetadata, progressM: number, sections: readonly RaceSection[] = RACE_SECTIONS): RouteMetadata {
   const section = raceSectionAt(progressM, sections), leg = section.leg;
+  const roadSpeedAt = (m: number) => {
+    const at = raceSectionAt(m, sections);
+    return postedSpeedAt(at.leg.routeId, m - at.offsetM) / 3.6;
+  };
   const chapters = sections.filter(s => s.leg.chapter).map(s => ({ id: s.leg.chapter!, startM: Math.max(1, s.startM + 1) }));
   return {
-    ...base, roadSpeedAt: m => raceSectionAt(m, sections).leg.roadSpeedKmh / 3.6, trafficPerKm: trafficPerKm(progressM, sections), region: leg.region, roadSpeedMps: leg.roadSpeedKmh / 3.6,
+    ...base, roadSpeedAt, trafficPerKm: trafficPerKm(progressM, sections), region: leg.region, roadSpeedMps: roadSpeedAt(progressM),
     placeCheckpoints: racePlaces(sections).map(place => ({ id: place.id, name: place.name, startM: place.startM })),
     ...(chapters.length ? { chapters } : {}),
     trafficLanes: leg.road === 'two-way' ? twoWayLanes(leg) : DIVIDED_FREEWAY_LANES,

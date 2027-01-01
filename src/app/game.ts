@@ -338,10 +338,14 @@ export class TransCanadaGame {
  private syncRouteMetadata(){
   if(!this.race)return;
   if(raceSectionAt(this.campaign.progressM).leg.id===this.metadataSection&&this.routeMetadata.trafficShare===this.renderer.trafficShare){
-   // Along a section only how busy the road is and the local time change: the road and its lanes stay the same.
-   if(Math.abs(this.campaign.progressM-this.metadataAtM)<METADATA_EVERY_M)return;
+   // Lane geometry stays the same, but the posted limit may change between periodic traffic updates.
+   const roadSpeedMps=this.routeMetadata.roadSpeedAt?.(this.campaign.progressM)??this.routeMetadata.roadSpeedMps;
+   if(Math.abs(this.campaign.progressM-this.metadataAtM)<METADATA_EVERY_M){
+    if(roadSpeedMps!==this.routeMetadata.roadSpeedMps)this.routeMetadata={...this.routeMetadata,roadSpeedMps};
+    return;
+   }
    const {trafficPerKm,longitudeDeg}=this.raceRouteMetadata(this.campaign.progressM);
-   this.routeMetadata={...this.routeMetadata,trafficPerKm,longitudeDeg};
+   this.routeMetadata={...this.routeMetadata,trafficPerKm,longitudeDeg,roadSpeedMps};
    return;
   }
   this.routeMetadata=this.raceRouteMetadata(this.campaign.progressM);this.keepTrafficOnLanes();

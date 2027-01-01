@@ -130,7 +130,9 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   if (state.weatherModel === 'regional') stepRegionalWeather(state.weather, dt, state.elapsedS, state.season, state.progressM); else stepWeather(state.weather, dt, state.elapsedS, state.season, route.region ?? 'Coastal British Columbia');
   stepRivals(state.rivals, dt, state.elapsedS, route, weatherGrip(state.weather), route.physicalRivalIds, state.traffic.agents);
   stepTraffic(state.traffic, dt, { ...trafficEnvironment(state, route, player.speedMps), obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
-  stepPursuit(state.pursuit, dt, state.elapsedS, player, hasPolice(state), route.roadSpeedMps);
+  // Chainage may cross a speed sign between metadata refreshes. Use the accepted position.
+  const roadSpeedMps = route.roadSpeedAt?.(state.progressM) ?? route.roadSpeedMps;
+  stepPursuit(state.pursuit, dt, state.elapsedS, player, hasPolice(state), roadSpeedMps);
   // The only damage rule that stops a run is a totalled car (src/vehicles/totalled.ts); any
   // other damage is limp-on. Being caught by the fictional race response is a separate rule.
   if (player.totalled === true || state.pursuit.stage === 'caught') {
@@ -165,7 +167,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
     stepStory(state.story, dt, state.rivals);
     if (stepDirector(state.director, dt, state.elapsedS, { ...player, progressM: state.validatedProgressM }, state.stats.collisions, state.rivals, state.weather, {
       availableLengthM: route.availableLengthM, region: route.region, chapterId: state.story.chapterId,
-      roadSpeedMps: route.roadSpeedMps, gameplayStatus: state.status, pursuitStage: state.pursuit.stage, storyVisible: state.story.visible,
+      roadSpeedMps, gameplayStatus: state.status, pursuitStage: state.pursuit.stage, storyVisible: state.story.visible,
     })) state.stats.objectivesCompleted++;
   }
   if (!route.complete && route.availableLengthM - state.progressM < .5) {
