@@ -44,3 +44,23 @@ it('drops the files of an older release and keeps those of this one',async()=>{
   vi.stubGlobal('caches',{open:async()=>({keys:async()=>[...stored].map(path=>({url:'https://game.test'+path})),delete:async(key:{url:string})=>stored.delete(new URL(key.url).pathname)})});
   await pruneRoads([{id:'n',bytes:1,sha256:'new'}]);expect([...stored]).toEqual(['/__road/new']);
 });
+it.each(['cancel','deadline'] as const)('an explicit download has a bounded wait for a storage write: %s',async failure=>{
+  const data=new Uint8Array([4,2,7]),tile={id:'hung-write',bytes:3,sha256:await sha256(data.buffer)};
+  const controller=new AbortController();let started!:()=>void;
+  const writing=new Promise<void>(resolve=>{started=resolve;});
+  const put=vi.fn(()=>{started();return new Promise<void>(()=>undefined);});
+  vi.stubGlobal('caches',{open:async()=>({match:async()=>undefined,put,delete:async()=>true})});
+  vi.useFakeTimers();
+  try{
+    const outcome=roadBytes(tile,async()=>new Response(data),controller.signal,'download').then(()=> 'succeeded',error=>error instanceof Error?error.message:String(error));
+    await writing;
+    if(failure==='cancel')controller.abort(new Error('Cancelled by driver'));
+    else await vi.advanceTimersByTimeAsync(20_100);
+    // Do not hang the regression itself if the storage operation never returns.
+    const observed=await Promise.race([outcome,Promise.resolve('still waiting')]);
+    // Allow promise cleanup and catch/finally propagation before checking the bounded result.
+    if(observed==='still waiting')await vi.advanceTimersByTimeAsync(1);
+    expect(await Promise.race([outcome,Promise.resolve('still waiting')])).toMatch(failure==='cancel'?/Cancelled by driver/:/Storage did not answer/);
+    expect(put).toHaveBeenCalledTimes(1);
+  }finally{vi.useRealTimers();}
+});

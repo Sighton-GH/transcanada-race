@@ -7,9 +7,18 @@ const name='tcr-checked-road-v1';
 const url=(road:Road)=>'/__road/'+road.sha256;
 /** Browser storage that does not answer must not hold up the road: the network is asked instead. */
 const LOOKUP_MS=1500;
-function soon<T>(work:Promise<T>):Promise<T>{
+/** Larger cache writes on slower storage take longer than a lookup, but are still bounded. */
+const WRITE_MS=20_000;
+function soon<T>(work:Promise<T>,signal?:AbortSignal,timeout=LOOKUP_MS):Promise<T>{
   let timer:ReturnType<typeof setTimeout>|undefined;
-  return Promise.race([work,new Promise<T>((_,reject)=>{timer=setTimeout(()=>reject(new Error('Storage did not answer')),LOOKUP_MS);})]).finally(()=>clearTimeout(timer));
+  let cancelled:(()=>void)|undefined;
+  const stopped=new Promise<T>((_,reject)=>{
+    cancelled=()=>reject(signal?.reason??new Error('Storage operation cancelled'));
+    if(signal?.aborted){cancelled();return;}
+    signal?.addEventListener('abort',cancelled,{once:true});
+    timer=setTimeout(()=>reject(new Error('Storage did not answer')),timeout);
+  });
+  return Promise.race([work,stopped]).finally(()=>{clearTimeout(timer);if(cancelled)signal?.removeEventListener('abort',cancelled);});
 }
 async function checked(response:Response,road:Road,signal?:AbortSignal){
   if(!response.ok||!response.body)throw new Error(`National package unavailable (${response.status}): ${road.id}`);
@@ -41,7 +50,8 @@ export async function roadBytes(road:Road,load:()=>Promise<Response>,signal?:Abo
   signal?.throwIfAborted();
   if(cache){
     const write=cache.put(url(road),new Response(data));
-    if(policy==='download')await write;
+    // Cache.put itself cannot be aborted; stop waiting and do not count an unconfirmed write.
+    if(policy==='download')await soon(write,signal,WRITE_MS);
     else void write.catch(()=>undefined);
   }
   return data;
