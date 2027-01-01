@@ -153,8 +153,8 @@ export class ParkedCars {
     near.sort((a, b) => a.d - b.d);
     near.forEach(({ car, d }, i) => { const large = HULL_OF[car.kind]! < 0; if (i >= MOST_NEAR[this.level]! && !large) far.push(car); else this.put(`${!large && i < MOST_WHOLE && d < WHOLE_M[this.level]! ? 'whole' : 'plain'}-${car.kind}`, car, places.get(car.id)); });
     for (const car of far) this.put(`hull-${HULL_OF[car.kind]}`, car, places.get(car.id));
-    this.drawn = near.length + far.length;
-    for (const batch of this.batches.values()) this.send(batch);
+    this.drawn = 0;
+    for (const batch of this.batches.values()) { this.drawn += batch.count; this.send(batch); }
   }
   private batch(key: string, shape: () => Shape): Batch {
     let batch = this.batches.get(key); if (batch) return batch;

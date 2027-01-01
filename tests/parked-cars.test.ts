@@ -159,6 +159,19 @@ describe('parked cars', () => {
       cars.dispose();
     }finally{scene.dispose();engine.dispose();}
   });
+  it('counts nearby parked cars downgraded to hulls only once',()=>{
+    const engine=new NullEngine(),scene=new Scene(engine),root=new TransformNode('root',scene);
+    try{
+      const cars=new ParkedCars(scene,root);cars.setDetail(3,400);
+      const things=new Float32Array(40*THING_STRIDE),parked:number[]=[];
+      for(let i=0;i<40;i++){things.set([i%8*5,0,10+Math.floor(i/8)*7,2,1,1.5,.3,0],i*THING_STRIDE);parked.push(i,0,3);}
+      cars.add('t',parked,things);cars.update({x:0,y:2,z:0},0,false);
+      const copies=scene.meshes.reduce((n,m)=>n+(m.name.startsWith('parked-')&&m.isEnabled()?(m as unknown as {thinInstanceCount:number}).thinInstanceCount:0),0);
+      expect(scene.meshes.some(m=>m.name.startsWith('parked-hull')&&m.isEnabled())).toBe(true);
+      expect(copies).toBe(40);expect(cars.drawn).toBe(copies);
+      cars.dispose();
+    }finally{scene.dispose();engine.dispose();}
+  });
   it('are drawn as the traffic, light far off, and each just once', () => {
     const engine = new NullEngine(), scene = new Scene(engine), root = new TransformNode('root', scene);
     try {
