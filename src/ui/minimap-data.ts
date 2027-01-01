@@ -4,7 +4,8 @@
  * tell which municipality the car is in. The plane is equirectangular about the middle of the
  * map's area; drawing corrects east-west scale for the car's own latitude.
  */
-import { fetchVerifiedJson } from '../world/route';
+import { readBoundedBytes } from '../world/bounded-bytes';
+import { sha256 } from '../world/route';
 
 export interface MapAssetDescriptor {
   url: string; sha256: string; bytes: number;
@@ -122,8 +123,12 @@ export function insideRings(rings: readonly Float32Array[], x: number, y: number
 }
 
 /** Loads and verifies the packaged map (src/ui/generated/highway-1-map.ts names it). */
-export async function loadMinimapData(descriptor: MapAssetDescriptor, fetcher: typeof fetch = fetch): Promise<MinimapData> {
-  return new MinimapData(await fetchVerifiedJson<RawMap>(descriptor, fetcher));
+export async function loadMinimapData({ url, bytes, sha256: sum }: MapAssetDescriptor, fetcher: typeof fetch = fetch): Promise<MinimapData> {
+  // Not fetchVerifiedJson: that takes world packages only, and the map lies beside them, under /map/.
+  if (!/^\/map\/[a-z0-9-]+\.json$/.test(url)) throw new Error('Invalid map address');
+  const answer = await fetcher(url); if (!answer.ok || !answer.body) throw new Error(`Map data unavailable (${answer.status})`);
+  const data = await readBoundedBytes(answer.body, bytes); if (await sha256(data.buffer) !== sum) throw new Error('Map data does not match its published sum');
+  return new MinimapData(JSON.parse(new TextDecoder().decode(data)) as RawMap);
 }
 
 /**

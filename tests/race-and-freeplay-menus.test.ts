@@ -122,4 +122,14 @@ describe('the map to go on from', () => {
     send(element, 'pointerdown', 350, 200, 1, 'touch'); send(element, 'pointerdown', 450, 200, 2, 'touch'); send(element, 'pointermove', 200, 200, 1, 'touch'); send(element, 'pointermove', 600, 200, 2, 'touch'); send(element, 'pointerup', 200, 200, 1, 'touch'); send(element, 'pointerup', 600, 200, 2, 'touch');
     expect(picked).toEqual([]); expect(press(500) - press(300)).toBeLessThan(wide / 3); map.dispose();
   });
+  it('goes close enough to pick a place to the metre, and the steps add up on the way', () => {
+    const { element, picked, map } = make(), frames: FrameRequestCallback[] = [], raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(f => frames.push(f)); let now = performance.now();
+    const settle = () => { for (let n = 0; n < 400 && frames.length; n++) { now += 16; frames.shift()!(now); } expect(frames).toHaveLength(0); };
+    map.pick(500_000); settle(); const wide = map.radiusM; map.step(1); map.step(1); settle(); expect(map.radiusM / wide).toBeCloseTo(.25, 3); map.step(-1); settle(); expect(map.radiusM / wide).toBeCloseTo(.5, 3);
+    map.closeUp(); settle(); expect(map.radiusM).toBeCloseTo(1200, 0); send(element, 'pointerdown', 400, 200); send(element, 'pointerup', 400, 200); expect(Math.abs(picked.at(-1)! - 500_000)).toBeLessThan(5);
+    for (let n = 0; n < 12; n++) map.step(1); settle(); expect(map.radiusM).toBeCloseTo(160, 3);
+    // A pixel to the side is less than a metre of road.
+    const before = picked.at(-1)!; send(element, 'pointerdown', 440, 200); send(element, 'pointerup', 440, 200); expect(picked.at(-1)! - before).toBeGreaterThan(5); expect(picked.at(-1)! - before).toBeLessThan(60);
+    element.dispatchEvent(new WheelEvent('wheel', { deltaY: 100_000, clientX: 400, clientY: 200 })); settle(); expect(map.radiusM).toBeLessThan(600); expect(map.radiusM).toBeGreaterThan(200); map.dispose(); raf.mockRestore();
+  });
 });

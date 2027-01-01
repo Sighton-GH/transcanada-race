@@ -8,7 +8,7 @@ import {Scene} from '@babylonjs/core/scene';
 import {NEAR_LAYERS} from '../src/render/atmosphere';
 import {ROOM_LAYER,Showroom} from '../src/render/showroom';
 import {garageCamera,photoOptions,photoValue} from '../src/ui/photo-options';
-import {hillLight} from '../src/ui/map-relief';
+import {hillLight} from '../src/ui/satellite-paint';
 
 let engine:NullEngine|null=null;afterEach(()=>{engine?.dispose();engine=null;});
 const seen=(mesh:{layerMask:number},camera:{layerMask:number})=>(mesh.layerMask&camera.layerMask)!==0;
