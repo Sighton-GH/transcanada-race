@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { barriers, roadFences, type RoadFencePoint } from '../src/world/land-barriers';
 import { RAIL_LINES } from '../src/world/generated/land-cells';
-import { BARRIERS, LAND, STREETS } from '../src/world/land-classes';
+import { BARRIERS, LAND, STREETS, THINGS } from '../src/world/land-classes';
 import { LAND_STEP_M, OpenCell, useOfSquare, type LandCell } from '../src/world/land-map';
 import { CARD, CARD_MODE, TREES_BY_LOOK_M, scatterLand, type LandCardPart } from '../src/world/land-scatter';
 import { buildThings, FACE, ThingBuilder, type LandThingPart, type ThingsInput } from '../src/world/land-things';
@@ -456,4 +456,12 @@ it('does not overlap an existing mapped footprint with a procedural residential 
   // The source lies outside the generated house centre; its edge intersects the walls.
   const blocked=buildThings({...fixture,buildings:[source]});
   expect(solids(blocked).some(s=>s[0]===cx&&s[2]===cz&&s[3]!>4&&s[4]!>4)).toBe(false);
+});
+
+
+it('does not extend the solid wall of a mapped tank or silo above its drawn cylindrical wall',()=>{
+  const mapped=new OpenCell({...data,region:'metro',land:[],streets:[],rails:[],rivers:[],power:[],barriers:[],buildings:[],things:[[THINGS.tank,400,400,40,100],[THINGS.silo,500,500,180,60],[THINGS.chimney,600,600,380,32]]});
+  const result=buildThings(input({cells:[mapped],use:new LandUse(new Map(),[mapped]),region:'metro',beyondVerge:()=>100}));
+  expect(result.solids.length).toBe(24);
+  expect([result.solids[5],result.solids[13],result.solids[21]]).toEqual([4,18,38]);
 });
