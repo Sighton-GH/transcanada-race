@@ -532,6 +532,18 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
   html:not(.touch) .hud .resources :is(label>span,b){width:100%}
   html:not(.touch) .hud .resources i{top:1.3rem;height:5px}
 }
+/* A narrow window with large text cannot hold the corner map, the key hints and the watch banner as well as the place,
+   the messages and the instruments: the first three give way in that order, so a message never sits on the map. */
+@media (max-width:620px) and (min-height:561px){
+  html:not(.touch).large-text .hud .hud-top{flex:0 0 auto}
+  html:not(.touch).large-text .hud .hud-help{flex:0 1 auto;min-height:0;overflow:hidden}
+  html:not(.touch).large-text .hud :is(.driving-shortcuts,.watch-banner){display:none}
+  html:not(.touch).large-text .hud .map-card{width:72px;padding:3px}
+  html:not(.touch).large-text .hud .map-card>div{display:none}
+}
+@media (max-width:620px) and (max-height:600px){
+  html:not(.touch).large-text .hud .map-card{display:none}
+}
 /* Upright: the count stands on the road, below whatever is being said at the top. */
 @media (max-width:820px) and (max-aspect-ratio:1/1){.race-countdown{top:54%}}
 /* A phone on its side has the story beside the middle: the count goes below it. */
