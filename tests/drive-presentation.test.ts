@@ -73,3 +73,27 @@ describe('G16 equal time is equal motion on every display', () => {
     expect(Math.abs((-46 - camera.z) - lag)).toBeLessThan(.5);
   });
 });
+
+it('does not rewind visible wheel rotation to before a teleport’s first available pose',()=>{
+ const car=createVehicleState('atlas-v16'),view=new DrivePresentation(),dt=1/120;
+ view.reset(0,car);
+ car.position.x=1;view.record(car,dt);
+ view.sample(1.5*dt*1000,dt,car);
+ car.position.x=50;
+ car.wheels.frontLeft.angleRad=5;car.wheels.frontLeft.angularSpeedRad=30;
+ view.record(car,dt);
+ const shown=view.sample(2*dt*1000,dt,car);
+ expect(shown.position.x).toBe(50);
+ expect(shown.wheels.frontLeft.angleRad).toBe(5);
+ expect(car.wheels.frontLeft.angleRad).toBe(5);
+});
+
+it('still winds the wheel back by the same interpolated time inside the retained pose history',()=>{
+ const car=createVehicleState('atlas-v16'),view=new DrivePresentation(),dt=1/120;
+ view.reset(0,car);car.position.x=1;car.wheels.frontLeft.angleRad=5;car.wheels.frontLeft.angularSpeedRad=30;
+ view.record(car,dt);
+ const shown=view.sample(1.5*dt*1000,dt,car);
+ expect(shown.position.x).toBeCloseTo(.5);
+ expect(shown.wheels.frontLeft.angleRad).toBeCloseTo(5-30*dt/2);
+ expect(car.wheels.frontLeft.angleRad).toBe(5);
+});
