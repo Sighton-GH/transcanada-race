@@ -508,3 +508,16 @@ it('draws solid culvert mouths even on minimum graphics',()=>{
   expect(result.parts.length).toBeGreaterThan(0);
   expect(result.parts.reduce((count,p)=>count+p.firm,0)).toBeGreaterThan(0);
 });
+
+it('does not duplicate modelled residential street lamps across overlapping terrain tiles',()=>{
+  const mapped=new OpenCell({...data,region:'metro',land:[],rails:[],rivers:[],power:[],barriers:[],buildings:[],things:[]});
+  const origin={lat:49.3,lon:-123.1,height:0},frame=new LocalFrame(origin);
+  const route=new WorldRoute({schemaVersion:1,id:'street-lamp-ownership-fixture',title:'Fixture road',fullRouteComplete:false,elevationStatus:'flat fixture',sourceIds:['fixture'],origin,points:Array.from({length:101},(_,i)=>({...frame.toGlobal({x:500,y:0,z:i*10}),chainage:i*10,width:8,sourceId:'fixture'}))});
+  const fixture=input({route,cells:[mapped],use:new LandUse(new Map(),[mapped]),region:'metro',beyondVerge:()=>100});
+  const lights=(interval:readonly [number,number])=>{
+    const s=buildThings({...fixture,interval});return Array.from({length:s.lamps.length/4},(_,i)=>[...s.lamps.slice(i*4,(i+1)*4)].join(','));
+  };
+  const whole=lights([0,1000]),parts=[...lights([0,500]),...lights([500,1000])];
+  expect(whole.length).toBeGreaterThan(5);
+  expect(parts.sort()).toEqual(whole.sort());
+});

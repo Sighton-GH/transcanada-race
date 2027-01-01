@@ -459,7 +459,7 @@ function fillStreets({ cells, use, bounds, beyondVerge, taken, clearing, anchor,
  * Lamps along streets: where the map marks a street lit, and, where it says nothing, along the main
  * streets of built-up land (docs/SURROUNDINGS.md). They take turns on both sides.
  */
-function streetLamps({ route,cells, use, bounds, beyondVerge, built }: ThingsInput, ground: (x: number, z: number) => number | undefined, lamp: (x: number, y: number, z: number, high: number, tx: number, tz: number) => void): void {
+function streetLamps({ route,interval,cells, use, bounds, beyondVerge, built }: ThingsInput, ground: (x: number, z: number) => number | undefined, lamp: (x: number, y: number, z: number, high: number, tx: number, tz: number) => void): void {
   for (const cell of cells) cell.streets.forEach((street, s) => {
     const [kind, , , , lit] = cell.data.streets[s]!; if (!lit && kind !== STREETS.major && kind !== STREETS.minor) return;
     if (street.x1 < bounds.x0 || street.x0 > bounds.x1 || street.z1 < bounds.z0 || street.z0 > bounds.z1) return;
@@ -471,7 +471,7 @@ function streetLamps({ route,cells, use, bounds, beyondVerge, built }: ThingsInp
       const away = beyondVerge(x, z); if (away < 3 || away > SMALL_REACH_M) continue;
       if (!lit) { const beside = use.at(p.x + p.dz * side * (street.half + 14), p.z - p.dx * side * (street.half + 14)); if (beside !== LAND.residential && beside !== LAND.commercial && beside !== LAND.industrial && beside !== LAND.civic && beside !== LAND.parking) continue; }
       if (use.at(x + p.dz * side, z - p.dx * side) === LAND.water || built(x, z)) continue;
-      const y = ground(x, z); if (y !== undefined) lamp(x, y, z, kind === STREETS.major ? 9.5 : 7.5, -p.dz * side, p.dx * side);
+      const y = ground(x, z); if (y !== undefined && ownsRoutePoint(route,interval,x,z)) lamp(x, y, z, kind === STREETS.major ? 9.5 : 7.5, -p.dz * side, p.dx * side);
     }
   });
 }
