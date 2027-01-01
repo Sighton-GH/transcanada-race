@@ -38,5 +38,5 @@ export function validSurroundings(s: Surroundings): boolean {
   if (!s || !finite(s.at) || !validCargo(s.cargo) || ![s.trees, s.land, s.props, s.walls].every(list => Array.isArray(list) && list.length <= MOST_KEPT)) return false;
   return s.walls.every(h => point(h) && finite(h.dv) && finite(h.nx) && finite(h.nz) && (h.material === undefined || MATERIALS.includes(h.material)))
     && [...s.trees, ...s.land].every(r => Array.isArray(r) && typeof r[0] === 'string' && Number.isSafeInteger(r[1]) && !!r[2] && [r[2].dx, r[2].dz, r[2].angle, r[2].seconds, r[2].atX ?? 0, r[2].atZ ?? 0, r[2].rest ?? 0].every(finite))
-    && s.props.every(r => Array.isArray(r) && typeof r[0] === 'string' && !!r[1] && point(r[1].at) && point(r[1].turn) && finite(r[1].turn.w) && finite(r[1].crush) && (!r[1].velocity || point(r[1].velocity)) && (!r[1].spin || point(r[1].spin)));
+    && s.props.every(r => Array.isArray(r) && typeof r[0] === 'string' && !!r[1] && point(r[1].at) && point(r[1].turn) && finite(r[1].turn.w) && Math.abs(Math.hypot(r[1].turn.x, r[1].turn.y, r[1].turn.z, r[1].turn.w) - 1) < .02 && finite(r[1].crush) && (!r[1].velocity || point(r[1].velocity)) && (!r[1].spin || point(r[1].spin)));
 }

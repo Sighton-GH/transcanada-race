@@ -4,6 +4,15 @@ const hit={x:0,y:0,z:0,nx:1,nz:0,dv:3};
 it('keeps nearby damage',()=>expect(keepNear([hit,{...hit,x:3000}],hit,h=>h,undefined,1)).toEqual([hit]));
 it('keeps deeper repeated impacts',()=>expect(keepScars([hit,{...hit,dv:9}],hit)[0].dv).toBe(9));
 it('rejects nonfinite strength',()=>expect(validSurroundings({at:0,trees:[],land:[],props:[],walls:[{...hit,dv:Infinity}]})).toBe(false));
+it.each([{x:0,y:0,z:0,w:0},{x:0,y:0,z:0,w:2},{x:.5,y:.5,z:.5,w:.2}])('rejects nonunit damaged-prop orientation %j',turn=>{
+ const prop={at:{x:1,y:2,z:3},turn,crush:0};
+ expect(validSurroundings({at:0,walls:[],trees:[],land:[],props:[['prop',prop]]})).toBe(false);
+});
+it('preserves normal and replay-rounded prop orientations',()=>{
+ for(const turn of [{x:0,y:0,z:0,w:1},{x:0,y:.7071,z:0,w:.7071}]){
+  expect(validSurroundings({at:0,walls:[],trees:[],land:[],props:[['prop',{at:{x:1,y:2,z:3},turn,crush:0}]]})).toBe(true);
+ }
+});
 import {validCollapse} from '../src/vehicles/crumple';
 it('accepts legacy vehicles and rejects impossible zones',()=>{
  expect(validCollapse()).toBe(true);
