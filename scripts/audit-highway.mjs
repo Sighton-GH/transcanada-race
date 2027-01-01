@@ -13,7 +13,8 @@ async function game() {
     stdin: { contents: `export { eastHasExtra } from './src/world/lane-survey.ts';
       export { westboundAt } from './src/world/westbound.ts';
       export { carriagewayLayout, twoWayLaneCentres } from './src/world/carriageway.ts';
-      export { loadRaceWorld } from './src/world/race-world.ts';`, resolveDir: ROOT, loader: 'ts' },
+      export { loadRaceWorld } from './src/world/race-world.ts';
+      export { tunnelStructureGaps } from './src/world/tunnel-lining.ts';`, resolveDir: ROOT, loader: 'ts' },
     absWorkingDir: ROOT,
     bundle: true,
     write: false,
@@ -61,8 +62,8 @@ for (const w of ways)
       cells.get(k).push(e);
     }
   }
-const rows = [];
-for (const sec of await sections(m)) {
+const rows = [], allSections = await sections(m);
+for (const sec of allSections) {
   const r = sec.world.route,
     o = sec.offsetM;
   for (let s = 0; s <= r.length; s += 50) {
@@ -235,5 +236,24 @@ if (process.argv.includes('--check')) {
     // A sample at either end of a westbound stretch can miss it by a row or two.
     if (j - i + 1 >= 3) throw Error('Divided with no westbound carriageway ' + JSON.stringify({ from: rows[i].km, to: rows[j].km }));
     i = j;
+  }
+}
+
+// A lined tunnel whose stations are not flagged as tunnel is a bore drawn through open ground: the
+// lining, the corridor grading and the crown follow the lined span, while the terrain cover
+// (scripts/hwy1/build-leg.mjs), signs, scenes, rock pieces and passing zones follow the station
+// structure. src/world/tunnel-lining.ts holds the bar at 70% of the span.
+if (process.argv.includes('--check')) {
+  // China Bar Tunnel: the corridor survey's NRN extent stopped 385 m short of the bore the MOT
+  // structure record gives (637.12 m), so the leg built from it flags 222 m of 635. The survey
+  // entry is corrected (tools/corridor/hope-calgary-highway-1.json); this allowance goes when the
+  // hope-cache-creek leg is rebuilt from it.
+  const rebuildPending = (km) => km >= 227.6 && km <= 228.4;
+  const gaps = allSections.flatMap((sec) => m.tunnelStructureGaps(sec.world.route)
+    .map((g) => ({ ...g, from: (g.from + sec.offsetM) / 1000, to: (g.to + sec.offsetM) / 1000 })));
+  for (const g of gaps) {
+    const at = `km ${g.from.toFixed(3)}-${g.to.toFixed(3)} (${Math.round(g.covered * 100)}% flagged)`;
+    if (rebuildPending(g.from) && rebuildPending(g.to)) { console.log('Tunnel structure flags pending the rebuilt leg:', at); continue; }
+    throw Error('Tunnel structure flags stop short of the lining at ' + at);
   }
 }

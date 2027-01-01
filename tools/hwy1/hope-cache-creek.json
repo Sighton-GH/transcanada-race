@@ -11,5 +11,6 @@
   },
   "corridor": "tools/corridor/hope-calgary-highway-1.json",
   "vegetation": "tools/vegetation/hwy1-hope-cache-creek.json",
+  "corridorStructures": ["China Bar Tunnel"],
   "tunnelPortals": "beside-road"
 }

@@ -2185,20 +2185,20 @@ export const HOPE_CALGARY_HIGHWAY_1_CORRIDOR: SurveyedCorridorSpec = {
     {
       "kind": "tunnel",
       "name": "China Bar Tunnel",
-      "fromM": 56310,
-      "toM": 56560,
-      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 228.74); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fe6e7f28968311d99c9f000ea65e52d8",
+      "fromM": 56427.83,
+      "toM": 57063.04,
+      "evidence": "BC MOT BMIS structure 01835 CHINA BAR TUN: FEATURE_LENGTH_M 637.12, START_EVENT_LOCATION 12.559, END_EVENT_LOCATION 13.198 in assets/geodata/bc-mot-east-structures.geojson.gz (Wikipedia, British Columbia Highway 1, major intersections list, BC km 228.74). The NRN segment fe6e7f28968311d99c9f000ea65e52d8 in assets/geodata/national-tch-source.geojson.gz covers only the 250 m at the north portal, which is why this entry used to record 56310-56560.",
       "status": "checked",
-      "checked": "2026-12-12",
+      "checked": "2027-01-01",
       "nrnStructureId": "fe6e7f28968311d99c9f000ea65e52d8",
       "geo": {
         "from": {
-          "lat": 49.80332,
-          "lon": -121.456024
+          "lat": 49.804359,
+          "lon": -121.456304
         },
         "to": {
-          "lat": 49.805543,
-          "lon": -121.456176
+          "lat": 49.809377,
+          "lon": -121.452614
         }
       }
     },
