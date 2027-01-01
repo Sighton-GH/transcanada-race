@@ -43,11 +43,14 @@ export class WebGLFrameQueue {
   /** Retires the frames the GPU has finished. It draws them in order, so a finished frame also finishes the ones before it. */
   private retireFinished(): void {
     let finished = 0;
-    for (let i = 0; i < this.pending.length; i++) {
+    // Check the newest fence first. Even with the normal queue depth, a later
+    // signalled fence proves every earlier frame is finished despite a silent fence.
+    for (let i = this.pending.length - 1; i >= 0; i--) {
       const status = this.gl.clientWaitSync(this.pending[i]!.sync, 0, 0);
-      if (status === this.gl.TIMEOUT_EXPIRED) { if (this.pending.length > this.depth) continue; break; }
+      if (status === this.gl.TIMEOUT_EXPIRED) continue;
       if (status !== this.gl.ALREADY_SIGNALED && status !== this.gl.CONDITION_SATISFIED) { this.clear(); throw new Error('WebGL frame completion failed.'); }
       finished = i + 1;
+      break;
     }
     if (!finished) return;
     const now = this.now(); this.lastSignalMs = now;

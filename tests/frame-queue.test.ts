@@ -50,6 +50,16 @@ describe('bounded cosmetic frame submission', () => {
     expect(queue.diagnostics()).toMatchObject({ inFlight: 0, completedMs: [40, 44, 20] });
     queue.clear(); expect(gl.deleteSync).toHaveBeenCalledTimes(3);
   });
+  it('retires silent older fences immediately when a later fence has already signalled',()=>{
+    let now=0;const syncs:object[]=[];
+    const gl={SYNC_GPU_COMMANDS_COMPLETE:1,ALREADY_SIGNALED:2,CONDITION_SATISFIED:3,TIMEOUT_EXPIRED:4,WAIT_FAILED:5,isContextLost:()=>false,fenceSync:()=>{const s={};syncs.push(s);return s;},flush:vi.fn(),deleteSync:vi.fn(),clientWaitSync:vi.fn((s:object)=>s===syncs[1]?3:4)};
+    const queue=new WebGLFrameQueue(gl as unknown as WebGL2RenderingContext,()=>now,2);
+    queue.submittedFrame();now=16;queue.submittedFrame();
+    now=32;expect(queue.canSubmit()).toBe(true);
+    expect(queue.diagnostics()).toMatchObject({inFlight:0,overdue:0,completedMs:[32,16]});
+    expect(gl.deleteSync.mock.calls.map(([s])=>s)).toEqual(syncs);
+    expect(gl.clientWaitSync).toHaveBeenCalledExactlyOnceWith(syncs[1],0,0);
+  });
   it('draws on after a fence that never signals, and reports the device lost only when nothing ever finishes', () => {
     let now = 0; const syncs: object[] = [], signalled = new Set<object>();
     const gl = { SYNC_GPU_COMMANDS_COMPLETE: 1, ALREADY_SIGNALED: 2, CONDITION_SATISFIED: 3, TIMEOUT_EXPIRED: 4, WAIT_FAILED: 5,
