@@ -13,6 +13,8 @@ import { LandUse } from '../src/world/land-use';
 import { parkedCars, STOCK, STOCK_LENGTH_M, TRAIN_SPACING_M, buildStock, trainOf, trainsBetween } from '../src/world/rolling-stock';
 import { fightingFaces, type Face } from './support/fighting-faces';
 import { SurfaceSampler } from '../src/world/surface-sampler';
+import {localVerticalAt} from '../src/world/race-vertical';
+import {RACE_FRAME_ORIGIN} from '../src/race/legs';
 import { CAR_REACH_M } from '../src/world/solid-land';
 import { ANIMALS, ANIMAL_STRIDE, buildAnimal, POSES } from '../src/world/wildlife';
 
@@ -92,6 +94,22 @@ describe('what grows on the land (D37, G29)', () => {
     expect(result.filter(p=>p.u[0]!>p.u[1]!).length).toBeGreaterThan(5);
     expect(result.every(p=>Math.abs(Math.min(...p.u)-.254)<1e-6&&Math.abs(Math.max(...p.u)-.496)<1e-6)).toBe(true);
     expect(own({x:64,y:0,z:32})).toEqual(result);
+  });
+  it('classifies woodland slopes by geographic vertical near Banff rather than frame Y',()=>{
+    const frame=new LocalFrame(RACE_FRAME_ORIGIN),at=frame.toLocal({lat:51.18,lon:-115.57,height:1400}),up=localVerticalAt(frame,at).up;
+    const mapped=new LandUse(new Map());mapped.at=()=>LAND.wood;
+    const bounds={x0:at.x-230,x1:at.x+230,z0:at.z-230,z1:at.z+230};
+    const normal=(y:number,sign:number)=>({x:sign*Math.sqrt(1-y*y),y,z:0});
+    const gentler=normal(.61,1),steeper=normal(.63,-1);
+    expect(gentler.x*up.x+gentler.y*up.y).toBeGreaterThan(.62);
+    expect(steeper.x*up.x+steeper.y*up.y).toBeLessThan(.62);
+    const grow=(normal:typeof gentler)=>{
+      const sampler={sample:()=>({height:0,normal,surfaceIndex:0,triangleIndex:0,barycentric:[1,0,0] as const}),sampleHeight:()=>0};
+      const parts=scatterLand({route:{frame} as WorldRoute,use:mapped,region:'rockies',sampler,anchor:at,bounds,beyondVerge:()=>300,taken:()=>false,room:()=>60,bushTaken:()=>false,trees:[],cardWidthM:()=>8,broadleaf:()=>false});
+      return feet(parts,(layer,mode)=>layer>=CARD.species&&mode!==CARD_MODE.low).length;
+    };
+    expect(grow(gentler)).toBeGreaterThan(20);
+    expect(grow(steeper)).toBe(0);
   });
   it('plants nothing in water, on streets or on the tracks', () => {
     for (const [x, , z] of feet(cards(), () => true)) expect([LAND.water, LAND.street, LAND.rail]).not.toContain(use.at(x, z));

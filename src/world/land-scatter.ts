@@ -1,4 +1,5 @@
 import {landElevationM} from './land-elevation';
+import {localVerticalAt} from './race-vertical';
 import {cropSpans,forestGap} from './field-layout';
 import {townAt} from "./town-look";
 import {walk as walkStreet} from "./land-wires";
@@ -133,6 +134,10 @@ const ORCHARD_TREES = 3, ORCHARD_TREE = FOREST_SPECIES.indexOf('bigleaf-maple');
 
 export function scatterLand(input: ScatterInput): LandCardPart[] {
   const { use, sampler, anchor, bounds, trees } = input, cards = new CardBuilder();
+  // The package frame leans away from local gravity along a long road. The
+  // variation within a tile is negligible, so evaluate its true up once.
+  const up=input.route?localVerticalAt(input.route.frame,anchor).up:{x:0,y:1,z:0};
+  const upDot=(normal:Vec3)=>Math.max(-1,Math.min(1,normal.x*up.x+normal.y*up.y+normal.z*up.z));
   const owns = (x: number, z: number) => x >= bounds.x0 && x < bounds.x1 && z >= bounds.z0 && z < bounds.z1;
   const ground = (x: number, z: number) => sampler.sample(x - anchor.x, z - anchor.z);
   const single = (x: number, y: number, z: number, species: number, height: number, mode: number, shade: number) => {
@@ -154,7 +159,7 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
       const x=p.x+p.dz*d,z=p.z-p.dx*d,away=input.beyondVerge(x,z);
       if(!owns(x,z)||!away||away<12||away>150||input.taken(x,z)||use.waterWithin(x,z,2))continue;
       const kind=use.at(x,z),hit=ground(x,z);
-      if(!hit||hit.normal.y<.93||![LAND.lawn,LAND.civic,LAND.residential,LAND.none].some(k=>kind===k))continue;
+      if(!hit||upDot(hit.normal)<.93||![LAND.lawn,LAND.civic,LAND.residential,LAND.none].some(k=>kind===k))continue;
       const height=Math.min(input.room(x,z,hit.height+anchor.y),5+4*hash(p.n,Math.floor(x),312));
       if(height<4)continue;
       const kinds=treeKinds(use.region(x,z)??input.region),list=town.pitched>.6&&p.n%3===0?kinds.conifer:kinds.leafy;
@@ -194,7 +199,7 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
     if(away<=150&&share>0){
       const sample=ground(x,z);
       if(!sample)continue;
-      const wet=use.waterWithin(x,z,24),steep=Math.sqrt(Math.max(0,1-sample.normal.y**2));
+      const wet=use.waterWithin(x,z,24),steep=Math.sqrt(Math.max(0,1-upDot(sample.normal)**2));
       const altitude=landElevationM(input.route?.frame,x,sample.height+anchor.y,z);
       const h=habitat(region,steep,altitude,wet);
       const grove=trials.slopes==='c'?shelter(x,z,sample.normal.z,wet):trials.slopes==='b'?hash(Math.floor(a/3),Math.floor(b/3),41):.5;
@@ -209,8 +214,8 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
     }
     if (share > 0 && pick < share) clump = leafy ? forest.leafy[Math.floor(hash(a, b, 6) * forest.leafy.length)]! : forest.conifer[Math.floor(hash(a, b, 6) * forest.conifer.length)]!;
     if (clump < 0 && !(lone && hash(a, b, 7) < lone)) continue;
-    const at = ground(x, z); if (!at || at.normal.y < (clump >= 0 ? .62 : .8) || input.taken(x, z)) continue;
-    if (clump >= 0 && (dry || share < .75 || at.normal.y < .86)) {
+    const at = ground(x, z); if (!at || upDot(at.normal) < (clump >= 0 ? .62 : .8) || input.taken(x, z)) continue;
+    if (clump >= 0 && (dry || share < .75 || upDot(at.normal) < .86)) {
       // Thin woods and steep slopes show each tree and its foot: trees one by one, a few to a step, none like the next.
       if (away < TREES_BY_LOOK_M) continue;
       const kinds = treeKinds(region), [low, high] = forest.heightM;
@@ -223,7 +228,7 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
         const under = use.at(tx, tz); if (under !== kind) continue;
         const room = input.room(tx, tz, foot.height + anchor.y); if (room < 6) continue;
         const kindOf = list[Math.floor(hash(a, b, 79 + k) * list.length)]!, tall = Math.min(room, (low + (high - low) * hash(a, b, 87 + k)) * (.55 + .45 * hash(a, b, 95 + k)) * (dry ? .85 : 1));
-        single(tx - anchor.x, foot.height - (1 - foot.normal.y) * 3, tz - anchor.z, kindOf, tall, within(childAway) ? CARD_MODE.beyondClose : CARD_MODE.always, shadeAt(tx, tz));
+        single(tx - anchor.x, foot.height - (1 - upDot(foot.normal)) * 3, tz - anchor.z, kindOf, tall, within(childAway) ? CARD_MODE.beyondClose : CARD_MODE.always, shadeAt(tx, tz));
         if (within(childAway)) stand(tx, foot.height, tz, kindOf, tall);
       }
     } else if (clump >= 0) {
@@ -232,7 +237,7 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
       // A clump is a picture of several trees: beside water it narrows, or stays away, so that none stands in the river.
       const broad = use.waterWithin(x, z, full * .48) ? full * .5 : full; if (broad < full && use.waterWithin(x, z, broad * .48)) continue;
       if (away < TREES_BY_LOOK_M) continue;
-      cards.turning(x - anchor.x, at.height - (1 - at.normal.y) * 18 - .6, z - anchor.z, broad, size, clump, within(away) ? CARD_MODE.beyondClose : away < GROWN_BAND_M ? CARD_MODE.beyondTrees : CARD_MODE.always, shadeAt(x, z), clump === CARD.aspen || clump === CARD.riverside ? CARD_LEAF.broadleaf : clump === CARD.mixed ? CARD_LEAF.broadleaf : region === 'rockies' && clump === CARD.mountain && hash(a, b, 9) < .2 ? CARD_LEAF.larch : CARD_LEAF.evergreen, hash(a, b, 10) < .5 ? 0 : 1, hash(a, b, 10) < .5 ? 1 : 0);
+      cards.turning(x - anchor.x, at.height - (1 - upDot(at.normal)) * 18 - .6, z - anchor.z, broad, size, clump, within(away) ? CARD_MODE.beyondClose : away < GROWN_BAND_M ? CARD_MODE.beyondTrees : CARD_MODE.always, shadeAt(x, z), clump === CARD.aspen || clump === CARD.riverside ? CARD_LEAF.broadleaf : clump === CARD.mixed ? CARD_LEAF.broadleaf : region === 'rockies' && clump === CARD.mountain && hash(a, b, 9) < .2 ? CARD_LEAF.larch : CARD_LEAF.evergreen, hash(a, b, 10) < .5 ? 0 : 1, hash(a, b, 10) < .5 ? 1 : 0);
       if (within(away)) {
         // The trees of the picture, spread over its share of the ground as thickly as the forest beside it.
         const kinds = treeKinds(region);
@@ -248,7 +253,7 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
       const tall = Math.min(room, (dry ? 9 : 10) + 9 * hash(a, b, 12)); single(x - anchor.x, at.height, z - anchor.z, species, tall, within(away) ? CARD_MODE.beyondClose : CARD_MODE.always, shadeAt(x, z)); if (within(away)) stand(x, at.height, z, species, tall);
     }
   }
-  underGrowth(input, cards, ground);
+  underGrowth(input, cards, ground, upDot);
   plantRows(input, cards, ground);
   return cards.finish();
 }
@@ -257,7 +262,7 @@ const shadeAt = (x: number, z: number) => Math.round(255 * (.62 + .38 * hash(Mat
 const TOWNS: ReadonlySet<Region> = new Set(['north-shore', 'metro', 'valley', 'valley-east']);
 const LOW_STEP_M = 8.5, LOW_REACH_M = 92;
 /** What the land beside the road is thick with: sagebrush in the dry country, brush and ferns under the trees, and willows along the brooks. */
-function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number, z: number) => { height: number } | undefined): void {
+function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number, z: number) => { height: number } | undefined, upDot:(normal:Vec3)=>number): void {
   const { use, anchor, bounds } = input;
   // Each bush shows one of the four on its picture, or two side by side, either way round.
   const put = (x: number, z: number, width: number, height: number, layer: number, mode: number, leaf: number) => {
@@ -283,7 +288,7 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
     if(trials.slopes!=='now'){
       const hit=input.sampler.sample(x-anchor.x,z-anchor.z);
       if(!hit)continue;
-      const h=habitat(region,Math.sqrt(Math.max(0,1-hit.normal.y**2)),landElevationM(input.route?.frame,x,hit.height+anchor.y,z),use.waterWithin(x,z,16));
+      const h=habitat(region,Math.sqrt(Math.max(0,1-upDot(hit.normal)**2)),landElevationM(input.route?.frame,x,hit.height+anchor.y,z),use.waterWithin(x,z,16));
       if(trials.slopes==='c'){
         const {x:nx,z:nz}=hit.normal;
         const cover=shelter(x,z,nz,use.waterWithin(x,z,16));
