@@ -3,6 +3,7 @@ import { carriagewayWidthForLanes } from './carriageway';
 import { SURVEY } from './generated/lane-survey';
 import { WEST } from './generated/westbound';
 import { sectionChainage } from './route-sections';
+import { passRoute, sheds } from './generated/pass-structures';
 import type { RoutePackage } from './route';
 
 type Road = { readonly id?: string };
@@ -12,8 +13,12 @@ const TWO = carriagewayWidthForLanes(2);
 
 /** Whether the opposite carriageway is modelled at a chainage: a divided span with no westbound
  * stretch beside it has no other direction to draw (km 584.6 at Sicamous, km 609.9 at Three
- * Valley Gap, where a short OSM way is tagged one-way with no opposite way beside it). */
-const hasOpposite = (id: string, s: number) => WEST[id]?.some(r => s >= r.first && s <= r.last) ?? false;
+ * Valley Gap, where a short OSM way is tagged one-way with no opposite way beside it).
+ * A Rogers Pass snow shed covers both carriageways in one structure, so its stretch has no
+ * westbound line of its own in the map data and must keep its divided layout. */
+const hasOpposite = (id: string, s: number) =>
+  (id === passRoute && sheds.some(d => s >= d.from - 1 && s <= d.to + 1)) ||
+  (WEST[id]?.some(r => s >= r.first && s <= r.last) ?? false);
 
 /** Width of the mapped lane block, including the approaches to changes.
  * Take the upper envelope of tapers so that short adjacent sections do not

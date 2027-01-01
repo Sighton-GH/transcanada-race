@@ -6,7 +6,7 @@ export const HWY1_KAMLOOPS_SALMON_ARM_ROADSIDE: OsmRoadsideIndex = {
  "routeId": "hwy1-kamloops-salmon-arm-dev-v1",
  "available": true,
  "osm": true,
- "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright.",
  "osmBase": [
   "2026-12-22T22:19:41Z",
   "2026-12-22T22:26:48Z"
