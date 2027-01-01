@@ -176,7 +176,7 @@ export const rivers: Readonly<Record<string, readonly {name:string;kind:string;l
       "kind": "girder",
       "lat": 51.443437,
       "lon": -116.232478,
-      "from": 73177,
+      "from": 73176,
       "to": 73268,
       "source": "OSM 1028559017/1028559015"
     }

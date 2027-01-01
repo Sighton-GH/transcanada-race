@@ -1,3 +1,4 @@
+import {ROAD_GEOMETRY_VERSION} from '../src/storage/save';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {expect,it} from 'vitest';
@@ -48,7 +49,7 @@ it('migrates v4 player, recovery, westbound actor and replay exactly once withou
  const opponent:ReplayVehicle={id:'west',actorKind:'civilian',model:'semi',carId:rig.definitionId,...rig.position,heading:rig.heading,speedMps:20,steer:0,wheelAngle:0,damage:0};
  const replay={canyonVersion:4,frames:[{progressM:s,vehicles:[recorded,opponent]}]} as ReplayData;
  migrateCanyonSave(r,save);migrateCanyonReplay(r,replay);
- expect(save.canyonVersion).toBe(9);expect(replay.canyonVersion).toBe(9);
+ expect(save.canyonVersion).toBe(ROAD_GEOMETRY_VERSION);expect(replay.canyonVersion).toBe(ROAD_GEOMETRY_VERSION);
  for(const p of [car.position,save.recovery!.vehicle.position,recorded]){
   expect(p.x).toBeCloseTo(b.x+Math.cos(b.heading),5);expect(p.z).toBeCloseTo(b.z-Math.sin(b.heading),5);expect(p.y).toBeCloseTo(b.y+.8,5);
  }
@@ -56,8 +57,8 @@ it('migrates v4 player, recovery, westbound actor and replay exactly once withou
  expect(actor.laneOffsetM).toBeCloseTo(next.centreM-y,5);
  expect(Math.hypot(opponent.x-rig.position.x,opponent.z-rig.position.z)).toBeLessThan(1);
  const once=structuredClone(save),onceReplay=structuredClone(replay);migrateCanyonSave(r,save);migrateCanyonReplay(r,replay);expect(save).toEqual(once);expect(replay).toEqual(onceReplay);
- const elsewhere=r.sample(880000),unrelated={...recorded,x:elsewhere.x,y:elsewhere.y+.8,z:elsewhere.z,heading:elsewhere.heading},untouched={...unrelated};
- migrateCanyonReplay(r,{canyonVersion:4,frames:[{progressM:880000,vehicles:[unrelated]}]} as ReplayData);expect(unrelated).toEqual(untouched);
+ const elsewhere=r.sample(877000),unrelated={...recorded,x:elsewhere.x,y:elsewhere.y+.8,z:elsewhere.z,heading:elsewhere.heading},untouched={...unrelated};
+ migrateCanyonReplay(r,{canyonVersion:4,frames:[{progressM:877000,vehicles:[unrelated]}]} as ReplayData);expect(unrelated).toEqual(untouched);
 });
 it('streams both lanes on the corrected Yoho divided highway',async()=>{
  const {race,tiles}=await drawnTiles([[871000,871450],[874550,874950]]);

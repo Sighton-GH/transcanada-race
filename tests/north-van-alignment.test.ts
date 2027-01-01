@@ -1,3 +1,4 @@
+import {ROAD_GEOMETRY_VERSION} from '../src/storage/save';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {expect,it} from 'vitest';
@@ -45,7 +46,7 @@ it('moves v2 player, recovery, oncoming traffic and replay exactly once, without
  const opponent:ReplayVehicle={id:'west',actorKind:'civilian',model:'semi',carId:rig.definitionId,...rig.position,heading:rig.heading,speedMps:20,steer:0,wheelAngle:0,damage:0};
  const replay={canyonVersion:2,frames:[{progressM:station,vehicles:[recorded,opponent]}]} as ReplayData;
  migrateCanyonSave(route,save);migrateCanyonReplay(route,replay);
- expect(save.canyonVersion).toBe(9);expect(replay.canyonVersion).toBe(9);
+ expect(save.canyonVersion).toBe(ROAD_GEOMETRY_VERSION);expect(replay.canyonVersion).toBe(ROAD_GEOMETRY_VERSION);
  for(const p of [car.position,save.recovery!.vehicle.position,recorded]){
   expect(p.x).toBeCloseTo(newSample.x+1.6*Math.cos(newSample.heading),5);expect(p.z).toBeCloseTo(newSample.z-1.6*Math.sin(newSample.heading),5);expect(p.y).toBeCloseTo(newSample.y+.8,5);
  }

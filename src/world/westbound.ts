@@ -1,3 +1,4 @@
+import {LAKE_LOUISE_ROUTE_ID,LAKE_LOUISE_V9_WEST} from './generated/lake-louise-v9-westbound';
 import { BARRIER_MEDIAN_GAP_M, crossSection, type CrossSection } from './carriageway';
 import { WEST, WEST_STEP_M, type WestStretch } from './generated/westbound';
 import { NORTH_VAN_V2_WEST } from './generated/north-van-v2-westbound';
@@ -51,10 +52,10 @@ const blankProfile = (): WestProfile => ({
 });
 
 /** Puts the profile of `westboundProfile` into `out`, and says whether there is one. */
-function readProfile(id: string, s: number, eastWidth: number | undefined, out: WestProfile, legacy: boolean|'rogers-v3'|'yoho-v4'|'west-pass-v5'|'savona-v6'|'golden-west-v7'|'golden-north-v8'=false): boolean {
+function readProfile(id: string, s: number, eastWidth: number | undefined, out: WestProfile, legacy: boolean|'rogers-v3'|'yoho-v4'|'west-pass-v5'|'savona-v6'|'golden-west-v7'|'golden-north-v8'|'lake-louise-v9'=false): boolean {
   const section = sectionRefAt(id, s), chainage = section ? s - section.offsetM : s;
   const routeId=section?.routeId??id;
-  const archived=legacy==='golden-north-v8'?(routeId===GOLDEN_NORTH_ROUTE_ID?GOLDEN_NORTH_V8_WEST:undefined):legacy==='golden-west-v7'?(routeId===GOLDEN_WEST_ROUTE_ID?GOLDEN_WEST_V7_WEST:undefined):legacy==='savona-v6'?(routeId===SAVONA_ROUTE_ID?SAVONA_V6_WEST:undefined):legacy==='west-pass-v5'?(routeId===WEST_PASS_ROUTE_ID?WEST_PASS_V5_WEST:undefined):legacy==='yoho-v4'?(routeId===YOHO_ROUTE_ID?YOHO_V4_WEST:undefined):legacy==='rogers-v3'?(routeId===ROGERS_ROUTE_ID?ROGERS_V3_WEST:undefined):legacy===true?(routeId==='nrn-bc-hope-offline-v1'?NORTH_VAN_V2_WEST:undefined):undefined;
+  const archived=legacy==='lake-louise-v9'?(routeId===LAKE_LOUISE_ROUTE_ID?LAKE_LOUISE_V9_WEST:undefined):legacy==='golden-north-v8'?(routeId===GOLDEN_NORTH_ROUTE_ID?GOLDEN_NORTH_V8_WEST:undefined):legacy==='golden-west-v7'?(routeId===GOLDEN_WEST_ROUTE_ID?GOLDEN_WEST_V7_WEST:undefined):legacy==='savona-v6'?(routeId===SAVONA_ROUTE_ID?SAVONA_V6_WEST:undefined):legacy==='west-pass-v5'?(routeId===WEST_PASS_ROUTE_ID?WEST_PASS_V5_WEST:undefined):legacy==='yoho-v4'?(routeId===YOHO_ROUTE_ID?YOHO_V4_WEST:undefined):legacy==='rogers-v3'?(routeId===ROGERS_ROUTE_ID?ROGERS_V3_WEST:undefined):legacy===true?(routeId==='nrn-bc-hope-offline-v1'?NORTH_VAN_V2_WEST:undefined):undefined;
   const stretch = legacy ? (archived&&chainage>=archived.first&&chainage<=archived.last?archived:undefined) : westStretchAt(routeId, chainage);
   if (!stretch) return false;
   const station = (chainage - stretch.first) / WEST_STEP_M;
@@ -120,7 +121,7 @@ function centre(route: WorldRoute, s: number, p: WestProfile, out: { x: number; 
 
 /** East-facing tangent, route height convention (before the surface rise).
  * Chainage remains the race station even where the arc lengths differ. */
-export function westboundAt(route: WorldRoute, s: number, legacy:boolean|'rogers-v3'|'yoho-v4'|'west-pass-v5'|'savona-v6'|'golden-west-v7'|'golden-north-v8'=false) {
+export function westboundAt(route: WorldRoute, s: number, legacy:boolean|'rogers-v3'|'yoho-v4'|'west-pass-v5'|'savona-v6'|'golden-west-v7'|'golden-north-v8'|'lake-louise-v9'=false) {
   const { profile: p, beside } = scratch;
   if (!readProfile(route.id, s, undefined, p,legacy)) return;
   const here = centre(route, s, p, scratch.here);

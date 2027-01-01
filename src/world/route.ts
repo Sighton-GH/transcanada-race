@@ -1,3 +1,4 @@
+import {LAKE_LOUISE_ALIGNMENT_FROM_M,LAKE_LOUISE_ROUTE_ID} from './generated/lake-louise-v9-westbound';
 import { applyLaneSurvey } from './lane-survey';
 import { alignments } from './generated/alignments';
 import {ROGERS_ALIGNMENT_FROM_M,ROGERS_ROUTE_ID} from './generated/rogers-v3-westbound';
@@ -565,11 +566,12 @@ export function prepareHopeCorridor(data: RoutePackage, aligned = true): Smoothi
 
 /** Moves a package's stations onto the mapped through road (scripts/hwy1/alignments.mjs), in place.
  * Every station keeps its chainage. The fifth number, where there is one, is a change of height in mm. */
-export type PreviousAlignment='rogers-v3'|'yoho-v4'|'west-pass-v5'|'savona-v6'|'golden-west-v7'|'golden-north-v8';
+export type PreviousAlignment='rogers-v3'|'yoho-v4'|'west-pass-v5'|'savona-v6'|'golden-west-v7'|'golden-north-v8'|'lake-louise-v9';
 function applyAlignments(data: RoutePackage,legacy?:PreviousAlignment): void {
   const current=alignments[data.id]??[];
   const patches=legacy==='golden-west-v7'&&data.id==='hwy1-revelstoke-golden-dev-v1'?current.flatMap(p=>p.from===GOLDEN_WEST_V7_ALIGNMENT[0]!.from?GOLDEN_WEST_V7_ALIGNMENT:[p]):current;
   for (const patch of patches) {
+    if(legacy==='lake-louise-v9'&&data.id===LAKE_LOUISE_ROUTE_ID&&LAKE_LOUISE_ALIGNMENT_FROM_M.some(s=>s===patch.from))continue;
     if(legacy==='rogers-v3'&&data.id===ROGERS_ROUTE_ID&&patch.from===ROGERS_ALIGNMENT_FROM_M||legacy==='yoho-v4'&&data.id===YOHO_ROUTE_ID&&patch.from===YOHO_ALIGNMENT_FROM_M||legacy==='west-pass-v5'&&data.id===WEST_PASS_ROUTE_ID&&patch.from===WEST_PASS_ALIGNMENT_FROM_M||legacy==='savona-v6'&&data.id===SAVONA_ROUTE_ID&&patch.from===SAVONA_ALIGNMENT_FROM_M||legacy==='golden-north-v8'&&data.id===GOLDEN_NORTH_ROUTE_ID&&patch.from===GOLDEN_NORTH_ALIGNMENT_FROM_M)continue;
     data.moved = true;
     if (data.points[patch.first]?.chainage !== patch.from || data.points[patch.first + patch.rows.length - 1]?.chainage !== patch.to) {
