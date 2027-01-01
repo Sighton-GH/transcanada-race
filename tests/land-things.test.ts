@@ -626,3 +626,17 @@ it('supports a modelled retail canopy on both sides or omits it where a support 
   const blocked=draw((x,z)=>Math.abs(x-197.55)<.15&&Math.abs(z-206.15)<.15?null:{x,z});
   expect(blocked.solidCount).toBe(0);
 });
+
+import { layStreetBridges } from '../src/world/land-bridges';
+
+it('keeps a bridge pier foundation grounded across its full width on a sloping river bank',()=>{
+  const mapped=new OpenCell({...data,region:'valley',land:[],streets:[],rails:[],rivers:[],power:[],barriers:[],buildings:[],things:[],bridges:[[50,0,steps([400,400],[500,400])]]});
+  const out=new ThingBuilder();
+  const ground=(x:number,z:number)=>x<=400||x>=500?10:Math.abs(z-400)>2?-5:0;
+  layStreetBridges(input({cells:[mapped],use:new LandUse(new Map(),[mapped]),beyondVerge:()=>100}),out,ground);
+  const piers=Array.from({length:out.solidCount},(_,i)=>[...out.standing.slice(i*8,(i+1)*8)]).filter(p=>Math.abs(p[3]!-.8)<.01&&Math.abs(p[4]!-3.75)<.01);
+  expect(piers.length).toBeGreaterThan(0);
+  expect(piers.every(p=>p[1]!-p[6]!<=-5.3)).toBe(true);
+  const feet=out.finish().flatMap(p=>Array.from(p.positions).filter((_,i)=>i%3===1));
+  expect(Math.min(...feet)).toBeLessThan(-5.3);
+});

@@ -52,7 +52,17 @@ export function layStreetBridges({ cells, bounds, anchor, beyondVerge }: ThingsI
       }
       if (q.s < pier || q.s > length - 8) continue; pier = q.s + PIER_M;
       const under = q.y - DECK_M - GIRDER_M, foot = q.bed ?? under - 8; if (under - foot < 1.5) continue;
-      out.box(q.x, foot, q.z, 1.6, half * 1.5, under - foot, angle, CONCRETE, CONCRETE, FACE.plain, 0, 0, 3); if (near) out.solid(q.x, foot, q.z, .8, half * .75, under - foot, 3, angle);
+      // The centre can be high on a sloping bank while the wide pier's
+      // outer foot hangs in air. Sample the actual footprint, and bury both
+      // the visible foundation and its collider below its lowest ground.
+      const halfWidth=half*.75, steps=Math.max(2,Math.ceil(halfWidth*2/1.5));let low=foot;
+      for(const along of [-.8,0,.8])for(let i=0;i<=steps;i++){
+        const off=halfWidth*(2*i/steps-1);
+        const bed=ground(q.x+anchor.x+along*c-off*n,q.z+anchor.z+along*n+off*c);
+        if(bed!==undefined)low=Math.min(low,bed);
+      }
+      const sink=Math.max(3,foot-low+.35);
+      out.box(q.x, foot, q.z, 1.6, half * 1.5, under - foot, angle, CONCRETE, CONCRETE, FACE.plain, 0, 0, sink); if (near) out.solid(q.x, foot, q.z, .8, halfWidth, under - foot, sink, angle);
     }
   }
 }
