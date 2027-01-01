@@ -21,6 +21,7 @@
  */
 /* global document, window, localStorage, Response */
 import {readFileSync, mkdirSync, writeFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from '@playwright/test';
@@ -141,11 +142,18 @@ const report = [];
 try {
   const page = await browser.newPage({viewport: {width, height}});
   page.setDefaultTimeout(120_000);
-  page.on('pageerror', error => console.log('page error:', error.message.slice(0, 300)));
+  const errors=[];
+  page.on('pageerror', error => {errors.push(error.message);console.log('page error:',error.message.slice(0,300));});
+  page.on('console', message => {if(message.type()==='error')errors.push(message.text());});
   await page.addInitScript(preset => localStorage.setItem('transcanada-race:settings:v1', JSON.stringify({version: 1, quality: preset, api: 'webgl2', targetFps: 30, reducedMotion: true, muted: true})), quality);
   await page.goto(url + '/?diagnostics');
   await page.waitForFunction(() => typeof window.__tcr === 'object');
-  const save = async name => { await page.screenshot({path: join(out, name + '.png')}); console.log('saved', name); };
+  const save = async name => {
+    assert.deepEqual(errors,[],'Cannot use a view with browser errors as visual audit evidence');
+    const png=await page.screenshot();
+    assert.deepEqual(errors,[],'Browser error during visual capture');
+    writeFileSync(join(out,name+'.png'),png);console.log('saved',name);
+  };
   if (has('menu')) {
     if (!has('hud')) await page.addStyleTag({content: 'body>*:not(#app){visibility:hidden}#menu,#overlay,#toast{opacity:0!important}'});
     for (const def of game.VEHICLES.filter(v => !option('car') || option('car').split(',').includes(v.id))) {
@@ -158,12 +166,17 @@ try {
     for (const shot of shots) {
       const started = Date.now();
       await page.setInputFiles('#import-save', {name: 'audit.json', mimeType: 'application/json', buffer: Buffer.from(await seedSave(shot))});
-      await page.waitForFunction(m => { const t = window.__tcr.driveTelemetry(); return t.mode === 'driving' && !t.paused && Math.abs(t.progressM - m) < 60; }, shot.km * 1000).catch(error => console.log(shot.id, 'did not start:', error.message.slice(0, 120)));
+      const expected={m:shot.km*1000,view:shot.view??'chase'};
+      await page.waitForFunction(({m,view}) => { const t = window.__tcr.driveTelemetry(); return t.mode === 'driving' && !t.paused && t.cameraMode===view && Math.abs(t.progressM - m) < 5; }, expected);
       await page.waitForTimeout(shot.settle ?? settle);
+      const state = await page.evaluate(() => { const d=window.__tcr.diagnostics(); return {render:d.render,toast:document.querySelector('#toast')?.textContent,telemetry:window.__tcr.driveTelemetry()}; });
+      const t=state.telemetry;
+      assert.equal(t.mode,'driving',`${shot.id}: not driving`);assert.equal(t.paused,false,`${shot.id}: drive paused`);
+      assert.equal(t.cameraMode,expected.view,`${shot.id}: wrong camera`);
+      assert.ok(Math.abs(t.progressM-expected.m)<5,`${shot.id}: requested ${expected.m}m, actual ${t.progressM}m`);
       await save(shot.id);
-      const state = await page.evaluate(() => { const d = window.__tcr.diagnostics(); return {render: d.render, toast: document.querySelector('#toast')?.textContent}; });
       const {drawTrace, ...render} = state.render; delete render.frameQueue; delete render.renderer;
-      report.push({...shot, quality, seconds: (Date.now() - started) / 1000, toast: state.toast, cpuMs: drawTrace.at(-1)?.cpuMs, ...render});
+      report.push({...shot,quality,actualM:t.progressM,heading:t.heading,viewHeading:t.viewHeading,seconds:(Date.now()-started)/1000,toast:state.toast,cpuMs:drawTrace.at(-1)?.cpuMs,...render});
       const last = report.at(-1); console.log(shot.id, JSON.stringify({s: last.seconds, draws: last.drawCalls, active: last.activeMeshes, triangles: last.activeIndices / 3, trees: last.trees, toast: last.toast}));
     }
   }
