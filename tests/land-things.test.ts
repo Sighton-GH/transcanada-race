@@ -577,3 +577,15 @@ it('keeps the actual mapped Fraser Canyon memorial plaque unique across overlapp
   expect(whole).toBeGreaterThan(0);
   expect(draw([0,100])+draw([100,200])).toBe(whole);
 });
+
+it('keeps valid rail track when neighbouring mapped records collapse to a point',()=>{
+  const valid:[number,number,number[],number,number,number]=[0,0,steps([450,100],[450,900]),0,0,800];
+  const collapsed:[number,number,number[]]=[0,0,steps([400,400],[400,400])];
+  const single:[number,number,number[]]=[0,0,steps([400,400])];
+  const draw=(railRows:LandCell['rails'])=>{
+    const mapped=new OpenCell({...data,region:'metro',land:[],streets:[],rails:railRows,rivers:[],power:[],barriers:[],buildings:[],things:[]});
+    return buildThings(input({cells:[mapped],use:new LandUse(new Map(),[mapped]),region:'metro',beyondVerge:()=>100})).rails;
+  };
+  const whole=draw([valid]);expect(whole.length).toBeGreaterThan(0);
+  expect(draw([collapsed,single,valid])).toEqual(whole);
+});

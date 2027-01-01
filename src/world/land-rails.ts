@@ -27,7 +27,11 @@ export function layTracks({ cells, bounds, anchor, beyondVerge, railDeck }: Thin
   for (const cell of cells) cell.rails.forEach((line, r) => {
     const [siding, bridge, , number, from = 0, to = 0] = cell.data.rails[r]!; if (line.x1 < bounds.x0 || line.x0 > bounds.x1 || line.z1 < bounds.z0 || line.z0 > bounds.z1) return;
     // Every 12 m along the piece and at its very end, so that pieces meet.
-    const track = [...walk(line, STEP_M, 0)].map(p => ({ x: p.x, z: p.z, dx: p.dx, dz: p.dz, s: p.n * STEP_M })), n = line.x.length - 1, before = track.at(-1)!, end = { x: line.x[n]!, z: line.z[n]! }, rest = Math.hypot(end.x - before.x, end.z - before.z);
+    const track = [...walk(line, STEP_M, 0)].map(p => ({ x: p.x, z: p.z, dx: p.dx, dz: p.dz, s: p.n * STEP_M }));
+    // Rounded or clipped map points can describe no track at all. Do not
+    // let a collapsed record prevent the entire terrain tile from loading.
+    if (!track.length) return;
+    const n = line.x.length - 1, before = track.at(-1)!, end = { x: line.x[n]!, z: line.z[n]! }, rest = Math.hypot(end.x - before.x, end.z - before.z);
     if (rest > .5) track.push({ ...end, dx: (end.x - before.x) / rest, dz: (end.z - before.z) / rest, s: before.s + rest });
     const length = track.at(-1)!.s || 1, near = (p: { x: number; z: number }) => p.x >= bounds.x0 && p.x < bounds.x1 && p.z >= bounds.z0 && p.z < bounds.z1 && p.x >= cell.x - 12 && p.x < cell.x + 4096 + 12 && p.z >= cell.z - 12 && p.z < cell.z + 4096 + 12;
     let run: TrackPoint[] = [];
