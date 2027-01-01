@@ -39,8 +39,10 @@ export function layStreetBridges({ cells, bounds, anchor, beyondVerge }: ThingsI
       }
       const p = deck[0]!, q = deck.at(-1)!; out.face([at(p, o0, h0), at(p, o1, h0), at(p, o1, h1), at(p, o0, h1)], rgb); out.face([at(q, o0, h0), at(q, o0, h1), at(q, o1, h1), at(q, o1, h0)], rgb);
     };
+    const elevated=out.overhang();
     beam(-half, half, -DECK_M, 0, gravel ? GRAVEL : ASPHALT); beam(-half * .7, half * .7, -DECK_M - GIRDER_M, -DECK_M, GIRDER);
     for (const side of [-1, 1]) beam(side * half - (side < 0 ? PARAPET_WIDE_M : 0), side * half + (side > 0 ? PARAPET_WIDE_M : 0), -DECK_M, PARAPET_M, CONCRETE);
+    elevated();
     let pier = PIER_M * .5;
     for (let k = 1; k < deck.length; k++) {
       const p = deck[k - 1]!, q = deck[k]!, l = Math.hypot(q.x - p.x, q.z - p.z); if (l < .5) continue;

@@ -53,6 +53,8 @@ export interface LandThingPart {
   readonly posts?:PostRange[];
   /** Wires that go with the poles that hold them. */
   readonly wires?: WireRange[];
+  /** Vertex ranges of intentional elevated deck/tank overhangs. Their supports still need grounding. */
+  readonly overhangs?: readonly {start:number;end:number}[];
   readonly key: string;
   /** Large things show to the end of the ground, small ones (cars, bales, lamps) only nearer. */
   readonly small: boolean;
@@ -88,7 +90,7 @@ export interface LandThings {
 export type Rgb = readonly [number, number, number];
 const LARGE_PART_M = 1400, SMALL_PART_M = 800, FINE_PART_M = 2000;
 /** `indices` is the list that faces go into now: `firm` or `loose`. */
-interface Growing { walls?:WallRecord[]; posts?: PostRange[]; wires?: WireRange[]; positions: number[]; normals: number[]; colours: number[]; coords: number[]; firm: number[]; loose: number[]; indices: number[] }
+interface Growing { walls?:WallRecord[]; posts?: PostRange[]; wires?: WireRange[]; overhangs?: {start:number;end:number}[]; positions: number[]; normals: number[]; colours: number[]; coords: number[]; firm: number[]; loose: number[]; indices: number[] }
 const growing = (): Growing => { const loose: number[] = []; return { positions: [], normals: [], colours: [], coords: [], firm: [], loose, indices: loose }; };
 
 type Corner3 = readonly [number, number, number];
@@ -193,8 +195,13 @@ export class ThingBuilder {
     const part=lamp===undefined&&!board?this.fine:this.at,start=part.positions.length;
     return ()=>{if(part.positions.length>start)(part.posts??=[]).push({start,end:part.positions.length,lamp,board});};
   }
+  /** Mark a raised structure that rests on separate supports, not on its outermost edges. */
+  overhang(): () => void {
+    const part=this.at,start=part.positions.length;
+    return ()=>{if(part.positions.length>start)(part.overhangs??=[]).push({start,end:part.positions.length});};
+  }
   finish(): LandThingPart[] {
-    return [...this.parts].filter(([, p]) => p.firm.length + p.loose.length).map(([key, p]) => ({ key, walls:p.walls, posts: p.posts, wires: p.wires, firm: p.firm.length, small: key.startsWith('s') || key.startsWith('p'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from([...p.firm, ...p.loose]) : Uint32Array.from([...p.firm, ...p.loose]) }));
+    return [...this.parts].filter(([, p]) => p.firm.length + p.loose.length).map(([key, p]) => ({ key, walls:p.walls, posts: p.posts, wires: p.wires, overhangs:p.overhangs, firm: p.firm.length, small: key.startsWith('s') || key.startsWith('p'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from([...p.firm, ...p.loose]) : Uint32Array.from([...p.firm, ...p.loose]) }));
   }
 }
 
@@ -381,8 +388,9 @@ export function buildThings(input: ThingsInput): LandThings {
         // the stalk's coplanar top cap beneath that underside.
         out.drum(X, y, Z, post(1.6,22), 22, STEEL, STEEL, 0, 8, foot, false);
         if(firm)out.solid(X,y+22,Z,0,6,8,0);
+        const elevated=out.overhang();
         out.drum(X, y + 22, Z, 6, 8, [206, 214, 218], [190, 198, 202], 3, 14, 0);
-        out.face(Array.from({length:14},(_,k)=>{const a=k/14*Math.PI*2;return [X+6*Math.cos(a),y+22,Z+6*Math.sin(a)] as const;}),[190,198,202]);
+        out.face(Array.from({length:14},(_,k)=>{const a=k/14*Math.PI*2;return [X+6*Math.cos(a),y+22,Z+6*Math.sin(a)] as const;}),[190,198,202]);elevated();
       } else if (kind === THINGS.chimney) { const wall = high || 38; out.drum(X, y, Z, post(radius!, wall), wall, [168, 158, 148], [120, 112, 104], .2, 9, foot); }
       else if (kind === THINGS.mast) { const top = high || 34 + 26 * seed; post(.95); for (const [a, b] of [[0, 1], [.87, -.5], [-.87, -.5]] as const) out.line({ x: X + a * 1.1, y, z: Z + b * 1.1 }, { x: X + a * .3, y: y + top, z: Z + b * .3 }, .06, seed < .4 ? [168, 60, 52] : POLE); out.box(X, y + top - 4, Z, 1.6, 1.6, 2.4, 0, [206, 206, 204], [206, 206, 204], FACE.plain, 0, 0, 0); }
     }

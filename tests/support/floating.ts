@@ -33,7 +33,10 @@ export async function floating(tiles: readonly DrawnTile[], wanted: readonly Dra
     for (const p of tile.ground?.things?.parts ?? []) {
       const q = p.positions, all = Uint32Array.from(p.indices), line = (i: number) => p.colours[all[i - i % 3]! * 4 + 3] === FACE.line;
       const wire = (i: number) => { const a = all[i - i % 3]! * 3; return Math.hypot(q[a]! - q[a + 6]!, q[a + 2]! - q[a + 8]!) > 5; };
-      split('things', q, all.filter((_, i) => !line(i)), pieces); split('line', q, all.filter((_, i) => line(i) && !wire(i)), pieces); if (p.wires?.length || all.some((_, i) => line(i) && wire(i))) split('line', q, all.filter((_, i) => line(i) && wire(i)), wires);
+      const overhang = (i:number) => p.overhangs?.some(r=>{const v=all[i-i%3]!*3;return v>=r.start&&v<r.end;})??false;
+      split('things', q, all.filter((_, i) => !line(i)&&!overhang(i)), pieces);
+      if(p.overhangs?.length)split('overhang', q, all.filter((_,i)=>!line(i)&&overhang(i)),pieces);
+      split('line', q, all.filter((_, i) => line(i) && !wire(i)), pieces); if (p.wires?.length || all.some((_, i) => line(i) && wire(i))) split('line', q, all.filter((_, i) => line(i) && wire(i)), wires);
     }
     group(pieces); const groups = new Map<number, Piece[]>(); for (const p of pieces) { const g = groups.get(p.group); if (g) g.push(p); else groups.set(p.group, [p]); }
     for (const g of groups.values()) {
@@ -47,7 +50,7 @@ export async function floating(tiles: readonly DrawnTile[], wanted: readonly Dra
       // The foot of a wide piece, except where another piece of the group is under it.
       for (const p of g) {
         // Trusses, rails on a deck's edge and roofs on posts reach out over air by their nature.
-        if (/^(sign|line|barrier|rail|roof)/.test(p.kind) || Math.max(p.max[0]! - p.min[0]!, p.max[2]! - p.min[2]!) < 2.5 || p.max[1]! - p.min[1]! < 1.2) continue;
+        if (/^(sign|line|barrier|rail|roof|overhang)/.test(p.kind) || Math.max(p.max[0]! - p.min[0]!, p.max[2]! - p.min[2]!) < 2.5 || p.max[1]! - p.min[1]! < 1.2) continue;
         let most = 0; for (const f of p.foot) { if (g.some(q => q !== p && q.min[1]! < p.min[1]! - .05 && f[0]! > q.min[0]! - 2 && f[0]! < q.max[0]! + 2 && f[2]! > q.min[2]! - 2 && f[2]! < q.max[2]! + 1.2)) continue; most = Math.max(most, reach(f[0]! + at[0], f[1]! + at[1], f[2]! + at[2])); }
         if (most > GAP.sideM) report('hangs', p, most);
       }

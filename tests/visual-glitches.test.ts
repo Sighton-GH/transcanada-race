@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { linkPavementAt, linkPlans } from '../src/world/road-links';
 import { CameraWalk } from './support/camera-walk';
 import { changed, take, type View } from './support/fixed-views';
+import { ThingBuilder, FACE } from '../src/world/land-things';
 import { floating, type Floating } from './support/floating';
 import { drawnTiles, raceWorld } from './support/ground-tiles';
 
@@ -64,6 +65,21 @@ describe('what a player would call a glitch', () => {
     expect((await floating([tile(box(0, 3, 0, 1, 1, 1))])).map(f => [f.rule, f.gapM])).toEqual([['floats', 2.76]]);
     expect((await floating([tile(box(0, .3, 0, 8, 6, 6))])).map(f => f.rule)).toEqual(['hangs']);
     expect(changed(['b3b3..'], ['b3b4..'])).toBe(0); expect(changed(['b3b3..'], ['t5b3..'])).toBeCloseTo(1 / 3);
+  });
+  it('distinguishes grounded structural overhangs from unsupported pieces',async()=>{
+    const terrain={kind:'terrain',positions:Float32Array.from([-50,0,-50,50,0,-50,50,0,50,-50,0,50]),indices:Uint32Array.from([0,2,1,0,3,2])};
+    const deck=new ThingBuilder();deck.begin(0,0,false,true);deck.box(0,4,0,12,12,3,0,[150,150,150],[150,150,150],FACE.plain,0,0,0);
+    const top=deck.finish().map(p=>({...p,overhangs:[{start:0,end:p.positions.length}]}));
+    const support=new ThingBuilder();support.begin(0,0,false,true);support.box(0,0,0,3,3,4,0,[150,150,150],[150,150,150],FACE.plain,0,0,.5);
+    const tile=(supported:boolean)=>({id:'support-fixture',interval:[0,1] as const,anchor:{x:0,y:0,z:0},prepareMs:0,surfaces:[terrain],ground:{positions:terrain.positions,indices:terrain.indices,things:{parts:[...(supported?support.finish():[]),...top],solids:new Float32Array(),lamps:new Float32Array(),rails:[],animals:new Float32Array()}}});
+    expect(await floating([tile(true)])).toEqual([]);
+    expect((await floating([tile(false)])).map(f=>[f.kind,f.rule])).toEqual([['overhang','floats']]);
+    // The declared deck must never hide its own ordinary unsupported pier.
+    const slope={...terrain,positions:Float32Array.from([-50,-10,-50,50,10,-50,50,10,50,-50,-10,50])};
+    const pier=new ThingBuilder();pier.begin(0,0,false,true);pier.box(0,0,0,6,3,4,0,[150,150,150],[150,150,150],FACE.plain,0,0,.1);
+    const broken={...tile(true),surfaces:[slope],ground:{...tile(true).ground,things:{...tile(true).ground.things,parts:[...pier.finish(),...top]}}};
+    expect((await floating([broken])).some(f=>f.kind==='things'&&f.rule==='hangs')).toBe(true);
+
   });
   it('lets every ramp and side road end on the road it meets', async () => {
     const race = await raceWorld(), broken: string[] = []; let ends = 0;
