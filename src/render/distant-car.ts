@@ -26,7 +26,7 @@ export class DistantCar {
  get shown():boolean{return this.hidden.length>0;}
  show():void{
   if(this.shown)return;
-  // A crash bends the body's own vertices; the merged copy follows the next time it is needed.
+  // A crash bends the body's own vertices; the merged copy follows the current skin version.
   const shape=this.skin?this.skin.version:this.parts.reduce((sum,part)=>{const p=part.getVerticesData(VertexBuffer.PositionKind);if(p)for(let i=0;i<p.length;i+=7)sum+=p[i]!*(i%13+1);return sum;},0);
   if(!this.merged||shape!==this.shape){this.merged?.dispose(false,false);this.merged=this.merge();this.shape=shape;}
   this.merged.setEnabled(true);
@@ -36,6 +36,8 @@ export class DistantCar {
    node.setEnabled(false);this.hidden.push(node);
   }
  }
+ /** A skinned car may be dented while it remains far away. Only rebuild on a new skin version, not each frame. */
+ refresh():void{if(this.shown&&this.skin&&this.skin.version!==this.shape){this.hide();this.show();}}
  hide():void{if(!this.shown)return;this.skin?.lampsOnly(false);for(const node of this.hidden)node.setEnabled(true);this.hidden=[];this.merged?.setEnabled(false);}
  private merge():Mesh{
   this.root.computeWorldMatrix(true);

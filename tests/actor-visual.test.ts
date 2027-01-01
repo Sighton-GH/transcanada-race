@@ -132,6 +132,18 @@ describe('one mesh for each rival and traffic car',()=>{
   const hurt=createVehicleState(def);hurt.damage.body=.9;car.update(hurt);detail.update(10,10,shadow);expect(length()).toBe(all);const meshes=scene.meshes.length;detail.update(400,400,shadow);expect(scene.meshes.length).toBe(meshes);
   car.dispose();expect(scene.meshes.length).toBe(0);scene.dispose();
  });
+ it('updates the merged car immediately after damage while it stays at distant detail',()=>{
+  const scene=makeScene(),def=getVehicleDefinition('monarch-ss'),car=createActorVisual(scene,def),skin=car.skin,detail=new ActorDetail(car.meshes,new DistantCar(car.root,car.meshes,skin),skin);
+  try{
+   car.update(createVehicleState(def));detail.update(400,400,null);
+   const old=scene.getMeshByName('distant-car')!,positions=Array.from(old.getVerticesData('position')!);
+   const hurt=createVehicleState(def);hurt.damage.body=.9;car.update(hurt);detail.update(400,400,null);
+   const refreshed=scene.getMeshByName('distant-car')!;expect(refreshed!==old).toBe(true);expect(old.isDisposed()).toBe(true);
+   expect(Array.from(refreshed.getVerticesData('position')!).some((value,i)=>Math.abs(value-positions[i]!)>.00001)).toBe(true);
+   detail.update(400,400,null);expect(scene.getMeshByName('distant-car')===refreshed).toBe(true);
+   detail.update(10,10,null);expect(refreshed.isEnabled()).toBe(false);
+  }finally{car.dispose();scene.dispose();}
+ });
  it('sends each changed finish to the graphics card once a frame, and nothing while nothing changes',()=>{
   const scene=makeScene(),cars=[0,1,2].map(()=>createActorVisual(scene,getVehicleDefinition('police-sedan'))),state=createVehicleState('police-sedan');new FreeCamera('camera',Vector3.Zero(),scene);
   const textures=(CarPalette.of(scene) as unknown as {textures:Record<string,{update(data:unknown):void}>}).textures;let sent=0;for(const texture of Object.values(textures)){const update=texture.update.bind(texture);texture.update=data=>{sent++;update(data);};}

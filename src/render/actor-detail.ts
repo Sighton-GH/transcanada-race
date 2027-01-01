@@ -54,7 +54,7 @@ export class ActorDetail {
   if(level!==this.level){this.level=level;this.skin?.detail(level);for(const mesh of this.trim)mesh.isVisible=level>=1;for(const mesh of this.small)mesh.isVisible=level>=2;}
   if(this.far){
    const distance=Math.min(cameraM,playerM);
-   if(this.far.shown){if(distance<WHOLE_CAR_M)this.far.hide();}else if(distance>WHOLE_CAR_M*HYSTERESIS)this.far.show();
+   if(this.far.shown){if(distance<WHOLE_CAR_M)this.far.hide();else this.far.refresh();}else if(distance>WHOLE_CAR_M*HYSTERESIS)this.far.show();
   }
   if(!shadow){this.casting=[];this.shadowLevel=0;return;}
   this.shadowLevel=detailLevel(playerM,this.shadowLevel,SHADOW_NEAR_M,SHADOW_FAR_M);
