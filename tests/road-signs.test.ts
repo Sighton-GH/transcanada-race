@@ -147,3 +147,21 @@ describe('road sign meshes', () => {
     expect(Math.min(...Array.from(metal.positions).filter((_, i) => i % 3 === 1))).toBeLessThan(groundY(0, 0) + 1);
   });
 });
+
+it('grounds the mapped Herrling Island direction sign in the natural land between the separated roads', async () => {
+  const {landBetween}=await import('../src/world/medians');
+  const {signTileMeshes}=await import('../src/world/road-sign-meshes');
+  const sign=signs.find(s=>s.id==='sign-145153-206')!;
+  expect(sign).toBeDefined(); expect(sign.onPavement).toBe(true);
+  const anchor=route.sample(sign.chainage), gap=landBetween(route,sign.chainage,anchor.width);
+  expect(gap).toBeDefined();
+  expect(-sign.lateral).toBeGreaterThan(gap![0]);expect(-sign.lateral).toBeLessThan(gap![1]);
+  const ground=-8;
+  const sampler={sample:()=>({height:ground})} as unknown as import('../src/world/surface-sampler').SurfaceSampler;
+  const {metal,faces,placed}=signTileMeshes({route,signs:[sign],anchor,sampler});
+  expect(placed).toBe(1);expect(metal.frames).toHaveLength(1);
+  const min=Math.min(...Array.from(metal.positions).filter((_,i)=>i%3===1));
+  expect(min).toBeCloseTo(ground-.6,4);
+  // A grade-mounted sign sits at its own ground clearance, not a floating highway deck.
+  expect(Math.min(...Array.from(faces.positions).filter((_,i)=>i%3===1))).toBeCloseTo(ground+sign.clearanceM,4);
+});

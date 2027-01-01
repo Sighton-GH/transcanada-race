@@ -13,6 +13,7 @@ import type { WorldRoute } from './route';
 import type { SurfaceSampler } from './surface-sampler';
 import { carriagewayEdge, frameAt } from './interchanges';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
+import { landBetween } from './medians';
 import { artKey, signSize, type PlacedSign, type SignArt } from './road-signs';
 
 /** One face in the faces mesh: its art (and the size it is drawn at) and the vertices whose 0..1 uvs the renderer maps onto the art's texture slot. */
@@ -83,17 +84,22 @@ export function signTileMeshes({ route, signs, sampler, anchor }: SignMeshOption
     const at = (d: number): V => [f.x + f.nx * d, 0, f.z + f.nz * d], behind = (p: V, m: number): V => [p[0] + back[0] * m, p[1], p[2] + back[2] * m];
     const roadY = roadHeight(route, head.chainage, !!head.against, f), onBridge = route.sample(head.chainage).structure === 'bridge';
     const edges = group.flatMap(sign => [sign.lateral - sign.widthM / 2, sign.lateral + sign.widthM / 2]), from = Math.min(...edges), to = Math.max(...edges);
+    // A wide mapped separation is natural land, not a giant highway deck.
+    // The legacy onPavement flag also describes median signs on that land.
+    const gap=landBetween(route,head.chainage,route.sample(head.chainage).width);
+    const naturalMedian=!!gap&&!overhead&&-to>=gap[0]&&-from<=gap[1];
     let base = roadY;
-    if (!overhead && !head.onPavement) {
+    if (!overhead && (!head.onPavement||naturalMedian)) {
       // The ground right across the row: its near side sets the height, a bank under the far side lifts it clear.
       const heights: number[] = []; for (let i = 0; i <= 4; i++) { const g = groundAt(at(from + (to - from) * i / 4)); if (g !== undefined) heights.push(g); }
       if (!heights.length) { dropped += group.length; continue; }
       const near = groundAt(at(Math.abs(from) < Math.abs(to) ? from : to)) ?? heights[0]!, lowest = Math.min(...group.map(sign => sign.clearanceM));
-      base = Math.max(near, roadY, Math.max(...heights) + BANK_CLEARANCE_M - lowest);
+      base = Math.max(near, naturalMedian?near:roadY, Math.max(...heights) + BANK_CLEARANCE_M - lowest);
     }
     /** Foot of a post or pole, a little into what it stands on. */
     const foot = (p: V) => { const g = groundAt(p);
       // A sign that is counted to the pavement can stand on the grass between two roadways, which lies lower. Far below is what a deck crosses.
+      if(naturalMedian)return Math.min(g??base,base)-.6;
       if (head.onPavement || onBridge) return Math.min(roadY, g !== undefined && roadY - g < (onBridge ? DECK_ABOVE_M : BANK_BELOW_M) ? g : roadY) - .6;
       return (g === undefined ? roadY : overhead ? Math.min(g, roadY + 2) : Math.min(g, base)) - .6; };
     const faceStart=faces.positions.length, metalStart=metal.positions.length, firstIndex=metal.indices.length;
