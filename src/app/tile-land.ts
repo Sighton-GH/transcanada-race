@@ -54,11 +54,11 @@ export function standsOnLand(use: LandUse | null, tree: Pick<PlacedTree, 'x' | '
   if(use&&use.disturbance(tree.x,tree.z)>0)return false;
   if (!use) return true;
   const kind = use.at(tree.x, tree.z);
-  return !(use.waterWithin(tree.x, tree.z, SHORE_M) || kind === LAND.street || kind === LAND.rail || (tree.offsetM > ROADSIDE_ROW_M && OPEN.has(kind)));
+  return !(use.waterWithin(tree.x, tree.z, SHORE_M) || kind === LAND.street || kind === LAND.rail || kind === LAND.bare || kind === LAND.rock || (tree.offsetM > ROADSIDE_ROW_M && OPEN.has(kind)));
 }
 
-const BARE: ReadonlySet<number> = new Set([LAND.water, LAND.street, LAND.rail, LAND.greenhouses, LAND.parking, LAND.railyard, LAND.airfield, LAND.glacier]);
-/** Whether the mapped ground is paved, ballast or water: grass grows on none of them. */
+const BARE: ReadonlySet<number> = new Set([LAND.water, LAND.street, LAND.rail, LAND.greenhouses, LAND.parking, LAND.railyard, LAND.airfield, LAND.glacier, LAND.bare, LAND.rock]);
+/** Whether the mapped ground is paved, ballast, exposed ground or water: grass grows on none of them. */
 export function bareGround(use: LandUse | null): ((x: number, z: number) => boolean) | undefined { return use ? (x, z) => BARE.has(use.at(x, z)) : undefined; }
 
 /** The plan rectangle within `reachM` of a stretch of road. */

@@ -166,7 +166,14 @@ it.each([BARRIERS.chainLink,BARRIERS.railFence,BARRIERS.boardFence])('bends mapp
   expect(things.parts.map(p=>p.positions)).toEqual(before);
 });
 
-import { standsOnLand } from '../src/app/tile-land';
+import { bareGround, standsOnLand } from '../src/app/tile-land';
+it('does not cover explicitly mapped bare ground and rock with new grass or trees',()=>{
+ const mapped=new OpenCell({...data,land:[[LAND.bare,box(100,100,300,300)],[LAND.rock,box(500,100,700,300)],[LAND.wood,box(700,500,900,700)]],streets:[],rails:[],rivers:[],power:[],barriers:[]});
+ const actual=new LandUse(new Map([['0,0',useOfSquare([mapped],0,0)]]),[mapped]);
+ expect([[200,200],[600,200]].map(([x,z])=>[bareGround(actual)!(x,z),...[5,30,100].map(offsetM=>standsOnLand(actual,{x,z,offsetM}))])).toEqual([[true,false,false,false],[true,false,false,false]]);
+ expect(bareGround(actual)!(800,600)).toBe(false);
+ expect(standsOnLand(actual,{x:800,z:600,offsetM:30})).toBe(true);
+});
 it('leaves room for the interpolated shore beyond the last mapped water cell',()=>{
   expect(standsOnLand(use,{x:424,z:280,offsetM:5})).toBe(false);
   expect(standsOnLand(use,{x:432,z:280,offsetM:5})).toBe(true);
