@@ -2,6 +2,10 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Replay exit ownership (1 January 2027; G16, G22)
+
+- Replay frames and queued controls no longer request or take ownership of road during the live-drive return. Focused controller regression; long real replay and hardware rendering acceptance remain open.
+
 ## Three Valley Gap roadside fidelity (1 January 2027; G02, G23)
 
 - Five positive mapped centreline rumble intervals have a visual-only representation. Exact milling geometry, full driveway clearance, native rendered appearance, audio and vibration remain unverified or unimplemented.

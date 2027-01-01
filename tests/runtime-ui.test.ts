@@ -1171,3 +1171,30 @@ it('observes changing telemetry height without frame-by-frame layout reads and r
   ui.dispose();expect(record.disconnect).toHaveBeenCalledOnce();
  }finally{ui.dispose();}
 });
+
+it('keeps replay frames and controls from evicting the live road while replay exit restores it',async()=>{
+ const h=runtime();
+ h.call<void>('recordReplayFrame',{throttle:.2,brake:0,steer:0});
+ h.game.campaign.elapsedS=1;h.game.campaign.worldUtcMs+=1000;
+ h.call<void>('recordReplayFrame',{throttle:.2,brake:0,steer:0});
+ await h.call('action','replay');
+ const request=vi.fn(async()=>undefined);h.set('loadReplayRoad',request);
+ let finish:()=>void=()=>undefined;
+ const restore=vi.fn(()=>new Promise<void>(resolve=>{finish=resolve;}));h.set('restoreDriveRoad',restore);
+ const pending=h.call('action','replay-exit');
+ await vi.waitFor(()=>expect(restore).toHaveBeenCalledOnce());
+ // Real animation frames continue to arrive, and a queued slider input may
+ // dispatch before the old replay overlay disappears.
+ const cursor=document.createElement('input');cursor.id='replay-cursor';cursor.value='.5';
+ const time=h.get('replayTime');
+ h.call<void>('renderReplay',.016);
+ await h.call('change',{target:cursor});
+ await h.call('action','replay-play');
+ finish();await pending;
+ expect(request).not.toHaveBeenCalled();
+ expect(h.get('replayTime')).toBe(time);
+ expect(h.get('replayPlaying')).toBe(false);
+ expect(h.get('mode')).toBe('paused');
+ expect(h.get('replay')).toBeNull();
+ expect(h.renderer.setReplayFrame).toHaveBeenLastCalledWith(null);
+});

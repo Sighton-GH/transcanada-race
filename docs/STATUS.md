@@ -1,5 +1,9 @@
 # Development status
 
+## Replay exit ownership (1 January 2027; G16, G22)
+
+While restoring the live drive’s road at replay exit, an arriving animation frame could issue another replay tile request and a queued seek could cancel the exit altogether. A single exit transition now freezes replay updates and ignores seek/play controls until the live-road return finishes. The controlled actual controller regression reproduced an extra request before the fix.
+
 ## North Vancouver directional carriageways (1 January 2027; G02, G03, G16)
 
 Near km 20.975 the previous driven centreline was almost on the westbound mapped carriageway. The connected pinned OSM eastbound traversal now defines a scoped 19.6–21.75 km correction, with the westbound profile regenerated only around the changed interval. At five stations between km 20.925 and 21.025, worst direction-specific centreline distance improves from 9.44 to 0.12 m eastbound and 13.67 to 4.39 m westbound. The residual westbound difference is constrained by the modelled inside shoulders and median, not a verified survey. Geometry version 3 migrates saved v2 vehicle, recovery and replay poses within the affected local span exactly once; older migrations remain supported. An actual streamed geometry test checks 51 east/west lane centre heights across the remapped corridor, including under the Mountain Highway overpass, with no missing pavement in the expected height band. A real headless game regression restores a v2 pose on the old centreline, then drives through the corrected Mountain Highway interchange with streamed collision, vehicle damage below 0.05 and no reported game error. Drawing and sound are stubs in that test; native rendering, roadside objects and broader legacy-state acceptance remain open.
