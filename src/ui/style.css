@@ -585,6 +585,53 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
 }
 
 /* Less motion, by the player's setting or the system's. */
+/* Short keyboard windows need the same scrollable upper HUD, with instruments in a compact strip.
+   The shortcuts can scroll horizontally instead of covering the dials when the window is narrow. */
+@media (max-height:560px) and (max-width:900px) and (min-aspect-ratio:1/1){
+  html:not(.touch) .hud{display:flex;flex-direction:column;justify-content:flex-end;gap:5px;padding:6px 10px;--map-w:84px}
+  html:not(.touch) .hud .hud-top{position:static;flex:0 1 auto;min-height:0;margin-bottom:auto;display:grid;grid-template:auto auto auto auto auto/84px minmax(0,1fr) auto;gap:4px 8px;align-items:start;align-content:start;overflow:auto;pointer-events:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  html:not(.touch) .hud :is(.hud-left,.hud-right,.hud-bottom){display:contents}
+  html:not(.touch) .hud .map-card{position:static;grid-column:1;grid-row:1/3;align-self:start;padding:4px}
+  html:not(.touch) .hud .map-card>div{padding:3px 2px 0;font-size:.8rem;white-space:normal}
+  html:not(.touch) .hud .map-card strong{font-size:.9rem}
+  html:not(.touch) .hud .place-card{grid-column:2;grid-row:1;padding:4px 8px}
+  html:not(.touch) .hud .race-position{grid-column:3;grid-row:1;padding:4px 8px}
+  html:not(.touch) .hud .region .eyebrow,html:not(.touch) .hud .race-position small{display:none}
+  html:not(.touch) .hud .region h2{font-size:1.05rem}
+  html:not(.touch) .hud .objective p{font-size:.9rem}
+  html:not(.touch) .hud .region-now{font-size:.8rem;gap:8px;white-space:normal;flex-wrap:wrap}
+  html:not(.touch) .hud .race-position b{font-size:1.65rem}
+  html:not(.touch) .hud .race-position time{font-size:.85rem;margin:0}
+  html:not(.touch) .hud .systems{grid-column:2/4;grid-row:2;justify-self:end;max-width:100%;font-size:.85rem;gap:3px}
+  html:not(.touch) .hud .systems>:is(#slow-status,#hold-status){max-width:100%}
+  html:not(.touch) .hud .systems>#slow-status:not([hidden])~:is(#hold-status,#service-status:not(.service-active)),html:not(.touch) .hud .systems>#hold-status:not([hidden])~#service-status:not(.service-active){display:none}
+  html:not(.touch) .hud #hud-notices{grid-column:1/-1;grid-row:3}
+  html:not(.touch) .hud .sound-caption{grid-column:1/-1;grid-row:4;justify-self:start}
+  html:not(.touch) .hud .story{grid-column:1/-1;grid-row:5}
+  html:not(.touch) .hud .hud-help{position:static;order:2;width:auto;flex-shrink:0;gap:2px;max-width:100%}
+  html:not(.touch) .hud .watch-more{display:none}
+  html:not(.touch) .hud .watch-banner{max-height:52px;overflow:auto;pointer-events:auto;font-size:.8rem;padding:2px 6px}
+  html:not(.touch) .hud .driving-shortcuts{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;pointer-events:auto;scrollbar-width:thin}
+  html:not(.touch) .hud .driving-shortcuts button{flex:none;min-height:28px;padding:2px 5px;font-size:.85rem}
+  html:not(.touch) .hud .telemetry{position:static;order:3;flex-shrink:0;width:auto;padding:5px 10px;display:grid;grid-template-columns:minmax(130px,31%) minmax(0,1fr);align-items:start;gap:3px 10px}
+  html:not(.touch) .hud .telemetry-head{grid-column:1;grid-row:1;min-width:0;font-size:.85rem;gap:5px}
+  html:not(.touch) .hud .speed-row{grid-column:1;grid-row:2;gap:5px;margin:0}
+  html:not(.touch) .hud .gear{gap:3px;margin-right:auto;padding:0}
+  html:not(.touch) .hud .gear small{display:none}
+  html:not(.touch) .hud .gear b{font-size:1.4rem}
+  html:not(.touch) .hud .speed{font-size:2.3rem}
+  html:not(.touch) .hud .speed-unit{font-size:.8rem;padding-bottom:2px}
+  html:not(.touch) .hud .rpm-track{grid-column:2;grid-row:1;height:5px;margin:2px 0}
+  html:not(.touch) .hud .resources{grid-column:2;grid-row:2/4;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 8px}
+  html:not(.touch) .hud .resources label{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:3px;row-gap:1px;align-items:start;height:auto;padding:0;font-size:.78rem;line-height:1.05rem}
+  html:not(.touch) .hud .resources :is(label>span,label>b){position:static;width:auto}
+  html:not(.touch) .hud .resources label>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+  html:not(.touch) .hud .resources label>b{justify-self:end;white-space:nowrap}
+  html:not(.touch) .hud .resources label>i{position:static;grid-column:1/-1;width:100%;height:4px}
+  html:not(.touch) .hud .resources .nitro-gauge:is(.nitro-active,.nitro-grip,.nitro-cooldown,.nitro-low,.nitro-hot,.nitro-blocked){grid-column:1/-1}
+  html:not(.touch) .hud .resources .nitro-gauge:is(.nitro-active,.nitro-grip,.nitro-cooldown,.nitro-low,.nitro-hot,.nitro-blocked)>span{grid-column:1/-1}
+  html:not(.touch) .hud .speed-controls{grid-column:1;grid-row:3;flex-wrap:wrap;gap:2px 8px;margin-top:0;font-size:.75rem}
+}
 html.reduce-motion :is(.loading-line,.place-sign,.driving-shortcuts button){animation:none!important;transition:none}
 @media (prefers-reduced-motion:reduce){.loading-line,.place-sign,.driving-shortcuts button{animation:none!important;transition:none}}
 

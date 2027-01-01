@@ -48,7 +48,7 @@ const crowded = (page: Page, fraction = 0, longPlace = false) => page.evaluate(a
 // One drive for the touch screen and one for the keyboard, each looked at in every size: starting a drive is what takes the time.
 for (const { name, touch, sizes } of [
   { name: 'a phone held upright', touch: true, sizes: [[360, 640, 1], [360, 780, 1.4], [320, 700, 1.4], [844, 390, 1], [844, 390, 1.3], [568, 320, 1.3]] },
-  { name: 'a window with a keyboard', touch: false, sizes: [[360, 780, 1], [500, 900, 1.4], [1440, 900, 1]] },
+  { name: 'a window with a keyboard', touch: false, sizes: [[360, 780, 1], [500, 900, 1.4], [568, 320, 1.3], [844, 390, 1.3], [1440, 900, 1]] },
 ] as const) test.describe(name, () => {
   test.use({ viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: touch, isMobile: touch });
   test(`G24 keeps the driving screen's panels apart on ${name}`, async ({ page, browserName }, info) => {
@@ -58,7 +58,7 @@ for (const { name, touch, sizes } of [
     await expect.poll(() => page.evaluate(() => { const t = window.__tcr.driveTelemetry(); return t.mode === 'driving' && !t.paused; }), { timeout: 60_000 }).toBe(true);
     for (const [width, height, text] of sizes) {
       await page.setViewportSize({ width, height }); await page.evaluate(scale => document.documentElement.style.setProperty('--text-scale', String(scale)), text);
-      const size = `${width} by ${height} at ${text * 100}%`, longPlace=width<700&&height>width&&text>=1.3;
+      const size = `${width} by ${height} at ${text * 100}%`, longPlace=width<=900&&text>=1.3;
       const first=await crowded(page,0,longPlace),shown=new Set(first.shown),problems=[...first.problems];
       await info.attach(size, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
       if(first.overflow>1){
