@@ -177,3 +177,18 @@ describe('Port Mann and Second Narrows', () => {
     for (let i = 0; i < steel.length; i += 3) expect(route.project(steel[i]!, steel[i + 2]!, bridge.fromM + 100, 400).chainage).toBeGreaterThan(22_922);
   });
 });
+
+it('keeps the accelerated vegetation/structure proximity query identical to the exhaustive scan',async()=>{
+  const route=await hope(),points:{x:number;z:number}[]=[];
+  for(const plan of overpassPlans(route)){
+    for(const dx of [-257,-32,0,32,257])for(const dz of [-257,0,257])points.push({x:plan.ox+dx,z:plan.oz+dz});
+  }
+  for(let s=0;s<route.length;s+=257){
+    const p=route.sample(s);
+    for(const lateral of [-130,0,130])points.push({x:p.x+Math.cos(p.heading)*lateral,z:p.z-Math.sin(p.heading)*lateral});
+  }
+  for(const [from,to] of coveredSpans(route)){
+    for(let s=from-200;s<=to+200;s+=23){const p=route.sample(s);points.push({x:p.x,z:p.z});}
+  }
+  for(const {x,z} of points)for(const margin of [-1,0,4,32,33])expect(nearHighwayStructure(route,x,z,margin),`${x},${z},${margin}`).toBe(nearHighwayStructure(route,x,z,margin,false));
+},120000);

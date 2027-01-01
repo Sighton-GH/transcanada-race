@@ -5,6 +5,11 @@
 
 
 
+
+## Structure proximity lookup performance (1 January 2027; G16)
+
+Roadside tree/prop placement queried every overpass and portal/tower marker for each point, even when the structure lay far away. A conservative route-local spatial index supplies only nearby candidates; the exact old clearance predicate still runs, sparse routes and unusual margins use the exhaustive scan, and route-local cache ownership is unchanged. An independent before/after sample of 73,715 points across four real packages (roadside, actual structure edges, and margins outside the indexed range) produced zero result mismatches. Dense Hope lookups improved substantially in the CPU microbenchmark under concurrent workload; no representative hardware frame-rate claim is made. The regression test can force the exhaustive query and checks real overpasses, portals, boundary points and margin fallback. Corridor grading, tree placement and road-beyond tests remain intact.
+
 ## Roadside forest visual variety (1 January 2027; G16, G19)
 
 The old per-cell random seed lacked a leg identity, making local cells across different legs repeat tree form/rotation. A stable route-specific visual yaw salt gives the renderer distinct model/form/mirror and foliage-card choices while leaving the physical planner's random sequence, stations, offsets, species, heights, crown sizes and actual trunk collider geometry unchanged. The established Hope section retains its appearance. Comparing 290 local cells across all seven actual vegetation specifications (64,629 trees), 5,800 repeated visual signatures fall to zero, while physical tree plans are identical for all sampled cells. This improves repeated graphics without shifting obstacles or breaking saved fallen-tree positions; it does not randomize the physical forest layout.

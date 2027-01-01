@@ -575,12 +575,39 @@ function coversAndTowers(route: WorldRoute) {
   towers.forEach(mark); coversCache.set(route, known = { spans, towers, marks }); return known;
 }
 
+// A vegetation or roadside-prop tile asks about thousands of points. Index
+// the conservative, immutable route-local bounds; retain the exact geometry
+// and margin tests below. Large/unusual margins fall back to the full list.
+const STRUCTURE_GRID_M=256,STRUCTURE_INDEX_MARGIN_M=32;
+type StructureGrid<T>=Map<string,T[]>;
+const structureKey=(x:number,z:number)=>Math.floor(x/STRUCTURE_GRID_M)+':'+Math.floor(z/STRUCTURE_GRID_M);
+function indexSquare<T>(grid:StructureGrid<T>,x:number,z:number,reach:number,value:T){
+  for(let i=Math.floor((x-reach)/STRUCTURE_GRID_M);i<=Math.floor((x+reach)/STRUCTURE_GRID_M);i++)
+    for(let j=Math.floor((z-reach)/STRUCTURE_GRID_M);j<=Math.floor((z+reach)/STRUCTURE_GRID_M);j++){
+      const key=i+':'+j,list=grid.get(key);if(list)list.push(value);else grid.set(key,[value]);
+    }
+}
+const nearIndexCache=new WeakMap<WorldRoute,{plans:StructureGrid<OverpassPlan>;marks:StructureGrid<number>}|null>();
+function nearIndex(route:WorldRoute){
+  let index=nearIndexCache.get(route);if(index!==undefined)return index;
+  const plans=overpassPlans(route),{marks}=coversAndTowers(route);
+  if(plans.length<12&&marks.length<64){nearIndexCache.set(route,null);return null;}
+  index={plans:new Map(),marks:new Map()};
+  for(const plan of plans){
+    const reach=Math.max(Math.abs(plan.r0),Math.abs(plan.r1))+MAX_APPROACH_M+plan.half+SKIRT_M+40+STRUCTURE_INDEX_MARGIN_M;
+    indexSquare(index.plans,plan.ox,plan.oz,reach,plan);
+  }
+  for(let i=0;i<marks.length;i+=2)indexSquare(index.marks,marks[i]!,marks[i+1]!,MARK_REACH_M+STRUCTURE_INDEX_MARGIN_M,i);
+  nearIndexCache.set(route,index);return index;
+}
 /**
  * Whether a point (route-local x, z) is on or beside an overpass, its approach fills, the covered
  * tunnel or a cable-stayed tower, to keep trees and other scenery off them.
  */
-export function nearHighwayStructure(route: WorldRoute, x: number, z: number, margin = 6): boolean {
-  for (const plan of overpassPlans(route)) {
+export function nearHighwayStructure(route: WorldRoute, x: number, z: number, margin = 6, useIndex = true): boolean {
+  const index=useIndex&&Number.isFinite(x)&&Number.isFinite(z)&&Number.isFinite(margin)&&margin<=STRUCTURE_INDEX_MARGIN_M?nearIndex(route):undefined;
+  const key=index?structureKey(x,z):'';
+  for (const plan of index?(index.plans.get(key)??[]):overpassPlans(route)) {
     const dx = x - plan.ox, dz = z - plan.oz, reach = Math.max(Math.abs(plan.r0), Math.abs(plan.r1)) + MAX_APPROACH_M + plan.half + SKIRT_M + margin + 40;
     if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
     // Sheared deck coordinates (buildOverpass): position = origin + u (r + w cos / sin) + v w.
@@ -589,7 +616,9 @@ export function nearHighwayStructure(route: WorldRoute, x: number, z: number, ma
   }
   const { spans, towers, marks } = coversAndTowers(route); let beside = false;
   // Most points are far from every tunnel and tower: only the others are looked up along the road.
-  for (let i = 0; !beside && i < marks.length; i += 2) beside = Math.abs(marks[i]! - x) < MARK_REACH_M + margin && Math.abs(marks[i + 1]! - z) < MARK_REACH_M + margin;
+  if(index){
+    for(const i of index.marks.get(key)??[])if(Math.abs(marks[i]!-x)<MARK_REACH_M+margin&&Math.abs(marks[i+1]!-z)<MARK_REACH_M+margin){beside=true;break;}
+  }else for (let i = 0; !beside && i < marks.length; i += 2) beside = Math.abs(marks[i]! - x) < MARK_REACH_M + margin && Math.abs(marks[i + 1]! - z) < MARK_REACH_M + margin;
   if (!beside) return false;
   const p = route.project(x, z);
   for (const [from, to] of spans) if (p.chainage > from - WING_LENGTH_M - margin && p.chainage < to + WING_LENGTH_M + margin && p.distance < 80) return true;
