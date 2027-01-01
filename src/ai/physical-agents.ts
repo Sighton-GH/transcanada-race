@@ -8,7 +8,7 @@ import type { PhysicsWorld, VehicleAgentHandle } from '../app/physics-world';
 import type { RivalState, RouteMetadata } from '../race/types';
 import { PreviewSteering } from './flat-out-steering';
 import { CLOSURE_DRIVING, type LaneClosures } from './lane-closures';
-import { addRivalHistory, rivalHasRoom, rivalNitro, rivalOpenRoadMps } from './rivals';
+import { addRivalHistory, finishRivalService, rivalHasRoom, rivalNitro, rivalOpenRoadMps } from './rivals';
 import { getVehicleDefinition, GRAVITY, requestService, steeringAssistFactor, VEHICLE_FIXED_DT } from '../vehicles';
 import { PEAK_SLIP_RATIO } from '../vehicles/dynamics';
 import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../vehicles';
@@ -891,9 +891,7 @@ export class PhysicalAgentCoordinator {
         rival.energy = def.propulsion === 'electric' ? handle.state.batteryKwh / def.batteryCapacityKwh : handle.state.fuelL / def.fuelCapacityL;
         rival.energyUsed = def.propulsion === 'electric' ? handle.state.energyUsedKwh / def.batteryCapacityKwh : handle.state.fuelUsedL / def.fuelCapacityL;
         rival.damage = handle.state.damage.structure; rival.nitro = handle.state.nitro;
-        if (rival.status === 'servicing' && handle.state.service.phase === 'complete') {
-          rival.status = 'racing'; rival.nextServiceM = null; addRivalHistory(rival, 'service-end', 'Stationary replenishment complete.');
-        }
+        finishRivalService(rival);
       }
       if (binding.other) binding.other.progressM = projection.chainage;
     }

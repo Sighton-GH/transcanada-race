@@ -74,6 +74,21 @@ export function rivalNitro(rival: Readonly<RivalState>, targetMps: number, throt
   const v = rival.vehicle, room = targetMps - v.speedMps;
   return throttle > .8 && v.temperatureC < 100 && v.speedMps > 15 && (v.nitroActive ? room > 1 && v.nitro > 1 : room > styleOf(rival).nitroRoomMps && v.nitro >= 40);
 }
+/** Near and far rivals share what happens when station service ends or is interrupted. */
+export function finishRivalService(rival: RivalState): void {
+  if (rival.status !== 'servicing') return;
+  const service = rival.vehicle.service;
+  if (service.phase === 'complete') {
+    rival.status = 'racing'; rival.nextServiceM = null;
+    addRivalHistory(rival, 'service-end', 'Stationary replenishment complete.');
+  } else if (service.phase === 'cancelled') {
+    rival.status = 'racing';
+    // Retry after the normal cooldown if still at/approaching the station. A car
+    // pushed beyond it cannot remain held to a stopping point behind it.
+    if (rival.nextServiceM !== null && rival.progressM - rival.nextServiceM >= .75) rival.nextServiceM = null;
+    addRivalHistory(rival, 'service-interrupted', service.reason);
+  }
+}
 /** Same wheel/powertrain/resource integrator as the player, advanced at 120 Hz.
  * Navigation here is a one-dimensional route planner until near collision AI is attached: race
  * pace on the open road, slowing for bends (route.curvatureAt) and through civilian traffic.
@@ -136,10 +151,7 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
       }, step);
       const distance = Math.min(Math.max(0, vehicle.distanceM - beforeDistance), Math.max(0, end - rival.progressM));
       rival.progressM += distance;
-      if (rival.status === 'servicing' && vehicle.service.phase === 'complete') {
-        rival.status = 'racing'; rival.nextServiceM = null;
-        addRivalHistory(rival, 'service-end', 'Stationary replenishment complete.');
-      }
+      finishRivalService(rival);
     }
     rival.speedMps = vehicle.speedMps;
     rival.energy = def.propulsion === 'electric' ? clamp(vehicle.batteryKwh / def.batteryCapacityKwh, 0, 1) : clamp(vehicle.fuelL / def.fuelCapacityL, 0, 1);

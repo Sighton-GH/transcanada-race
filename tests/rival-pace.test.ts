@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRivals, stepRivals } from '../src/ai/rivals';
 import { moveSpare, rivalCruiseSpeedMps, rivalFuelPace, rivalRoadLimitMps, rivalStyle, rivalTrafficFactor, routeCurvatureSampler, type RoadShape } from '../src/ai/rival-pace';
-import { getVehicleDefinition, VEHICLES } from '../src/vehicles';
+import { getVehicleDefinition, requestService, VEHICLES } from '../src/vehicles';
 import type { RouteMetadata } from '../src/race/types';
 
 const kmh = (mps: number) => mps * 3.6;
@@ -83,4 +83,22 @@ describe('bends and traffic', () => {
     expect(kmh(onStraight)).toBeGreaterThan(300);
     expect(inBend).toBeLessThan(Math.sqrt(9.80665 * rivalStyle(rival!.traits).slowCornerG * 250) + 2);
   });
+});
+
+
+it('returns an interrupted far rival service to racing so it can retry', () => {
+  const [rival] = createRivals(['atlas-v16']);
+  const r = rival!, v = r.vehicle, route: RouteMetadata = { id: 'station-fixture', hash: 'x', lengthM: 20000, availableLengthM: 20000, complete: true, progressIsContinuous: true, roadSpeedMps: ROAD, servicePointsM: [500] };
+  r.status = 'servicing'; r.progressM = 500; r.nextServiceM = 500; r.energy = .2;
+  v.fuelL = 10; v.speedMps = 2;
+  expect(requestService(v, 'stationary')).toBe(true);
+  v.service.phase = 'connecting';
+  stepRivals([r], 1 / 120, 1, route, 1);
+  expect(v.service.phase).toBe('cancelled');
+  expect(r.status).toBe('racing');
+  expect(r.nextServiceM).toBe(500);
+  expect(r.history.at(-1)?.kind).toBe('service-interrupted');
+  for (let i = 0; i < 15 * 120 && !r.history.some(h => h.kind === 'service-start'); i++) stepRivals([r], 1 / 120, 1 + i / 120, route, 1);
+  expect(r.history.some(h => h.kind === 'service-start')).toBe(true);
+  expect(r.status).toBe('servicing');
 });
