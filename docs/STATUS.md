@@ -2,6 +2,11 @@
 
 
 
+
+## Divided highway west of Golden (1 January 2027; G02, G03, G16, G19)
+
+Two previously adjacent alignment fits tapered independently, putting both carriageways toward the opposing map line around km 781.5. A local continuous stitch over km 781.05–782.0 preserves all unrelated source rows, original grade and stationing; maximum adjacent eased-route scale error is 1.381% (below 2% tolerance). The actual map audit at 11 consecutive 50 m stations reduces maximum eastbound source-line distance 7.616→0.060 m and westbound 8.100→2.342 m; in the central six stations (781.41–781.66) westbound maximum falls to 0.743 m. Four directional-placement candidates removed, leaving one at km 802.21. Existing paired profile updates only 65 separation values within local km 123.55–124.22; grade, widths and structures are unchanged. Recompiled roadside retains all 139 building records unchanged and changes 42 local water groups. Geometry v8 migration reads the original two v7 alignment patches and archived paired profile to retain saved poses. Source-map placement is not survey precision or real hardware-rendered acceptance.
+
 ## Savona divided highway alignment (1 January 2027; G02, G03, G16, G19)
 
 Four connected pinned OSM ways correct road positions over global km 414.05–415.16 without changing original package grade or unrelated alignment rows. At km 414.729 eastbound map-line distance improves 8.131→0.015 m; across thirteen 50 m samples, worst eastbound 8.131→0.193 m. Across the eight interior paired samples westbound maximum 6.257→0.568 m; the westbound transition still reaches 4.198 m at a taper. Three directional-placement flags are removed, leaving five. The paired separation changes only on local km 50.24–50.76; the v6 profile is archived for v7 migration. Existing source roadside recompute preserves 1,405 building IDs/footprints/heights and reprojects three local stations; 12 water groups changed. Source-map fit is not physical survey precision or a hardware-rendered visual check.

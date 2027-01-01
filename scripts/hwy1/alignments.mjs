@@ -253,8 +253,30 @@ for(const [start,end,ids,options={}] of read('scripts/hwy1/alignments.json')){
     return [Math.round((q.lat-p.lat)*1e7),Math.round((q.lon-p.lon)*1e7),tag.id,structure,...(lift?[Math.round(lift(p.chainage-from)*1e3)]:[])];
   });
   const list=patches[routeId]??=[];
-  if(list.some(p=>p.first+p.rows.length>first))throw Error('Overlapping spans');
-  list.push({first,from,to,rows});
+  if(options.stitch){
+    // Two previously reviewed adjacent spans each tapered off at their old
+    // ends. Merge the directed fit across the artificial gap, but preserve
+    // the existing rows verbatim away from the explicitly reviewed window.
+    const prior=list.filter(p=>p.first<=last&&p.first+p.rows.length-1>=first);
+    if(prior.length!==2||prior[0].first!==first||prior.at(-1).first+prior.at(-1).rows.length-1!==last)throw Error('Review stitch source spans');
+    const [lo,hi]=options.stitch.map(km=>km*1000-joinOffsetM);
+    const edge=250;
+    for(let i=0;i<rows.length;i++){
+      const station=base[i].chainage,weight=blend(Math.max(0,station-lo),edge)*blend(Math.max(0,hi-station),edge);
+      const previous=prior.find(p=>first+i>=p.first&&first+i<p.first+p.rows.length),old=previous?.rows[first+i-previous.first];
+      if(!old&&weight<.999)throw Error('Uncovered old alignment outside stitch core');
+      if(weight===0){rows[i]=old;continue;}
+      // Project the previously stationed point locally onto the connected
+      // map line, rather than inherit longitudinal shifts from the long fit.
+      const p=base[i],before={...p,lat:p.lat+(old?.[0]??0)/1e7,lon:p.lon+(old?.[1]??0)/1e7},q=at(line,project(line,before));
+      const target=[Math.round((q.lat-p.lat)*1e7),Math.round((q.lon-p.lon)*1e7),q.id,old?.[3]??q.structure];
+      rows[i]=old?[Math.round(mix(old[0],target[0],weight)),Math.round(mix(old[1],target[1],weight)),weight>.5?target[2]:old[2],old[3]]:target;
+    }
+    list.splice(list.indexOf(prior[0]),prior.length,{first,from,to,rows});
+  }else{
+    if(list.some(p=>p.first+p.rows.length>first))throw Error('Overlapping spans');
+    list.push({first,from,to,rows});
+  }
 }
 // Written as short strings (src/world/packed-rows.ts): 0.9 MB of plain numbers otherwise, in the page and in its worker.
 const packed=Object.fromEntries(Object.entries(patches).map(([id,list])=>[id,list.map(({first,from,to,rows})=>{
