@@ -306,3 +306,16 @@ it('returns a settled trunk collider to its original vertical dimensions on repa
  expect(collider().halfHeight()).toBeCloseTo(original,5);
  expect(collider().rotation()).toMatchObject({x:0,y:0,z:0,w:1});
 });
+
+it('does not spend a falling tree impact on a harmless early brush of the car',()=>{
+ const t={x:0,y:0,z:0,radiusM:.24,heightM:6,fullHeightM:15,speciesIndex:1};
+ const victim=createVehicleState('atlas-v16',{x:0,y:.6,z:2});
+ const f={dx:0,dz:1,seconds:.1,angle:.1};
+ expect(hitByTree(t,f,victim)).toBeUndefined();
+ expect(victim.damage.structure).toBe(0);
+ victim.position.z=7;f.angle=1.42;
+ const hit=hitByTree(t,f,victim);
+ expect(hit?.deltaVMps).toBeGreaterThan(3);
+ const damage=victim.damage.structure;expect(damage).toBeGreaterThan(0);
+ f.angle=1.5;expect(hitByTree(t,f,victim)).toBeUndefined();expect(victim.damage.structure).toBe(damage);
+});

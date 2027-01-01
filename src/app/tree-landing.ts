@@ -38,13 +38,14 @@ export function hitByTree(t:SolidTrunk,f:Fall,car:VehicleState){
   if(!clip(x*c-z*s,(f.dx*c-f.dz*s)*reach,def.widthM*.5+r)||
      !clip(x*s+z*c,(f.dx*s+f.dz*c)*reach,def.lengthM*.46+r)||
      !clip(t.y-car.position.y+def.cogHeightM-def.heightM/2,rise,def.heightM/2+r))return;
-  let hits=struck.get(f);if(!hits)struck.set(f,hits=new WeakSet());
-  hits.add(car);
   // Tapered wet wood at an effective 360 kg/m³. Transfer a fraction
   // of the potential energy lost at this point of the trunk.
   const mass=Math.PI*r*r*h*360;
   const deltaVMps=Math.sqrt(2*9.81*hi*(1-rise)*mass/(mass+def.massKg));
   if(deltaVMps<2.8)return;
+  // An early light brush is not a paid impact: a later fall can still hurt.
+  let hits=struck.get(f);if(!hits)struck.set(f,hits=new WeakSet());
+  hits.add(car);
   const side:'left'|'right'=x*c-z*s<0?'left':'right';
   const totalled=applyCollision(car,{side,deltaVMps});
   return {side,deltaVMps,totalled};
