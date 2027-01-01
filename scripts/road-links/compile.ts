@@ -49,6 +49,7 @@ interface Way { id: number; tags: Readonly<Record<string, string>>; kind: LinkKi
 // Source way IDs of approaches that finish between the carriageways.
 // Other left branches cross a live carriageway or need more separation.
 const MEDIAN_APPROACHES=new Set<number>(rules.medianApproaches);
+const SHARED_COLLECTORS=new Set<number>(rules.sharedDeckCollectorWays);
 interface Chain { median?: boolean; id: string; kind: LinkKind; ways: Way[]; p: P[]; oneway: boolean; lanes: number; name: string; bridges: Array<[number, number]>; level: number; leaves?: LinkCarriageway; joins?: LinkCarriageway; startsOn?: string; endsOn?: string; exit?: string; meets?: 'start' | 'end' }
 
 const ROADS = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'track']);
@@ -625,9 +626,12 @@ function paintedHalf(w: Way): number {
 const PLAIN = new Set(['residential', 'living_street', 'service', 'track']);
 function specOf(c: Chain): RoadLinkSpec {
   // Points a line needs: within 25 cm sideways and 40 cm in height of the mapped one, never more than 120 m apart.
-  const p = thin(c.p);
+  const p = thin(c.p), sharedDeck:Array<[number,number]>=[];
+  const spans=c.ways.filter(w=>SHARED_COLLECTORS.has(w.id)&&w.bridge).map(w=>[Math.floor(Math.min(...w.p.map(q=>q.s))),Math.ceil(Math.max(...w.p.map(q=>q.s)))] as const).sort((a,b)=>a[0]-b[0]);
+  // A new OSM way on the same deck is not a physical road separation.
+  for(const [a,b] of spans){const last=sharedDeck.at(-1);if(last&&a<=last[1]+1)last[1]=Math.max(last[1],b);else sharedDeck.push([a,b]);}
   return {
-    id: c.id, kind: c.kind, ...(c.median ? { median: true } : {}), ...(c.name ? { name: c.name } : {}), lanes: c.lanes, oneway: c.oneway, level: c.level,
+    id: c.id, kind: c.kind, ...(sharedDeck.length?{sharedDeck}:{}), ...(c.median ? { median: true } : {}), ...(c.name ? { name: c.name } : {}), lanes: c.lanes, oneway: c.oneway, level: c.level,
     points: p.map(q => [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, r1(q.h)] as const),
     ...(c.leaves ? { leaves: c.leaves, ...(c.exit ? { exit: c.exit } : {}) } : {}), ...(c.joins ? { joins: c.joins } : {}), ...(c.meets ? { meets: c.meets } : {}), ...(c.startsOn ? { startsOn: c.startsOn } : {}), ...(c.endsOn ? { endsOn: c.endsOn } : {}),
     ...(c.kind === 'road' && c.ways.every(w => PLAIN.has(w.cls)) ? { plain: true as const } : {}),

@@ -3,7 +3,7 @@ import {basename} from 'node:path';
 import {routeSpec,config,roadModule,json} from './route-input.mjs';
 
 export function writeRules(){
-  const keys=['mainRefs','mainClasses','mainWays','medianApproaches','excludedTunnels','flyoverStarts'];
+  const keys=['mainRefs','mainClasses','mainWays','medianApproaches','sharedDeckCollectorWays','excludedTunnels','flyoverStarts'];
   const rules=Object.fromEntries(keys.map(key=>[key,config[key]??[]]));
   rules.historicAlignments=config.historicAlignments??{};
   if(!rules.mainClasses.length||!rules.mainRefs.length||!config.roads)throw Error('Missing road source, classes or references');

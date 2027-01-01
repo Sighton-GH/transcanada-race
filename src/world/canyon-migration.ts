@@ -1,3 +1,4 @@
+import {migratePortMannPose} from './port-mann-migration';
 import {railOverpassAffected} from './rail-overpass-grade';
 import {LAKE_LOUISE_ROUTE_ID,LAKE_LOUISE_MIGRATION_M} from './generated/lake-louise-v9-westbound';
 import { carriagewayLayout, oppositeCarriageway } from './carriageway';
@@ -68,6 +69,7 @@ function move(
   version?: number,
   traffic?: WorldGroundActor | 'replay',
 ) {
+  if(version===11){migratePortMannPose(route,progress,position,pose,traffic==='replay'?undefined:traffic,player||traffic&&traffic!=='replay'?85:1500);return;}
   const section = route.sectionAt(progress);
   const spans = alignments[section.route.id] ?? [];
   const canyon = !version && section.route.id === 'hwy1-golden-banff-dev-v1';
@@ -163,11 +165,12 @@ export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleS
     const priorPosition={...item.vehicle.position};
     for(const version of migrationVersions(item.canyonVersion)){
       move(route,item.campaign.progressM,item.vehicle.position,item.vehicle,true,version);
-      for(const rival of item.campaign.rivals)move(route,rival.progressM,rival.vehicle.position,rival.vehicle,false,version);
-      for(const actor of item.campaign.worldActors?.ground??[])move(route,actor.progressM,actor.vehicle.position,actor.vehicle,false,version,actor);
+      if(version===undefined||version===1)migratePortMannPose(route,item.campaign.progressM,item.vehicle.position,item.vehicle);
+      for(const rival of item.campaign.rivals){move(route,rival.progressM,rival.vehicle.position,rival.vehicle,false,version);if(version===undefined||version===1)migratePortMannPose(route,rival.progressM,rival.vehicle.position,rival.vehicle);}
+      for(const actor of item.campaign.worldActors?.ground??[]){move(route,actor.progressM,actor.vehicle.position,actor.vehicle,false,version,actor);if(version===undefined||version===1)migratePortMannPose(route,actor.progressM,actor.vehicle.position,actor.vehicle,actor);}
     }
     const p=item.vehicle.position;
-    if((item.canyonVersion!==2&&item.canyonVersion!==3&&item.canyonVersion!==4&&item.canyonVersion!==5&&item.canyonVersion!==6&&item.canyonVersion!==7&&item.canyonVersion!==8&&item.canyonVersion!==9&&item.canyonVersion!==10)||p.x!==priorPosition.x||p.y!==priorPosition.y||p.z!==priorPosition.z)item.globalPosition = route.frame.toGlobal(p);
+    if((item.canyonVersion!==2&&item.canyonVersion!==3&&item.canyonVersion!==4&&item.canyonVersion!==5&&item.canyonVersion!==6&&item.canyonVersion!==7&&item.canyonVersion!==8&&item.canyonVersion!==9&&item.canyonVersion!==10&&item.canyonVersion!==11)||p.x!==priorPosition.x||p.y!==priorPosition.y||p.z!==priorPosition.z)item.globalPosition = route.frame.toGlobal(p);
     item.canyonVersion = ROAD_GEOMETRY_VERSION;
   }
 }
@@ -175,7 +178,7 @@ export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleS
 export function migrateCanyonReplay(route: WorldRoute, replay: ReplayData) {
   if (replay.canyonVersion === ROAD_GEOMETRY_VERSION) return;
   for (const frame of replay.frames) {
-    for (const car of frame.vehicles)for(const version of migrationVersions(replay.canyonVersion))move(route,frame.progressM,car,car,car.id==='player',version,car.actorKind?'replay':undefined);
+    for (const car of frame.vehicles)for(const version of migrationVersions(replay.canyonVersion)){move(route,frame.progressM,car,car,car.id==='player',version,car.actorKind?'replay':undefined);if(version===undefined||version===1)migratePortMannPose(route,frame.progressM,car,car,undefined,car.id==='player'?85:1500);}
   }
   replay.canyonVersion = ROAD_GEOMETRY_VERSION;
 }

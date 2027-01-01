@@ -26,7 +26,7 @@ import { tunnelSpanAt, tunnelSpans } from './tunnel-lining';
 import type { EdgePair } from './ground-bodies';
 import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { frameAt, interchangePlans, MeshBuilder, RETURN_WALL_M, rampPoint, rampRow, type TileSurface, type Vec } from './interchanges';
-import { hasRoadLinks, linkPavementAt, linkCrossingsOver } from './road-links';
+import { hasRoadLinks, linkPavementAt, linkCrossingsOver,sharedCollectorOuterPoint } from './road-links';
 import { overpassesOnMappedRoads } from './road-places';
 import { eastDecks } from './generated/active-inventory';
 import { structureData } from './generated/active-inventory';
@@ -673,6 +673,11 @@ export type SignatureBridge = CableStayedSpec | DeckTrussSpec;
 export function signatureBridgesFor(route: Pick<WorldRoute, 'id'>): readonly SignatureBridge[] {
   return structuresFor(route)?.signatures ?? [];
 }
+/** The modeled three-span cable-stayed unit has no intermediate river piers.
+ * The separately mapped collector pavement belongs to that same bridge. */
+export function cableSupportedSpanAt(route:Pick<WorldRoute,'id'>,s:number):boolean{
+ return signatureBridgesFor(route).some(b=>b.kind==='cable-stayed'&&s>Math.min(...b.towersM)-b.backSpanM&&s<Math.max(...b.towersM)+b.backSpanM);
+}
 
 /** A straight cable. Its faces share their corners, so that the drawing can keep it whole from far off (render/thin-lines.ts). */
 function cable(mesh: MeshBuilder, a: Vec, b: Vec, size: number): void {
@@ -716,7 +721,16 @@ function buildCableStayed(route: WorldRoute, bridge: CableStayedSpec, start: num
           const t = k / (bridge.cablesPerFan - 1), dist = 16 + t * (reach - 16), anchorY = topY - 4 - (1 - t) * 30;
           const s = tower + side * dist, deck = frameAt(route, s).y + ROAD_SURFACE_RISE_M + .9;
           const towerAnchor=[-.96,-.45,.45,.96][plane]!;
-          cable(steel, at(tower + side * .9, median + towerAnchor, anchorY), at(s, planes(s)[plane]!, deck), .16);
+          const edgeSide=plane===0?-1:plane===3?1:undefined;
+          const deckAnchor=edgeSide===undefined?undefined:sharedCollectorOuterPoint(route,s,edgeSide);
+          // The actual bridge anchors its outer stays on outboard brackets.
+          // Model a compact bucket beyond the collector parapet, rather than
+          // leaving a low cable over the outer traffic lane.
+          if(deckAnchor&&edgeSide!==undefined){
+            const root=sharedCollectorOuterPoint(route,s,edgeSide,-.12,.05);
+            if(root)member(steel,root,deckAnchor,.22);
+          }
+          cable(steel, at(tower + side * .9, median + towerAnchor, anchorY), deckAnchor??at(s, planes(s)[plane]!, deck), .16);
         }
       }
     }

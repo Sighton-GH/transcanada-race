@@ -19,6 +19,7 @@ import { highwaySide, linkPavementAt, lowerRoadBeside, WALL_DROP_M, LINK_CLEARAN
 import type { WorldRoute } from './route';
 import { SurfaceSampler } from './surface-sampler';
 import { flatM } from './flat';
+import {cableSupportedSpanAt} from './highway-structures';
 
 const PAINT_LIFT_M = .02, EDGE_HALF_M = .06, PARAPET_M = .85, PARAPET_WIDTH_M = .45;
 /** Lane lines: 3 m of paint every 12 m; the dotted line beside an exit or entry lane: 3 m every 6 m. */
@@ -669,7 +670,7 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
     for (let n = 1; n <= count; n++) {
       const want = from + (to - from) * n / (count + 1);
       // The nearest place to the even spacing where the pier's foot misses every road below.
-      const clear = (row: LinkRow) => [row.left, 0, row.right].every(o => {
+      const clear = (row: LinkRow) => !(link.spec.sharedDeck?.some(([a,b])=>row.s>=a&&row.s<=b)&&cableSupportedSpanAt(route,row.s))&&[row.left, 0, row.right].every(o => {
         const x = row.x + row.nx * o * .8, z = row.z + row.nz * o * .8;
         if (highwayUnder(route, x, z, row)) return false;
         return !others(x, z, 1.2, row.s, row).some(h => h.y < row.y - 3);

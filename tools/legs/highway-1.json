@@ -23,6 +23,7 @@
   "mainRefs": ["1","TCH 1","BC 1","AB 1"],
   "mainClasses": ["motorway","trunk","primary"],
   "mainWays": [402743065,379462010,479260234,479260238],
+  "sharedDeckCollectorWays": [270786062,270786069,467057285,567004145],
   "medianApproaches": [185020536,381640212,1577617084,230872991,230872992,358211350,358211351,41230940,1324481042],
   "excludedTunnels": [135469482],
   "flyoverStarts": [30574887],

@@ -24,9 +24,9 @@
     {
       "fromM": 44560,
       "toM": 46600,
-      "lanes": 5,
-      "place": "Port Mann Bridge",
-      "evidence": "Five lanes each way on the bridge"
+      "lanes": 3,
+      "place": "Port Mann Bridge through lanes",
+      "evidence": "Three through lanes on OSM ways 190721968 and 191165108; two separately mapped collector lanes in each direction complete the five-lane decks (TYLin, Port Mann Bridge project and BC opening announcement)."
     },
     {
       "fromM": 46600,

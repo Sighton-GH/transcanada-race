@@ -41,6 +41,8 @@ export type LinkCarriageway = 'with' | 'against';
 export type LinkKind = 'ramp' | 'road' | 'path' | 'rail';
 export interface RoadLinkSpec {
   median?: boolean;
+  /** Source-derived highway stations of a collector lane on the same major bridge. */
+  sharedDeck?: ReadonlyArray<readonly [number,number]>;
   id: string;
   kind: LinkKind;
   name?: string;
@@ -150,6 +152,29 @@ const SAME_LEVEL_M = 1.6;
 
 export function roadLinkGroups(route: Pick<WorldRoute, 'id'>): readonly RoadLinkGroup[] { return roadLinkData(route.id)?.groups ?? []; }
 export function hasRoadLinks(route: Pick<WorldRoute, 'id'>): boolean { return roadLinkGroups(route).length > 0; }
+/** Actual fitted cross-section of a mapped collector on a shared bridge.
+ * It uses existing link rows, not an independently shifted line. */
+export function sharedCollectorRowAt(route:WorldRoute,s:number,side:1|-1):LinkRow|undefined{
+ const f=frameAt(route,s);let result:LinkRow|undefined,outer=-Infinity;
+ for(const group of linkPlans(route,s-10,s+10))for(const link of group.links){
+  if(!link.spec.sharedDeck?.some(([a,b])=>s>=a&&s<=b))continue;
+  for(let i=1;i<link.rows.length;i++){
+   const a=link.rows[i-1]!,b=link.rows[i]!;if(!a.bridge||!b.bridge||s<Math.min(a.s,b.s)||s>Math.max(a.s,b.s)||Math.abs(a.s-b.s)<.01)continue;
+   const t=(s-a.s)/(b.s-a.s),mix=(x:number,y:number)=>x+(y-x)*t;
+   const x=mix(a.x,b.x),z=mix(a.z,b.z),lateral=((x-f.x)*f.nx+(z-f.z)*f.nz)*side;if(lateral<=0||lateral<=outer)continue;
+   const nx=mix(a.nx,b.nx),nz=mix(a.nz,b.nz),n=Math.hypot(nx,nz)||1;
+   result={...a,x,z,s,u:mix(a.u,b.u),nx:nx/n,nz:nz/n,y:mix(a.y,b.y),tilt:mix(a.tilt,b.tilt),left:mix(a.left,b.left),right:mix(a.right,b.right),laneLeft:mix(a.laneLeft,b.laneLeft),laneRight:mix(a.laneRight,b.laneRight)};
+   outer=lateral;
+  }
+ }
+ return result;
+}
+/** A modeled outboard cable bucket at the outer collector edge. */
+export function sharedCollectorOuterPoint(route:WorldRoute,s:number,side:1|-1,offset=1.3,lift=.9):P3|undefined{
+ const row=sharedCollectorRowAt(route,s,side);if(!row)return;
+ const f=frameAt(route,s),out=(row.nx*f.nx+row.nz*f.nz)*side;
+ return linkPoint(row,out>=0?row.right+offset:row.left-offset,lift);
+}
 
 const landed = new WeakSet<GroupPlan>();
 const cache = new WeakMap<WorldRoute, Map<RoadLinkGroup, GroupPlan>>();
@@ -448,13 +473,18 @@ const ROOM_M = 3.5, TUNNEL_ROOM_M = 11;
  * straighter than the real one, and a street under its edge would be buried in it. Moves the
  * points outward, easing in and out, and leaves `keepStart` / `keepEnd` metres at the ends alone.
  */
-function makeRoom(route: WorldRoute, points: PathPoint[], half: number, keepStart: number, keepEnd: number): PathPoint[] {
+function makeRoom(route: WorldRoute, points: PathPoint[], half: number, keepStart: number, keepEnd: number, sharedDeck?: RoadLinkSpec['sharedDeck']): PathPoint[] {
   const n = points.length, us = [0], need = new Array<number>(n).fill(0);
   for (let i = 1; i < n; i++) us.push(us[i - 1]! + flatM(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z));
   const total = us[n - 1]!, info = points.map((p, i) => {
     const f = frameAt(route, p.s), a = points[Math.max(0, i - 2)]!, b = points[Math.min(n - 1, i + 2)]!, l = flatM(b.x - a.x, b.z - a.z) || 1;
     const right = highwaySide(route, p.s, 1).verge, left = highwaySide(route, p.s, -1).verge;
-    return { f, right, left, along: Math.abs((b.x - a.x) * f.nx + (b.z - a.z) * f.nz) / l < .4, room: half + (tunnelTopAt(route, p.s, 12) === undefined ? ROOM_M : TUNNEL_ROOM_M) };
+    const shared=sharedDeck?.reduce((best,[a,b])=>Math.max(best,smooth(Math.min(p.s-a,b-p.s)/50)),0)??0;
+    // Unlike a separate frontage road, a collector runs against the same
+    // bridge deck separator. Keep the inner shoulder and parapet clear,
+    // without inventing a wide strip of land or displacing its mapped line.
+    const room=half+(tunnelTopAt(route,p.s,12)===undefined?ROOM_M:TUNNEL_ROOM_M),compact=half-RIGHT_SHOULDER_M+LEFT_SHOULDER_M+.65;
+    return { f, right, left, along: Math.abs((b.x - a.x) * f.nx + (b.z - a.z) * f.nz) / l < .4, room:room+(compact-room)*shared };
   });
   for (let i = 0; i < n;) {
     const inside = (k: number) => info[k]!.along && points[k]!.d < info[k]!.right + info[k]!.room && points[k]!.d > info[k]!.left - info[k]!.room;
@@ -554,7 +584,7 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
   if (spec.joins) { const a = attach([...path].reverse(), spec.joins, spec.parallelM ?? ENTRY_LANE_M); path = a.points.reverse(); ends.joins = a.end; lead.end = 1; }
   if (buried) return null;
   if (!spec.median) path = makeRoom(route, path, half + (isRamp ? RIGHT_SHOULDER_M : spec.kind === 'road' ? ROAD_SHOULDER_M : 0),
-    ends.leaves ? leadM(path, ends.leaves, true) : spec.startsOn ? 8 : spec.meets === 'start' ? 5 : -40, ends.joins ? leadM(path, ends.joins, false) : spec.endsOn ? 8 : spec.meets === 'end' ? 5 : -40);
+    ends.leaves ? leadM(path, ends.leaves, true) : spec.startsOn ? 8 : spec.meets === 'start' ? 5 : -40, ends.joins ? leadM(path, ends.joins, false) : spec.endsOn ? 8 : spec.meets === 'end' ? 5 : -40,spec.sharedDeck);
   // Even rows again; keep the chainage of each.
   const us = [0]; for (let i = 1; i < path.length; i++) us.push(us[i - 1]! + flatM(path[i]!.x - path[i - 1]!.x, path[i]!.z - path[i - 1]!.z));
   const total = us.at(-1)!, even = Math.max(2, Math.round(total / ROW_M)), rows: LinkRow[] = [], centre: PathPoint[] = [], at: number[] = [];

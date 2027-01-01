@@ -9,7 +9,7 @@ import { validScenePlan } from '../world/road-scenes';
 import { validSurroundings, type Surroundings } from '../race/surroundings';
 export const SAVE_SCHEMA_VERSION = 1 as const;
 /** Geometry of the current sampled road: writers and diagnostic seed saves must agree. */
-const ROAD_GEOMETRY_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
+const ROAD_GEOMETRY_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 export type RoadGeometryVersion = typeof ROAD_GEOMETRY_VERSIONS[number];
 export const ROAD_GEOMETRY_VERSION = ROAD_GEOMETRY_VERSIONS.at(-1)!;
 export function validRoadGeometryVersion(value: unknown): value is RoadGeometryVersion | undefined {

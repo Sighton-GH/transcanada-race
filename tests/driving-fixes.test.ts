@@ -71,7 +71,7 @@ describe('driving fixes', () => {
   it('uses the checked lane counts each way on the Hope route', () => {
     const lanesAt = (chainage: number, source: number) => carriagewayLayout(hopeCarriagewayWidth(chainage, source)).lanes;
     expect(lanesAt(36000, 12.8)).toBe(4); // Burnaby
-    expect(lanesAt(45600, 7.2)).toBe(5); // Port Mann Bridge
+    expect(lanesAt(45600, 7.2)).toBe(3); // Port Mann through lanes; the two collector lanes are separate mapped roads
     expect(lanesAt(55000, 9.2)).toBe(4); // Langley
     expect(lanesAt(120000, 9.2)).toBe(2); // Fraser Valley
     expect(lanesAt(5000, 7.2)).toBe(2); // never narrower than two full lanes
