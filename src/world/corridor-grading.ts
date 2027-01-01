@@ -519,7 +519,12 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   const oppositeInner = (row: Row): [number, number, number] => [row.left[0] + row.outLeft[0] * row.opposite!.verge, row.opposite!.innerY - .02, row.left[2] + row.outLeft[1] * row.opposite!.verge];
   const outerLeft = (row: Row): [number, number, number] => row.opposite ? [row.left[0] + row.outLeft[0] * row.opposite.edge, row.opposite.edgeY, row.left[2] + row.outLeft[1] * row.opposite.edge] : row.left;
   const lines: Array<{ count: 'median' | 'outside' | 'twin'; foot: (row: Row, i: number) => Foot }> = [
-    { count: 'median', foot: row => input.medianPavement?.(row.chainage, row.left[0], row.left[2], 4) === undefined && !row.tunnel && !row.opening && !undividedAt(row.chainage) && (!row.opposite || !wide(row) || row.bridgeEast) ? { edge: row.left, o: row.outLeft } : null },
+    { count: 'median', foot: row => {
+      if(row.tunnel||row.opening||undividedAt(row.chainage)||row.opposite&&wide(row)&&!row.bridgeEast)return null;
+      const west=row.opposite,d=west?.median.mappedConcreteCentre?Math.max(0,(west.verge-BARRIER_WIDTH_M)/2):0;
+      const edge:Edge=d&&west?[row.left[0]+row.outLeft[0]*d,row.left[1]+(west.innerY-.02-row.left[1])*d/west.verge,row.left[2]+row.outLeft[1]*d]:row.left;
+      return input.medianPavement?.(row.chainage,edge[0],edge[2],4)===undefined?{edge,o:row.outLeft}:null;
+    } },
     { count: 'outside', foot: (row, i) => {
       const height=undividedAt(row.chainage)&&!row.bridgeEast ? threeValleyBarrierHeight(route.id,row.chainage,1) : undefined;
       return !row.tunnel && (row.bridgeEast || ((height!==undefined || dropBeside[1]![i]! > GUARDRAIL_DROP_M) && !outsideOpen(row.chainage) && !atYard(route.id, row.chainage, 2))) && !open(row, 1) ? { edge: row.right, o: row.outRight, height } : null;
@@ -710,6 +715,12 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     bp.push(...at(row, o.verge, o.innerY - .02), ...at(row, o.inner, o.innerY - .005), ...at(row, o.outer, o.outerY - .005), ...at(row, o.edge, o.edgeY));
     bu.push(0, row.chainage, .3, row.chainage, 0, row.chainage, 1, row.chainage);
     if (previousRow) {
+      // A source-confirmed shared concrete bridge carries a solid deck
+      // between the two verges; do not leave an open grass/twin-deck gap.
+      const prev=previousRow.opposite!;
+      if(row.bridge&&previousRow.bridge&&o.median.mappedConcreteCentre&&prev.median.mappedConcreteCentre&&o.verge>0&&prev.verge>0){
+        deck([at(previousRow,0,previousRow.left[1]),at(previousRow,prev.verge,prev.innerY-.02),at(row,0,row.left[1]),at(row,o.verge,o.innerY-.02)],[0,1,2,1,3,2]);
+      }
       // Upward-facing on the left of travel (same winding as the left skirt).
       oi.push(n - 2, n - 1, n, n - 1, n + 1, n);
       if (row.bridgeWest && previousRow.bridgeWest) {

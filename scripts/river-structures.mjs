@@ -98,7 +98,7 @@ export function compile() {
       .sort((a,b)=>a.points[0].distance-b.points[0].distance);
     const {id,points}=matches[0], ss=points.map(p=>Math.round(p.chainage));
     const [lat,lon]=ends[0];
-    let from=Math.min(...ss),to=Math.max(...ss),replaceRaw;
+    let from=Math.min(...ss),to=Math.max(...ss),replaceRaw,concreteMedian;
     if(name==='Quartz Creek'){
       // BC project and construction survey: 185 m structure; the August
       // 2026 visual review confirms the two approach joints are about
@@ -117,12 +117,17 @@ export function compile() {
       const mid=(joints[0].chainage+joints[1].chainage)/2;
       from=Math.round((mid-185/2)*100)/100;to=from+185;
       replaceRaw=[Math.floor(Math.min(a,from)*100)/100,Math.ceil(Math.max(b,to)*100)/100];
+      // The provincial project includes a concrete median barrier on the
+      // 4.4 km four-laning. Resolve its extent from the actual mapped
+      // divided section containing the bridge, not a hand-entered station.
+      concreteMedian=route.dividedSpans?.find(([a,b])=>a<=from&&b>=to);
+      if(!concreteMedian||Math.abs(concreteMedian[1]-concreteMedian[0]-4400)>200)throw Error('Quartz Creek four-laning scope does not match project');
     }
     (result[id]??=[]).push({name,kind,lat,lon,from,to,
-      source:ids.length?'OSM '+ids.join('/'):'BC '+records[0].properties.BMIS_STRUCTURE_NUMBER,...(replaceRaw?{replaceRaw}: {})});
+      source:ids.length?'OSM '+ids.join('/'):'BC '+records[0].properties.BMIS_STRUCTURE_NUMBER,...(replaceRaw?{replaceRaw}: {}),...(concreteMedian?{concreteMedian}:{})});
   }
   return `// scripts/river-structures.mjs • © OpenStreetMap contributors ODbL 1.0, BC MOT_ROAD_STRUCTURE_SP OGL-BC
-export const rivers: Readonly<Record<string, readonly {name:string;kind:string;lat:number;lon:number;from:number;to:number;source:string;replaceRaw?:readonly [number,number]}[]>> = ${JSON.stringify(result,null,2)};
+export const rivers: Readonly<Record<string, readonly {name:string;kind:string;lat:number;lon:number;from:number;to:number;source:string;replaceRaw?:readonly [number,number];concreteMedian?:readonly [number,number]}[]>> = ${JSON.stringify(result,null,2)};
 export const directionalBridges: Readonly<Record<string, readonly {from:number;to:number;east:{way:number;from:number;to:number};west:{way:number;from:number;to:number};material:'steel'|'concrete';outerCapRail?:true;rail:readonly (readonly [number,number,number,number])[]}[]>> = ${JSON.stringify(compileDirectional(ways,sections),null,2)};
 `;
 }

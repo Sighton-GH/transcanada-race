@@ -12,6 +12,7 @@ import type { MedianSection, MedianSectionKind, RoadsideSection } from './corrid
 import { corridorData } from './generated/active-inventory';
 import { westboundProfile, widestWestboundGap } from './westbound';
 import { sectionChainage, sectionRouteIds } from './route-sections';
+import { rivers } from './generated/river-structures';
 
 export interface MedianProfile {
   /** Inside paved edge to inside paved edge. */
@@ -23,6 +24,8 @@ export interface MedianProfile {
   barrier: 'concrete' | 'cable' | 'w-beam' | 'none';
   /** Depth of the grass swale's lowest point below the inside verge edges (0: no swale). */
   swaleDepthM: number;
+  /** Source-confirmed centered concrete barrier on a narrow mapped median. */
+  mappedConcreteCentre?: true;
 }
 
 /** Below this width the median is a concrete barrier on the inside verge, as before. */
@@ -33,6 +36,7 @@ export const CONCRETE_MEDIAN_M = 12;
 /** A grass median slopes in at about 1:7 from each verge, no deeper than this. */
 export const MAX_SWALE_DEPTH_M = .9;
 export const SWALE_SLOPE = 1 / 7;
+const sourceConcreteMedians = new Map(Object.entries(rivers).flatMap(([id,spans])=>{ const ranges=spans.flatMap(d=>d.concreteMedian?[d.concreteMedian]:[]);return ranges.length?[[id,ranges] as const]:[];}));
 const DEFAULT: MedianProfile = Object.freeze({ gapM: BARRIER_MEDIAN_GAP_M, kind: 'concrete-barrier', barrier: 'concrete', swaleDepthM: 0 });
 const HOPE_MAX_MEDIAN_GAP_M = Math.max(BARRIER_MEDIAN_GAP_M,
   ...(corridorData.medianSections ?? []).map(section => section.widthM));
@@ -73,6 +77,8 @@ export function medianAt(routeId: string, chainage: number): MedianProfile {
   if (west) {
     // The map gives the width; what stands in the median is still the corridor file's.
     const { gapM } = west, listed = at.routeId === corridorData.routeId ? medianProfile(corridorData, at.chainage) : null;
+    const sourceConcrete=sourceConcreteMedians.get(at.routeId)?.some(([a,b])=>at.chainage>=a&&at.chainage<=b);
+    if(sourceConcrete&&gapM<CONCRETE_MEDIAN_M)return {...DEFAULT,gapM,mappedConcreteCentre:true};
     if (gapM < NARROW_MEDIAN_M || listed?.kind === 'concrete-barrier' && gapM < CONCRETE_MEDIAN_M) return { ...DEFAULT, gapM };
     const kind = listed && listed.kind !== 'concrete-barrier' ? listed.kind : 'grass';
     const barrier = kind === 'w-beam' ? 'w-beam' : listed?.barrier === 'cable' ? 'cable' : 'none';
