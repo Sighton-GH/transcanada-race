@@ -15,3 +15,17 @@ it('sends the joints of a bridge again only when they have another place',()=>{
  joints.update(road,18.5,{x:0,z:0});expect(joints.version).toBe(first)
  joints.update(road,18.5,{x:0,z:5});expect(joints.version).toBeGreaterThan(first);expect(joints.a[1]).toBe(15)
 })
+
+it('draws expansion joints at the exact mapped extra deck ends near Caulfield',async()=>{
+ const { readFileSync }=await import('node:fs');
+ const { WorldRoute }=await import('../src/world/route');
+ const road=new WorldRoute(JSON.parse(readFileSync('assets/geodata/hope-drive/world/route-b49a78331277f987.json','utf8')));
+ expect(road.sample(4424).structure).toBe('bridge');
+ expect(road.stationStructure(road.stationFrom(4424))).toBe('road');
+ expect(expansionStations(road,4424)).toEqual([4439,4408]);
+})
+it('does not draw an expansion joint inside the overlap of two mapped deck spans',()=>{
+ const road={stationAt:(i:number)=>i*4,stationCount:9,stationFrom:()=>0,stationStructure:(i:number)=>i>=2&&i<5?'bridge':'road',addedBridges:[[18,25]] as const,
+  sample:(s:number)=>({structure:s>=8&&s<=25?'bridge':'road'})} as unknown as Parameters<typeof expansionStations>[0]
+ expect(expansionStations(road,18)).toEqual([25,8])
+})

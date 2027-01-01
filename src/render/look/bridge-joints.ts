@@ -1,15 +1,23 @@
 import type {WorldRoute} from '../../world/route'
-type Stations=Pick<WorldRoute,'stationAt'|'stationFrom'|'stationCount'|'stationStructure'>
+type Stations=Pick<WorldRoute,'stationAt'|'stationFrom'|'stationCount'|'stationStructure'>&Partial<Pick<WorldRoute,'addedBridges'|'sample'>>
 export function expansionStations(route:Stations,centre:number){
- const ends:number[]=[]
+ const ends=new Set<number>()
  // A route laid out by its line alone knows no stations, and so no bridges.
- if(!(route.stationCount>1))return ends
+ if(!(route.stationCount>1))return []
+ const changed=(s:number)=>!route.sample||((route.sample(s-.01).structure==='bridge')!==(route.sample(s+.01).structure==='bridge'))
+ const spans=route.addedBridges??[]
  for(let i=Math.max(1,route.stationFrom(centre-150));i<route.stationCount;i++){
   const s=route.stationAt(i)
   if(s>centre+150)break
-  if((route.stationStructure(i)==='bridge')!==(route.stationStructure(i-1)==='bridge'))ends.push(s)
+  if((route.stationStructure(i)==='bridge')!==(route.stationStructure(i-1)==='bridge')){
+   // A mapped addition can extend this raw deck without a new joint.
+   if(!spans.some(([a,b])=>s>=a-.01&&s<=b+.01)||changed(s))ends.add(s)
+  }
  }
- return ends.sort((a,b)=>Math.abs(a-centre)-Math.abs(b-centre)).slice(0,2)
+ // Some mapped underpasses add bridges between the original source knots.
+ // The actual span endpoints, not rounded station positions, are their joints.
+ for(const [from,to] of spans)for(const s of [from,to])if(Math.abs(s-centre)<=150&&changed(s))ends.add(s)
+ return [...ends].sort((a,b)=>Math.abs(a-centre)-Math.abs(b-centre)).slice(0,2)
 }
 type Joint=[number,number,number,number]
 export class BridgeJoints {
