@@ -109,11 +109,17 @@ export class NightLights {
   // repeating hypot in every comparison and again when drawing each car.
   const cars=this.rankedCars,active=s.headlights>.02||s.cars.some(c=>c.beaconS!==undefined||c.braking&&!c.wrecked);
   if(active){
-  for(let i=0;i<s.cars.length;i++){
-   const car=s.cars[i]!,distance=away(car.x,car.y,car.z),entry=cars[i];
-   if(entry){entry.car=car;entry.distance=distance;}else cars.push({car,distance});
-  }
-  cars.length=s.cars.length;
+   let used=0;
+   for(const car of s.cars){
+    if(car.beaconS===undefined&&(car.wrecked||s.headlights<=.02&&!car.braking))continue;
+    const distance=away(car.x,car.y,car.z);
+    // No non-player headlight or glow is rendered this far away. Beacons
+    // have their own 700 m reach even at the lowest graphics setting.
+    if(!car.player&&distance>=level.glowM&&!(car.beaconS!==undefined&&distance<700))continue;
+    const entry=cars[used++];
+    if(entry){entry.car=car;entry.distance=distance;}else cars.push({car,distance});
+   }
+   cars.length=used;
   cars.sort((a,b)=>(a.car.player?-1:a.distance)-(b.car.player?-1:b.distance));
   }else cars.length=0;
   let heads=0;const most=Math.max(1,level.lamps-(s.street>0?level.street:0));

@@ -144,6 +144,9 @@ describe('lamps at night', () => {
       // The two player glows also measure their 3-D viewing distance.
       const distances=spy.mock.calls.filter(a=>a.length===3).length;
       expect(distances).toBeLessThanOrEqual(cars.length+2);
+      expect((lights as unknown as {rankedCars:unknown[]}).rankedCars).toHaveLength(1);
+      lights.update({...night(0,[car(500,{beaconS:.2})],0),headlights:0});
+      expect(lights.glows).toBe(1); // Beacons have 700m reach independently of low-detail car glows.
     }finally{spy.mockRestore();lights.dispose();scene.dispose();}
   });
   it('dips high beams for cars ahead of the driver, not cars behind or the spectator camera', () => {
