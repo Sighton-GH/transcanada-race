@@ -71,6 +71,17 @@ describe('the shaders of the land', () => {
       }
     }
   });
+  it('does not paint mapped lake reflections on steep terrain at Minimum quality either',()=>{
+    const plugin=pluginsOf(least).find(p=>p.name==='LandGround')!;
+    for(const language of [0,1]){
+      const code=plugin.getCustomCode('fragment',language)!.CUSTOM_FRAGMENT_UPDATE_DIFFUSE!;
+      expect(code).toContain(language?'uniforms.landNormalUp.xyz':'landNormalUp.xyz');
+      expect(code).toMatch(/steep=1\.-smoothstep\(\.94,\.98,landUp\);/);
+      expect(code).toContain('steep*=smoothstep(2.,6.,landShore)');
+      expect(code).toContain('landWater*=1.-steep');
+      expect(code).toContain('*(1.-lkWild)*(1.-steep)');
+    }
+  });
   it('adds no picture read to the lowest ground, at a pixel or at a corner: its corners carry the land', () => {
     for (const language of [0, 1]) for (const stage of ['vertex', 'fragment']) {
       const code = Object.values(pluginsOf(least).find(p => p.name === 'LandGround')!.getCustomCode(stage, language)!).join('\n');

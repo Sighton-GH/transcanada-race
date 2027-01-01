@@ -140,8 +140,8 @@ class LandPlugin extends MaterialPluginBase {
   override getUniforms() { return { ubo: [{ name: 'landState', size: 4, type: 'vec4' }, { name: 'landPx', size: 1, type: 'float' },{name:'landNormalUp',size:4,type:'vec4'}], fragment: 'uniform vec4 landState;uniform float landPx;uniform vec4 landNormalUp;\n' }; }
   override bindForSubMesh(uniforms: UniformBuffer): void {
     uniforms.updateFloat4('landState', this.state.spring, this.state.dry, this.state.time, this.state.wet); uniforms.updateFloat('landPx', this.px.detail);
-    if (this.corners) return;
     const {up}=this.state;uniforms.updateFloat4('landNormalUp',up.x,up.y,up.z,0);
+    if (this.corners) return;
     uniforms.setTexture('landColour', this.maps.colour); uniforms.setTexture('landDetail', this.maps.detail); uniforms.setTexture('landTable', this.maps.table);
   }
   private cornerForm(shaderType: string, wgsl: boolean): { [pointName: string]: string } | null {
@@ -159,7 +159,7 @@ class LandPlugin extends MaterialPluginBase {
     // The corner's colour under the growth's light and dark, but for the rock and soil of steep places: both from look/surface-look.ts, which has just drawn the ground of this place into baseColor.
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? '\nvarying vLandTint: vec4f;\nvar<private> landWater: f32=0.;var<private> landShore: f32=0.;\n' : '\nvarying vec4 vLandTint;\nfloat landWater=0.;float landShore=0.;\n',
-      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n#ifdef DIFFUSE\n{landShore=(${at}.a-${(COVER_SHARE + (1 - COVER_SHARE) / 2).toFixed(3)})*${(2 * EDGE_RANGE_M / (1 - COVER_SHARE)).toFixed(4)};landWater=clamp(landShore*.875+.5,0.,1.);${f}landCover=clamp(${at}.a*${(1 / COVER_SHARE).toFixed(3)},0.,1.)*(1.-lkWild);${wgsl ? 'let landLain: vec3f' : 'vec3 landLain'}=mix(baseColor.rgb,${at}.rgb*${V3}(.82,.88,.74)*sqrt(lkGrain),landCover);${wgsl ? 'baseColor=vec4f(landLain,baseColor.a);' : 'baseColor.rgb=landLain;'}diffuseColor=${V3}(1.);snowShare*=1.-landWater;}\n#endif\n`,
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n#ifdef DIFFUSE\n{landShore=(${at}.a-${(COVER_SHARE + (1 - COVER_SHARE) / 2).toFixed(3)})*${(2 * EDGE_RANGE_M / (1 - COVER_SHARE)).toFixed(4)};landWater=clamp(landShore*.875+.5,0.,1.);${wgsl?'var ':'float '}landUp=1.;\n#ifdef NORMAL\nlandUp=dot(normalize(${wgsl?'fragmentInputs.vNormalW':'vNormalW'}),${wgsl?'uniforms.landNormalUp':'landNormalUp'}.xyz);\n#endif\n${wgsl?'var ':'float '}steep=1.-smoothstep(.94,.98,landUp);steep*=smoothstep(2.,6.,landShore);landWater*=1.-steep;${f}landCover=clamp(${at}.a*${(1 / COVER_SHARE).toFixed(3)},0.,1.)*(1.-lkWild)*(1.-steep);${wgsl ? 'let landLain: vec3f' : 'vec3 landLain'}=mix(baseColor.rgb,${at}.rgb*${V3}(.82,.88,.74)*sqrt(lkGrain),landCover);${wgsl ? 'baseColor=vec4f(landLain,baseColor.a);' : 'baseColor.rgb=landLain;'}diffuseColor=${V3}(1.);snowShare*=1.-landWater;}\n#endif\n`,
     };
   }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
