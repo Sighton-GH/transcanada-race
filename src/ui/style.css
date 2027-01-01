@@ -494,10 +494,19 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
   .replay-overlay{padding:8px}
 }
 /* A narrow window with a keyboard: one column. The race at the top; the map, the shortcuts and the dials at the bottom. */
+/* The narrowest windows cannot hold the story above the map card as well as the place, a message and the sound line:
+   the story goes there, and only there. At 390 wide and up it stays. */
+@media (max-width:380px) and (min-height:561px){
+  html:not(.touch) .hud .story{display:none}
+  /* Two whole lines of a message, cut at the line rather than through it. */
+  html:not(.touch) .hud #toast{max-height:calc(2.7em + 26px);overflow:hidden}
+  /* The corner map keeps its picture and gives up its caption, as it already does at large text. */
+  html:not(.touch) .hud .map-card>div{display:none}
+}
 @media (max-width:620px) and (min-height:561px){
   html:not(.touch) .hud{display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:12px;--map-w:104px}
   /* The top takes what is left above the rest; when there is more than fits, the story gives way and its words scroll. */
-  html:not(.touch) .hud .hud-top{position:static;flex:0 1 auto;min-height:0;margin-bottom:auto;display:grid;grid-template:auto auto auto auto minmax(0,1fr)/minmax(0,1fr) auto;gap:6px 8px;align-items:start}
+  html:not(.touch) .hud .hud-top{position:static;flex:0 0 auto;margin-bottom:auto;display:grid;grid-template:auto auto auto auto minmax(0,1fr)/minmax(0,1fr) auto;gap:6px 8px;align-items:start}
   html:not(.touch) .hud :is(.hud-left,.hud-right,.hud-bottom){display:contents}
   html:not(.touch) .hud .systems{grid-column:1/-1;grid-row:2;justify-self:end;max-width:100%;font-size:.9rem;gap:4px}
   html:not(.touch) .hud .systems>:is(#slow-status,#hold-status){max-width:100%}
@@ -510,10 +519,6 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
   html:not(.touch) .hud #hud-notices{grid-column:1/-1;grid-row:3}
   html:not(.touch) .hud .sound-caption{grid-column:1/-1;grid-row:4;justify-self:start}
   html:not(.touch) .hud .story{grid-column:1/-1;grid-row:5;max-height:100%;overflow-y:auto;pointer-events:auto}
-  /* At this size the top has room for the place, one message and the sound line, and nothing else: the story goes
-     (as it already does at large text) and a long message keeps two lines, so neither spills onto the map card. */
-  html:not(.touch) .hud .story{display:none}
-  html:not(.touch) .hud #toast{max-height:calc(1.35em + 26px);overflow:hidden}
   html:not(.touch) .hud .place-card,html:not(.touch) .hud .race-position{padding:5px 11px 7px}
   html:not(.touch) .hud .region .eyebrow{display:none}
   html:not(.touch) .hud .region h2{font-size:1.15rem}
