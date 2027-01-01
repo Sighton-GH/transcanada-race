@@ -198,6 +198,9 @@ html.touch input[type=range]{height:44px}
   .touch-top button{width:52px;height:52px}.touch-sheet{top:calc(var(--edge-t) + 62px)}
 }
 
+/* A narrow window on its side puts the instruments between the steering buttons and the pedals: the buttons take
+   the room the steering pad has there, so they stop short of it. */
+@media (max-width:620px) and (min-aspect-ratio:1/1){html.touch .touch-arrows>div{width:calc((var(--pad-w) - var(--gap))/2)}}
 /* Held upright: hands at the bottom, the speed above them, the road in between. */
 @media (max-aspect-ratio:1/1){
   html.touch .touch-arrows>div{width:calc((100vw - var(--edge-l) - var(--edge-r) - 2*var(--pedal-w) - 2*var(--gap) - 14px)/2);max-width:120px}
