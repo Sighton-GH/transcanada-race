@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { createCampaign, stepCampaign, campaignWallet } from '../src/race/campaign';
 import { CREDITS_PER_KM, CLEAN_KM_BONUS, CHECKPOINT_BONUS, MAX_CREDITS, awardCheckpoint, awardFinish, createWallet, finishBonus, formatMoney, spend, stepWallet, validateWallet } from '../src/race/wallet';
 import { decodeSave, encodeSave, type GameSnapshot } from '../src/storage/save';
@@ -13,7 +14,7 @@ import { REPAIR_FULL_WORK, repairCost, requestRepair, repairTick } from '../src/
 import { CrashSequence, TOTALLED_SEQUENCE_S, TOTALLED_SLOW_MOTION_S } from '../src/app/crash-sequence';
 import { DEFAULT_BINDINGS, defaultSettings, validateSettings } from '../src/app/settings';
 import { CrashEffects, CRASH_POOL, smokeRate } from '../src/render/crash-effects';
-import { damageZones, deformBody, looseBumper, wheelTilt, MAX_CRUMPLE_M } from '../src/render/damage-shape';
+import { damageKey, damageZones, deformBody, looseBumper, wheelTilt, MAX_CRUMPLE_M } from '../src/render/damage-shape';
 import { createCarVisual } from '../src/render/car';
 import { VEHICLES, applyCollision, createVehicleState, type VehicleState, dentBody, validateVehicleState } from '../src/vehicles';
 import type { PlayerTelemetry, RouteMetadata } from '../src/race/types';
@@ -207,6 +208,26 @@ describe('crash visuals', () => {
     expect(out[2]).toBeLessThan(2.2 - MAX_CRUMPLE_M * .9);
     expect(out[6]).toBeGreaterThan(-.9);           // left door pushed in
     expect(out[11]).toBeCloseTo(-2.2 + .065, 3); // rear only has the original uniform dent
+  });
+  it('updates the actual body when the right-side damage and first dent would otherwise collide in the cache key', () => {
+    const state=(right:number,dent:number)=>{
+      const car=createVehicleState(carId);car.damage.body=1;
+      car.damage.wheels.frontRight=car.damage.wheels.rearRight=right/400;
+      car.damage.dents=Array<number>(46).fill(0);car.damage.dents[0]=(dent-.25)/60;
+      expect(validateVehicleState(structuredClone(car))).toBe(true);
+      return car;
+    };
+    const a=state(1,23),b=state(12,3),scene=nullScene(),visual=createCarVisual(scene,VEHICLES[0]!,false);
+    try{
+      visual.update(a);const body=scene.getMeshByName('sculpted-body')!,first=Array.from(body.getVerticesData(VertexBuffer.PositionKind)!);
+      visual.update(b);const second=Array.from(body.getVerticesData(VertexBuffer.PositionKind)!);
+      expect(second).not.toEqual(first);
+      visual.update(createVehicleState(carId));visual.update(b);
+      expect(Array.from(body.getVerticesData(VertexBuffer.PositionKind)!)).toEqual(second);
+      expect(damageKey(damageZones(a.damage))).not.toBe(damageKey(damageZones(b.damage)));
+      // Both states still use the same quantisation for identical shapes.
+      expect(damageKey(damageZones(b.damage))).toBe(damageKey(damageZones(structuredClone(b.damage))));
+    }finally{visual.dispose();}
   });
   it('the car rig shows torn bumpers and leaning wheels only when badly hit', () => {
     const scene = nullScene(), visual = createCarVisual(scene, VEHICLES[0]!, false);
