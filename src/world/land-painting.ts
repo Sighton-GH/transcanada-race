@@ -1,6 +1,7 @@
 /** Paints ground map squares for the graphics card. Runs in its own worker (src/app/land-painter.worker.ts), or on the page where there is none. */
 import { RACE_SECTIONS, legWorldFetch } from '../race/legs';
 import { LandCells } from './land-cells';
+import { stallLimited } from './steady-fetch';
 import type { LandSeason } from './land-seasons';
 import { mapLevels, MAP_PX, paintSquare, SQUARE_M } from './land-map';
 
@@ -13,7 +14,7 @@ export class SquarePainter {
   constructor(private readonly fetcher: typeof fetch = (input, init) => fetch(input, init)) {}
   async paint({ id, section, size, i, j, px, season, highway }: SquareRequest): Promise<PaintedSquare> {
     let cells = this.cells.get(section);
-    if (!cells) { const { leg } = RACE_SECTIONS[section - 1]!; this.cells.set(section, cells = new LandCells(leg.routeId, legWorldFetch(leg, this.fetcher))); }
+    if (!cells) { const { leg } = RACE_SECTIONS[section - 1]!; this.cells.set(section, cells = new LandCells(leg.routeId, stallLimited(legWorldFetch(leg, this.fetcher)))); }
     const side = SQUARE_M * size, { cells: open, complete } = await cells.aroundWithStatus(i * side - 32, j * side - 32, (i + 1) * side + 32, (j + 1) * side + 32);
     // A failed indexed cell is not blank land. Never cache a partial paint.
     if (!complete) return { id, levels: null, retry: true };

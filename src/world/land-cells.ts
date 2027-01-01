@@ -45,7 +45,7 @@ export class LandCells {
   private async read(key: string): Promise<OpenCell> {
     const [sha256, bytes] = LAND_CELLS[this.routeId]![key]!, name = key.replaceAll('-', 'm').replace(',', '_');
     const signal = this.signal ?? new AbortController().signal, response = await this.fetcher(`/world/land/cell-${name}-${sha256.slice(0, 12)}.json`, { signal, redirect: 'error', mode: 'same-origin' });
-    if (!response.ok || !response.body) throw new Error(`Land cell unavailable (${response.status})`);
+    if (!response.ok || !response.body) { void response.body?.cancel().catch(() => undefined); throw new Error(`Land cell unavailable (${response.status})`); }
     const data = await readBoundedBytes(response.body, bytes, signal);
     if (globalThis.crypto?.subtle && hex(await crypto.subtle.digest('SHA-256', data)) !== sha256) throw new Error('Land cell does not match its published sum');
     const cell = JSON.parse(new TextDecoder().decode(data)) as LandCell;

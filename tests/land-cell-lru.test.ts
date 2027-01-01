@@ -46,3 +46,20 @@ it('distinguishes an unavailable indexed ground cell from genuinely blank unmapp
   expect(await painter.paint({...request,id:3,i:100000,j:100000})).toEqual({id:3,levels:null});
  }finally{warn.mockRestore();}
 });
+
+it('does not let a silent land-paint request occupy a worker slot forever',async()=>{
+ const key=Object.keys(LAND_CELLS[RACE_SECTIONS[0]!.leg.routeId]!)[0]!;
+ const [i,j]=key.split(',').map(Number);
+ const fetcher=raceWorldFetch();let calls=0;
+ const painter=new SquarePainter(async (input,init)=>++calls===1?new Promise<Response>(()=>undefined):fetcher(input,init));
+ const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
+ vi.useFakeTimers();
+ try{
+  const request={id:1,section:1,size:1,i:i!*4+1,j:j!*4+1,px:'small',season:'summer'} as const;
+  const result=painter.paint(request);
+  await vi.advanceTimersByTimeAsync(20_001);
+  expect(await Promise.race([result,Promise.resolve('still stuck')])).toEqual({id:1,levels:null,retry:true});
+  vi.useRealTimers();
+  expect((await painter.paint({...request,id:2})).levels).not.toBeNull();
+ }finally{vi.clearAllTimers();vi.useRealTimers();warn.mockRestore();}
+});
