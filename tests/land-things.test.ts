@@ -393,3 +393,13 @@ it('checks the expanded minimum width of a mapped building against road clearanc
   // Map width=.5m, actual drawn/solid width=2.5m, crossing the clearance line.
   expect(blocked.solids).toHaveLength(0);
 });
+
+it('checks a modeled round tank against roads using its actual minimum diameter',()=>{
+  const tank=new OpenCell({...data,region:'metro',land:[],streets:[],rails:[],rivers:[],power:[],barriers:[],buildings:[[400,400,1,1,0,30,4]],things:[]});
+  const fixture=input({cells:[tank],use:new LandUse(new Map(),[tank]),region:'metro',beyondVerge:()=>100});
+  const free=buildThings(fixture);
+  expect(free.solids.length).toBeGreaterThan(0);
+  const blocked=buildThings({...fixture,clearing:(x,z)=>x>201.3?null:{x,z}});
+  // Its drawn tank has a 1.5m radius even though the map rectangle is .5m wide.
+  expect(blocked.solids).toHaveLength(0);
+});

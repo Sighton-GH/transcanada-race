@@ -318,7 +318,10 @@ export function buildThings(input: ThingsInput): LandThings {
       if(kind>=THINGS.hydrant)continue;
       if(input.buildings&&nearBuilding(input.buildings,x,z,0))continue;
       const l=long*LAND_STEP_M,w=Math.max(2.5,wide*LAND_STEP_M),angle=turn/100;
-      const y = ground(x, z); if (y === undefined || !freeOfRoads(x, z, l, w, angle, input.clearing)) continue;
+      // A round tank is drawn and collided as a circle of at least 1.5m
+      // radius, even when its source rectangle is smaller or elongated.
+      const diameter = kind === 4 ? Math.max(3, w) : undefined;
+      const y = ground(x, z); if (y === undefined || !freeOfRoads(x, z, diameter ?? l, diameter ?? w, angle, input.clearing)) continue;
       const cos=Math.cos(angle),sin=Math.sin(angle);
       const footprint=outline([[-1,-1],[-1,1],[1,1],[1,-1]].map(([a,b])=>{
         const dx=a*l/2,dz=b*w/2;
