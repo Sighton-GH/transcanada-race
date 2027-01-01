@@ -254,11 +254,18 @@ describe('G28 the nozzle goes into the car', () => {
   }
   const cars = VEHICLES.map(def => def.id);
   it.each(cars.flatMap(id => [[id, -1], [id, 1]] as [string, -1 | 1][]))('of %s on side %i: %# the tip is 7 cm in, in the middle of the opening, and the arm clears the body', (id, side) => {
-    for (const change of [{}, { gapM: 3 }, { gapM: -3 }, { acrossM: 2.6 }, { acrossM: 4.2, gapM: 1.5 }, { pitch: .07 }, { damage: .7 }]) {
-      const r = drawn(id, side, change), says = JSON.stringify({ id, side, change, r });
-      expect(r.depth, says).toBeCloseTo(NOZZLE.insertedM, 3); expect(r.aside, says).toBeLessThan(.002);
-      expect(Math.abs(r.skinAtFiller), says).toBeLessThan(.004); expect(r.under, says).toBeGreaterThan(.05); expect(r.clear, says).toBeGreaterThan(.03);
-      expect(r.slideToWrist, says).toBeLessThan(.001); expect(r.left, says).toBe(0);
+    // One scene for this car and side: seven changes drawn in it rather than seven scenes built and thrown away,
+    // which is what ran a small machine out of memory.
+    const view = serviceView(id);
+    try {
+      for (const change of [{}, { gapM: 3 }, { gapM: -3 }, { acrossM: 2.6 }, { acrossM: 4.2, gapM: 1.5 }, { pitch: .07 }, { damage: .7 }]) {
+        const r = drawn(id, side, change, view), says = JSON.stringify({ id, side, change, r });
+        expect(r.depth, says).toBeCloseTo(NOZZLE.insertedM, 3); expect(r.aside, says).toBeLessThan(.002);
+        expect(Math.abs(r.skinAtFiller), says).toBeLessThan(.004); expect(r.under, says).toBeGreaterThan(.05); expect(r.clear, says).toBeGreaterThan(.03);
+        expect(r.slideToWrist, says).toBeLessThan(.001); expect(r.left, says).toBeUndefined();
+      }
+    } finally {
+      expect(view.dispose()).toBe(0);
     }
   });
   it('lines up outside the car, goes straight in, and comes straight out again', () => {
