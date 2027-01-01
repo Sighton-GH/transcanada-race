@@ -10,8 +10,9 @@ import {landElevationM} from './land-elevation';
 export function forestWork(input:ThingsInput,out:ThingBuilder){
   const {anchor,use,sampler,bounds}=input;
   farmWorks(input,out);
-  if(!['monashee','rockies','shuswap','selkirk','columbia'].includes(input.region)&&
-     !input.cells.some(c=>c.areas.some(a=>['burn','cut','slide'].includes(a.crop))))return;
+  const mountain=(region:ThingsInput['region'])=>['monashee','rockies','shuswap','selkirk','columbia'].includes(region);
+  if(!mountain(input.region)&&
+     !input.cells.some(c=>mountain(c.data.region)||c.areas.some(a=>['burn','cut','slide'].includes(a.crop))))return;
   const wooded=(x:number,z:number)=>{
     const k=use.at(x,z);
     return k===LAND.wood||k===LAND.coniferWood||k===LAND.broadleafWood;
@@ -51,7 +52,7 @@ export function forestWork(input:ThingsInput,out:ThingBuilder){
     if(!wooded(x,z)||input.beyondVerge(x,z)>155||input.taken(x,z)||input.built(x,z)||!input.clearing(x,z,0,5))continue;
     const X=x-anchor.x,Z=z-anchor.z,hit=sampler.sample(X,Z);
     if(!hit)continue;
-    const gap=use.disturbance(x,z)||forestGap(input.region,x,z,landElevationM(input.route?.frame,x,hit.height+anchor.y,z),Math.sqrt(Math.max(0,1-hit.normal.y**2)),wash(x,z));
+    const gap=use.disturbance(x,z)||forestGap(use.region(x,z)??input.region,x,z,landElevationM(input.route?.frame,x,hit.height+anchor.y,z),Math.sqrt(Math.max(0,1-hit.normal.y**2)),wash(x,z));
     if(gap!==2&&gap!==3)continue;
     const y=hit.height,h=gap===2?.26+f*.29:2+7*f;
     out.begin(X,Z,true,true);

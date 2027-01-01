@@ -250,7 +250,7 @@ it('assigns each disturbance stump to exactly one adjacent forest tile', async (
   const { forestWork } = await import('../src/world/forest-work');
   const build = (x0: number, x1: number) => {
     const out = new ThingBuilder();
-    const woodland = { at: () => LAND.wood, disturbance: () => 2 } as unknown as LandUse;
+    const woodland = { at: () => LAND.wood, region: () => null, disturbance: () => 2 } as unknown as LandUse;
     forestWork(input({ region: 'rockies', cells: [], use: woodland, bounds: { x0, x1, z0: 100, z1: 200 }, beyondVerge: () => 30 }), out);
     return Array.from({ length: out.standing.length / 8 }, (_, i) => ({ x: out.standing[i * 8]!, z: out.standing[i * 8 + 2]! }));
   };
@@ -268,7 +268,7 @@ it('creates high-elevation forest disturbance even when the package origin is it
   const { forestGap } = await import('../src/world/field-layout');
   const origin = new LocalFrame({ lat: 51.4536593375, lon: -116.2825193125, height: 1627.4122966457783 });
   const route = { frame: origin } as ThingsInput['route'];
-  const woodland = { at: () => LAND.wood, disturbance: () => 0 } as unknown as LandUse;
+  const woodland = { at: () => LAND.wood, region: () => null, disturbance: () => 0 } as unknown as LandUse;
   const area = { x0: 160, x1: 250, z0: 0, z1: 80 };
   const high = origin.toGlobal({ x: 200, y: 5, z: 40 }).height;
   expect(high).toBeGreaterThan(1600);
@@ -335,7 +335,7 @@ it('does not render duplicate agricultural rows across neighbouring tiles', () =
 it('draws each forest-track rut segment on one tile without a seam gap', async () => {
   const { forestWork } = await import('../src/world/forest-work');
   const track = new OpenCell({ ...data, land: [], streets: [[STREETS.track, 40, 0, steps([400, 150], [600, 150]), 1]], rails: [], barriers: [], power: [] });
-  const woodland = { at: () => LAND.wood, disturbance: () => 0, waterWithin: () => false } as unknown as LandUse;
+  const woodland = { at: () => LAND.wood, region: () => null, disturbance: () => 0, waterWithin: () => false } as unknown as LandUse;
   const build = (x0: number, x1: number) => {
     const out = new ThingBuilder();
     forestWork(input({ region: 'rockies', cells: [track], use: woodland, bounds: { x0, x1, z0: 100, z1: 200 }, beyondVerge: () => 30 }), out);
@@ -345,4 +345,24 @@ it('draws each forest-track rut segment on one tile without a seam gap', async (
   expect(left).toBeGreaterThan(0);
   expect(right).toBeGreaterThan(0);
   expect(left + right).toBe(all);
+});
+
+it('uses the mapped woodland region for disturbances even across a tile region boundary', async () => {
+  const { forestWork } = await import('../src/world/forest-work');
+  const { LocalFrame } = await import('../src/world/geodesy');
+  const route = { frame: new LocalFrame({ lat: 51.4536593375, lon: -116.2825193125, height: 1627.4122966457783 }) } as ThingsInput['route'];
+  const wood = new OpenCell({ ...data, region: 'rockies', land: [[LAND.wood, box(0, 0, 1000, 1000)]], streets: [], rails: [], rivers: [], power: [], barriers: [] });
+  const woodland = new LandUse(new Map([['0,0', useOfSquare([wood], 0, 0)]]), [wood]);
+  const area = { x0: 160, x1: 250, z0: 0, z1: 80 };
+  expect(woodland.region(200, 40)).toBe('rockies');
+  const build = (region: ThingsInput['region'], mapped = woodland) => {
+    const out = new ThingBuilder();
+    forestWork(input({ route, region, cells: mapped.cells, use: mapped, bounds: area, beyondVerge: () => 30 }), out);
+    return Array.from(out.standing);
+  };
+  const mountain = build('rockies');
+  expect(mountain.length).toBeGreaterThan(0);
+  expect(build('valley')).toEqual(mountain);
+  const valley = new OpenCell({ ...wood.data, region: 'valley' });
+  expect(build('rockies', new LandUse(new Map([['0,0', useOfSquare([valley], 0, 0)]]), [valley]))).toEqual([]);
 });
