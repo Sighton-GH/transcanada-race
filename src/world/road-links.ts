@@ -94,7 +94,9 @@ export type LinkNose = readonly [exit: string, s: number, lateral: number, again
 /** The room a gore sign needs, metres: its panel for a three-figure exit and 0.6 m clear on each side. */
 export const GORE_SIGN_ROOM_M = 2.7;
 export type RoadEdges = ReadonlyArray<readonly [number, number, number]>;
-export interface RoadLinkData { routeId: string; licence: string; source: string; groups: readonly RoadLinkGroup[]; /** Outside lane edges of the real highway along the whole route, as `RoadLinkGroup.edges`. */ edges?: RoadEdges }
+export interface RoadLinkData { routeId: string; licence: string; source: string; groups: readonly RoadLinkGroup[];
+  /** Exact station and sign metadata from this verified route and fitting profile. */
+  precomputed?:{packageSha256:string;roads:string;ends:string}; /** Outside lane edges of the real highway along the whole route, as `RoadLinkGroup.edges`. */ edges?: RoadEdges }
 
 export type P3 = [number, number, number];
 /** One cross-section of a link. Offsets are from (x, z) along the right-hand normal (nx, nz) of travel. */
@@ -1609,10 +1611,17 @@ function mouthOf(route: WorldRoute, link: LinkPlan): { mirrored: boolean; fromM:
 const MOUTH_ROUND_M = 1.5;
 
 
+/** Route-wide metadata is generated on the same verified prepared route
+ * as runtime. Unverified/synthetic routes, alternate trial geometry and
+ * stale unmarked extracts must still compute their actual plans. */
+function canUseRoadPlaces(route:WorldRoute):boolean{
+ const built=roadLinkData(route.id)?.precomputed;
+ return !!built&&built.packageSha256===route.verifiedPackageSha&&built.roads===trials.roads&&built.ends===trials.ends;
+}
 /** Chainages where a link passes over the highway. */
-export function linkCrossingsOver(route: WorldRoute): number[] { return roadLinkGroups(route).flatMap(group => (trials.roads==='now'?group.over:undefined) ?? planned(route, group).flatMap(plan => crossingsOver(route, plan))); }
+export function linkCrossingsOver(route: WorldRoute): number[] { const use=canUseRoadPlaces(route);return roadLinkGroups(route).flatMap(group => (use?group.over:undefined) ?? planned(route, group).flatMap(plan => crossingsOver(route, plan))); }
 /** Where a gore sign fits between the highway and each exit ramp, past the nose. */
-export function linkNoses(route: WorldRoute): LinkNose[] { return roadLinkGroups(route).flatMap(group => (trials.roads==='now'?group.noses:undefined) ?? planned(route, group).flatMap(plan => gorePlaces(route, plan))); }
+export function linkNoses(route: WorldRoute): LinkNose[] { const use=canUseRoadPlaces(route);return roadLinkGroups(route).flatMap(group => (use?group.noses:undefined) ?? planned(route, group).flatMap(plan => gorePlaces(route, plan))); }
 const planned = (route: WorldRoute, group: RoadLinkGroup) => linkPlans(route, group.fromM, group.toM).filter(plan => plan.spec === group);
 
 export function crossingsOver(route: WorldRoute, plan: GroupPlan): number[] {

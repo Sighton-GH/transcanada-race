@@ -241,6 +241,8 @@ export class WorldRoute {
    * is checked against it, then fitted to this route.
    */
   readonly source: WorldRoute;
+  /** Hash of the package actually verified by the loader, not an ID guessed by callers. */
+  readonly verifiedPackageSha?: string;
   /**
    * A joined race route (src/world/race-world.ts): its sections in road order, each one world
    * package's own route in this route's frame. Empty for a single package. Corridor rules that
@@ -264,7 +266,7 @@ export class WorldRoute {
     }
     this.effectiveBridges = merged;
   }
-  constructor(data: RoutePackage, source?: WorldRoute, sections: readonly WorldRouteSection[] = []) {
+  constructor(data: RoutePackage, source?: WorldRoute, sections: readonly WorldRouteSection[] = [], verifiedPackageSha?:string) {
     validateRoute(data);
     this.sections = Object.freeze([...sections]);
     const { points, ...rest } = data, stations = this.stations = new StationStore(points);
@@ -277,6 +279,7 @@ export class WorldRoute {
     this.endsAtHope = end.sourceId === HOPE_WATER_AVENUE_RUNOUT && geodesicDistance(end, HOPE_DOUGLAS_KNOT) < 100;
     this.id = data.id; this.title = data.title; this.fullRouteComplete = data.fullRouteComplete; this.undivided = data.undivided === true; this.elevationStatus = data.elevationStatus;
     this.source = source ?? this;
+    this.verifiedPackageSha=verifiedPackageSha;
     const joined = (select: (route: WorldRoute) => ReadonlyArray<readonly [number, number]>) =>
       this.sections.flatMap(q => select(q.route).map(([a,b]) => [Math.max(a+q.offsetM,q.startM),Math.min(b+q.offsetM,q.endM)] as const).filter(([a,b]) => a<b));
     this.authoredBridges = this.sections.length ? joined(q=>q.authoredBridges) :
@@ -644,7 +647,7 @@ export async function loadWorldRoute(fetcher: typeof fetch = fetch, manifest?: W
   const streamed = data.meshStationSpacingM === 12, source = streamed ? new WorldRoute(data) : undefined;
   if (data.id === HOPE_ROUTE_ID) prepareHopeCorridor(data);
   if (streamed) easeCorridor(data);
-  const route = new WorldRoute(data, source);
+  const route = new WorldRoute(data, source, [], m.route.sha256);
   if (route.id !== m.route.id) throw new Error('World route identity mismatch');
   if (Math.abs(route.length - m.totalLength) > 0.01 || route.fullRouteComplete !== m.fullRouteComplete) throw new Error('World manifest coverage mismatch');
   return route;

@@ -60,3 +60,6 @@ passed the second native launch and both launches with the extension
 hidden. Record launch order and retain every outcome when comparing
 an intermittent failure. The probe does not control system shader
 caches and is not a driving or frame-pacing test.
+
+### Road-placement metadata (January 2027 audit)
+The road compiler now records full-precision crossing stations and gore-sign placements together with the verified route-package hash and the road/bridge-end fitting profile. A matching loaded route can read these arrays without eagerly fitting every road group in the section. Unverified packages, synthetic fixtures, and different diagnostic trial settings still calculate the actual geometry. The regression compares every cached crossing and gore location to the full runtime plans for all 936 groups and verifies that the metadata read calls no route samples. The isolated skew-overpass test previously exceeded its unchanged 20 s deadline (24.16 s); the independent performance prototype passed at 6.36 s and the composed path-and-performance candidate passed at 9.90 s with other audit work running. This is a test/startup planning improvement, not a GPU frame-rate benchmark.
