@@ -20,5 +20,28 @@
       "9,-5": "0b98ae48fd75e4c786598c871e1432254c6c42e2c6c51aaa8efd8e4e0811a343",
       "9,-4": "644d31c79f8b4fdf2822d461fa6d56f217da5ea1175bd90cd2c419e74e81464b"
     }
+  },
+  {
+    "routeId": "hwy1-kamloops-salmon-arm-dev-v1",
+    "sectionId": "kamloops-salmon-arm",
+    "relationId": 2903415,
+    "source": "https://www.openstreetmap.org/relation/2903415",
+    "sourceFile": "assets/geodata/osm-roadside/hwy1-kamloops-salmon-arm/raw/chunk-010.json.gz",
+    "sourceSha256": "648c9c4d7247e3bf584ce6fb730ac9294fce2121426fdb295692fc85a5f0de92",
+    "members": 58,
+    "outerRings": 1,
+    "innerRings": 5,
+    "evidence": "Nine odd-crossing rows match the complete pinned Shuswap Lake relation: all 752 non-rim old vertices within 0.44m of the source shoreline (simplified projected ring). Exact matching endpoints assemble one outer and five closed inner rings. Restore only the verified fingerprinted incomplete rows; retain unrelated water rows and existing source islands. The 388 source-road stations previously classified wet on odd bands are all outside the complete source lake. Clipped source-area comparison retains 99.627–99.994% overlap and 13.9345 km² of the 13.9353 km² valid source area within formerly odd bands.",
+    "replace": {
+      "2,1": "315c04e44740bf579031c178e504ce54ee503addc3aac5b5088291b7a8b13626",
+      "5,-2": "e5218b6e9b6b3d6ab980980288843ff15c46866d588ddb689eb29c3e31d5c351",
+      "5,-3": "7f5eb063b780cf982af5f0dc6db8146d78b38acbeea2a93efaf411a436235ab6",
+      "3,2": "78d9ec999a03f42ebc22ab442adb9155792aa57abf8d88d6e4da16c590b44c7c",
+      "1,1": "db2531586966a1e9677694d0c3b12cb9be9f99a29f11d58744538a16fe3a1fbf",
+      "4,2": "f04e86c3ea4a325cc5bf3eda9342a13450b7051fe0b02f7d296ebd8046b24706",
+      "2,2": "18d4076323bfd6dfa1895b463ca7242f693fefaf88cab0561062949692b7f7ec",
+      "3,1": "e7f2680ca5b262831c5c616492e41957e850fb0dc41df02cec29c52d332bb42f",
+      "5,2": "ebdc08ed32f6b3618e92ba3440dc4f00457a0c788f20b778d427825e9a1e78a2"
+    }
   }
 ]
