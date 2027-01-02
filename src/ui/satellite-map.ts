@@ -24,10 +24,10 @@ const startWorker = (): SatelliteWorker | null => { try { return typeof Worker =
 export class SatelliteMap {
   private worker: SatelliteWorker | null = null; private started = false; private next = 1;
   private readonly pictures = new Map<string, ImageBitmap>(); private readonly failed = new Map<string, number>(); private readonly asked = new Map<number, string>();
-  private wanted: SatelliteTile[] = []; private overview: ImageBitmap | null = null;
+  private wanted: SatelliteTile[] = []; private view = new Set<string>(); private overview: ImageBitmap | null = null;
   /** Called when a new picture is there. */
   changed: (() => void) | null = null;
-  /** `overviewPx`: pixels across the whole road's picture; a small map takes a small one. `kept`: squares in memory, a quarter of a megabyte each. */
+  /** `overviewPx`: pixels across the whole road's picture; a small map takes a small one. `kept`: squares in memory, a quarter of a megabyte each, more only where one view needs more. */
   constructor(private readonly overviewPx: number, private readonly kept: number, private readonly make: () => SatelliteWorker | null = startWorker, private readonly now: () => number = () => performance.now()) {}
   /** True once there is land to draw. */
   get ready(): boolean { return this.overview !== null; }
@@ -45,7 +45,8 @@ export class SatelliteMap {
     else { this.pictures.set(key, picture); this.failed.delete(key); this.trim(); }
     this.pump(); if (picture) this.changed?.();
   }
-  private trim(): void { for (const [key, picture] of this.pictures) { if (this.pictures.size <= this.kept) break; picture.close(); this.pictures.delete(key); } }
+  /** A square of the view that was drawn last stays, however many those are: one thrown out would be painted again at once, and push out the next. */
+  private trim(): void { for (const [key, picture] of this.pictures) { if (this.pictures.size <= this.kept) break; if (this.view.has(key)) continue; picture.close(); this.pictures.delete(key); } }
   private pump(): void {
     if (!this.worker) return; const on = new Set(this.asked.values());
     while (this.asked.size < AHEAD && this.wanted.length) { const tile = this.wanted.shift()!, key = tileKey(tile); if (!on.has(key) && !this.pictures.has(key)) { on.add(key); this.ask(key, tile); } }
@@ -65,17 +66,17 @@ export class SatelliteMap {
       ctx.save(); ctx.translate(x, y); ctx.scale(1, -1); ctx.drawImage(picture, -over, -over, w + 2 * over, h + 2 * over); ctx.restore();
     };
     if (this.overview) place(this.overview, OVERVIEW, 0);
-    const level = levelFor(metresAPixel), overviewM = (OVERVIEW.east - OVERVIEW.west) * 71_000 / this.overviewPx, wanted: SatelliteTile[] = [], over = metresAPixel * .5;
+    const level = levelFor(metresAPixel), overviewM = (OVERVIEW.east - OVERVIEW.west) * 71_000 / this.overviewPx, wanted: SatelliteTile[] = [], view = new Set<string>(), over = metresAPixel * .5;
     if (metresAPixel < overviewM * .8) for (let at = Math.max(0, level - UNDER); at <= level; at++) {
       const tiles = tilesIn(box, at);
       for (const tile of tiles) {
-        const key = tileKey(tile), picture = this.picture(key); if (picture) { place(picture, tileBox(tile), over); continue; }
+        const key = tileKey(tile), picture = this.picture(key); if (picture) { view.add(key); place(picture, tileBox(tile), over); continue; }
         // The level that is wanted, and under it only the widest step: two levels up it takes a sixteenth of the squares.
         if (at === level - 1 && level >= UNDER) continue;
-        const failedAt = this.failed.get(key); if (failedAt === undefined || this.now() - failedAt > RETRY_MS) wanted.push(tile);
+        const failedAt = this.failed.get(key); if (failedAt === undefined || this.now() - failedAt > RETRY_MS) { view.add(key); wanted.push(tile); }
       }
     }
-    this.wanted = wanted; this.pump();
+    this.wanted = wanted; this.view = view; this.pump();
   }
   dispose(): void { this.worker?.terminate(); this.worker = null; this.started = true; this.asked.clear(); this.wanted = []; this.changed = null; for (const picture of this.pictures.values()) picture.close(); this.pictures.clear(); this.overview?.close(); this.overview = null; }
 }

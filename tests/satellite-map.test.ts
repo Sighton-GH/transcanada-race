@@ -64,6 +64,12 @@ describe('the picture under the maps', () => {
     for (const west of [-120, -119, -118]) { map.draw(pen().ctx, plane, { west, east: west + .01, south: 50.6, north: 50.605 }, 200); answer(); } expect(map.held).toBe(2); expect(closed).toHaveBeenCalledTimes(2);
     map.dispose(); expect(closed).toHaveBeenCalledTimes(5); draw(); expect(sent).toHaveLength(0);
   });
+  it('paints every square of a view once, also where the view takes more squares than are kept, and lets go of them afterwards', () => {
+    const { sent, map, answer } = make(6), view = { west: -121.6, east: -121.2, south: 50.45, north: 50.7 }, draw = () => map.draw(pen().ctx, plane, view, 60), asked: string[] = [];
+    for (let look = 0; look < 40; look++) { draw(); while (sent.length) { asked.push(JSON.stringify(sent[0]!.tile)); answer(); } }
+    expect(asked.length).toBeGreaterThan(7); expect(new Set(asked).size).toBe(asked.length); expect(map.held).toBe(asked.length - 1);
+    for (let look = 0; look < 3; look++) { map.draw(pen().ctx, plane, { west: -118.01, east: -118, south: 50.6, north: 50.605 }, 200); while (sent.length) answer(); } expect(map.held).toBe(6);
+  });
   it('stays out of the way where there is no worker', () => { const map = new SatelliteMap(640, 8, () => null), { ctx, drawn } = pen(); map.draw(ctx, plane, box, 20); map.draw(ctx, plane, box, 20); expect(drawn).toHaveLength(0); expect(map.ready).toBe(false); map.dispose(); });
 });
 
