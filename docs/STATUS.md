@@ -131,6 +131,26 @@ When a settings slider kept focus behind a newly opened dialog, the controller's
 ## Scoped map-audit baseline acceptance (1 January 2027; G02, G23)
 
 An explicit `audit:map --accept --leg ...` used to remove known faults belonging to every other leg; accepting a partial distance interval could also clear a rounded 250 m bucket partly outside the inspected interval. The real CLI fixture reproduced both scope risks. Baseline acceptance now preserves unselected legs and partially covered buckets, while retiring fully inspected buckets. The production known-fault list was not changed. Eight focused CLI cases passed; detailed severity/count matching remains open.
+## New Afton mine, preserve terrain rather than grading the industrial boundary (1 January 2027; G02, G03, G16, G29)
+
+The industrial-mine polygon at km 429.542 is not a parking lot. Source
+OSM way 843551594 explicitly has industrial=mine and landuse=industrial;
+the reported 65% lot slope lies more than 112 m inside it. A source-retained
+35-node boundary now prevents the parking-lot grader from flattening the
+open mine ground classified as industrial. Explicit mapped parking, actual
+building pads, roadwork, water and all other land-use classes retain their
+previous behavior. No road/rail alignment, source terrain package, or save
+change. Native MRDEM independently verifies the source height fidelity:
+676 exact rendered sample positions near the reported location improve
+from 3.86 m to 1.02 m mean absolute error. The 428–431 km audit removes
+two existing false lot-slope reports (65.01% and 25.78%), 6→4 known, 0
+fresh; all other rows and 2 m water coverage are identical. A second
+676-point native source grid around the farther km 430.281 site improves
+from 68.34 to 58.60 m MAE; that large underlying far-terrain discrepancy
+remains open and is distinct from incorrectly grading a whole mine as a
+lot. This does not establish surveyed mine access, individual structures
+or the full gate.
+
 ## Fraser gorge missing terrain surveys, km 223.375 and 224.051 (1 January 2027; G02, G03, G16)
 
 The detailed package has no terrain triangles at two verified creek-bank sites

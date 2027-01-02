@@ -1,0 +1,216 @@
+{
+  "url": "https://api.openstreetmap.org/api/0.6/way/843551594/full",
+  "sha256": "9844469bf1347877931932f8aed148ac9d154aa0028e1c82d2aba041e18deb55",
+  "licence": "OpenStreetMap contributors ODbL",
+  "wayId": "843551594",
+  "version": "7",
+  "tags": {
+    "industrial": "mine",
+    "landuse": "industrial",
+    "name": "Coeur New Afton",
+    "operator": "Coeur Mining",
+    "resource": "Copper, Gold"
+  },
+  "ring": [
+    {
+      "lat": 50.6644388,
+      "lon": -120.5258422
+    },
+    {
+      "lat": 50.6646935,
+      "lon": -120.5255414
+    },
+    {
+      "lat": 50.6654289,
+      "lon": -120.5246238
+    },
+    {
+      "lat": 50.6662256,
+      "lon": -120.523393
+    },
+    {
+      "lat": 50.6664961,
+      "lon": -120.5198508
+    },
+    {
+      "lat": 50.6668481,
+      "lon": -120.5156269
+    },
+    {
+      "lat": 50.6664612,
+      "lon": -120.5103902
+    },
+    {
+      "lat": 50.6659252,
+      "lon": -120.504533
+    },
+    {
+      "lat": 50.6658182,
+      "lon": -120.5021301
+    },
+    {
+      "lat": 50.665641,
+      "lon": -120.5003435
+    },
+    {
+      "lat": 50.6656478,
+      "lon": -120.4986268
+    },
+    {
+      "lat": 50.665764,
+      "lon": -120.49691
+    },
+    {
+      "lat": 50.6663245,
+      "lon": -120.4931192
+    },
+    {
+      "lat": 50.6598858,
+      "lon": -120.4942734
+    },
+    {
+      "lat": 50.6547815,
+      "lon": -120.4942938
+    },
+    {
+      "lat": 50.6421485,
+      "lon": -120.4910457
+    },
+    {
+      "lat": 50.640764,
+      "lon": -120.5035668
+    },
+    {
+      "lat": 50.6412787,
+      "lon": -120.5171328
+    },
+    {
+      "lat": 50.6420351,
+      "lon": -120.5212324
+    },
+    {
+      "lat": 50.6430451,
+      "lon": -120.525856
+    },
+    {
+      "lat": 50.6433015,
+      "lon": -120.5330544
+    },
+    {
+      "lat": 50.6436396,
+      "lon": -120.5389653
+    },
+    {
+      "lat": 50.643797,
+      "lon": -120.5429414
+    },
+    {
+      "lat": 50.6498659,
+      "lon": -120.5425565
+    },
+    {
+      "lat": 50.6557681,
+      "lon": -120.5416295
+    },
+    {
+      "lat": 50.6604178,
+      "lon": -120.5426298
+    },
+    {
+      "lat": 50.660712,
+      "lon": -120.5398929
+    },
+    {
+      "lat": 50.6604145,
+      "lon": -120.5356242
+    },
+    {
+      "lat": 50.6604614,
+      "lon": -120.5343533
+    },
+    {
+      "lat": 50.6607372,
+      "lon": -120.5321244
+    },
+    {
+      "lat": 50.6612094,
+      "lon": -120.5303638
+    },
+    {
+      "lat": 50.6616299,
+      "lon": -120.5296752
+    },
+    {
+      "lat": 50.6622416,
+      "lon": -120.5285939
+    },
+    {
+      "lat": 50.6634812,
+      "lon": -120.5270034
+    },
+    {
+      "lat": 50.6644388,
+      "lon": -120.5258422
+    }
+  ],
+  "elevationVerification": {
+    "url": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif",
+    "etag": "\"1bf055857edce86b1311967c8d88395e-9997\"",
+    "transform": [
+      30.0,
+      0,
+      -2500020.0,
+      0,
+      -30.0,
+      4000020.0
+    ],
+    "tileRow": 225,
+    "tileCol": 49,
+    "compressedOffset": 68127329126,
+    "compressedBytes": 1099608,
+    "compressedSha": "179cf9b5641ac124b75165b9e1ef5f82213e084776ee0faac5b9f5f31fd4520b",
+    "sha256": "435e2d135c9addb9379525f5bcfffcfb7697bcff9b7bf47b0272a78d3eb666c7",
+    "countValid": 262144,
+    "conversion": {
+      "model": "CGG2013a NAD83(CSRS)v6 geoid undulation",
+      "source": "https://cdn.proj.org/ca_nrc_CGG2013an83.tif",
+      "sourceSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+      "sourceRasterScaleApplied": 0.001,
+      "sourceRasterOffsetApplied": 0.0,
+      "license": "https://open.canada.ca/en/open-government-licence-canada",
+      "method": "Apply GeoTIFF band scale/offset before bilinear geoid undulation N; NAD83 ellipsoidal h = CGVD2013 orthometric H + N; published NAD83(CSRS) to WGS84 (2) 3D Helmert",
+      "horizontalTransformationAccuracyMetres": 1,
+      "epochLimitation": "NRN generic NAD83(CSRS) source does not identify coordinate epoch; no sub-metre surveying claim"
+    },
+    "rows": [
+      {
+        "label": "wet edge",
+        "actualHeight": 683.9846980543807,
+        "lat": 50.659656007993505,
+        "lon": -120.53256794077416,
+        "sourceOrthometric": 703.92724609375,
+        "sourceEllipsoid": 687.9277480663732,
+        "error": -3.9430500119924545
+      },
+      {
+        "label": "outer bank",
+        "actualHeight": 683.9846980543807,
+        "lat": 50.659656007993505,
+        "lon": -120.53256794077416,
+        "sourceOrthometric": 703.92724609375,
+        "sourceEllipsoid": 687.9277480663732,
+        "error": -3.9430500119924545
+      },
+      {
+        "label": "inner bank",
+        "actualHeight": 683.9846980543807,
+        "lat": 50.659656007993505,
+        "lon": -120.53256794077416,
+        "sourceOrthometric": 703.92724609375,
+        "sourceEllipsoid": 687.9277480663732,
+        "error": -3.9430500119924545
+      }
+    ],
+    "note": "MRDEM30 native DTM range-read with exact WGS84 ellipsoid conversion; no HRDEM1m coverage verified for this site. The MRDEM validation points are terrain observations, not surveyed lot/road grades."
+  }
+}

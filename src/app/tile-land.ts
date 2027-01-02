@@ -3,6 +3,7 @@ import { layout } from '../world/generated/route-sites';
 import {tileClocks} from './tile-workshop-timing';
 import {trials} from '../trials/pack-3';
 import {gradeLots} from '../world/lot-grade';
+import {newAftonMineGround,pavedLotGround} from '../world/mine-ground';
 import { landmarkViews } from '../world/land-notices';
 import { LANES } from '../world/land-sites';
 import { highwaySide } from '../world/road-links';
@@ -185,7 +186,7 @@ const LEVEL_FROM_M = .9;
  * that run out into the hillside. The road's own ground and the edges of the tile stay as they are.
  */
 export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, osm: OsmRoadside | null | undefined, interval: readonly [number, number], pavement?: { mesh: SurfaceMesh; anchor: Vec3 }, use?: LandUse): number {
-  const pavedLot=(kind:number|undefined)=>kind===LAND.parking||kind===LAND.commercial||kind===LAND.industrial;
+  const mine=newAftonMineGround(route.id,route.frame.origin);
   const sampler = new SurfaceSampler([terrain.mesh], 48), { anchor } = terrain, { positions } = terrain.mesh, pads: { lot:boolean; ring: { x: number; z: number }[]; level: number; reach: number; x0: number; z0: number; x1: number; z1: number }[] = [];
   for (const building of osm?.buildingsIn(interval[0], interval[1])??[]) {
     const ring = footprintOf(route, building).map(p => ({ x: p.x - anchor.x, z: p.z - anchor.z }));
@@ -201,7 +202,7 @@ export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh
   const near = roadside(route, Math.max(0, interval[0] - 300), Math.min(route.length, interval[1] + 300)); let moved = 0;
   for (let i = 0; i < positions.length; i += 3) {
     const x = positions[i]!, z = positions[i + 2]!, here = cells.get(`${Math.floor(x / size)},${Math.floor(z / size)}`); const kind=use?.at(x+anchor.x,z+anchor.z);
-    const lot=pavedLot(kind);
+    const lot=pavedLotGround(kind,kind===LAND.industrial&&(mine?.(x+anchor.x,z+anchor.z)??false));
     if(lot)lots[i/3]=1;
     if(!here&&!lot)continue;
     let most = 0, sum = 0, levels = 0;

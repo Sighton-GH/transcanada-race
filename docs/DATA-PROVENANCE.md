@@ -961,3 +961,20 @@ centreline, or source package hash changes. The mapped streams are OSM ways
 202843666 and 313328188 (v3), ODbL © OpenStreetMap contributors. No crossing
 type or water level is inferred from the nearby railway tags. Federal
 elevation source terms: Open Government Licence – Canada.
+
+
+## New Afton industrial mine terrain classification (1 January 2027)
+
+OSM source way 843551594, version 7, explicitly identifies an industrial
+mine, not an entirely paved yard. Its complete 35-node outline, source URL,
+SHA-256 and tags are retained in `assets/geodata/new-afton-mine/source.json`;
+the licensed native geodetic boundary generates
+`src/world/generated/new-afton-mine.ts` via
+`python tools/geodata/compile_new_afton_mine.py`. OSM contributors, ODbL 1.0.
+The boundary excludes only the industrial-class open mine ground from the
+parking-lot grading pass; explicitly mapped parking and existing road or
+building grades are unchanged. Independent native MRDEM 30 m DTM source
+block metadata, hash and vertical-transformation provenance are included in
+the same source receipt. The 1 m HRDEM source check did not supply a validated
+block at this site; no sub-metre survey claim is made. No proprietary imagery
+or inferred mine-access/structures are used.

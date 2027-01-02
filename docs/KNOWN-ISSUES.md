@@ -38,6 +38,18 @@
 - The inactive settings slider adjustment is fixed in the audit candidate and covered by a menu-poll regression. A native controller and browser scene acceptance check remain outstanding.
 - The already-connected controller startup timer also has a focused regression fix. Actual hardware controller coverage remains open.
 - Controller handoff no longer inherits another controller’s held button state in focused and isolated Chromium simulated-input checks.
+## New Afton mine lot classification, bounded geography correction (1 January 2027; G02/G03/G16)
+
+Two earlier parking-slope flags around the mine at km 429.542 and 430.281
+were caused by treating the entire source-mapped industrial mine boundary
+as a parking/industrial paved lot. The source-backed local exclusion
+preserves the native hill terrain and still grades actual mapped parking.
+Other lots and all broad map/release checks remain outstanding. Native
+MRDEM still shows a 58.60 m mean absolute error across the separate
+far-terrain grid around km 430.281 (667 m lateral). This local source
+classification change does not resolve that underlying terrain discrepancy
+or certify the mine's visual details.
+
 ## Fraser gorge far-bank survey, focused source correction (1 January 2027; G02, G03, G16)
 
 The known 23.12 m hanging-water cluster at km 223.375 (six edges), and
@@ -168,7 +180,7 @@ The list is `tools/audit/known-faults.json`; the check fails only on what is not
 - **The railway on the far bank at km 809** goes up and down and jogs sideways, since the land's cells are coarse there, and its bridge near km 809.1 climbs steeply.
 - **Playgrounds and benches** are not in the fetched map files (one of each).
 - **Slivers and doubled edges in pavement** at nearly every junction: not visible, but they cost triangles.
-- **Lots steeper than 5%** at 76 places, at most 67% (km 429.5): the lot meets ground that belongs to a ramp.
+- **Lots steeper than 5%** at 76 places at that historical checkpoint. The largest apparent slope at km 429.5 was later identified as a mapped mine boundary, not a parking lot; see the bounded source correction above. Other lots remain open.
 - **Small creeks near Vancouver** are filled to 85 to 91%; over all, the section from Horseshoe Bay to Hope is at 94.5%.
 
 ## Crashes, crews and traffic, 28 December 2026 (G06, G08, G11, G17)
