@@ -209,3 +209,27 @@ it.each(['watch','photo','replay'] as const)('scales %s zoom with the chosen dis
   expect(orbit.radius).toBe(100);
   expect(orbit.upperRadiusLimit).toBe(100);
 });
+
+it('does not put the paused live car crash camera jolt into an unrelated replay cockpit',async()=>{
+ const {ArrivalFrameGate}=await import('../src/ui/photo-options');
+ const {renderer,camera,state,campaign}=rendererFixture();Object.assign(renderer,{arrival:new ArrivalFrameGate()});
+ renderer.setCamera('cockpit');renderer.update(state,campaign,0);const normal=camera.position.clone();
+ const shock={shake:{x:.4,y:.2,z:-.1},orbit:null,message:null};renderer.setCrash(shock);renderer.update(state,campaign,0);
+ expect(Vector3.Distance(camera.position,normal)).toBeGreaterThan(.1);
+ renderer.setReplayFrame({timeS:0,worldUtcMs:campaign.worldUtcMs,progressM:0,vehicles:[],weather:campaign.weather,events:[]});
+ renderer.update(state,campaign,0);expect(Vector3.Distance(camera.position,normal)).toBeLessThan(1e-8);
+ // The live crash presentation remains owned by the paused drive.
+ renderer.setReplayFrame(null);renderer.update(state,campaign,0);expect(Vector3.Distance(camera.position,normal)).toBeGreaterThan(.1);
+});
+
+ it('does not force an unrelated replay chase camera into the live wreck orbit',async()=>{
+ const {ArrivalFrameGate}=await import('../src/ui/photo-options');
+ const {renderer,camera,state,campaign}=rendererFixture();Object.assign(renderer,{arrival:new ArrivalFrameGate()});
+ renderer.setCamera('chase');camera.position.set(state.position.x,state.position.y+3.1,state.position.z-8.2);renderer.update(state,campaign,0);const normal=camera.position.clone();
+ renderer.setCrash({shake:{x:.4,y:.2,z:-.1},orbit:{angleRad:.9,distanceM:16,heightM:6},message:'TOTALLED'});renderer.update(state,campaign,0);
+ expect(Vector3.Distance(camera.position,normal)).toBeGreaterThan(1);
+ renderer.setReplayFrame({timeS:0,worldUtcMs:campaign.worldUtcMs,progressM:0,vehicles:[],weather:campaign.weather,events:[]});
+ renderer.setCamera('replay');renderer.setCamera('chase');camera.position.copyFrom(normal);renderer.update(state,campaign,0);
+ expect(Vector3.Distance(camera.position,normal)).toBeLessThan(1e-8);
+ renderer.setReplayFrame(null);renderer.update(state,campaign,0);expect(Vector3.Distance(camera.position,normal)).toBeGreaterThan(1);
+ });
