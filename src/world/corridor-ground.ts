@@ -36,6 +36,7 @@ import { linkPlans } from './road-links';
 import { MeshHeights, NaturalGround, type NaturalMesh } from './natural-ground';
 import { fraserWestBankSampler } from './fraser-west-bank-sampler';
 import { newAftonFarGroundSampler } from './new-afton-far-ground';
+import { harperWetlandGroundSampler } from './harper-wetland-ground';
 import type { WorldRoute } from './route';
 import { portalHalfWidth, PORTAL_BOX_M, PORTAL_MARGIN_M, PORTAL_TOP_M, TUNNEL_CROWN_M, tunnelSpans } from './tunnel-lining';
 import { flatM } from './flat';
@@ -309,7 +310,8 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   // A retained native survey supplements only the unsurveyed Fraser bank.
   const survey = (start < 54_000 && end > 50_100 ? fraserWestBankSampler(route.id, route.frame.origin) : undefined) ??
     (start < 68_200 && end > 63_800 ? newAftonFarGroundSampler(route.id, route.frame.origin) : undefined);
-  const natural = new NaturalGround(own, naturalMesh, neighbours.map(n => n.heights), input.coarse, survey);
+  const coarse = start < 44_000 && end > 38_000 ? harperWetlandGroundSampler(route.id, route.frame.origin) : undefined;
+  const natural = new NaturalGround(own, naturalMesh, neighbours.map(n => n.heights), input.coarse, survey ?? coarse, coarse);
   yield;
 
   // ---- What the roads ask of the ground --------------------------------------------------------

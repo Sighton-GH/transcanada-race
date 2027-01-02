@@ -38,6 +38,16 @@
 - The inactive settings slider adjustment is fixed in the audit candidate and covered by a menu-poll regression. A native controller and browser scene acceptance check remain outstanding.
 - The already-connected controller startup timer also has a focused regression fix. Actual hardware controller coverage remains open.
 - Controller handoff no longer inherits another controller’s held button state in focused and isolated Chromium simulated-input checks.
+## Unnamed lake near Harper Creek, bounded bank correction (1 January 2027; G02/G03/G16)
+
+The earlier 13.42 m hanging-water edge at km489.757 was reproduced in five
+edges on tile hwy1-kamloops-salmon-arm-018. Original far terrain here spans
+400 m triangles; the native 30 m survey restores the accurate source
+shoreline heights while preserving existing mapped water level and shape.
+The local target now has zero unsupported water edges. Other river/creek
+and broad map/release issues remain open; the known fault registry is not
+changed.
+
 ## New Afton mine lot classification, bounded geography correction (1 January 2027; G02/G03/G16)
 
 Two earlier parking-slope flags around the mine at km 429.542 and 430.281
@@ -174,7 +184,7 @@ The list is `tools/audit/known-faults.json`; the check fails only on what is not
 - **Steps beside ramps.** Where a ramp's lane leaves the highway while it already climbs, a wedge of 5 to 10 m has a step beside the road, 16 to
   28 cm high at 7 places (km 14.4, 15.5, 43.9, 54.7, 89.7, 442.2, 484.6). The ramp's height has to meet the road's before
   `pavement-cut.ts` cuts it.
-- **Water at a cliff.** On a few sheer walls a creek still ends in the air: 82 m at km 225.8, 17 m at km 297.9 and 232.3, 13 m at km 489.8.
+- **Water at a cliff.** Historical reports include 82 m at km225.8, 17 m at km297.9 and232.3, and 13 m at km489.8. The two documented source corrections at225.835 and489.757 are bounded; the other sites and full-map clearance remain open.
 - **Water that runs uphill** in the sheet as it is drawn, mostly where a creek meets a river: 394 road pieces, the most 51 m.
 - **Where two sections of the map meet**, far from the road, the ground has steps of up to 20 m at 600 to 760 m from the road (km 364.5), and the check finds the edge of
   one section's ground above the other's.

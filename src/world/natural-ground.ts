@@ -27,11 +27,11 @@ export class MeshHeights {
     }
   }
   /** Height in the mesh's frame, or undefined where the mesh has no triangle. */
-  at(wx: number, wz: number): number | undefined {
+  at(wx: number, wz: number, coarseSurvey?: (x:number,z:number,base:number)=>number): number | undefined {
     const x = wx - this.mesh.anchor.x, z = wz - this.mesh.anchor.z, list = this.cells.get(key(Math.floor(x / this.size), Math.floor(z / this.size)));
     if (!list) return undefined;
     const p = this.mesh.positions, n = this.mesh.indices;
-    let best: number | undefined;
+    let best: number | undefined, bestTriangle = -1;
     for (const t of list) {
       const a = n[t]! * 3, b = n[t + 1]! * 3, c = n[t + 2]! * 3;
       const x1 = p[a]! - x, z1 = p[a + 2]! - z, x2 = p[b]! - x, z2 = p[b + 2]! - z, x3 = p[c]! - x, z3 = p[c + 2]! - z;
@@ -40,7 +40,16 @@ export class MeshHeights {
       const u = ((z2 - z3) * -x3 + (x3 - x2) * -z3) / det, v = ((z3 - z1) * -x3 + (x1 - x3) * -z3) / det, w = 1 - u - v;
       if (u < -1e-5 || v < -1e-5 || w < -1e-5) continue;
       const y = u * p[a + 1]! + v * p[b + 1]! + w * p[c + 1]! + this.mesh.anchor.y;
-      if (best === undefined || y > best) best = y;
+      if (best === undefined || y > best) {best = y;bestTriangle=t;}
+    }
+    // The far raw strip can have triangles hundreds of metres long. A
+    // source-specific higher-resolution survey may correct only those faces.
+    if(best!==undefined&&coarseSurvey&&bestTriangle>=0){
+      const corrected=coarseSurvey(wx,wz,best);
+      if(corrected===best)return best;
+      const a=n[bestTriangle]!*3,b=n[bestTriangle+1]!*3,c=n[bestTriangle+2]!*3;
+      const length=(i:number,j:number)=>Math.hypot(p[i]!-p[j]!,p[i+2]!-p[j+2]!);
+      if(Math.max(length(a,b),length(b,c),length(c,a))>120)return corrected;
     }
     return best;
   }
@@ -71,7 +80,7 @@ const PIECE_M = 30, EDGE_CELL_M = 60, SEARCH_M = 480;
 export class NaturalGround {
   private readonly edges = new Map<number, number[]>();
   private readonly pieces: number[] = [];
-  constructor(private readonly own: MeshHeights, mesh: NaturalMesh, private readonly neighbours: readonly MeshHeights[], private readonly coarse?: (x: number, z: number) => number | undefined, private readonly addedSurvey?: (x: number, z: number, base: number) => number) {
+  constructor(private readonly own: MeshHeights, mesh: NaturalMesh, private readonly neighbours: readonly MeshHeights[], private readonly coarse?: (x: number, z: number) => number | undefined, private readonly addedSurvey?: (x: number, z: number, base: number) => number, private readonly coarseSurvey?: (x:number,z:number,base:number)=>number) {
     // Open edges of the package's ground, in pieces of at most PIECE_M.
     const n = mesh.indices, p = mesh.positions, count = new Map<number, number>(), pair = 4194304;
     for (let t = 0; t + 2 < n.length; t += 3) for (let k = 0; k < 3; k++) {
@@ -93,8 +102,8 @@ export class NaturalGround {
    * A bounded additional native survey may correct the fallback after the
    * edge blend; it must not override an existing detailed terrain triangle. */
   at(x: number, z: number): { height: number; fromSurvey: number } | undefined {
-    let y = this.own.at(x, z);
-    for (const other of this.neighbours) { if (y !== undefined) break; y = other.at(x, z); }
+    let y = this.own.at(x, z, this.coarseSurvey);
+    for (const other of this.neighbours) { if (y !== undefined) break; y = other.at(x, z, this.coarseSurvey); }
     if (y !== undefined) return { height: y - relief(x, z), fromSurvey: 0 };
     const edge = this.edgeHeight(x, z), far = this.coarse?.(x, z), grid = far !== undefined && Number.isFinite(far) ? far : undefined;
     if (!edge) return grid === undefined ? undefined : { height: (this.addedSurvey?.(x, z, grid) ?? grid) - relief(x, z), fromSurvey: SEARCH_M };

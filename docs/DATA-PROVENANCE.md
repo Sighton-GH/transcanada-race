@@ -994,3 +994,20 @@ and with a smooth perimeter feather. No source geometry changes or
 invented earthworks. Federal elevation data under the Open Government
 Licence – Canada; no Google imagery or proprietary source used. 1 m
 terrain coverage not validated here.
+
+
+## Unnamed lake near Harper Creek, coarse bank supplement (1 January 2027)
+
+Native federal MRDEM 30 m DTM range-read block226,52, exact source datum,
+CGG2013a transform, compressed/decoded pixel hashes and 24×21 retained
+float32 crop in `assets/geodata/harper-wetland-ground/source.json`. Source
+lake OSM way121193347 v1 and adjacent wetland121193354 v1 (no name), ODbL,
+independently matched by provincial Freshwater Atlas lake poly700191368
+and wetland poly700191672; the mapped lake contains the actual measured
+target. Original raw terrain triangle spans400 m at this bank, and native
+source is higher than the inaccurate interpolated terrain. The retained
+native crop, generated via `python tools/geodata/compile_harper_wetland_ground.py`,
+supplements only coarse or absent terrain on the bounded far hillside.
+No proprietary imagery, new lake elevation, moved outline, invented
+structure, road or rail geometry, or raw package changes. Federal source
+under Open Government Licence – Canada; 1 m coverage not validated.

@@ -1,0 +1,415 @@
+{
+  "url": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif",
+  "etag": "\"1bf055857edce86b1311967c8d88395e-9997\"",
+  "transform": [
+    30.0,
+    0,
+    -2500020.0,
+    0,
+    -30.0,
+    4000020.0
+  ],
+  "tileRow": 226,
+  "tileCol": 52,
+  "compressedOffset": 68469999407,
+  "compressedBytes": 1125011,
+  "compressedSha": "50786f223984cba9d8179c5418d01b7a4c22f48a2678f9299aa9418bd794f811",
+  "sha256": "bddec1943fc3fbff7261974cbaf1fbd055e22659ab8c53b306c12524e89354b2",
+  "countValid": 262144,
+  "geokeys": {
+    "1024": 1,
+    "1025": 1,
+    "2054": 9102,
+    "3072": 3979,
+    "3076": 9001
+  },
+  "rows": [
+    {
+      "label": "wet edge",
+      "actualHeight": 647.1499639106914,
+      "lat": 50.71219708850365,
+      "lon": -119.7574029268813,
+      "sourceOrthometric": 664.75341796875,
+      "sourceEllipsoid": 648.3735628081486,
+      "error": -1.2235988974571228
+    },
+    {
+      "label": "outer bank",
+      "actualHeight": 633.7388495747,
+      "lat": 50.71220874130941,
+      "lon": -119.75740359771595,
+      "sourceOrthometric": 664.97265625,
+      "sourceEllipsoid": 648.5927583137527,
+      "error": -14.853908739052713
+    },
+    {
+      "label": "inner bank",
+      "actualHeight": 633.881444814615,
+      "lat": 50.7121871592623,
+      "lon": -119.75740355048434,
+      "sourceOrthometric": 664.56982421875,
+      "sourceEllipsoid": 648.1900051878765,
+      "error": -14.308560373261571
+    }
+  ],
+  "conversion": {
+    "model": "CGG2013a NAD83(CSRS)v6 geoid undulation",
+    "source": "https://cdn.proj.org/ca_nrc_CGG2013an83.tif",
+    "sourceSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+    "sourceRasterScaleApplied": 0.001,
+    "sourceRasterOffsetApplied": 0.0,
+    "license": "https://open.canada.ca/en/open-government-licence-canada",
+    "method": "Apply GeoTIFF band scale/offset before bilinear geoid undulation N; NAD83 ellipsoidal h = CGVD2013 orthometric H + N; published NAD83(CSRS) to WGS84 (2) 3D Helmert",
+    "horizontalTransformationAccuracyMetres": 1,
+    "epochLimitation": "NRN generic NAD83(CSRS) source does not identify coordinate epoch; no sub-metre surveying claim"
+  },
+  "cropShape": [
+    24,
+    21
+  ],
+  "cropGlobalWindow": [
+    115866,
+    26854,
+    115890,
+    26875
+  ],
+  "cropSha256": "1b72cbde5c0efa63ffcabf1214ce03cf3193d27176b9907d3f97f1aa524680ae",
+  "nodata": -32767,
+  "license": "https://open.canada.ca/en/open-government-licence-canada",
+  "scope": "Native terrain shore and hill around unnamed mapped waterbody and wetland near Harper Creek at race489.757, more than1.5km from highway. Coarse raw triangle edges measured 400m, source replacement only where coarse or missing.",
+  "waterSources": {
+    "121193347": {
+      "url": "https://api.openstreetmap.org/api/0.6/way/121193347/full",
+      "sha256": "7633eee99037e86babb451596c9d909af4d1b1a7b7c5ed81d8108e24ed3b1084",
+      "wayId": "121193347",
+      "version": "1",
+      "tags": {
+        "natural": "water",
+        "source": "NRCan-CanVec-7.0"
+      },
+      "ring": [
+        [
+          50.7099718,
+          -119.7572918
+        ],
+        [
+          50.7099946,
+          -119.7570959
+        ],
+        [
+          50.7102338,
+          -119.7568547
+        ],
+        [
+          50.7112336,
+          -119.756431
+        ],
+        [
+          50.711631,
+          -119.7559887
+        ],
+        [
+          50.7118233,
+          -119.7558704
+        ],
+        [
+          50.7121451,
+          -119.7559325
+        ],
+        [
+          50.7123915,
+          -119.7561458
+        ],
+        [
+          50.712571,
+          -119.7565661
+        ],
+        [
+          50.7126151,
+          -119.7569937
+        ],
+        [
+          50.7124556,
+          -119.7572677
+        ],
+        [
+          50.7118518,
+          -119.7576728
+        ],
+        [
+          50.7111382,
+          -119.7578291
+        ],
+        [
+          50.7104005,
+          -119.7578
+        ],
+        [
+          50.7101242,
+          -119.7576991
+        ],
+        [
+          50.7100031,
+          -119.7575068
+        ],
+        [
+          50.7099718,
+          -119.7572918
+        ]
+      ]
+    },
+    "121193354": {
+      "url": "https://api.openstreetmap.org/api/0.6/way/121193354/full",
+      "sha256": "4d045f731c91ba7ccb346408b402b32276fb7d33585e3fe840c89f6881141cda",
+      "wayId": "121193354",
+      "version": "1",
+      "tags": {
+        "natural": "wetland",
+        "source": "NRCan-CanVec-7.0"
+      },
+      "ring": [
+        [
+          50.7119248,
+          -119.7558754
+        ],
+        [
+          50.7121392,
+          -119.7556905
+        ],
+        [
+          50.712272,
+          -119.7556685
+        ],
+        [
+          50.7125772,
+          -119.7557732
+        ],
+        [
+          50.7128731,
+          -119.756026
+        ],
+        [
+          50.7134161,
+          -119.7568695
+        ],
+        [
+          50.7135123,
+          -119.757101
+        ],
+        [
+          50.7135114,
+          -119.7572545
+        ],
+        [
+          50.7134687,
+          -119.7573809
+        ],
+        [
+          50.7130737,
+          -119.7574337
+        ],
+        [
+          50.7126915,
+          -119.7575872
+        ],
+        [
+          50.7124627,
+          -119.7576396
+        ],
+        [
+          50.7119387,
+          -119.7576244
+        ],
+        [
+          50.7125189,
+          -119.7571985
+        ],
+        [
+          50.7126108,
+          -119.756996
+        ],
+        [
+          50.7125695,
+          -119.7565536
+        ],
+        [
+          50.712392,
+          -119.7561464
+        ],
+        [
+          50.7121463,
+          -119.755926
+        ],
+        [
+          50.7119248,
+          -119.7558754
+        ]
+      ]
+    }
+  },
+  "provinceSources": {
+    "FWA_LAKES_POLY": {
+      "url": "https://openmaps.gov.bc.ca/geo/pub/ows?service=WFS&version=1.1.0&request=GetFeature&typeName=pub%3AWHSE_BASEMAPPING.FWA_LAKES_POLY&bbox=-119.7615%2C50.708%2C-119.753%2C50.7165%2CEPSG%3A4326&srsName=EPSG%3A4326&outputFormat=application%2Fjson&maxFeatures=200",
+      "sha256": "aa6d8b1eb5fac1450bff3b413e541f980069f10648bf2ea2d3ddeefe5a0abe24",
+      "features": 1
+    },
+    "FWA_WETLANDS_POLY": {
+      "url": "https://openmaps.gov.bc.ca/geo/pub/ows?service=WFS&version=1.1.0&request=GetFeature&typeName=pub%3AWHSE_BASEMAPPING.FWA_WETLANDS_POLY&bbox=-119.7615%2C50.708%2C-119.753%2C50.7165%2CEPSG%3A4326&srsName=EPSG%3A4326&outputFormat=application%2Fjson&maxFeatures=200",
+      "sha256": "3c46f6f398b8882ea6dc05ba5731303c7a5fda334a896493ad777833ab3c1788",
+      "features": 1
+    }
+  },
+  "coarseTriangleProof": {
+    "tile": "hwy1-kamloops-salmon-arm-018",
+    "sha": "acf299923d8f3a6f6db0c6f2788e1be0118fb696382dbbd8626a213cf652884f",
+    "rows": [
+      {
+        "label": "wet edge",
+        "actualHeight": 647.1499639106914,
+        "lat": 50.71219708850365,
+        "lon": -119.7574029268813,
+        "sourceOrthometric": 664.75341796875,
+        "sourceEllipsoid": 648.3735628081486,
+        "error": -1.2235988974571228,
+        "raw": 636.5198251856491,
+        "coarse": 623.5273554455489,
+        "vertices": [
+          {
+            "local": {
+              "x": 1624.733561,
+              "y": 311.073268,
+              "z": -693.284634
+            },
+            "geo": {
+              "lat": 50.71155581802354,
+              "lon": -119.75654148088475,
+              "height": 647.6159776821733
+            }
+          },
+          {
+            "local": {
+              "x": 1350.917386,
+              "y": 265.27885,
+              "z": -400.321217
+            },
+            "geo": {
+              "lat": 50.71418977487167,
+              "lon": -119.76041653693197,
+              "height": 601.7326916884631
+            }
+          },
+          {
+            "local": {
+              "x": 1633.522283,
+              "y": 309.769347,
+              "z": -683.441214
+            },
+            "geo": {
+              "lat": 50.711644269107964,
+              "lon": -119.75641701554628,
+              "height": 646.3132338691503
+            }
+          }
+        ]
+      },
+      {
+        "label": "outer bank",
+        "actualHeight": 633.7388495747,
+        "lat": 50.71220874130941,
+        "lon": -119.75740359771595,
+        "sourceOrthometric": 664.97265625,
+        "sourceEllipsoid": 648.5927583137527,
+        "error": -14.853908739052713,
+        "raw": 636.332232190296,
+        "coarse": 623.3042534030974,
+        "vertices": [
+          {
+            "local": {
+              "x": 1624.733561,
+              "y": 311.073268,
+              "z": -693.284634
+            },
+            "geo": {
+              "lat": 50.71155581802354,
+              "lon": -119.75654148088475,
+              "height": 647.6159776821733
+            }
+          },
+          {
+            "local": {
+              "x": 1350.917386,
+              "y": 265.27885,
+              "z": -400.321217
+            },
+            "geo": {
+              "lat": 50.71418977487167,
+              "lon": -119.76041653693197,
+              "height": 601.7326916884631
+            }
+          },
+          {
+            "local": {
+              "x": 1633.522283,
+              "y": 309.769347,
+              "z": -683.441214
+            },
+            "geo": {
+              "lat": 50.711644269107964,
+              "lon": -119.75641701554628,
+              "height": 646.3132338691503
+            }
+          }
+        ]
+      },
+      {
+        "label": "inner bank",
+        "actualHeight": 633.881444814615,
+        "lat": 50.7121871592623,
+        "lon": -119.75740355048434,
+        "sourceOrthometric": 664.56982421875,
+        "sourceEllipsoid": 648.1900051878765,
+        "error": -14.308560373261571,
+        "raw": 636.6785528175533,
+        "coarse": 623.7040530387312,
+        "vertices": [
+          {
+            "local": {
+              "x": 1624.733561,
+              "y": 311.073268,
+              "z": -693.284634
+            },
+            "geo": {
+              "lat": 50.71155581802354,
+              "lon": -119.75654148088475,
+              "height": 647.6159776821733
+            }
+          },
+          {
+            "local": {
+              "x": 1350.917386,
+              "y": 265.27885,
+              "z": -400.321217
+            },
+            "geo": {
+              "lat": 50.71418977487167,
+              "lon": -119.76041653693197,
+              "height": 601.7326916884631
+            }
+          },
+          {
+            "local": {
+              "x": 1633.522283,
+              "y": 309.769347,
+              "z": -683.441214
+            },
+            "geo": {
+              "lat": 50.711644269107964,
+              "lon": -119.75641701554628,
+              "height": 646.3132338691503
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

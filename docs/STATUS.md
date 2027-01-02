@@ -131,6 +131,23 @@ When a settings slider kept focus behind a newly opened dialog, the controller's
 ## Scoped map-audit baseline acceptance (1 January 2027; G02, G23)
 
 An explicit `audit:map --accept --leg ...` used to remove known faults belonging to every other leg; accepting a partial distance interval could also clear a rounded 250 m bucket partly outside the inspected interval. The real CLI fixture reproduced both scope risks. Baseline acceptance now preserves unselected legs and partially covered buckets, while retiring fully inspected buckets. The production known-fault list was not changed. Eight focused CLI cases passed; detailed severity/count matching remains open.
+## Unnamed lake near Harper Creek, km 489.757 (1 January 2027; G02/G03/G16)
+
+At 1.5 km lateral distance, the original terrain strip has a triangle
+spanning 400 m through the lake bank. Native federal MRDEM 30 m and
+independent OSM/Freshwater Atlas lake outlines establish the real shoreline;
+the existing water level is close to the source, but original ground is
+approximately 15 m too low. The retained local native survey corrects only
+coarse (over 120 m triangle edge) or absent original terrain, fades out of
+its small source window, and does not override finer detailed raw terrain
+or move water, streams or the highway. The actual three bank samples fall
+within 1.87 m of native source after correction; all five unsupported
+water edges on the target tile disappear (13.42 m maximum before).
+Exact 486–492 km audit 15→14 known, no fresh; target water deficit falls
+0.0063638→0.0061769, mapped water378434→378461/381522; other reports
+unchanged. Four focused files19 tests, typecheck/lint pass. No full gate
+or surveyed bathymetry claim.
+
 ## New Afton far mine-pit native terrain, km 430.281 (1 January 2027; G02, G03, G16)
 
 The separate far-terrain discrepancy found after the mine-lot correction
