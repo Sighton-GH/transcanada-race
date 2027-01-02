@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { expect, it, vi } from 'vitest';
 import { createTraffic } from '../src/ai/traffic';
+import type { WorldGroundActor } from '../src/ai/world-actors';
 import { getVehicleDefinition } from '../src/vehicles';
 import { drive, driver, placeAt, realGame, rendererStub } from './support/real-game';
 
@@ -15,7 +16,7 @@ vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock
  * single frame of contact.
  */
 async function boot(seed: number, at: number, offset: number) {
-  mocks.create.mockImplementation(async (_canvas: any, route: any) => rendererStub(route)); vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  mocks.create.mockImplementation(async (_canvas: HTMLCanvasElement, route: Parameters<typeof rendererStub>[0]) => rendererStub(route)); vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   const { game, errors } = await realGame();
   game.ui.startOptions(game.vehicle);
   for (const [id, value] of [['#start-mode', 'free-drive'], ['#start-rivals', 'on']] as const) { const s = document.querySelector<HTMLSelectElement>(id)!; s.value = value; s.dispatchEvent(new Event('change', { bubbles: true })); }
@@ -34,7 +35,7 @@ it('probe: abstract traffic through a car with a body', async () => {
     if (i % 6) return false;
     samples++;
     // A promoted car keeps its abstract id, so the bodies' ids are the managed set.
-    const actors = game.campaign.worldActors.ground, managed = new Set(actors.map((actor: any) => actor.id));
+    const actors = game.campaign.worldActors.ground, managed = new Set(actors.map((actor: WorldGroundActor) => actor.id));
     for (const agent of game.campaign.traffic.agents) {
       if (managed.has(agent.id)) continue;
       for (const actor of actors) {
