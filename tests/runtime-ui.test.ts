@@ -652,6 +652,20 @@ describe('menu DOM behavior',()=>{
    ui.closeModal();expect(document.activeElement).toBe(trigger);
   }finally{ui.dispose();}
  });
+ it('keeps the fullscreen button label in sync with prefixed and standard fullscreen changes',()=>{
+  const beforeWebkit=Object.getOwnPropertyDescriptor(document,'webkitFullscreenElement'),beforeStandard=Object.getOwnPropertyDescriptor(document,'fullscreenElement');
+  let webkit:Element|null=null,standard:Element|null=null;
+  Object.defineProperty(document,'webkitFullscreenElement',{configurable:true,get:()=>webkit});Object.defineProperty(document,'fullscreenElement',{configurable:true,get:()=>standard});
+  webkit=document.documentElement;const ui=new GameUI(vi.fn()),button=document.querySelector<HTMLElement>('#fullscreen-button')!;
+  try{
+   expect(button.textContent).toBe('Leave full screen');
+   webkit=null;document.dispatchEvent(new Event('webkitfullscreenchange'));expect(button.textContent).toBe('Full screen');
+   webkit=document.documentElement;document.dispatchEvent(new Event('webkitfullscreenchange'));expect(button.textContent).toBe('Leave full screen');
+   webkit=null;document.dispatchEvent(new Event('webkitfullscreenchange'));expect(button.textContent).toBe('Full screen');
+   standard=document.documentElement;document.dispatchEvent(new Event('fullscreenchange'));expect(button.textContent).toBe('Leave full screen');
+   standard=null;document.dispatchEvent(new Event('fullscreenchange'));expect(button.textContent).toBe('Full screen');
+  }finally{ui.dispose();if(beforeWebkit)Object.defineProperty(document,'webkitFullscreenElement',beforeWebkit);else Reflect.deleteProperty(document,'webkitFullscreenElement');if(beforeStandard)Object.defineProperty(document,'fullscreenElement',beforeStandard);else Reflect.deleteProperty(document,'fullscreenElement');}
+ });
  it('reflects remapped driving shortcuts and clears replay-specific styling when another dialog opens',()=>{
   const ui=new GameUI(vi.fn()),settings=defaultSettings();settings.bindings.camera='KeyB';ui.updateBindings(settings);
   expect(document.querySelector('[data-action="camera"] kbd')!.textContent).toBe('B');

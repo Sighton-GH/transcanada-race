@@ -129,6 +129,12 @@ describe('phones and tablets',()=>{
   root.requestFullscreen=async()=>{throw new TypeError('denied');};expect(await toggleFullscreen(doc)).toBe('unavailable');
   root.requestFullscreen=async()=>undefined;expect(await toggleFullscreen(doc)).toBe('entered');
  });
+ it('does not report leaving prefixed fullscreen unless an actual exit API is available',async()=>{
+  const root={},doc={documentElement:root,webkitFullscreenElement:root,webkitExitFullscreen:undefined as (()=>Promise<void>)|undefined};
+  expect(await toggleFullscreen(doc as unknown as Document)).toBe('unavailable');
+  const exit=vi.fn(async()=>undefined);doc.webkitExitFullscreen=exit;
+  expect(await toggleFullscreen(doc as unknown as Document)).toBe('left');expect(exit).toHaveBeenCalledOnce();
+ });
  it('gives the wake lock back when the drive pauses before it was granted',async()=>{
   let grant:(v:unknown)=>void=()=>undefined;const release=vi.fn(async()=>undefined);
   Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:()=>new Promise(r=>{grant=r;})}});

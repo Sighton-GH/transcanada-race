@@ -6,7 +6,7 @@ import { policeMarker } from '../ai/speed-check';
 import {CAR_OUTLINES} from './car-outlines';
 import {drawnWeather,skyCover,skyUtcMs} from '../race/drive-look';
 import type {Season,TimeOfDayMode} from '../race/types';
-import {isMobileDevice} from '../app/device';
+import {fullscreenActive,isMobileDevice} from '../app/device';
 import {resolutionChoices,thisScreen} from '../render/resolution';
 import {AUTOPILOT_KMH,keyLabel,QUALITY_NAMES} from '../app/settings';
 import type {Action,Settings} from '../app/settings';
@@ -134,7 +134,8 @@ export class GameUI {
   this.app.addEventListener('change',e=>{const id=(e.target as Element).id;if(id==='start-mode')this.syncStartMode();else if(id==='start-scenery'||id==='pause-scenery')this.syncScenery(id==='start-scenery'?'start':'pause');if(id==='start-mode'||id==='start-difficulty')this.policeHint();if(id.startsWith('start-')||id.startsWith('pause-'))syncChoices(this.overlay);},{signal:this.abort.signal});
   // Another quality or distance can change what Automatic draws: say the new figure once it is applied.
   this.overlay.addEventListener('change',e=>{if(!['quality','renderDistanceM','resolutionLines','renderScale'].includes((e.target as HTMLElement).dataset.setting??''))return;window.setTimeout(()=>{this.sayResolution();const line=this.overlay.querySelector('#view-distance-now'),field=this.overlay.querySelector<HTMLSelectElement>('[data-setting="renderDistanceM"]');if(line&&field)line.textContent=this.viewDistanceText(Number(field.value));},0);},{signal:this.abort.signal});
-  const fullscreen=this.app.querySelector<HTMLElement>('#fullscreen-button')!;document.addEventListener('fullscreenchange',()=>{fullscreen.textContent=document.fullscreenElement?'Leave full screen':'Full screen';},{signal:this.abort.signal});
+  const fullscreen=this.app.querySelector<HTMLElement>('#fullscreen-button')!,syncFullscreen=()=>{fullscreen.textContent=fullscreenActive()?'Leave full screen':'Full screen';};
+  for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,syncFullscreen,{signal:this.abort.signal});syncFullscreen();
   // The keys along the bottom come up with the mouse and step back once it rests.
   this.app.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&!this.hud.hidden)this.wake(AWAKE_MS);},{signal:this.abort.signal,passive:true});
   this.overlay.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const items=focusableControls(this.overlay);if(!items.length)return;const first=items[0]!,last=items[items.length-1]!,active=document.activeElement;

@@ -19,11 +19,18 @@ export function startsWithTouch(signals:DeviceSignals=deviceSignals()):boolean {
 
 interface FullscreenDocument extends Document {webkitFullscreenElement?:Element|null;webkitExitFullscreen?:()=>Promise<void>|void;}
 interface FullscreenElement extends HTMLElement {webkitRequestFullscreen?:()=>Promise<void>|void;}
+/** The same fullscreen state for the toggle and its visible control, including WebKit's older API. */
+export function fullscreenActive(doc:Document=document):boolean {const d=doc as FullscreenDocument;return !!(d.fullscreenElement??d.webkitFullscreenElement);}
 /** Enter or leave full screen. 'unavailable' where the browser has no page full screen (iPhone Safari) or refused it. */
 export async function toggleFullscreen(doc:Document=document):Promise<'entered'|'left'|'unavailable'> {
   const d=doc as FullscreenDocument,root=doc.documentElement as FullscreenElement;
   try{
-    if(d.fullscreenElement??d.webkitFullscreenElement){await (d.exitFullscreen?d.exitFullscreen():d.webkitExitFullscreen?.());return 'left';}
+    if(fullscreenActive(d)){
+      if(typeof d.exitFullscreen==='function')await d.exitFullscreen();
+      else if(typeof d.webkitExitFullscreen==='function')await d.webkitExitFullscreen();
+      else return 'unavailable';
+      return 'left';
+    }
     if(typeof root.requestFullscreen==='function')await root.requestFullscreen({navigationUI:'hide'});
     else if(typeof root.webkitRequestFullscreen==='function')await root.webkitRequestFullscreen();
     else return 'unavailable';
