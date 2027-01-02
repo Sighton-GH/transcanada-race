@@ -1113,3 +1113,24 @@ second overlaid mesh. The scope is guarded by the exact mapped link and
 source endpoints. Gravel verges and independent ramp profile corrections
 are not modified. This is material correction, not a surveyed real-world
 width, grade, lane geometry or posted-speed claim.
+
+### Kamloops recessed retail fascia
+
+The retained OSM commercial footprint way 125570344 v2 (height 5.083 m,
+`source=City of Kamloops`) and way 136256021 v6 (mapped retail/building
+footprint, `source=City of Kamloops`) contain actual recessed corners.
+The exact generated placed footprints and frontage metadata are in the
+regression fixture `tests/fixtures/kamloops-retail-facades.json`.
+OpenStreetMap contributors, ODbL; read-only source responses
+`https://api.openstreetmap.org/api/0.6/way/125570344/full` and
+`https://api.openstreetmap.org/api/0.6/way/136256021/full` (response
+SHA-256 respectively
+`7523a141711345884bef5a97a59bda294541bb1d621ccafce6d629ac60fb7380` and
+`d22ed8af95b22011e7e8aab2013fa5a041a755d144b7327307d37945b5e22fdd`). Decorative fascia was procedurally drawn as
+full-edge rectangles, including at concave corners where two of them could
+cover the same plane. Keep the preferred frontage band, shorten other bands
+only if their rectangle overlaps the mapped footprint or an existing band,
+and mount signs on their retained band or wall. This keeps the source
+footprint, walls, roofs and colliders unchanged. Storefront fascia and signs
+are generic visual models; this is not evidence of the actual buildings'
+materials, shop signs or exact overhang dimensions.

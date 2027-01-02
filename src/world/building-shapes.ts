@@ -14,6 +14,7 @@ import { buildingRandom, CANOPY_POST_M, canopyPosts, footprintShape, insideRing,
 import { CLAD, LIT, OPENING, SIGNS_PER_LAYER, SIGN_WORDS, type Clad, type SignWord } from './facade-layers';
 import { FacadeWriter, type FacadeMesh, type Opening, type Tint } from './facade-mesh';
 import { triangulateFootprint, type PlacedBuilding } from './roadside-buildings';
+import { outline, overlap } from './outline.mjs';
 
 /** Farthest any drawn part reaches out from a wall, metres (less than the 2 m the clearance scans keep free). */
 export const MAX_PROJECTION_M = 1.7;
@@ -369,22 +370,60 @@ function apartment(d: Draw) {
 }
 
 const SHOP_WORDS: readonly SignWord[] = ['CAFE', 'GROCERY', 'BAKERY', 'PHARMACY', 'HARDWARE', 'TIRES', 'FURNITURE', 'DENTAL', 'PIZZA', 'AUTO PARTS'];
+/** Fit the decorative retail fascia in the open space outside the mapped wall.
+ * In a recessed corner two full-width rectangles overlap. Keep the main
+ * frontage first; shorten another band only as far as needed, without
+ * changing the real building footprint or any wall/roof collision mesh. */
+function shopBand(e: Edge, depth: number, footprint: ReturnType<typeof outline>, placed: ReturnType<typeof outline>[]): readonly [number, number] | undefined {
+  const fit = (a: number, b: number) => {
+    if (b - a < .25) return;
+    const point = (t: number, out: number) => ({ x: e.ax + e.ux * t + e.nx * out, z: e.az + e.uz * t + e.nz * out });
+    const strip = outline([point(a, 0), point(b, 0), point(b, depth), point(a, depth)]);
+    if (overlap(strip, footprint) > 1e-6 || placed.some(other => overlap(strip, other) > 1e-6)) return;
+    placed.push(strip);
+    return [a, b] as const;
+  };
+  const full = fit(0, e.length);
+  if (full) return full;
+  // Check shortest total trim first, then both ends. Most edges take the
+  // full fast path; the bounded search is only for an intersecting band.
+  const step = depth / 4;
+  for (let total = 1; total <= 16; total++) for (let first = 0; first <= total; first++) {
+    const range = fit(first * step, e.length - (total - first) * step);
+    if (range) return range;
+  }
+}
+
 function shops(d: Draw) {
   const r = d.r(10), wall: Skin = r < .4 ? { clad: CLAD.stucco, tint: pickOf(STUCCO, d.r(11)) } : r < .65 ? { clad: CLAD.brick, tint: pickOf(BRICK, d.r(11)) } : r < .85 ? { clad: CLAD.siding, tint: pickOf(SIDING, d.r(11)) } : { clad: CLAD.board, tint: pickOf(WOOD, d.r(11)) };
   const tall = d.top - d.floor, upper = tall > 7, ground = upper ? 3.6 : Math.min(3.6, tall - .9), band = pickOf<Skin>([{ clad: CLAD.metal, tint: pickOf(SEAM, d.r(12)) }, { clad: CLAD.board, tint: pickOf(WOOD, d.r(12)) }, { clad: CLAD.stucco, tint: pickOf(STUCCO, d.r(12)) }], d.r(13));
   const front = d.best(e => e.length * (.35 + d.facing(e)));
+  const glazed = (e: Edge) => e.length > 3 && (e === front || d.facing(e) > .55 || d.r(14) < .5 && e.length > 6 && d.facing(e) > -.3);
+  const depth = d.b.town ? .7 + d.b.town.pitched : 1.25;
+  const footprint = outline(d.b.ring.map(p => ({ x: p.x - d.anchor.x, z: p.z - d.anchor.z })));
+  const placed: ReturnType<typeof outline>[] = [], bands = new Map<Edge, readonly [number, number]>();
+  for (const e of [front, ...d.edges.filter(e => e !== front)]) if (glazed(e)) {
+    const range = shopBand(e, depth, footprint, placed);
+    if (range) bands.set(e, range);
+  }
   d.footing(null);
   for (const e of d.edges) {
-    const glazed = e.length > 3 && (e === front || d.facing(e) > .55 || d.r(14) < .5 && e.length > 6 && d.facing(e) > -.3);
-    if (glazed) {
+    const range = bands.get(e);
+    if (glazed(e)) {
       // One unit every 9 m or so: glazing, a door bay, glazing, its own sign on the band.
       const units = Math.max(1, Math.round(e.length / (d.b.town?.bay??9))), w = e.length / units, door = Math.min(w, 3.2);
       for (let i = 0; i < units; i++) {
         const t = i * w, mid = t + (w - door) * (.3 + .4 * d.r(50 + i)), part = (a: number, b: number, layer: number) => b - a > .4 && d.wall(e, d.floor, d.floor + ground, wall, { ...d.bays({ length: b - a, from: e.from + a }, 3.2, layer, 1, LIT.business), ...(layer === OPENING.shopDoor ? { u0: 0, u1: 1 } : {}) }, a, b, .9, .62);
         part(t, mid, OPENING.shop); part(mid, mid + door, OPENING.shopDoor); part(mid + door, t + w, OPENING.shop);
-        if (e === front && w > 4) d.sign(e, t + w / 2, d.floor + ground + .02, Math.min(4.4, w * .62), pickOf(SHOP_WORDS, d.r(60 + i)), 1.25);
+        if (e === front && w > 4) {
+          const center = t + w / 2, width = Math.min(4.4, w * .62), left = center - width / 2, right = center + width / 2;
+          // A sign either lies entirely on its retained fascia or on the
+          // wall itself. Do not suspend a sign over a trimmed corner.
+          if (!range || right <= range[0] || left >= range[1] || left >= range[0] && right <= range[1])
+            d.sign(e, center, d.floor + ground + .02, width, pickOf(SHOP_WORDS, d.r(60 + i)), range && left >= range[0] && right <= range[1] ? depth : 0);
+        }
       }
-      d.ledge(d.main, e, 0, e.length, d.b.town ? .7+d.b.town.pitched : 1.25, d.floor + ground - .45, d.floor + ground + (e === front ? 1.35 : .3), band);
+      if (range) d.ledge(d.main, e, range[0], range[1], depth, d.floor + ground - .45, d.floor + ground + (e === front ? 1.35 : .3), band);
     } else {
       const door = e.length > 5 && d.r(15) < .7 ? 3 : 0;
       if (door) d.wall(e, d.floor, d.floor + ground, wall, { layer: OPENING.manDoor, lit: LIT.business, u0: 0, u1: 1, v0: 0, v1: ground / 2.9 }, 0, door, .82, 1);
