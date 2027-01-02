@@ -6,9 +6,13 @@
 
 
 
+## Highway retaining wall tile ownership (2 January 2027; G03, G16, G23)
+
+Highway-side retaining walls used to restart their 5 m sample sequence inside each streamed interval. A wall section spanning a non-grid tile boundary then belonged to neither neighboring tile. The generator now assigns each whole section to the interval containing its midpoint, the same ownership rule as the other road-link meshes. Tests deliberately repartition 18 existing mapped wall sections across five route legs: all 54 cap probes used to be missing, and now each has exactly one owning tile and agrees with the unpartitioned height within 0.05 m. The current packaged tile boundaries do not reproduce this particular gap; the test protects changed or subdivided streaming partitions. This is not a blanket visual sign-off of wall shape, merging lanes, or local terrain.
 ## Roadside trees and collision visibility (2 January 2027; G06, G15, G16, G29)
 
 The Minimum/Low graphics budget could omit solid planted trees or fade their cards before the collision field had released their trunks. A dense streamed fixture with 225 mature trees within collision range failed on the previous 150-tree budget. The renderer now reserves a distance band around the player large enough for the physics refresh lag, the visual selection lag, and ordinary driving-camera separation; the configurable budget still selects the nearest trees outside that band. The distance fade cannot erase the protected band. No tree positions, shape assets or physics colliders changed. The synthetic world regression and source-backed probes are distinct; the three initial real locations did not reproduce an omitted collidable trunk on the previous build. Actual visual comparisons and the broader vehicle, terrain and forest LOD review remain open.
+
 
 ## Structure proximity lookup performance (1 January 2027; G16)
 

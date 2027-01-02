@@ -573,15 +573,18 @@ function roadBeyond(route: WorldRoute, link: LinkPlan | null, row: LinkRow, side
   return [-.3, .25, .9].some(d => { const [x, y, z] = linkPoint(row, o + side * d); return linkPavementAt(route, x, z, row.s).some(h => h.plan !== link && Math.abs(h.y - y) < 1.5); });
 }
 /** Walls where the highway's own edge stands above a lower road. */
-function highwayWalls(route: WorldRoute, interval: readonly [number, number], structure: MeshBuilder): void {
+export function highwayWalls(route: WorldRoute, interval: readonly [number, number], structure: MeshBuilder): void {
   const STEP_M = 5, beams = new Beams(structure);
   for (const side of [1, -1] as const) {
     let last: { p: P3; low: number } | null = null;
-    for (let s = Math.ceil(interval[0] / STEP_M) * STEP_M; s <= interval[1]; s += STEP_M) {
+    // Like link pavement, the complete segment belongs to the tile containing its midpoint.
+    // Non-grid tile boundaries must not remove the segment that crosses them.
+    const first=Math.max(0,Math.floor((interval[0]-STEP_M/2)/STEP_M)*STEP_M);
+    for (let s = first; s <= Math.min(route.length,interval[1]+STEP_M); s += STEP_M) {
       const low = lowerRoadBeside(route, s, side); if (low === undefined) { last = null; continue; }
       const f = frameAt(route, s), e = highwaySide(route, s, side), open = [-.3, .25, .9].some(d => linkPavementAt(route, f.x + f.nx * (e.verge + side * d), f.z + f.nz * (e.verge + side * d), s).some(h => Math.abs(h.y - e.height) < 1.5 || d < .5 && h.y < e.height - 3)); if (open) { last = null; continue; }
       const p: P3 = [f.x + f.nx * e.verge, e.height - .05, f.z + f.nz * e.verge];
-      if (last) wall(beams, `highway${side}`, last.p, p, [f.nx * side, f.nz * side], [last.low, low]);
+      if (last && s-STEP_M/2>=interval[0] && s-STEP_M/2<interval[1]) wall(beams, `highway${side}`, last.p, p, [f.nx * side, f.nz * side], [last.low, low]);
       last = { p, low };
     }
   }
