@@ -72,8 +72,13 @@ export class GamepadMenu {
   constructor(private readonly host: GamepadMenuHost) {
     window.addEventListener('gamepadconnected', () => this.startPolling(), { signal: this.abort.signal });
     window.addEventListener('gamepaddisconnected', () => { if (!this.pad()) this.stop(); }, { signal: this.abort.signal });
+    // Controller access can disappear temporarily while another page has focus. Recheck on return
+    // as well as connection, without keeping a permanent empty polling interval.
+    const resumePolling=()=>{if(this.pad())this.startPolling();};
+    window.addEventListener('focus',resumePolling,{signal:this.abort.signal});
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumePolling();},{signal:this.abort.signal});
     // The connection event may precede this UI's construction.
-    if (this.pad()) this.startPolling();
+    resumePolling();
   }
   private startPolling() { if (!this.timer) this.timer = window.setInterval(() => this.poll(performance.now()), POLL_MS); }
   private pad(): Gamepad | null {
@@ -85,7 +90,10 @@ export class GamepadMenu {
   private stop() { clearInterval(this.timer); this.timer = 0; this.held.clear(); }
   /** Reads the controller once; public for tests. */
   poll(now: number): void {
-    const pad = this.pad(); if (!pad) return;
+    const pad = this.pad();
+    // A browser may update its controller list before (or without) dispatching disconnect.
+    // The connection event will restart polling; do not keep an empty 20 Hz interval alive.
+    if (!pad) { this.stop(); return; }
     const pressed = (i: number) => !!pad.buttons[i]?.pressed, x = pad.axes[0] ?? 0, y = pad.axes[1] ?? 0, down = new Set<string>();
     if (pressed(0)) down.add('press'); if (pressed(1)) down.add('back'); if (pressed(9)) down.add('start');
     if (pressed(12) || y < -.6) down.add('up'); else if (pressed(13) || y > .6) down.add('down'); else if (pressed(14) || x < -.6) down.add('left'); else if (pressed(15) || x > .6) down.add('right');

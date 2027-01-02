@@ -84,6 +84,23 @@ describe('G08 menus from a controller', () => {
       expect(pressed).toHaveBeenCalledOnce();
     } finally {menu.dispose();}
   });
+  it('stops empty controller polling when a disconnect event is missed and restarts on reconnection', () => {
+    vi.useFakeTimers();document.body.innerHTML='<div id="menu"><button>Go</button></div>';
+    const root=document.querySelector<HTMLElement>('#menu')!,go=root.querySelector<HTMLButtonElement>('button')!,pressed=vi.fn();
+    go.addEventListener('click',pressed);vi.spyOn(go,'getClientRects').mockReturnValue([box(0,0)] as unknown as DOMRectList);go.focus();
+    let pads:(Gamepad|null)[]=[pad()];const getGamepads=vi.fn(()=>pads);
+    vi.stubGlobal('navigator',Object.assign(Object.create(navigator) as Navigator,{getGamepads}));
+    const menu=new GamepadMenu({root:()=>root,back:()=>{},start:()=>{}});
+    try{
+      vi.advanceTimersByTime(50);pads=[];vi.advanceTimersByTime(50);
+      const checked=getGamepads.mock.calls.length;vi.advanceTimersByTime(500);expect(getGamepads).toHaveBeenCalledTimes(checked);
+      pads=[pad({}, {0:1})];window.dispatchEvent(new Event('gamepadconnected'));vi.advanceTimersByTime(100);
+      expect(pressed).toHaveBeenCalledOnce();
+      pads=[];vi.advanceTimersByTime(50);const stopped=getGamepads.mock.calls.length;vi.advanceTimersByTime(100);expect(getGamepads).toHaveBeenCalledTimes(stopped);
+      // A browser that temporarily hides an already connected pad can expose it again on focus without a connection event.
+      pads=[pad({}, {0:1})];window.dispatchEvent(new Event('focus'));vi.advanceTimersByTime(100);expect(pressed).toHaveBeenCalledTimes(2);
+    }finally{menu.dispose();}
+  });
   it('recognizes a new controller press when the active controller changes between polls', () => {
     vi.useFakeTimers();
     document.body.innerHTML='<div id="menu"><button>Go</button></div>';
