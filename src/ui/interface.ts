@@ -239,7 +239,7 @@ export class GameUI {
  get minimapZoom(){return this.mapZoom;}
  private loadMap(){
   if(this.mapLoad||!this.minimap)return;
-  this.mapLoad=loadMinimapData(HIGHWAY_1_MAP).then(data=>{this.minimap?.setData(data);this.lastMap=0;}).catch(()=>{/* the map keeps the race road without towns */});
+  this.mapLoad=loadMinimapData(HIGHWAY_1_MAP).then(data=>{if(!this.abort.signal.aborted){this.minimap?.setData(data);this.lastMap=0;}}).catch(()=>{/* the map keeps the race road without towns */});
  }
  /** Draws the corner map (up to 30 times a second, less often where drawing it takes long: it gets a twelfth of the time at most) and shows the sign on entering a municipality. */
  private updateMap(vehicle:VehicleState,campaign:CampaignState,now:number){
@@ -273,7 +273,7 @@ export class GameUI {
  freshCanvas():HTMLCanvasElement{const next=this.canvas.cloneNode(false) as HTMLCanvasElement;this.canvas.replaceWith(next);this.canvas=next;return next;}
  private modalInert(enabled:boolean){for(const child of this.app.children)if(child instanceof HTMLElement&&child!==this.overlay&&child!==this.toastElement)child.inert=enabled&&!(child===this.canvas&&this.modal==='replay');}
  showModal(id:string,title:string,body:string,footer='',closable=id!=='error',tabs=''){
-  this.highwayMap?.dispose();this.highwayMap=null;
+  this.closeHighwayMap();
   if(id==='garage'){if(this.modal==='start'){this.backToStart=true;this.keepAnswers();}}else this.backToStart=false;
   if(!this.modal)this.previousFocus=document.activeElement as HTMLElement;
   if(this.overlay.contains(this.toastElement))this.app.append(this.toastElement);
@@ -287,9 +287,9 @@ export class GameUI {
   if(kept){this.overlay.querySelector<HTMLElement>(kept)?.focus({preventScroll:true});if(this.overlay.contains(document.activeElement))return;}
   // The main choice gets the focus, not the close button.
   const tab=this.openTab;this.openTab=false;
-  requestAnimationFrame(()=>{if(this.modal===id)((tab?this.overlay.querySelector<HTMLElement>('.tabs [aria-current]'):null)??this.overlay.querySelector<HTMLElement>('[data-first]:not([disabled])')??this.overlay.querySelector<HTMLElement>('.dialog-body :is(button,input,select):not([disabled],[tabindex="-1"],[hidden] *),.dialog-footer .primary')??this.overlay.querySelector<HTMLElement>('button:not([disabled])'))?.focus({preventScroll:true});});
+  requestAnimationFrame(()=>{if(!this.abort.signal.aborted&&this.modal===id)((tab?this.overlay.querySelector<HTMLElement>('.tabs [aria-current]'):null)??this.overlay.querySelector<HTMLElement>('[data-first]:not([disabled])')??this.overlay.querySelector<HTMLElement>('.dialog-body :is(button,input,select):not([disabled],[tabindex="-1"],[hidden] *),.dialog-footer .primary')??this.overlay.querySelector<HTMLElement>('button:not([disabled])'))?.focus({preventScroll:true});});
  }
- closeModal(){this.highwayMap?.dispose();this.highwayMap=null;const back=this.backToStart;this.backToStart=false;if(this.overlay.contains(this.toastElement))this.app.append(this.toastElement);this.overlay.hidden=true;this.overlay.innerHTML='';this.overlay.classList.remove('replay-overlay');this.modal='';this.modalInert(false);if(this.previousFocus?.isConnected)this.previousFocus.focus();this.previousFocus=null;if(back)this.action('new');}
+ closeModal(){this.closeHighwayMap();const back=this.backToStart;this.backToStart=false;if(this.overlay.contains(this.toastElement))this.app.append(this.toastElement);this.overlay.hidden=true;this.overlay.innerHTML='';this.overlay.classList.remove('replay-overlay');this.modal='';this.modalInert(false);if(this.previousFocus?.isConnected)this.previousFocus.focus();this.previousFocus=null;if(back)this.action('new');}
  /** Shows one section of a dialog with tabs; the keyboard section is the controls dialog. */
  private showTab(tab:string){
   if(this.modal==='settings'&&tab==='keys'){this.openTab=true;this.action('controls');return;}
@@ -371,7 +371,8 @@ export class GameUI {
   ${vehicle?`<div class="start-car"><span class="car-swatch" style="--paint:${esc(vehicle.cosmetics.paint)}">${carShape(vehicle.definitionId)}</span><strong>${esc(getVehicleDefinition(vehicle.definitionId).name)}</strong><button class="secondary" data-action="garage">Change car</button></div>`:''}
   <div class="start-grid">${cardField('start-mode','Mode',MODE_CHOICES).replace('data-choose','data-first data-choose')}${choiceField('start-rivals','Rivals',[['off','None'],['on','15 rivals']])}${choiceField('start-difficulty','Police (fictional)',POLICE_CHOICES,POLICE_AT_FIRST.campaign).replace('</select>', '</select><small id="police-hint"></small>')}${choiceField('start-scenery','Scenery',SCENERY_CHOICES)}${choiceField('start-season','Season',SEASON_CHOICES,'summer')}${choiceField('start-weather','Weather',[['clear','Clear'],['rain','Rain'],['fog','Fog'],['snow','Snow']])}${choiceField('start-time','Time of day',TIME_CHOICES,NEW_DRIVE_TIME)}${this.speedLimitField('start-speed',vehicle)}</div>
   ${`<p class="notice" id="replaces-save" ${this.savedDrive?'':'hidden'}>Your saved drive is replaced when you begin. To keep it, close this and choose Continue journey, or export it from Saved drive.</p>`}<p class="notice" id="other-tab" hidden>Another tab has a drive under way. Both share one saved drive: beginning here replaces it, and the other tab asks before it saves over yours.</p>`,`<button class="secondary" data-action="begin-autopilot" hidden>Watch the autopilot ${icon('wheel')}</button><button class="primary" data-action="begin">Begin the drive ${iconArrow}</button>`);this.syncStartMode();syncChoices(this.overlay);this.giveAnswersBack();}
- private highwayMap:HighwayMap|null=null;
+ private highwayMap:HighwayMap|null=null;private mapControls:AbortController|null=null;
+ private closeHighwayMap(){this.mapControls?.abort();this.mapControls=null;this.highwayMap?.dispose();this.highwayMap=null;}
  /** Freeplay: the whole highway, to go on from any place on it. */
  showMap(car:{progressM:number;heading:number},rivals:boolean,terrain?:import('../world/terrain').TerrainGrid){
   const race=this.race,route=this.route;if(!race||!route)return;
@@ -382,7 +383,7 @@ export class GameUI {
   ${profile?`<svg role="img" aria-label="Route elevation from start to finish" viewBox="0 0 240 42" preserveAspectRatio="none" style="width:100%;height:48px"><polygon points="0,42 ${profile} 240,42" fill="#477466"/><polyline points="${profile}" stroke="#baf5de" fill="none" stroke-width="1"/><path id="profile-pin" d="M0 0V42" stroke="#ffce63" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`:''}
   <label class="map-along"><span>Along the road</span><input id="map-place" aria-label="Along the road" data-first type="range" min="0" max="${Math.floor(lastM/1000)}" step="1" value="${Math.round(carM/1000)}"/></label>
   <div class="map-towns" role="group" aria-label="Towns and passes">${towns.map(town=>`<button type="button" data-town="${town.atM}">${esc(town.name)}</button>`).join('')}</div></div>`,`<p class="map-choice" aria-live="polite"><strong id="map-choice-place"></strong><span id="map-choice-km"></span></p><button class="primary" data-action="jump" id="map-go">Drive from here ${iconArrow}</button>`);
-  const slider=this.overlay.querySelector<HTMLInputElement>('#map-place')!,go=this.overlay.querySelector<HTMLButtonElement>('#map-go')!;
+  const slider=this.overlay.querySelector<HTMLInputElement>('#map-place')!,go=this.overlay.querySelector<HTMLButtonElement>('#map-go')!,signal=(this.mapControls=new AbortController()).signal;
   const show=(atM:number,fromSlider=false)=>{const near=nearestPlace(atM,race.sections),km=(m:number)=>(m/1000).toFixed(m%1000&&!fromSlider?1:0),off=Math.abs(near.atM-atM);
    this.overlay.querySelector('#map-choice-place')!.textContent=off<1500?near.name:`${Math.round(off/1000)} km ${near.atM>atM?'before':'after'} ${near.name}`;
    if(profile)this.overlay.querySelector('#profile-pin')?.setAttribute('transform',`translate(${240*atM/Math.max(1,finish.chainageM)} 0)`)
@@ -400,11 +401,11 @@ export class GameUI {
     const bounds=graph.getBoundingClientRect()
     const at=Math.max(0,Math.min(lastM,finish.chainageM*(e.clientX-bounds.left)/Math.max(1,bounds.width)))
     map?.pick(at);show(at)
-   })
+   },{signal})
   }
-  slider.addEventListener('input',()=>{const atM=Number(slider.value)*1000;map?.pick(atM);show(atM,true);});
+  slider.addEventListener('input',()=>{const atM=Number(slider.value)*1000;map?.pick(atM);show(atM,true);},{signal});
   this.overlay.querySelector('.map-picker')!.addEventListener('click',e=>{const button=(e.target as Element).closest<HTMLElement>('[data-map],[data-town]');if(!button)return;
-   if(button.dataset.town!==undefined){const atM=Number(button.dataset.town);map?.pick(atM);show(atM);}else if(button.dataset.map==='whole')map?.wholeRoad();else map?.step(button.dataset.map==='in'?1:-1);});
+   if(button.dataset.town!==undefined){const atM=Number(button.dataset.town);map?.pick(atM);show(atM);}else if(button.dataset.map==='whole')map?.wholeRoad();else map?.step(button.dataset.map==='in'?1:-1);},{signal});
   show(carM);
  }
  /** In the New drive dialog, if it is still open: another tab has a drive under way, which shares the one saved drive. */
@@ -556,5 +557,5 @@ export class GameUI {
   nearFinish&&this.hopeDrive?approach:campaign.director.active?.description??update);
  set('hud-checkpoint',this.hopeDrive&&campaign.nextCheckpointM>HOPE_SCORING_CHAINAGE_M?'FINISH · HOPE 171.275 KM':this.route&&!this.hopeDrive&&!this.route.fullRouteComplete?`${(this.route.length/1000).toFixed(2)} KM MAPPED SECTION`:`NEXT SAVE · ${(campaign.nextCheckpointM/1000).toFixed(0)} KM`);}
  get hasStarted(){return this.started;}
- dispose(){clearTimeout(this.toastTimer);clearTimeout(this.captionTimer);clearTimeout(this.signTimer);this.gamepad.dispose();this.mapObserver?.disconnect();this.telemetryObserver?.disconnect();this.abort.abort();}
+ dispose(){this.closeHighwayMap();clearTimeout(this.toastTimer);clearTimeout(this.captionTimer);clearTimeout(this.signTimer);this.gamepad.dispose();this.mapObserver?.disconnect();this.telemetryObserver?.disconnect();this.abort.abort();}
 }

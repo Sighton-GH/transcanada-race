@@ -95,6 +95,33 @@ describe('the map to go on from', () => {
   const path = () => ({ moveTo() {}, lineTo() {}, closePath() {} }) as unknown as Path2D;
   const send = (element: HTMLElement, type: string, x: number, y: number, id = 1, pointerType = 'mouse') => element.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: id, pointerType, button: 0, bubbles: true }));
   const make = () => { const element = canvas(), picked: number[] = [], map = new HighwayMap(element, { points, finishM: finish.chainageM, lastM: finish.chainageM - JUMP_FINISH_ROOM_M, carM: 98_070, carHeading: 0, places: [{ name: 'Hope', atM: 171_000 }], data: null, picked: m => picked.push(m), path }); return { element, picked, map }; };
+  it('releases the actual open map, its observer, controls and deferred data on UI disposal', async () => {
+    const observed = new Map<Element, { disconnect: ReturnType<typeof vi.fn>; callback: ResizeObserverCallback }>(), pendingFrames: FrameRequestCallback[] = [];
+    class Observer {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      private readonly disconnecting = vi.fn();
+      observe(target: Element) { observed.set(target, { disconnect: this.disconnecting, callback: this.callback }); }
+      disconnect() { this.disconnecting(); }
+    }
+    vi.stubGlobal('ResizeObserver', Observer); vi.stubGlobal('Path2D', class {});
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: 800, bottom: 400, width: 800, height: 400, x: 0, y: 0, toJSON: () => undefined });
+    vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(callback => { pendingFrames.push(callback); return pendingFrames.length; });
+    const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame');
+    let release: () => void = () => undefined; const mapLoad = new Promise<void>(resolve => { release = resolve; });
+    const minimap: { mapData: unknown } = { mapData: null }; Reflect.set(ui, 'minimap', minimap); Reflect.set(ui, 'mapLoad', mapLoad);
+    try {
+      open(); const element = $<HTMLCanvasElement>('#highway-map'), slider = $<HTMLInputElement>('#map-place'), map = Reflect.get(ui, 'highwayMap') as HighwayMap;
+      expect(map).toBeInstanceOf(HighwayMap); const observer = observed.get(element)!; expect(observer).toBeDefined();
+      const pick = vi.spyOn(map, 'pick'), press = vi.spyOn(map, 'press'), setData = vi.spyOn(map, 'setData').mockImplementation(() => undefined);
+      const focus = vi.spyOn(slider, 'focus');
+      ui.dispose(); expect(observer.disconnect).toHaveBeenCalledOnce(); expect(cancel).toHaveBeenCalled(); expect(Reflect.get(ui, 'highwayMap')).toBeNull();
+      send(element, 'pointerdown', 400, 200); send(element, 'pointerup', 400, 200); slider.dispatchEvent(new Event('input', { bubbles: true }));
+      element.width = 321; observer.callback([], {} as ResizeObserver); expect(element.width).toBe(321);
+      minimap.mapData = {}; release(); await mapLoad; await Promise.resolve(); for (const frame of pendingFrames) frame(10);
+      expect(press).not.toHaveBeenCalled(); expect(pick).not.toHaveBeenCalled(); expect(setData).not.toHaveBeenCalled(); expect(focus).not.toHaveBeenCalled();
+    } finally { release(); vi.unstubAllGlobals(); }
+  });
   it('draws the picked town above the pin, clear of its 26-unit head', () => {
     const { element, map } = make(), pen = element.getContext('2d')!;
     const text = vi.fn(), translate = vi.fn();

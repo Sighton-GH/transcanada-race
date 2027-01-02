@@ -58,6 +58,7 @@ export class HighwayMap {
   setData(data: MinimapData): void { this.map.setData(data); this.namePlaces(); this.wholeRoad(); }
   private namePlaces(): void { this.view.places = this.options.places.flatMap(place => { const at = this.map.routeAt(place.atM); return at ? [{ name: place.name, x: at.x, y: at.y }] : []; }); }
   private resize(): void {
+    if (!this.shown) return;
     const box = this.canvas.getBoundingClientRect(), first = !this.width; if (!(box.width > 10 && box.height > 10)) return;
     const whole = first || this.view.radiusM >= this.widest() * .98; this.width = box.width; this.height = box.height;
     const dpr = Math.min(2, window.devicePixelRatio || 1); this.canvas.width = Math.round(box.width * dpr); this.canvas.height = Math.round(box.height * dpr);
