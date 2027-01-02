@@ -23,6 +23,7 @@ const SAMPLE_M=97;
 const SPLIT_M:Readonly<Record<number,{to2:number;to1:number;whole:number}>>={1:{to2:15000,to1:5200,whole:42000},2:{to2:8000,to1:2200,whole:28000},3:{to2:3500,to1:-1,whole:15000}};
 /** The land is held this far under a road it passes over, within `120 m x step + 60` of it. */
 const UNDER_ROAD_M=7;
+const RETRY_MS=15_000,RETRY_MOST_MS=120_000;
 
 interface Square {readonly key:string;readonly tile:readonly [number,number];/** Samples to a cell: 8, 4, 2 or 1. */readonly step:number;/** First sample inside the tile. */readonly column:number;readonly row:number}
 interface Built {mesh:Mesh;occluder:Mesh|null;/** Clears the trees on it. */trees:()=>void}
@@ -41,7 +42,7 @@ export function roadFinder(route:Pick<WorldRoute,'sample'|'length'>,spacing=60,c
 
 export class Mountains {
  private readonly built=new Map<string,Built>();private job:{square:Square;run:Generator<void,void,void>}|null=null;private queue:Square[]=[];private shown=new Set<string>();
- private pick:{x:number;z:number;step:number}|null=null;private near:NearLand|null=null;private frame:WorldRoute['frame']|null=null;private offsets:Array<{x:number;z:number;value:number}>=[];private waiting=0;private enabled=true;
+ private pick:{x:number;z:number;step:number}|null=null;private near:NearLand|null=null;private frame:WorldRoute['frame']|null=null;private offsets:Array<{x:number;z:number;value:number}>=[];private waiting=0;private enabled=true;private retryAt=Infinity;private retryDelay=RETRY_MS;
  /** Changes whenever the drawn set does. */
  revision=0;
  constructor(private readonly scene:Scene,private readonly parent:Mesh,private readonly route:WorldRoute,private readonly tiles:MountainTiles,private readonly material:Material,private readonly occluderMaterial:Material,private readonly farLayer:number,private readonly nearLayer:number,/** Within this many metres of the road the depth-only copy stands clear. */private readonly clearM:number,private readonly reachM:number,private readonly forest:HillForest|null=null){}
@@ -51,7 +52,8 @@ export class Mountains {
  /** Picks the squares for a place; builds within `budgetMs`. */
  update(step:number,focus:{x:number;z:number},budgetMs:number):void{
   if(this.frame!==this.route.frame){this.clear();this.near=null;this.frame=this.route.frame;}
-  if(!this.pick||this.pick.step!==step||Math.hypot(focus.x-this.pick.x,focus.z-this.pick.z)>350)this.choose(step,focus);
+  if(!this.pick||this.pick.step!==step||Math.hypot(focus.x-this.pick.x,focus.z-this.pick.z)>350){this.retryDelay=RETRY_MS;this.choose(step,focus);}
+  else if(performance.now()>=this.retryAt){this.retryDelay=Math.min(RETRY_MOST_MS,this.retryDelay*2);this.choose(step,focus);}
   const start=performance.now();
   while(performance.now()-start<budgetMs){
    if(!this.job){const square=this.queue.shift();if(!square)break;if(this.built.has(square.key))continue;const tile=this.tiles.get(...square.tile);if(!tile)continue;this.job={square,run:this.build(square,tile)};}
@@ -65,7 +67,7 @@ export class Mountains {
   return Math.hypot(at.column-Math.min(c0+size,Math.max(c0,at.column)),at.row-Math.min(r0+size,Math.max(r0,at.row)))*SAMPLE_M;
  }
  private choose(step:number,focus:{x:number;z:number}):void{
-  this.pick={x:focus.x,z:focus.z,step};
+  this.pick={x:focus.x,z:focus.z,step};this.waiting=0;this.retryAt=Infinity;
   const g=this.route.frame.toGlobal({x:focus.x,y:0,z:focus.z}),at={column:mountainColumn(g.lon),row:mountainRow(g.lat)},split=SPLIT_M[Math.min(3,Math.max(1,step))]!;
   const reach=Math.ceil(this.reachM/(256*SAMPLE_M)),tx=Math.floor(at.column/256),ty=Math.floor(at.row/256),wanted:Array<{square:Square;d:number}>=[];this.roots=[];
   for(let y=ty-reach;y<=ty+reach;y++)for(let x=tx-reach;x<=tx+reach;x++){
@@ -74,7 +76,16 @@ export class Mountains {
    const cut=(square:Square)=>{const far=this.distance(square,at);wanted.push({square,d:far+square.step});if(square.step===4&&far<split.to2||square.step===2&&far<split.to1)for(const q of quarters(square))cut(q);};
    // Every tile has its coarsest square, so that something stands while finer ones are built.
    wanted.push({square:whole(8),d:d-1e5});this.roots.push(whole(8));if(d<split.whole)cut(whole(4));
-   if(!this.tiles.get(x,y)){this.waiting++;const pick=this.pick;void this.tiles.load(info).then(t=>{this.waiting--;if(t&&this.pick===pick)this.queueUp(wanted);});}
+   if(!this.tiles.get(x,y)){
+    this.waiting++;const pick=this.pick;
+    void this.tiles.load(info).then(t=>{
+     if(this.pick!==pick)return;
+     this.waiting--;if(t)this.queueUp(wanted);
+     // The coarse land leaves out these mountain areas. A transient failure
+     // must not leave the view blank until the player moves or changes quality.
+     else this.retryAt=Math.min(this.retryAt,performance.now()+this.retryDelay);
+    });
+   }
   }
   this.wantedKeys=new Set(wanted.map(w=>w.square.key));this.queueUp(wanted);this.show();
  }
@@ -148,7 +159,7 @@ export class Mountains {
   let occluder:Mesh|null=null;if(sunk){occluder=make(`mountains-${square.key}-depth`,sunk);occluder.material=this.occluderMaterial;occluder.metadata={farOccluder:true};occluder.layerMask=this.nearLayer;}
   this.built.set(square.key,{mesh,occluder,trees:square.step===1&&this.forest?(this.forest.show(square.key,false),this.forest.add([{mesh}],square.key)):()=>{}});
  }
- clear():void{for(const [k,b] of this.built){b.trees();this.forest?.show(k,true);b.mesh.dispose();b.occluder?.dispose();}this.built.clear();this.shown.clear();this.queue=[];this.job=null;this.pick=null;this.offsets=[];this.crossings.clear();this.revision++;}
+ clear():void{for(const [k,b] of this.built){b.trees();this.forest?.show(k,true);b.mesh.dispose();b.occluder?.dispose();}this.built.clear();this.shown.clear();this.queue=[];this.job=null;this.pick=null;this.waiting=0;this.retryAt=Infinity;this.retryDelay=RETRY_MS;this.offsets=[];this.crossings.clear();this.revision++;}
 }
 const quarters=(s:Square):Square[]=>{
  if(s.step===8)return [{key:`${s.tile[0]}/${s.tile[1]}/4/0/0`,tile:s.tile,step:4,column:0,row:0}];
