@@ -295,6 +295,17 @@ describe('lifecycle and reachable interactions',()=>{
   await h.call('action','camera');h.game.pause();await h.call('action','resume');
   expect(h.renderer.setCamera).toHaveBeenLastCalledWith('cockpit');expect(h.get('mode')).toBe('driving');
  });
+ it('does not reopen photo controls after Escape while audio is still pausing',async()=>{
+  const h=runtime();h.game.pause();let release:()=>void=()=>undefined;mocks.audioPause.mockImplementationOnce(()=>new Promise<void>(resolve=>{release=resolve;}));
+  const entering=h.call('action','photo');expect(h.get('mode')).toBe('photo');
+  await h.call('keyAction','pause');expect(h.get('mode')).toBe('paused');expect(h.game.ui.modal).toBe('pause');
+  release();await entering;
+  expect(h.get('mode')).toBe('paused');expect(h.game.ui.modal).toBe('pause');
+  expect(document.querySelector<HTMLElement>('#photo-tools')!.hidden).toBe(true);expect(h.renderer.setCamera).toHaveBeenLastCalledWith('chase');
+  expect((h.get('clock') as FixedClock).paused).toBe(true);expect(h.game.campaign.paused).toBe(true);
+  // A subsequent intentional request still enters photo mode.
+  await h.call('action','photo');expect(h.get('mode')).toBe('photo');expect(document.querySelector<HTMLElement>('#photo-tools')!.hidden).toBe(false);expect(h.renderer.setCamera).toHaveBeenLastCalledWith('photo');
+ });
  it('focus loss while audio unlock is pending does not restart sound or driving afterwards',async()=>{
   const h=runtime();let unlock:()=>void=()=>undefined;mocks.audioUnlock.mockImplementationOnce(()=>new Promise<void>(resolve=>{unlock=resolve;}));
   const pending=h.call('action','resume');await Promise.resolve();h.game.pause('Focus lost');unlock();await pending;

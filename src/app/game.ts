@@ -1360,7 +1360,10 @@ export class TransCanadaGame {
    case 'map':if(this.mode==='paused'&&this.canJump())this.ui.showMap({progressM:this.campaign.progressM,heading:this.vehicle.heading},this.campaign.rivals.length>0);break;
    case 'jump':await this.jump(Number(value),audioReady);break;
    case 'export':try{download(await encodeSave(this.mode==='menu'&&this.saved?this.saved:withRecovery(this.snapshot(),this.checkpoint)),'transcanada-race-save.json');}catch(error){console.warn('Export failed',error);this.ui.toast(`The save could not be exported. ${error instanceof Error?error.message:String(error)}`);}break;
-   case 'photo':if(this.mode==='driving')this.pauseReason='Your journey is paused.';this.lifecycle++;this.clearTransientInput();this.stopSimulation();this.input.setEnabled(false);setPaused(this.campaign,true);void this.wakeLock.set(false);this.mode='photo';await this.audio.pause();this.ui.closeModal();this.ui.setMode('photo');this.renderer.setCamera('photo');break;
+   case 'photo':{if(this.mode==='driving')this.pauseReason='Your journey is paused.';const generation=++this.lifecycle;this.clearTransientInput();this.stopSimulation();this.input.setEnabled(false);setPaused(this.campaign,true);void this.wakeLock.set(false);this.mode='photo';await this.audio.pause();
+    // Escape, another mode or disposal can supersede a pending audio suspension.
+    if(this.abort.signal.aborted||generation!==this.lifecycle||this.mode!=='photo')break;
+    this.ui.closeModal();this.ui.setMode('photo');this.renderer.setCamera('photo');break;}
    case 'capture':this.renderer.capturePhoto();this.ui.toast('Saving the rendered frame.');break;
    case 'photo-exit':this.renderer.setCamera(this.drivingView());this.pause(this.pauseReason);break;
    case 'replay':{const data=this.recorder.snapshot();if(data.frames.length<2){this.ui.toast('Drive for a moment to record a replay.');break;}await this.openReplay(data);break;}
