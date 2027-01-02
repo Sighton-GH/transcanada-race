@@ -35,6 +35,8 @@ export interface ReplayVehicle {
   braking?: boolean; hurt?: DamageState;
   velocity?: Vec3; sound?: ReplayVehicleSound;
   actorKind?: 'civilian' | 'police'; model?: WorldActorModel; emergencyLights?: boolean; lightPhaseS?: number;
+  /** False when the response lamps remain on but the siren is silent. Older recordings use lamp state. */
+  siren?: boolean;
   /** Ordinary turn signal. Absent in older recordings or when neither side is selected. */
   indicator?: 'left' | 'right';
   /** Hazard lights: a driver at a crash scene or queued at a road closure. */
@@ -232,6 +234,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     if (vehicle.hurt !== undefined) validateDamage(vehicle.hurt, vehicle);
     if (vehicle.actorKind !== undefined && !['civilian','police'].includes(vehicle.actorKind)) throw new Error('Invalid replay actor kind');
     if (vehicle.model !== undefined && !isActorModel(vehicle.model)) throw new Error('Invalid replay actor model');
+    if (vehicle.siren !== undefined && typeof vehicle.siren !== 'boolean') throw new Error('Invalid replay siren state');
     if ((vehicle.emergencyLights !== undefined && typeof vehicle.emergencyLights !== 'boolean') || (vehicle.lightPhaseS !== undefined && (!Number.isFinite(vehicle.lightPhaseS) || vehicle.lightPhaseS < 0 || vehicle.lightPhaseS > 1))) throw new Error('Invalid replay emergency lights');
     if (vehicle.wheels !== undefined) {
       if (!recordObject(vehicle.wheels)) throw new Error('Invalid replay wheels');

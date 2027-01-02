@@ -1,3 +1,7 @@
+import { AudioSceneBuilder } from '../src/audio/scene';
+import { briefRecord } from '../src/render/replay-vehicle';
+import { MODEL_IDS } from '../src/ai/actor-models';
+import { encodeReplayFile, decodeReplayFile } from '../src/race/replay-file';
 import {clearVerge} from '../src/app/verge-probe';
 import {canTurn} from "../src/ai/turnaround";
 import { crossSection } from '../src/world/carriageway';
@@ -33,7 +37,7 @@ function fixtureRoute():WorldRoute{
  return new WorldRoute({schemaVersion:1,id:'synthetic-world-actor-fixture',title:'Closed actor test fixture',fullRouteComplete:false,elevationStatus:'synthetic flat',sourceIds:['fixture'],origin,points});
 }
 function actorFixture(route:WorldRoute,id:string,model:WorldGroundActor['model'],progressM:number,direction:1|-1=1):WorldGroundActor{
- const carId=model.startsWith('police-')?model:`traffic-${model}`,definition=getVehicleDefinition(carId),sample=route.sample(progressM),offset=direction*1.8;
+ const carId=MODEL_IDS[model],definition=getVehicleDefinition(carId),sample=route.sample(progressM),offset=direction*1.8;
  const vehicle=createVehicleState(carId,{x:sample.x+offset,y:sample.y+definition.cogHeightM+.12,z:sample.z});vehicle.heading=direction>0?0:Math.PI;vehicle.rotation={x:0,y:Math.sin(vehicle.heading/2),z:0,w:Math.cos(vehicle.heading/2)};
  return{id,kind:model.startsWith('police-')?'police':'civilian',model,vehicle,progressM,direction,lane:direction>0?0:1,laneOffsetM:offset,targetSpeedMps:25,initialTargetSpeedMps:25,active:true,headwayS:1.8,maxAccelerationMps2:2,transportFarPose:false,status:model.startsWith('police-')?'responding':'cruising',bornS:0,emergencyLights:model.startsWith('police-'),lightPhaseS:0,damageRecorded:0,lastImpactS:0,history:[]};
 }
@@ -426,4 +430,41 @@ it.each([true,false])('a masked 430 km/h night crossing needs a recent clear app
  sight.mockReturnValue(false);tick(f);sight.mockRestore();
  expect(f.campaign.progressM).toBeGreaterThan(unit.progressM);
  expect(unit.emergencyLights).toBe(visible);
+});
+
+it('records a quiet stopped response crew independently from its flashing lights, with legacy replay sound fallback',async()=>{
+ const f=await setup();f.campaign.worldActors=createWorldActors(77);
+ const wreck=actorFixture(f.route,'traffic-crew-wreck','sedan',2060);
+ wreck.incident={time:0,station:2060,sent:15,next:1000};
+ wreck.vehicle.damage.structure=.5;
+ const parked=actorFixture(f.route,'aid-quiet','aid-ambulance',2040);
+ parked.crew={job:wreck.id,slot:1,time:0,station:2060};parked.emergencyLights=true;
+ const moving=actorFixture(f.route,'aid-moving','aid-fire',1970);
+ moving.crew={job:wreck.id,slot:2,time:0,station:2060};moving.emergencyLights=true;moving.vehicle.speedMps=15;
+ f.campaign.worldActors.ground.push(parked,moving,wreck);
+ for(let i=0;i<4;i++)tick(f);
+ // Both actual response bodies have been promoted; no mocked actor manager or audio scene.
+ const physical=f.coordinator.states;
+ expect(physical.has(parked.id)).toBe(true);expect(physical.has(moving.id)).toBe(true);
+ expect(Math.abs(physical.get(parked.id)!.speedMps)).toBeLessThan(2);
+ expect(Math.abs(physical.get(moving.id)!.speedMps)).toBeGreaterThan(2);
+ expect(parked.emergencyLights).toBe(true);expect(moving.emergencyLights).toBe(true);
+ const listener={position:{...f.physics.state.position},velocity:{x:0,y:0,z:0},heading:0,cockpit:false};
+ const audio=new AudioSceneBuilder(f.physics);
+ const siren=(scene:ReturnType<AudioSceneBuilder['live']>,id:string)=>scene.sources.find(s=>s.id===id)?.siren;
+ const actual=audio.live(f.campaign.elapsedS,listener,physical,f.manager.scene);
+ expect(siren(actual,parked.id)).toBe(false);expect(siren(actual,moving.id)).toBe(true);
+ const recorder=new ReplayRecorder(f.route.id,'fixture');
+ const vehicles=f.manager.replayVehicles().map(v=>physical.has(v.id)?briefRecord(v,physical.get(v.id)!,!!f.manager.scene.ground.get(v.id)?.crew):v);
+ recorder.record({timeS:1,worldUtcMs:1000,progressM:2000,vehicles,weather:createWeather(1,'summer'),events:[]});
+ const recorded=recorder.snapshot(),decoded=await decodeReplayFile(await encodeReplayFile(recorded),recorded.datasetId,recorded.routeHash);
+ const frame=sampleReplay(decoded,1)!;
+ expect(frame.vehicles.find(v=>v.id===parked.id)?.emergencyLights).toBe(true);
+ const replay=audio.replay(frame,listener);
+ expect.soft(siren(replay,parked.id)).toBe(false);expect(siren(replay,moving.id)).toBe(true);
+ const malformed=structuredClone(recorded);Object.assign(malformed.frames[0].vehicles.find(v=>v.id===parked.id)!,{siren:'false'});
+ expect.soft(()=>importReplay(JSON.stringify(malformed),recorded.datasetId,recorded.routeHash)).toThrow(/siren/i);
+ const old=structuredClone(recorded);for(const vehicle of old.frames[0].vehicles)delete (vehicle as unknown as {siren?:boolean}).siren;
+ const legacy=importReplay(JSON.stringify(old),old.datasetId,old.routeHash);
+ expect(siren(audio.replay(legacy.frames[0],listener),parked.id)).toBe(true);
 });

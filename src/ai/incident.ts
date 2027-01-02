@@ -1,3 +1,5 @@
+/** A crew at work keeps its warning lights on without sounding a siren. */
+export function responseSirenAllowed(crew:boolean,speedMps:number):boolean{return !(crew&&Math.abs(speedMps)<2);}
 export const responders=['police-sedan','aid-ambulance','aid-fire','aid-tow'] as const;
 export function arrivalDelay(slot:number,damage:number){
  return slot===0?2:slot===1&&damage>.08?9:slot===2&&damage>.23?15:slot===3&&damage>DRIVES_ON?22:Infinity;

@@ -1,4 +1,5 @@
 import {emergencyTone} from './response-tones';
+import {responseSirenAllowed} from '../ai/incident';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { PhysicsWorld } from '../app/physics-world';
 import type { WorldActorScene } from '../ai/world-actors';
@@ -46,13 +47,13 @@ export class AudioSceneBuilder {
     const sources:SpatialAudioSource[]=[];
     for(const [id,state]of physical){
       const actor=actors.ground.get(id),body=this.physics.getAgent(id)?.body;
-      sources.push(source(id,state.definitionId,state.position,body?.linvel()??vehicleAudioVelocity(state),vehicleSound(state),emergencyTone(state.definitionId,!!actor?.emergencyLights&&!(actor.crew&&Math.abs(state.speedMps)<2))));
+      sources.push(source(id,state.definitionId,state.position,body?.linvel()??vehicleAudioVelocity(state),vehicleSound(state),emergencyTone(state.definitionId,!!actor?.emergencyLights&&responseSirenAllowed(!!actor.crew,state.speedMps))));
     }
     if(actors.helicopter&&actors.helicopter.rotorSpeedRadS>.1)sources.push(aircraftSource(actors.helicopter));
     return this.build(timeS,listener,sources,'live');
   }
   replay(frame:ReplayFrame,listener:AudioListenerPose):SpatialAudioScene {
-    const sources=frame.vehicles.filter(vehicle=>vehicle.id!=='player').map(vehicle=>source(vehicle.id,vehicle.carId,{x:vehicle.x,y:vehicle.y,z:vehicle.z},replayVehicleVelocity(vehicle),replayVehicleSound(vehicle),emergencyTone(vehicle.carId,!!vehicle.emergencyLights)));
+    const sources=frame.vehicles.filter(vehicle=>vehicle.id!=='player').map(vehicle=>source(vehicle.id,vehicle.carId,{x:vehicle.x,y:vehicle.y,z:vehicle.z},replayVehicleVelocity(vehicle),replayVehicleSound(vehicle),emergencyTone(vehicle.carId,!!vehicle.emergencyLights&&vehicle.siren!==false)));
     for(const aircraft of frame.aircraft??[])if(aircraft.rotorSpeedRadS>.1)sources.push(aircraftSource(aircraft));
     return this.build(frame.timeS,listener,sources,'replay');
   }

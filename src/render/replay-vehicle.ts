@@ -1,3 +1,4 @@
+import { responseSirenAllowed } from '../ai/incident';
 import { createVehicleState } from '../vehicles/state';
 import { validSupportTruck } from '../vehicles/service';
 import type { VehicleState, WheelId } from '../vehicles/types';
@@ -12,9 +13,10 @@ export function captureVehiclePresentation(vehicle: VehicleState): ReplayVehicle
  * What a replay needs of traffic and police: pose, paint, lamps, speed and what is broken. Their wheels, springs and engine
  * note follow from those, so a busy road does not shorten the replay.
  */
-export function briefRecord(recorded: ReplayVehicle, vehicle: VehicleState): ReplayVehicle {
+export function briefRecord(recorded: ReplayVehicle, vehicle: VehicleState, responseCrew = false): ReplayVehicle {
   const { wheels, ...parts } = vehicle.damage, whole = Object.values(parts).every(share => !share) && Object.values(wheels).every(share => !share);
   const brief: ReplayVehicle = { ...recorded,
+    ...(recorded.emergencyLights&&!responseSirenAllowed(responseCrew,vehicle.speedMps)?{siren:false}:{}),
     ...(vehicle.loading?{loading:vehicle.loading}:{}),...(vehicle.rearOpen?{rearOpen:vehicle.rearOpen}:{}),
     ...(vehicle.doorAngle?{doorAngle:vehicle.doorAngle}:{}),...(vehicle.outside?{outside:true}:{}), ...(vehicle.trailerPoses?{trailerPoses:vehicle.trailerPoses.slice()}:{}), ...(vehicle.hitches?{hitches:vehicle.hitches.slice()}:{}), braking: vehicle.accelerationMps2 < -.8, ...(whole ? {} : { hurt: structuredClone(vehicle.damage) }) }; delete brief.wheels; return brief;
 }
