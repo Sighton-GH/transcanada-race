@@ -381,7 +381,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
       if (from === undefined || to === undefined || !mine(i) || roadBeyond(route, link, a, side) || roadBeyond(route, link, row, side)) continue;
       const p = linkPoint(a, side > 0 ? a.right + .25 : a.left - .25), q = linkPoint(row, side > 0 ? row.right + .25 : row.left - .25);
       if ([0, .5, 1].some(t => linkPavementAt(route, p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, row.s, .3).some(h => h.plan !== link && h.y < p[1] - 2) || highwayUnder(route, p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, row) || onHighway(route, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, row.s))) continue; // It would stand in the road below, or across the highway it meets on a bridge.
-      wall(beams, `side${side}`, linkPoint(a, side > 0 ? a.right : a.left), linkPoint(row, side > 0 ? row.right : row.left), [row.nx * side, row.nz * side], [from, to]);
+      wall(beams, `side${side}`, linkPoint(a, side > 0 ? a.right : a.left), linkPoint(row, side > 0 ? row.right : row.left), [a.nx * side, a.nz * side], [row.nx * side, row.nz * side], [from, to]);
     }
   }
   beams.done();
@@ -562,10 +562,16 @@ function inLine(at: P3[][], i: number, j: number): boolean {
 }
 
 /** A concrete wall along a pavement edge above a lower road, with a low parapet where the drop is more than a car could take. */
-function wall(beams: Beams, key: string, a: P3, b: P3, out: readonly [number, number], foot: readonly [number, number]): void {
-  const at = (p: P3, d: number, y: number): P3 => [p[0] + out[0] * d, y, p[2] + out[1] * d], drop = Math.max(a[1] - foot[0], b[1] - foot[1]), top = drop > 1.4 ? PARAPET_M : .12;
-  const section = (p: P3, low: number): P3[] => [at(p, 0, low - .7), at(p, PARAPET_WIDTH_M, low - .7), at(p, PARAPET_WIDTH_M, p[1] + top), at(p, 0, p[1] + top)];
-  beams.add(key, section(a, foot[0]), section(b, foot[1]), { bottom: true });
+/** The ring at a station is owned by the station, not by either segment.
+ * Use its own normal and drop so curved walls and changes in parapet height
+ * meet exactly even when adjacent runs are streamed into different tiles. */
+export function retainingWallSection(p:P3,out:readonly [number,number],foot:number):P3[]{
+  const at=(d:number,y:number):P3=>[p[0]+out[0]*d,y,p[2]+out[1]*d];
+  const t=Math.max(0,Math.min(1,(p[1]-foot-1)/.4)),top=.12+(PARAPET_M-.12)*t;
+  return [at(0,foot-.7),at(PARAPET_WIDTH_M,foot-.7),at(PARAPET_WIDTH_M,p[1]+top),at(0,p[1]+top)];
+}
+function wall(beams:Beams,key:string,a:P3,b:P3,outA:readonly [number,number],outB:readonly [number,number],foot:readonly [number,number]):void{
+  beams.add(key,retainingWallSection(a,outA,foot[0]),retainingWallSection(b,outB,foot[1]),{bottom:true});
 }
 /** Whether another road runs on from this pavement edge at its own level: a wall there would stand in the way. */
 function roadBeyond(route: WorldRoute, link: LinkPlan | null, row: LinkRow, side: 1 | -1): boolean {
@@ -576,7 +582,7 @@ function roadBeyond(route: WorldRoute, link: LinkPlan | null, row: LinkRow, side
 export function highwayWalls(route: WorldRoute, interval: readonly [number, number], structure: MeshBuilder): void {
   const STEP_M = 5, beams = new Beams(structure);
   for (const side of [1, -1] as const) {
-    let last: { p: P3; low: number } | null = null;
+    let last: { p: P3; low: number; out:readonly [number,number] } | null = null;
     // Like link pavement, the complete segment belongs to the tile containing its midpoint.
     // Non-grid tile boundaries must not remove the segment that crosses them.
     const first=Math.max(0,Math.floor((interval[0]-STEP_M/2)/STEP_M)*STEP_M);
@@ -584,8 +590,9 @@ export function highwayWalls(route: WorldRoute, interval: readonly [number, numb
       const low = lowerRoadBeside(route, s, side); if (low === undefined) { last = null; continue; }
       const f = frameAt(route, s), e = highwaySide(route, s, side), open = [-.3, .25, .9].some(d => linkPavementAt(route, f.x + f.nx * (e.verge + side * d), f.z + f.nz * (e.verge + side * d), s).some(h => Math.abs(h.y - e.height) < 1.5 || d < .5 && h.y < e.height - 3)); if (open) { last = null; continue; }
       const p: P3 = [f.x + f.nx * e.verge, e.height - .05, f.z + f.nz * e.verge];
-      if (last && s-STEP_M/2>=interval[0] && s-STEP_M/2<interval[1]) wall(beams, `highway${side}`, last.p, p, [f.nx * side, f.nz * side], [last.low, low]);
-      last = { p, low };
+      const out=[f.nx*side,f.nz*side] as const;
+      if (last && s-STEP_M/2>=interval[0] && s-STEP_M/2<interval[1]) wall(beams, `highway${side}`, last.p, p, last.out,out, [last.low, low]);
+      last = { p, low,out };
     }
   }
   beams.done();
