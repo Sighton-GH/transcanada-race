@@ -1420,6 +1420,59 @@ describe('scenery and time of day from the pause menu (G12/G17/G24)',()=>{
   expect(c.sceneryNow).toBeUndefined();await h.call('action','resume');h.call<void>('tick',2032);expect(document.querySelector('#hud-weather')!.textContent).toBe('RAIN');expect(document.querySelector('#hud-clock')!.textContent).toMatch(/^\d\d:\d\d PT$/);
   await h.call('action','restart');await settle();expect(h.game.campaign.timeOfDay!.mode).toBe('cycle');
  });
+ async function realSaveWithDelayedReceipt(h:ReturnType<typeof runtime>){
+  vi.stubGlobal('indexedDB',new FakeIDB());const store=new BrowserSaveStore<VehicleState>();
+  h.set('store',store);h.set('checkpoint',h.call('snapshot'));await h.call('persist');
+  const save=store.save.bind(store);let release:()=>void=()=>undefined,receipt:()=>void=()=>undefined;const gate=new Promise<void>(resolve=>{release=resolve;}),written=new Promise<void>(resolve=>{receipt=resolve;});
+  const delayed=vi.spyOn(store,'save').mockImplementationOnce(async(...args)=>{await save(...args);receipt();await gate;});
+  return {store,release,delayed,written};
+ }
+ const change=(h:ReturnType<typeof runtime>,id:string,value:string)=>{const target=document.querySelector<HTMLSelectElement>('#'+id)!;target.value=value;return h.call('change',{target});};
+ it('composes rapid different look choices on the same saved drive despite a delayed write receipt',async()=>{
+  const h=await driving();h.game.pause();const {store,release,delayed}=await realSaveWithDelayedReceipt(h);
+  const scenery=change(h,'pause-scenery','christmas');await vi.waitFor(()=>expect(delayed).toHaveBeenCalledOnce());
+  const time=change(h,'pause-time','night');try{
+   expect(h.game.campaign.sceneryNow).toBe('christmas');expect(h.game.campaign.timeOfDay!.mode).toBe('night');
+   release();await Promise.all([scenery,time]);expect((await store.load())!.snapshot.campaign).toMatchObject({sceneryNow:'christmas',timeOfDay:{mode:'night'}});
+  }finally{release();}
+ });
+ it('applies a look choice to the new checkpoint save instead of rolling back its progress while writing',async()=>{
+  const h=await driving();const {store,release,delayed}=await realSaveWithDelayedReceipt(h);
+  h.game.campaign.elapsedS=200;h.game.campaign.worldUtcMs+=200_000;const checkpoint=h.call<GameSnapshot<VehicleState>>('snapshot');h.set('checkpoint',checkpoint);
+  const saving=h.call('persist',checkpoint);await vi.waitFor(()=>expect(delayed).toHaveBeenCalledOnce());
+  h.game.pause();const look=change(h,'pause-scenery','christmas');try{
+   release();await Promise.all([saving,look]);const saved=(await store.load())!.snapshot;
+   expect(saved.campaign).toMatchObject({elapsedS:200,sceneryNow:'christmas'});expect(saved.recovery!.campaign).toMatchObject({elapsedS:200,sceneryNow:'christmas'});
+   expect((h.get('saved') as GameSnapshot<VehicleState>).campaign.elapsedS).toBe(200);
+  }finally{release();}
+ });
+ it('does not roll back a newer manual save to the previous saved position during a look change',async()=>{
+  const h=await driving();const {store,release,delayed}=await realSaveWithDelayedReceipt(h);
+  h.game.campaign.elapsedS=200;h.game.campaign.worldUtcMs+=200_000;
+  const saving=h.call('persist');await vi.waitFor(()=>expect(delayed).toHaveBeenCalledOnce());
+  h.game.pause();const look=change(h,'pause-time','night');try{
+   release();await Promise.all([saving,look]);const saved=(await store.load())!.snapshot;
+   expect(saved.campaign).toMatchObject({elapsedS:200,timeOfDay:{mode:'night'}});expect(saved.recovery!.campaign.elapsedS).toBe(0);
+  }finally{release();}
+ });
+ it('keeps a queued look write from using a later other-tab read to authorize replacing that drive',async()=>{
+  const h=await driving();const {store,release,written}=await realSaveWithDelayedReceipt(h),other=new BrowserSaveStore<VehicleState>();
+  h.game.campaign.elapsedS=200;h.game.campaign.worldUtcMs+=200_000;const saving=h.call('persist');await written;
+  const newer=structuredClone((await other.load())!.snapshot);newer.campaign.elapsedS=500;newer.campaign.worldUtcMs+=300_000;await other.save(newer);
+  h.game.pause();const look=change(h,'pause-scenery','christmas'),choice=h.call('action','save-other');
+  try{
+   release();await Promise.all([saving,look,choice]);expect(h.game.campaign.elapsedS).toBe(500);
+   const saved=(await other.load())!.snapshot;expect(saved.campaign.elapsedS).toBe(500);expect(saved.campaign.sceneryNow).toBeUndefined();
+   expect(await store.changedElsewhere()).toBe(false);
+  }finally{release();other.close();}
+ });
+ it('keeps the committed recovery when a newer checkpoint write failed before a look change',async()=>{
+  const h=await driving();vi.stubGlobal('indexedDB',new FakeIDB());const store=new BrowserSaveStore<VehicleState>();h.set('store',store);h.set('checkpoint',h.call('snapshot'));await h.call('persist');
+  h.game.campaign.elapsedS=200;h.game.campaign.worldUtcMs+=200_000;const checkpoint=h.call<GameSnapshot<VehicleState>>('snapshot');h.set('checkpoint',checkpoint);
+  vi.spyOn(store,'save').mockRejectedValueOnce(new Error('Storage is full'));await expect(h.call('persist',checkpoint)).rejects.toThrow('Storage is full');
+  h.game.pause();await change(h,'pause-scenery','christmas');const saved=(await store.load())!.snapshot;
+  expect(saved.campaign).toMatchObject({elapsedS:0,sceneryNow:'christmas'});expect(saved.recovery!.campaign).toMatchObject({elapsedS:0,sceneryNow:'christmas'});expect(checkpoint.campaign).toMatchObject({elapsedS:200,sceneryNow:'christmas'});
+ });
  it('leaves another drive\'s save alone, and keeps the change when the browser cannot save',async()=>{
   const h=await driving(),other=withRecovery(h.call<GameSnapshot<VehicleState>>('snapshot'),null);other.campaign.runId='another-drive';h.set('saved',other);h.set('checkpoint',null);h.game.pause();h.store.save.mockClear();
   await press('pause-scenery','christmas');expect(h.store.save).not.toHaveBeenCalled();expect(other.campaign.sceneryNow).toBeUndefined();

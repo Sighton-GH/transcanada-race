@@ -280,8 +280,11 @@ export class TransCanadaGame {
  }
  /** Reads the saved drive for Continue; false when there is none. */
  private async readSave(stillCurrent=()=>!this.abort.signal.aborted):Promise<boolean>{
-  const result=await this.loadSave(stillCurrent);if(!result||!stillCurrent())return false;
-  this.saved=result.snapshot;this.otherSave=false;this.ui.setContinue(true);if(result.usedBackup)this.ui.toast('Recovered the previous valid save.');return true;
+  return this.queueStore(async()=>{
+   if(!stillCurrent())return false;
+   const result=await this.loadSave(stillCurrent);if(!result||!stillCurrent())return false;
+   this.saved=result.snapshot;this.otherSave=false;this.ui.setContinue(true);if(result.usedBackup)this.ui.toast('Recovered the previous valid save.');return true;
+  });
  }
  /** From the menu, where no drive of this tab's is at stake: takes up what another tab has saved since. */
  private lookForOtherSave(){if(this.ready&&!this.transitionBusy)void this.readOtherSave();}
@@ -1143,22 +1146,30 @@ export class TransCanadaGame {
   this.syncRouteMetadata();openRoad(this.campaign,this.routeMetadata);this.worldActors.openRoad(this.campaign,{playerProgressM:this.campaign.progressM,routeMetadata:this.routeMetadata,elapsedS:this.campaign.elapsedS});this.physicalAgents.promoteTraffic(coverage);
  }
  private snapshot():GameSnapshot<VehicleState>{this.physicalAgents.synchronize(this.campaign.rivals);this.worldActors.synchronize(this.campaign);return {schemaVersion:1,canyonVersion: ROAD_GEOMETRY_VERSION,...(SOURCE_REVISION&&{sourceRevision:SOURCE_REVISION}),releaseId:RELEASE_ID,datasetId:this.route.id,routeHash:this.manifest.route.sha256,campaign:{...structuredClone(this.campaign),surroundings:this.physics.surroundings(this.campaign.elapsedS)},vehicle:{...structuredClone(this.vehicle),...(this.autopilotLimiter!==null?{limiterEnabled:this.autopilotLimiter}:{})},globalPosition:this.route.frame.toGlobal(this.vehicle.position),settingsRef:'settings:v1',runtime:{performanceMode:this.performanceMode,camera:this.drivingCamera}};}
+ // Storage serializes transactions; serialize their application receipts too so a look-only edit cannot copy an older drive.
+ private storeTail:Promise<void>|null=null;
+ private queueStore<T>(operation:()=>Promise<T>):Promise<T>{
+  const work=this.storeTail?this.storeTail.then(operation):operation(),tail=work.then(()=>undefined,()=>undefined);this.storeTail=tail;
+  void tail.then(()=>{if(this.storeTail===tail)this.storeTail=null;});return work;
+ }
  /** Never over a drive that another tab has saved since, unless the player chose to (`replaceOther`). */
  private async persist(snapshot=this.snapshot(),replaceOther=false){
-  const saved=withRecovery(snapshot,this.checkpoint);
+  const saved=withRecovery(snapshot,this.checkpoint);return this.queueStore(()=>this.writeSave(saved,replaceOther));
+ }
+ private async writeSave(saved:GameSnapshot<VehicleState>,replaceOther=false){
   try{await this.store.save(saved,{keepOthers:!replaceOther});}catch(error){
    if(error instanceof SaveError&&error.code==='conflict'){this.otherSave=true;if(this.mode==='paused'&&this.ui.modal==='pause')this.showPause();}
    throw error;
   }
-  this.otherSave=false;this.saved=saved;this.ui.setContinue(true);this.lastAutoSaveS=snapshot.campaign.elapsedS;
+  this.otherSave=false;this.saved=saved;this.ui.setContinue(true);this.lastAutoSaveS=saved.campaign.elapsedS;
  }
  private async keepImported(snapshot:GameSnapshot<VehicleState>){
-  try{await this.store.save(snapshot,{keepOthers:true});}catch(error){
+  const saved=structuredClone(snapshot);return this.queueStore(async()=>{try{await this.store.save(saved,{keepOthers:true});}catch(error){
    // Another tab saved in this very moment: the imported drive goes on, and the pause menu asks.
    if(error instanceof SaveError&&error.code==='conflict'){this.otherSave=true;return;}
    throw error;
   }
-  this.otherSave=false;this.saved=snapshot;this.ui.setContinue(true);
+  this.otherSave=false;this.saved=saved;this.ui.setContinue(true);});
  }
  private async restore(snapshot:GameSnapshot<VehicleState>,retry=false,audioReady?:Promise<boolean>,beforeResume?:(restored:GameSnapshot<VehicleState>)=>Promise<void>){
   validateRestoreWorld(snapshot,this.route.frame);
@@ -1395,11 +1406,14 @@ export class TransCanadaGame {
  }
  /** Scenery, season, time of day and Freeplay's police belong to the whole drive: its checkpoint and its saved copy take them too, each staying where it is on the road. */
  private async changeLook(apply:(drive:CampaignState)=>void){
-  const own=(kept:GameSnapshot<VehicleState>|null)=>kept?.campaign.runId===this.campaign.runId?kept:null,saved=own(this.saved);
+  const runId=this.campaign.runId,own=(kept:GameSnapshot<VehicleState>|null)=>kept?.campaign.runId===runId?kept:null;
   apply(this.campaign);const checkpoint=own(this.checkpoint);if(checkpoint)apply(checkpoint.campaign);
-  if(!saved)return;
-  const copy=structuredClone(saved);apply(copy.campaign);
-  try{await this.persist(copy);}catch(error){this.ui.toast(`The change is on, but could not be saved. ${error instanceof Error?error.message:String(error)}`);}
+  try{await this.queueStore(async()=>{
+   // Only edit the receipt of the latest successful write for this run. Its saved recovery and pose stay where they were.
+   const saved=own(this.saved);if(!saved)return;
+   const copy=structuredClone(saved);apply(copy.campaign);if(copy.recovery)apply(copy.recovery.campaign);
+   validateSnapshot(copy);await this.writeSave(copy);
+  });}catch(error){this.ui.toast(`The change is on, but could not be saved. ${error instanceof Error?error.message:String(error)}`);}
  }
  private assignKey(action:Action,code:string){const conflict=Object.entries(this.settings.bindings).find(([a,c])=>a!==action&&c===code);if(conflict){this.ui.toast(`That key is assigned to ${conflict[0]}. Choose another.`);return;}const arrow=arrowAlternateConflict(action,code);if(arrow){this.ui.toast(`${keyLabel(code)} always works as ${({throttle:'accelerate',brake:'brake',left:'steer left',right:'steer right'} as Record<string,string>)[arrow]} too. Choose another key.`);return;}const proposed=validateSettings({...this.settings,bindings:{...this.settings.bindings,[action]:code}});if(proposed.bindings[action]!==code){this.ui.toast('Use a letter, number, arrow, Shift, Space, + or −.');return;}this.settings=proposed;this.remapping=null;this.applySettings();this.showControls();}
  private async change(event:Event){if(this.profileBusy)return;const target=event.target as HTMLInputElement|HTMLSelectElement;if(!target)return;
