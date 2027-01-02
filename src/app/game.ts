@@ -12,6 +12,7 @@ import { localVerticalAt } from '../world/race-vertical';
 import type { Vec3 } from '../world/geodesy';
 import {insideTunnel} from '../world/highway-structures';
 import { replayDestruction } from '../race/replay-destruction';
+import {recordRoadFilm} from '../race/replay-road-film';
 import {briefRecord,captureVehiclePresentation,replayVehicleState} from '../render/replay-vehicle';
 import {recoveryCue} from '../race/recovery-visuals';
 import {decodeReplayFile,encodeReplayFile,MAX_REPLAY_FILE_BYTES} from '../race/replay-file';
@@ -671,7 +672,7 @@ export class TransCanadaGame {
  private beforeReplayDamage?:import('../race/surroundings').Surroundings;
  private damageCursor=-1;
  private recordReplayFrame(input:VehicleInput){
-  const pose=(id:string,vehicle:VehicleState):ReplayVehicle=>({id,carId:vehicle.definitionId,x:vehicle.position.x,y:vehicle.position.y,z:vehicle.position.z,heading:vehicle.heading,speedMps:vehicle.speedMps,steer:vehicle.steeringAngleRad,wheelAngle:vehicle.wheels.frontLeft.angleRad,damage:vehicle.damage.body,paint:vehicle.cosmetics.paint,presentation:captureVehiclePresentation(vehicle),...replayDestruction(vehicle),...(vehicle.rotation?{rotation:{...vehicle.rotation}}:{}),wheels:Object.fromEntries(Object.entries(vehicle.wheels).map(([key,wheel])=>[key,{angleRad:wheel.angleRad,compressionM:wheel.compressionM,angularSpeedRad:wheel.angularSpeedRad}])),velocity:vehicleAudioVelocity(vehicle),sound:vehicleSound(vehicle,id==='player'?input.throttle:undefined)});
+  const pose=(id:string,vehicle:VehicleState):ReplayVehicle=>({id,carId:vehicle.definitionId,x:vehicle.position.x,y:vehicle.position.y,z:vehicle.position.z,heading:vehicle.heading,speedMps:vehicle.speedMps,steer:vehicle.steeringAngleRad,wheelAngle:vehicle.wheels.frontLeft.angleRad,damage:vehicle.damage.body,paint:vehicle.cosmetics.paint,presentation:captureVehiclePresentation(vehicle),...recordRoadFilm(vehicle.film),...replayDestruction(vehicle),...(vehicle.rotation?{rotation:{...vehicle.rotation}}:{}),wheels:Object.fromEntries(Object.entries(vehicle.wheels).map(([key,wheel])=>[key,{angleRad:wheel.angleRad,compressionM:wheel.compressionM,angularSpeedRad:wheel.angularSpeedRad}])),velocity:vehicleAudioVelocity(vehicle),sound:vehicleSound(vehicle,id==='player'?input.throttle:undefined)});
   const rivals=this.campaign.rivals.filter(rival=>this.physicalAgents.states.has(rival.id)&&Math.abs(rival.progressM-this.campaign.progressM)<600&&rival.status!=='queued').map(rival=>pose(rival.id,rival.vehicle));
   const actors=this.worldActors.replayVehicles().map(recorded=>{
    const state=this.physicalAgents.states.get(recorded.id),actor=this.worldActors.scene.ground.get(recorded.id);

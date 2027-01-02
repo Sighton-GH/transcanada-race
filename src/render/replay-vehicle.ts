@@ -1,4 +1,5 @@
 import { damageTotalsCar } from '../vehicles/totalled';
+import { readRoadFilm, recordRoadFilm } from '../race/replay-road-film';
 import { replayDestruction } from '../race/replay-destruction';
 import { responseSirenAllowed } from '../ai/incident';
 import { createVehicleState } from '../vehicles/state';
@@ -20,7 +21,7 @@ export function briefRecord(recorded: ReplayVehicle, vehicle: VehicleState, resp
   const brief: ReplayVehicle = { ...recorded,
     ...(recorded.emergencyLights&&!responseSirenAllowed(responseCrew,vehicle.speedMps)?{siren:false}:{}),
     ...(vehicle.loading?{loading:vehicle.loading}:{}),...(vehicle.rearOpen?{rearOpen:vehicle.rearOpen}:{}),
-    ...(vehicle.doorAngle?{doorAngle:vehicle.doorAngle}:{}),...(vehicle.outside?{outside:true}:{}), ...(vehicle.trailerPoses?{trailerPoses:vehicle.trailerPoses.slice()}:{}), ...(vehicle.hitches?{hitches:vehicle.hitches.slice()}:{}), braking: vehicle.accelerationMps2 < -.8, ...(whole ? {} : { hurt: structuredClone(vehicle.damage) }) }; delete brief.wheels; delete brief.destroyed; Object.assign(brief,replayDestruction(vehicle)); return brief;
+    ...(vehicle.doorAngle?{doorAngle:vehicle.doorAngle}:{}),...(vehicle.outside?{outside:true}:{}), ...(vehicle.trailerPoses?{trailerPoses:vehicle.trailerPoses.slice()}:{}), ...(vehicle.hitches?{hitches:vehicle.hitches.slice()}:{}), braking: vehicle.accelerationMps2 < -.8, ...(whole ? {} : { hurt: structuredClone(vehicle.damage) }) }; delete brief.wheels; delete brief.destroyed; delete brief.film; Object.assign(brief,replayDestruction(vehicle),recordRoadFilm(vehicle.film)); return brief;
 }
 
 /** Recorded state or deterministic legacy defaults; never the live paused car. */
@@ -44,6 +45,7 @@ export function replayVehicleState(record: ReplayVehicle): VehicleState {
     if (record.braking) vehicle.accelerationMps2 = -2;
     if (record.hurt) vehicle.damage = structuredClone(record.hurt);
   }
+  vehicle.film = readRoadFilm(record.film);
   vehicle.destroyed = record.destroyed ?? damageTotalsCar(vehicle.damage);
   if (record.rotation) vehicle.rotation = { ...record.rotation }; else delete vehicle.rotation;
   if (record.sound) { vehicle.engineRpm = record.sound.rpm; vehicle.gear = record.sound.gear; vehicle.turboSpool = record.sound.turbo; vehicle.nitroActive = record.sound.nitro; }

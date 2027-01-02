@@ -13,6 +13,7 @@ import { assertJsonValue, ROAD_GEOMETRY_VERSION, validRoadGeometryVersion, type 
 import { clamp } from './random';
 import { validScenePlan, type RoadScenePlan } from '../world/road-scenes';
 import type { RecoveryCue } from './recovery-visuals';
+import { validRecordedRoadFilm, type RecordedRoadFilm } from './replay-road-film';
 export interface ReplayVehicleSound {
   rpm: number; load: number; gear: number; slip: number; turbo: number; nitro: boolean;
 }
@@ -33,6 +34,8 @@ export interface ReplayVehicle {
   speedMps: number; steer: number; wheelAngle: number; damage: number;
   rotation?: { x: number; y: number; z: number; w: number };
   paint?: string;
+  /** Accumulated road grime and snow; absence is a clean coating. */
+  film?: RecordedRoadFilm;
   presentation?: ReplayVehiclePresentation;
   /** For traffic and police, recorded without a presentation: brake lights on, and what is broken when anything is. */
   braking?: boolean; hurt?: DamageState;
@@ -234,6 +237,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
       if (![sound.rpm,sound.load,sound.gear,sound.slip,sound.turbo].every(Number.isFinite) || sound.rpm<0 || sound.rpm>50000 || sound.load<0 || sound.load>1 || !Number.isInteger(sound.gear) || sound.gear<0 || sound.gear>20 || Math.abs(sound.slip)>10 || sound.turbo<0 || sound.turbo>1 || typeof sound.nitro!=='boolean') throw new Error('Invalid replay sound telemetry');
     }
     if (vehicle.paint !== undefined && (typeof vehicle.paint !== 'string' || !/^#[a-fA-F0-9]{6}$/.test(vehicle.paint))) throw new Error('Invalid replay paint');
+    if (!validRecordedRoadFilm(vehicle.film)) throw new Error('Invalid replay road film');
     if (vehicle.presentation !== undefined) validatePresentation(vehicle.presentation, vehicle);
     if (vehicle.destroyed !== undefined && typeof vehicle.destroyed !== 'boolean') throw new Error('Invalid replay wreck state');
     if (vehicle.braking !== undefined && typeof vehicle.braking !== 'boolean') throw new Error('Invalid replay brake lights');
@@ -398,6 +402,8 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
       if (vehicle.presentation.service.phase === target.presentation.service.phase) vehicle.presentation.service.phaseTimeS = lerp(vehicle.presentation.service.phaseTimeS, target.presentation.service.phaseTimeS, t);
       sampleTruck(vehicle.presentation.service, target.presentation.service, t, b.timeS - a.timeS);
     }
+    // A washed/serviced car becomes clean at the recorded event, not before it.
+    if (vehicle.film && target.film) for (const i of [0,1,2] as const) vehicle.film[i] = lerp(vehicle.film[i],target.film[i],t);
     if (vehicle.rotation && target.rotation) vehicle.rotation = lerpRotation(vehicle.rotation, target.rotation, t);
     if (vehicle.wheels && target.wheels) for (const key of Object.keys(vehicle.wheels) as WheelId[]) {
       const wa=vehicle.wheels[key],wb=target.wheels[key];if(!wa||!wb)continue;
