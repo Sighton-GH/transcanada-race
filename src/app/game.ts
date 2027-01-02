@@ -1537,9 +1537,12 @@ export class TransCanadaGame {
   const moving=this.movingHandoff;
   // Release moving bodies before aborting streamed road collision: no live body should lose its support.
   if(moving){removeActors();close(()=>this.physics?.releaseVehicle());}
-  close(()=>this.abort.abort());try{await this.audio.dispose();}catch(error){failures.push(error);}
+  close(()=>this.abort.abort());
+  // Closing the hardware audio context may never answer. Stop its graph now, but retire all other devices without waiting for that receipt.
+  const audioAt=failures.length,audioClosing=(async()=>{try{await this.audio.dispose();return [];}catch(error){return [error];}})();
   close(()=>this.store.close());if(!moving)removeActors();
   close(()=>this.streamingPilot?.dispose());close(()=>this.physics?.dispose());close(()=>this.renderer?.dispose());close(()=>this.ui.dispose());
+  failures.splice(audioAt,0,...await audioClosing);
   if(failures.length)throw new AggregateError(failures,`Game teardown incomplete: ${String(failures[0])}`);
  }
 }

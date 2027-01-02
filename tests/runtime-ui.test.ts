@@ -1892,3 +1892,13 @@ it('attempts each game teardown once even when audio and streamed collision clea
   for(const [name,dispose] of Object.entries({audio:audioDispose,streaming:streamingDispose,physics:physics.dispose,vehicle:physics.releaseVehicle,actors:actors.reset,agents:agents.clear,store:h.store.close,renderer:h.renderer.dispose,ui:uiDispose}))expect(dispose,name).toHaveBeenCalledOnce();
  }finally{audio.dispose=originalAudioDispose;uiDispose.mockRestore();h.set('streamingPilot',null);h.set('movingHandoff',false);await h.game.dispose().catch(()=>undefined);}
 });
+
+it('retires the renderer, store, simulation and UI even while hardware audio close is stalled',async()=>{
+ const h=runtime(),audio=h.get('audio') as {dispose():Promise<void>},original=audio.dispose;let release:()=>void=()=>undefined;
+ const closing=new Promise<void>(resolve=>{release=resolve;});audio.dispose=vi.fn(()=>closing);
+ const roadDispose=vi.fn();h.set('streamingPilot',{dispose:roadDispose});const physics=h.get('physics') as {dispose:ReturnType<typeof vi.fn>},uiDispose=vi.spyOn(h.game.ui,'dispose');
+ const finished=vi.fn(),disposed=h.game.dispose();void disposed.then(finished,finished);
+ try{await Promise.resolve();expect(audio.dispose).toHaveBeenCalledOnce();expect(h.store.close).toHaveBeenCalledOnce();expect(h.renderer.dispose).toHaveBeenCalledOnce();expect(roadDispose).toHaveBeenCalledOnce();expect(physics.dispose).toHaveBeenCalledOnce();expect(uiDispose).toHaveBeenCalledOnce();expect(finished).not.toHaveBeenCalled();}
+ finally{release();await disposed;audio.dispose=original;}
+ expect(finished).toHaveBeenCalledOnce();
+});
