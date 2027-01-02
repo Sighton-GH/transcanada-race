@@ -12,7 +12,7 @@ import type { Vec3 } from '../world/geodesy';
 import {insideTunnel} from '../world/highway-structures';
 import {briefRecord,captureVehiclePresentation,replayVehicleState} from '../render/replay-vehicle';
 import {decodeReplayFile,encodeReplayFile,MAX_REPLAY_FILE_BYTES} from '../race/replay-file';
-import {duration,GameUI,sliderText} from '../ui/interface';
+import {ACTION_LABELS,duration,GameUI,sliderText} from '../ui/interface';
 import {addTouchHelp,addTouchSettings} from '../ui/touch-settings';
 import {TouchControls} from './touch-controls';
 import {DriveWakeLock,isMobileDevice,startsWithTouch,toggleFullscreen} from './device';
@@ -1336,7 +1336,7 @@ export class TransCanadaGame {
   const copy=structuredClone(saved);apply(copy.campaign);
   try{await this.persist(copy);}catch(error){this.ui.toast(`The change is on, but could not be saved. ${error instanceof Error?error.message:String(error)}`);}
  }
- private assignKey(action:Action,code:string){const conflict=Object.entries(this.settings.bindings).find(([a,c])=>a!==action&&c===code);if(conflict){this.ui.toast(`That key is assigned to ${conflict[0]}. Choose another.`);return;}const arrow=arrowAlternateConflict(action,code);if(arrow){this.ui.toast(`${keyLabel(code)} always works as ${({throttle:'accelerate',brake:'brake',left:'steer left',right:'steer right'} as Record<string,string>)[arrow]} too. Choose another key.`);return;}const proposed=validateSettings({...this.settings,bindings:{...this.settings.bindings,[action]:code}});if(proposed.bindings[action]!==code){this.ui.toast('Use a letter, number, arrow, Shift, Space, + or −.');return;}this.settings=proposed;this.remapping=null;this.applySettings();this.showControls();}
+ private assignKey(action:Action,code:string){const conflict=Object.entries(this.settings.bindings).find(([a,c])=>a!==action&&c===code);if(conflict){this.ui.toast(`That key is assigned to ${ACTION_LABELS[conflict[0] as Action]}. Choose another.`);return;}const arrow=arrowAlternateConflict(action,code);if(arrow){this.ui.toast(`${keyLabel(code)} always works as ${({throttle:'accelerate',brake:'brake',left:'steer left',right:'steer right'} as Record<string,string>)[arrow]} too. Choose another key.`);return;}const proposed=validateSettings({...this.settings,bindings:{...this.settings.bindings,[action]:code}});if(proposed.bindings[action]!==code){this.ui.toast('Use a letter, number, arrow, Shift, Space, + or −.');return;}this.settings=proposed;this.remapping=null;this.applySettings();this.showControls();}
  private async change(event:Event){if(this.profileBusy)return;const target=event.target as HTMLInputElement|HTMLSelectElement;if(!target)return;
   if(target instanceof HTMLSelectElement&&target.dataset.touchBinding){
    const action=target.dataset.touchBinding as Action
