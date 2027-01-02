@@ -5,8 +5,8 @@ import { legWorldFetch, RACE_LEGS, RACE_SECTIONS } from '../src/race/legs';
 import { HIGHWAY_1_MAP } from '../src/ui/generated/highway-1-map';
 import { LEVEL_0_PICTURES, OVERVIEW_PICTURE, SECTION_ORIGINS } from '../src/ui/generated/satellite-map';
 import { sliderStepKm } from '../src/ui/highway-map';
-import { loadMinimapData, MapPlane } from '../src/ui/minimap-data';
-import { CLOSEST_LEVEL, GRID, LEVEL_0_M, levelFor, tileBox, tileKey, tilesIn, type SatelliteTile } from '../src/ui/satellite-grid';
+import { loadMinimapData, MapPlane, ROAD_CLASSES, type MinimapData, type MapArea, type Box } from '../src/ui/minimap-data';
+import { CLOSEST_LEVEL, GRID, LEVEL_0_M, OVERVIEW, levelFor, tileBox, tileKey, tilesIn, type SatelliteTile } from '../src/ui/satellite-grid';
 import { Minimap } from '../src/ui/minimap';
 import { SatelliteMap, type SatelliteAnswer, type SatelliteRequest, type SatelliteWorker } from '../src/ui/satellite-map';
 import { known, SatellitePainter } from '../src/ui/satellite-paint';
@@ -222,6 +222,49 @@ describe('the picture under the maps', () => {
     try { expect(()=>map.draw(pen().ctx,plane,box,20)).not.toThrow();expect(workers[0]!.terminated).toHaveBeenCalledOnce(); }
     finally { map.dispose(); }
   });
+  it('keeps a cached close-up visible during an overview and worker outage, not in an unrelated view',()=>{
+    const {map,worker,answer}=make();try{
+      map.draw(pen().ctx,plane,box,20);answer(false);answer();expect(map.ready).toBe(false);expect(map.held).toBe(1);
+      worker.onerror?.(new ErrorEvent('error'));const current=pen();map.draw(current.ctx,plane,box,20);expect(current.drawn).toHaveLength(1);
+      const elsewhere=pen();map.draw(elsewhere.ctx,plane,{west:-118.01,east:-118,south:50.6,north:50.605},20);expect(elsewhere.drawn).toHaveLength(0);
+    }finally{map.dispose();}
+  });
+  function paintedLand(ground:SatelliteMap,view:typeof box,mpp:number){
+    const events:{kind:string;style?:string;rect?:number[]}[]=[],pen={fillStyle:'',strokeStyle:'',setTransform(){},save(){},restore(){},translate(){},scale(){},setLineDash(){},beginPath(){events.push({kind:'begin'});},
+      fillRect(){},fill(){events.push({kind:'fill',style:this.fillStyle});},stroke(){events.push({kind:'stroke',style:this.strokeStyle});},
+      drawImage(){events.push({kind:'image'});},rect(...rect:number[]){events.push({kind:'rect',rect});},clip(){events.push({kind:'clip'});}};
+    const map=new Minimap({width:100,height:100,getContext:()=>pen as unknown as CanvasRenderingContext2D},{path:()=>({moveTo(){},lineTo(){},closePath(){}}) as unknown as Path2D});
+    map.setRoute([]);map.setGround(ground);
+    const west=plane.x(view.west),east=plane.x(view.east),south=plane.y(view.south),north=plane.y(view.north),bounds:Box=[west,south,east,north],s=1/mpp;
+    const area:MapArea={id:'fixture',name:'Town',kind:'City',official:'Town',rings:[new Float32Array([west,south,east,south,east,north,west,north,west,south])],box:bounds,label:[(west+east)/2,(south+north)/2],areaKm2:1},
+      road={cls:0,xy:new Float32Array([west,(south+north)/2,east,(south+north)/2]),box:bounds};
+    const byClass=ROAD_CLASSES.map((_,i)=>i===0?[road]:[]);map.setData({plane,areas:[area],places:[],cellsIn:()=>[{box:bounds,byClass}]} as unknown as MinimapData);
+    const drawLand=Reflect.get(map,'drawLand') as (...args:unknown[])=>unknown;
+    drawLand.call(map,pen,[s,0,0,-s,-west*s,north*s],(east-west)*s,(north-south)*s,1,s,'near',area);
+    return events;
+  }
+  it('draws fallback municipality fills beneath available partial satellite imagery and clips overland roads to actual coverage',()=>{
+    const {map,answer}=make();try{
+      map.draw(pen().ctx,plane,box,20);answer(false);const tile=answer().tile!,b=tileBox(tile),events=paintedLand(map,box,20);
+      const image=events.findIndex(e=>e.kind==='image'),fill=events.findIndex(e=>e.kind==='fill'&&e.style==='#29343a'),stroke=events.findIndex(e=>e.kind==='stroke'&&e.style==='#3a454a');
+      expect(fill).toBeGreaterThanOrEqual(0);expect(fill).toBeLessThan(image);expect(stroke).toBeLessThan(image);
+      const clip=events.findIndex(e=>e.kind==='clip'),overLand=events.findIndex(e=>e.kind==='stroke'&&e.style==='#e9e7dd40'),rects=events.filter(e=>e.kind==='rect');
+      expect(clip).toBeGreaterThan(image);expect(overLand).toBeGreaterThan(clip);expect(rects).toHaveLength(1);
+      const expected=[plane.x(b.west)-10,plane.y(b.south)-10,plane.x(b.east)-plane.x(b.west)+20,plane.y(b.north)-plane.y(b.south)+20];rects[0]!.rect!.forEach((value,index)=>expect(value).toBeCloseTo(expected[index]!,7));
+    }finally{map.dispose();}
+  });
+  it('uses the one-pass overview fast path only when the entire view is inside the picture, not outside its edge',()=>{
+    const {map,answer}=make();try{
+      map.draw(pen().ctx,plane,box,700);answer();
+      const inside=paintedLand(map,box,700);expect(inside.filter(e=>e.kind==='image')).toHaveLength(1);expect(inside.some(e=>e.kind==='fill'||e.kind==='clip'||e.style==='#3a454a')).toBe(false);
+      expect(inside.some(e=>e.kind==='stroke'&&e.style==='#e9e7dd40')).toBe(true);
+      const across={west:OVERVIEW.west-.1,east:OVERVIEW.west+.1,south:50.7,north:50.8},edge=paintedLand(map,across,700),image=edge.findIndex(e=>e.kind==='image');
+      expect(edge.findIndex(e=>e.kind==='fill')).toBeLessThan(image);expect(edge.findIndex(e=>e.kind==='stroke'&&e.style==='#3a454a')).toBeLessThan(image);
+      expect(edge.findIndex(e=>e.kind==='clip')).toBeGreaterThan(image);expect(edge.findIndex(e=>e.kind==='stroke'&&e.style==='#e9e7dd40')).toBeGreaterThan(image);
+      const clip=edge.find(e=>e.kind==='rect')!.rect!,expected=[plane.x(OVERVIEW.west),plane.y(OVERVIEW.south),plane.x(OVERVIEW.east)-plane.x(OVERVIEW.west),plane.y(OVERVIEW.north)-plane.y(OVERVIEW.south)];
+      clip.forEach((value,index)=>expect(value).toBeCloseTo(expected[index]!,7));
+    }finally{map.dispose();}
+  });
   it('stays out of the way where there is no worker', () => { const map = new SatelliteMap(640, 8, () => null), { ctx, drawn } = pen(); map.draw(ctx, plane, box, 20); map.draw(ctx, plane, box, 20); expect(drawn).toHaveLength(0); expect(map.ready).toBe(false); map.dispose(); });
 });
 
@@ -233,9 +276,9 @@ it('G08 reads the map data from where it is published: towns, side roads and tow
 it('steps the slider finer the closer the map is', () => { expect([300_000, 20_000, 900].map(sliderStepKm)).toEqual([1, .1, .02]); });
 it('G16 paints the land under the corner map only now and then, not with every picture', () => {
   const pen = (drawn: string[]) => new Proxy({ measureText: () => ({ width: 10 }) } as Record<string, unknown>, { get: (own, key) => key in own ? own[key as string] : (...args: unknown[]) => { drawn.push(String(key)); void args; } }) as unknown as CanvasRenderingContext2D;
-  const front: string[] = [], behind: string[] = [], layer = { width: 0, height: 0, getContext: () => pen(behind) }, painted = vi.fn(); let now = 0;
+  const front: string[] = [], behind: string[] = [], layer = { width: 0, height: 0, getContext: () => pen(behind) }, painted = vi.fn(()=>[]); let now = 0;
   const map = new Minimap({ width: 220, height: 220, getContext: () => pen(front) }, { path: () => ({ moveTo() {}, lineTo() {}, closePath() {} }) as unknown as Path2D, layer: () => layer, now: () => now });
-  const ground = { changed: null as (() => void) | null, ready: true, draw: painted }; map.setGround(ground as unknown as SatelliteMap); map.setRoute([{ lon: -122.9, lat: 49.2, chainage: 0 }, { lon: -122.5, lat: 49.2, chainage: 30_000 }]);
+  const ground = { changed: null as (() => void) | null, ready: true, coversOverview:()=>true, draw: painted }; map.setGround(ground as unknown as SatelliteMap); map.setRoute([{ lon: -122.9, lat: 49.2, chainage: 0 }, { lon: -122.5, lat: 49.2, chainage: 30_000 }]);
   const drive = (km: number, heading = 1.5) => { now += 33; map.draw({ lon: -122.9 + km / 72.8, lat: 49.2, heading, speedMps: 28, progressM: 0, markers: [], zoom: 'near', dt: .033 }); };
   for (let n = 0; n < 300; n++) drive(n * .001, n / 50); expect(painted).toHaveBeenCalledOnce(); expect(layer.width).toBeGreaterThan(440); expect(front.filter(call => call === 'drawImage')).toHaveLength(300);
   for (let n = 0; n < 100; n++) drive(.3 + n * .05); const along = painted.mock.calls.length; expect(along).toBeGreaterThan(1); expect(along).toBeLessThan(12);

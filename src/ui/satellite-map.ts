@@ -2,7 +2,7 @@
  * The land from above as both maps draw it (docs/MINIMAP.md): first the picture of the whole road, then sharper squares as the
  * worker (src/app/satellite.worker.ts) has them ready. Drawing never waits: what is not there yet shows one level coarser.
  */
-import { MapPlane } from './minimap-data';
+import { MapPlane, type Box } from './minimap-data';
 import { OVERVIEW, levelFor, tileBox, tileKey, tilesIn, type LonLatBox, type SatelliteTile } from './satellite-grid';
 
 /** Without a square: the whole road, `width` pixels across. */
@@ -35,6 +35,8 @@ export class SatelliteMap {
   /** True once there is land to draw. */
   get ready(): boolean { return this.overview !== null; }
   get held(): number { return this.pictures.size; }
+  /** The fast path: the existing overview alone covers every point of this view. */
+  coversOverview(box: LonLatBox): boolean { return !this.disposed && !!this.overview && box.west >= OVERVIEW.west && box.east <= OVERVIEW.east && box.south >= OVERVIEW.south && box.north <= OVERVIEW.north; }
 
   private redrawAt(at: number): void {
     if (this.disposed || this.retryAt <= at) return;
@@ -96,18 +98,20 @@ export class SatelliteMap {
 
   /**
    * Draws the land in a box of the plane. The context stands in the plane's own metres, north up (y grows northward).
-   * `metresAPixel`: metres to a pixel of the canvas's own.
+   * `metresAPixel`: metres to a pixel of the canvas's own. Returns only rectangles actually painted, in plane coordinates.
    */
-  draw(ctx: CanvasRenderingContext2D, plane: MapPlane, box: LonLatBox, metresAPixel: number): void {
-    if (this.disposed) return;
+  draw(ctx: CanvasRenderingContext2D, plane: MapPlane, box: LonLatBox, metresAPixel: number): Box[] {
+    if (this.disposed) return [];
     if (!this.started || this.workerRetryAt !== null && this.now() >= this.workerRetryAt) this.start();
     // A failed square's earlier redraw may have consumed the timer before a replacement worker is due.
     if (!this.worker && this.workerRetryAt !== null) this.redrawAt(this.workerRetryAt);
-    if (!this.worker && !this.overview) return;
+    if (!this.worker && !this.overview && !this.pictures.size) return [];
+    const covered: Box[] = [];
     const place = (picture: ImageBitmap, b: LonLatBox, over: number) => {
       const x = plane.x(b.west), y = plane.y(b.north), w = plane.x(b.east) - x, h = y - plane.y(b.south);
       // The pictures have their north edge on top, the plane its larger y; half a pixel over the edge hides the joins.
       ctx.save(); ctx.translate(x, y); ctx.scale(1, -1); ctx.drawImage(picture, -over, -over, w + 2 * over, h + 2 * over); ctx.restore();
+      covered.push([x - over, plane.y(b.south) - over, plane.x(b.east) + over, y + over]);
     };
     if (this.overview) place(this.overview, OVERVIEW, 0);
     const level = levelFor(metresAPixel), overviewM = (OVERVIEW.east - OVERVIEW.west) * 71_000 / this.overviewPx, wanted: SatelliteTile[] = [], view = new Set<string>(), over = metresAPixel * .5;
@@ -120,7 +124,7 @@ export class SatelliteMap {
         view.add(key); if (this.eligible(key)) wanted.push(tile);
       }
     }
-    this.wanted = wanted; this.view = view; this.trim(); this.pump();
+    this.wanted = wanted; this.view = view; this.trim(); this.pump(); return covered;
   }
   dispose(): void {
     if (this.disposed) return; this.disposed = true;

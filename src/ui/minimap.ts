@@ -60,7 +60,8 @@ export function nearViewRadiusM(speedMps: number): number { return Math.min(4500
 const AREA_RADIUS_M = 12_500;
 
 type Route = { chunks: RouteChunk[]; points: Float32Array; chainage: Float64Array; box: Box; finish: [number, number] | null };
-interface Backdrop { canvas: MinimapCanvas; side: number; dpr: number; s: number; kx: number; x: number; y: number; zoom: MinimapZoom; area: MapArea | null; data: MinimapData | null; at: number }
+interface PaintedLand { covered: readonly Box[]; full: boolean }
+interface Backdrop { land: PaintedLand; canvas: MinimapCanvas; side: number; dpr: number; s: number; kx: number; x: number; y: number; zoom: MinimapZoom; area: MapArea | null; data: MinimapData | null; at: number }
 /** Sharper squares arrive one by one: the picture under the corner map takes them together, no more often than this. */
 const REPAINT_MS = 400;
 const newLayer = (): MinimapCanvas | null => typeof document === 'undefined' ? null : document.createElement('canvas');
@@ -168,10 +169,11 @@ export class Minimap {
     ctx.save(); roundRect(ctx, 0, 0, W, H, 4); ctx.clip();
     const world = () => ctx.setTransform(dpr * a, dpr * b, dpr * cc, dpr * d, dpr * e, dpr * f);
     const data = this.data, back = look ? null : this.backdrop(W, H, dpr, s, px, py, kx, ox, oy, zoom, currentArea);
+    let land: PaintedLand;
     if (back) {
       // The corner map turns and glides thirty times a second over a picture of the land that is only painted now and then.
-      ctx.fillStyle = COLOURS.ground; ctx.fillRect(0, 0, W, H); world(); ctx.translate(back.x, back.y); ctx.scale(1 / (back.s * back.kx), -1 / back.s); ctx.drawImage(back.canvas as CanvasImageSource & MinimapCanvas, -back.side / 2, -back.side / 2, back.side, back.side);
-    } else this.drawLand(ctx, [a, b, cc, d, e, f], W, H, dpr, s, zoom, currentArea);
+      ctx.fillStyle = COLOURS.ground; ctx.fillRect(0, 0, W, H); world(); ctx.translate(back.x, back.y); ctx.scale(1 / (back.s * back.kx), -1 / back.s); ctx.drawImage(back.canvas as CanvasImageSource & MinimapCanvas, -back.side / 2, -back.side / 2, back.side, back.side);land = back.land;
+    } else land = this.drawLand(ctx, [a, b, cc, d, e, f], W, H, dpr, s, zoom, currentArea);
     // The stage road: casing, the part driven dimmed, the rest bright.
     const route = look && look.radiusM < FINE_ROUTE_M && this.fine || this.route;
     if (route && route.chunks.length) {
@@ -189,7 +191,7 @@ export class Minimap {
       }
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (data || look) this.drawLabels(ctx, data, view, toScreen, W, H, zoom, currentArea, look?.places, look?.pin);
+    if (data || look) this.drawLabels(ctx, data, view, toScreen, W, H, zoom, currentArea, land.covered, look?.places, look?.pin);
     // Rivals and police.
     for (const m of frame.markers) {
       const [mx, my] = toScreen(this.plane.x(m.lon), this.plane.y(m.lat));
@@ -218,49 +220,63 @@ export class Minimap {
   }
 
   /** The land, the municipalities and the roads, everything that stays where it is, through [a, b, c, d, e, f] from the plane to the canvas. */
-  private drawLand(ctx: CanvasRenderingContext2D, [a, b, cc, d, e, f]: readonly [number, number, number, number, number, number], W: number, H: number, dpr: number, s: number, zoom: MinimapZoom, currentArea: MapArea | null): void {
+  private drawLand(ctx: CanvasRenderingContext2D, [a, b, cc, d, e, f]: readonly [number, number, number, number, number, number], W: number, H: number, dpr: number, s: number, zoom: MinimapZoom, currentArea: MapArea | null): PaintedLand {
     ctx.fillStyle = COLOURS.ground; ctx.fillRect(0, 0, W, H);
     // The corners of the canvas on the plane.
     const det = a * d - b * cc, corners = [[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => [(d * (x! - e) - cc * (y! - f)) / det, (a * (y! - f) - b * (x! - e)) / det] as const), xs = corners.map(c => c[0]), ys = corners.map(c => c[1]);
     const view: Box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    const box = { west: this.plane.lon0 + view[0] / this.plane.kx, east: this.plane.lon0 + view[2] / this.plane.kx, south: this.plane.lat(view[1]), north: this.plane.lat(view[3]) };
     ctx.setTransform(dpr * a, dpr * b, dpr * cc, dpr * d, dpr * e, dpr * f);
-    this.ground?.draw(ctx, this.plane, { west: this.plane.lon0 + view[0] / this.plane.kx, east: this.plane.lon0 + view[2] / this.plane.kx, south: this.plane.lat(view[1]), north: this.plane.lat(view[3]) }, 1 / (s * dpr));
-    const land = this.ground?.ready ? OVER_LAND : null, data = this.data; if (!data) return;
-    // Seen from above the land keeps its own colours: only the edges are drawn.
-    if (!land) for (const area of data.areas) {
-      if (!overlapsBox(area.box, view)) continue;
-      ctx.fillStyle = area === currentArea ? COLOURS.current : COLOURS.area; ctx.fill(this.areaPath(area), 'evenodd');
+    const data = this.data, full = this.ground?.coversOverview(box) ?? false, areas = data?.areas.filter(area => overlapsBox(area.box, view)) ?? [], cells = data?.cellsIn(view) ?? [];
+    const streets = (colours: Pick<typeof COLOURS, 'boundary' | 'road'>) => {
+      ctx.lineWidth = 1 / s; ctx.strokeStyle = colours.boundary; ctx.globalAlpha = zoom === 'near' ? .35 : .55; ctx.setLineDash([4 / s, 3 / s]);
+      for (const area of areas) ctx.stroke(this.areaPath(area));
+      ctx.setLineDash([]); ctx.globalAlpha = 1; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (let cls = MIN_CLASS[zoom]; cls < ROAD_CLASSES.length; cls++) {
+        ctx.strokeStyle = colours.road[cls]!; ctx.lineWidth = ROAD_WIDTH[cls]! / s;
+        for (const cell of cells) if (cell.byClass[cls]!.length) ctx.stroke(this.roadPath(cell.byClass[cls]!, cls));
+      }
+    };
+    // Paint the fallback first: satellite squares replace only the places they actually cover, not whole municipalities.
+    // When the overview already covers the view, the normal fast path draws just one set of strokes.
+    if (!full && data) {
+      for (const area of areas) { ctx.fillStyle = area === currentArea ? COLOURS.current : COLOURS.area; ctx.fill(this.areaPath(area), 'evenodd'); }
+      streets(COLOURS);
     }
-    ctx.lineWidth = 1 / s; ctx.strokeStyle = (land ?? COLOURS).boundary; ctx.globalAlpha = zoom === 'near' ? .35 : .55; ctx.setLineDash([4 / s, 3 / s]);
-    for (const area of data.areas) if (overlapsBox(area.box, view)) ctx.stroke(this.areaPath(area));
-    ctx.setLineDash([]); ctx.globalAlpha = 1; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const cells = data.cellsIn(view);
-    for (let cls = MIN_CLASS[zoom]; cls < ROAD_CLASSES.length; cls++) {
-      ctx.strokeStyle = (land ?? COLOURS).road[cls]!; ctx.lineWidth = ROAD_WIDTH[cls]! / s;
-      for (const cell of cells) if (cell.byClass[cls]!.length) ctx.stroke(this.roadPath(cell.byClass[cls]!, cls));
+    const covered = this.ground?.draw(ctx, this.plane, box, 1 / (s * dpr)) ?? [];
+    if (data && covered.length) {
+      if (!full) {
+        // The nonzero union of these rectangles is precisely the imagery drawn (including its half-pixel seams).
+        ctx.save(); ctx.beginPath();
+        for (const [west, south, east, north] of covered) ctx.rect(west, south, east - west, north - south);
+        ctx.clip();
+      }
+      streets(OVER_LAND);
+      if (!full) ctx.restore();
     }
+    return { covered, full };
   }
   private back: Backdrop | null = null; private stale = false;
   /** The land round the car in a picture of its own, north up, painted anew only when the car nears its edge, the zoom changed or sharper land arrived. Null where there is no canvas for it. */
   private backdrop(W: number, H: number, dpr: number, s: number, px: number, py: number, kx: number, ox: number, oy: number, zoom: MinimapZoom, area: MapArea | null): Backdrop | null {
     const now = this.now(), had = this.back, near = zoom === 'near', x = near ? px : ox, y = near ? py : oy, reach = near ? Math.hypot(W / 2, H * .62) : Math.hypot(W, H) / 2, side = Math.ceil(2 * reach * (near ? 1.5 : 1.25));
-    if (had && had.zoom === zoom && had.side === side && had.dpr === dpr && had.data === this.data && (had.area === area || this.ground?.ready) && !(this.stale && now - had.at > REPAINT_MS)
+    if (had && had.zoom === zoom && had.side === side && had.dpr === dpr && had.data === this.data && (had.area === area || had.land.full) && !(this.stale && now - had.at > REPAINT_MS)
       && Math.hypot((x - had.x) * kx, y - had.y) + reach / s < side / 2 / had.s && s < had.s * 1.6) return had;
     const canvas = had?.canvas ?? this.makeLayer(); if (!canvas) return null;
     const ctx = canvas.getContext('2d'); if (!ctx) return null;
     const px2 = Math.round(side * dpr); if (canvas.width !== px2 || canvas.height !== px2) canvas.width = canvas.height = px2;
     // A little wider than asked for while the near view is still zooming out with the speed.
     const at = near ? s * .9 : s; this.stale = false; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.drawLand(ctx, [at * kx, 0, 0, -at, side / 2 - at * kx * x, side / 2 + at * y], side, side, dpr, at, zoom, area);
-    return this.back = { canvas, side, dpr, s: at, kx, x, y, zoom, area, data: this.data, at: now };
+    const land = this.drawLand(ctx, [at * kx, 0, 0, -at, side / 2 - at * kx * x, side / 2 + at * y], side, side, dpr, at, zoom, area);
+    return this.back = { land, canvas, side, dpr, s: at, kx, x, y, zoom, area, data: this.data, at: now };
   }
 
   /** The map's lettering grows with the map: a phone's is 98 px wide, a desktop's 200 and more. */
   private letters = 0;
   private lettering(W: number) { const k = W && this.letters ? this.letters : Math.min(1.7, Math.max(1, W / 150)); return { k, font: (px: number, weight = 500) => `${weight} ${(px * k).toFixed(1)}px "Barlow Semi Condensed", "Liberation Sans", sans-serif` }; }
 
-  private drawLabels(ctx: CanvasRenderingContext2D, data: MinimapData | null, view: Box, toScreen: (x: number, y: number) => [number, number], W: number, H: number, zoom: MinimapZoom, current: MapArea | null, first: MapView['places'] = [], pin?: MapView['pin']) {
-    type Label = { text: string; x: number; y: number; rank: number; major: boolean };
+  private drawLabels(ctx: CanvasRenderingContext2D, data: MinimapData | null, view: Box, toScreen: (x: number, y: number) => [number, number], W: number, H: number, zoom: MinimapZoom, current: MapArea | null, covered: readonly Box[], first: MapView['places'] = [], pin?: MapView['pin']) {
+    type Label = { text: string; x: number; y: number; rank: number; major: boolean; overLand?: boolean };
     const labels: Label[] = [], { k, font } = this.lettering(W), named = new Set(first.map(place => place.name.toUpperCase()));
     for (const place of first) {
       const [x, y] = toScreen(place.x, place.y); if (x < 0 || x > W || y < 0 || y > H) continue;
@@ -275,7 +291,7 @@ export class Minimap {
       if (zoom === 'stage' && rank > 1) continue;
       const [x, y] = toScreen(...area.label); labels.push({ text: area.name, x, y, rank, major: true });
     }
-    if (zoom !== 'stage') for (const place of data?.places ?? []) { if (named.has(place.name.toUpperCase())) continue; const [x, y] = toScreen(place.x, place.y); labels.push({ text: place.name, x, y, rank: 3, major: false }); }
+    if (zoom !== 'stage') for (const place of data?.places ?? []) { if (named.has(place.name.toUpperCase())) continue; const [x, y] = toScreen(place.x, place.y); labels.push({ text: place.name, x, y, rank: 3, major: false, overLand: covered.some(b => place.x >= b[0] && place.x <= b[2] && place.y >= b[1] && place.y <= b[3]) }); }
     labels.sort((m, n) => m.rank - n.rank);
     // Keep clear of the place badge (top left), the north pointer and the scale bar.
     const taken: Box[] = [[0, 0, current ? 90 * k : 0, 20 * k], [W - 24 * k, 0, W, 24 * k], [0, H - 18 * k, W, H]];
@@ -288,7 +304,7 @@ export class Minimap {
       if (box[0] < 2 || box[2] > W - 2 || box[1] < 2 || box[3] > H - 2 || taken.some(t => overlapsBox(t, box))) continue;
       taken.push(box);
       ctx.lineWidth = 2.6; ctx.strokeStyle = COLOURS.halo; ctx.strokeText(text, label.x, label.y);
-      ctx.fillStyle = label.major ? COLOURS.label : this.ground?.ready ? OVER_LAND.minorLabel : COLOURS.minorLabel; ctx.fillText(text, label.x, label.y);
+      ctx.fillStyle = label.major ? COLOURS.label : label.overLand ? OVER_LAND.minorLabel : COLOURS.minorLabel; ctx.fillText(text, label.x, label.y);
     }
   }
 
