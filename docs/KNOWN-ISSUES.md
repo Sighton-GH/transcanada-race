@@ -38,6 +38,15 @@
 - The inactive settings slider adjustment is fixed in the audit candidate and covered by a menu-poll regression. A native controller and browser scene acceptance check remain outstanding.
 - The already-connected controller startup timer also has a focused regression fix. Actual hardware controller coverage remains open.
 - Controller handoff no longer inherits another controller’s held button state in focused and isolated Chromium simulated-input checks.
+## Water-course diagnostic candidates (1 January 2027; G02, G03, G19)
+
+The offline diagnostic now executes rather than aborting. All-seven-package source
+sampling reports 121 possible pavement-level conflicts and 10,299 below-water
+bank-pair samples. These are candidate flags only: a nearest pavement sample or
+terrain sample is not a final water triangle or a measured real water level.
+Compare the flagged watercourse with its licensed source, final streamed mesh,
+both driving directions and adjacent terrain before changing the generator.
+No earlier known water or geographic defect is thereby closed.
 
 ## Automatic after a change of screen (31 December 2026; G08, G15)
 

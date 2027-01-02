@@ -131,6 +131,21 @@ When a settings slider kept focus behind a newly opened dialog, the controller's
 ## Scoped map-audit baseline acceptance (1 January 2027; G02, G23)
 
 An explicit `audit:map --accept --leg ...` used to remove known faults belonging to every other leg; accepting a partial distance interval could also clear a rounded 250 m bucket partly outside the inspected interval. The real CLI fixture reproduced both scope risks. Baseline acceptance now preserves unselected legs and partially covered buckets, while retiring fully inspected buckets. The production known-fault list was not changed. Eight focused CLI cases passed; detailed severity/count matching remains open.
+## Water-course offline diagnostic restored (1 January 2027; G02, G03, G19, G21)
+
+- The source-only water audit stopped with an undefined road-sample directory. Its
+  pavement-risk calculation also indexed an elevation that the two-column road file
+  did not contain. The audit now creates its own temporary survey inputs and requests
+  a separate, aligned WGS84 ellipsoid-height stream. The generation path retains the
+  original horizontal samples byte-for-byte (1,710,144 across all seven packages).
+- Run `python3 scripts/water/audit.py` or bound the check with
+  `--leg hope-cache-creek`. All seven packages completed on the recorded base;
+  92,227 water stations and 121 candidate pavement-risk samples were reported.
+  These are source diagnostics, not proven wet-road collisions or final render faults.
+  No generated water data, terrain, road geometry or runtime/save code was changed.
+- Regression: `python3 -m unittest tests/water-audit.py tests/water-profiles.py tests/pack7-water-joins.py`.
+  The exact existing generator input samples, candidate counts, and source/visual
+  limitations must remain in the handoff; the full release gate is not implied.
 
 ## Old arrow keys, a drive that could not be read, lighter traffic steps (G08, G09, G15, G16)
 

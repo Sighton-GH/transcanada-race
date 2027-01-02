@@ -44,11 +44,11 @@ def evenodd(lines):
 # So far past its own survey a package still reads the next one's, metres.
 NEXT_M=12000
 @functools.cache
-def loaded(name):
-    return survey(next(l for l in legs['legs'] if l['id']==name))
-def load(leg):
-    return loaded(leg['id'])
-def survey(leg):
+def loaded(name, road_dir):
+    return survey(next(l for l in legs['legs'] if l['id']==name), road_dir)
+def load(leg, road_dir):
+    return loaded(leg['id'], Path(road_dir).resolve())
+def survey(leg, road_dir):
     folder=Path(leg['world'])
     ground=json.load(open(folder/'route-manifest.json'))['terrain']['url'].rsplit('/',1)[-1]
     origin,basis=frame(json.load(open(folder/ground))['origin'])
@@ -154,23 +154,23 @@ def fork(xy,h,seen):
     best=min(range(max(short,best-step),min(n-short,best+step+1),max(1,step//6)),key=cost)
     return best if cost(best)<.7*one else None
 
-def beside(leg):
+def beside(leg, road_dir):
     """The survey and the road of the packages before and after, in this one's frame: a river runs on past the end of the package,
     and only the next one has measured it there."""
     if 'legs' not in legs or leg not in legs['legs']:return
-    k=legs['legs'].index(leg);o,r=load(leg)[:2]
+    k=legs['legs'].index(leg);o,r=load(leg, road_dir)[:2]
     for other in legs['legs'][max(0,k-1):k]+legs['legs'][k+1:k+2]:
-        O,R,P,Q,*_=load(other)
+        O,R,P,Q,*_=load(other, road_dir)
         def into(x,z,h):
             xyz=O+np.column_stack((x,np.zeros(len(x)),z))@R
             lon,lat,_=inverse.transform(*xyz.T)
             return (np.column_stack(forward.transform(lon,lat,h))-o)@r.T
         yield np.column_stack([into(P[:,0],P[:,1],P[:,2])[:,[0,2]],P[:,2]]),into(Q[:,0],Q[:,1],np.zeros(len(Q)))[:,[0,2]]
-def compile_leg(leg):
-    o,r,p,q,areas,lines=load(leg)
+def compile_leg(leg, road_dir):
+    o,r,p,q,areas,lines=load(leg, road_dir)
     low,high=p[:,:2].min(axis=0)-NEXT_M,p[:,:2].max(axis=0)+NEXT_M
     own=cKDTree(q[:,:2])
-    for P,Q in beside(leg):
+    for P,Q in beside(leg, road_dir):
         p=np.vstack([p,P[((P[:,:2]>low)&(P[:,:2]<high)).all(axis=1)]]);q=np.vstack([q,Q])
     tree=cKDTree(p[:,:2]);road=cKDTree(q[:,:2])
     # Mask pavement samples from either carriageway before fitting the bed.
@@ -298,7 +298,7 @@ if __name__=='__main__':
     with tempfile.TemporaryDirectory() as road_dir:
         subprocess.run(["node","scripts/water/roads.mjs",road_dir],check=True)
         from continuity import join_channels
-        packages=[compile_leg(leg) for leg in legs["legs"]]
+        packages=[compile_leg(leg, road_dir) for leg in legs["legs"]]
         join_channels(packages,forward,inverse)
         data={leg["routeId"]:encode(package[2]) for leg,package in zip(legs["legs"],packages)}
     Path('src/world/generated/water-courses.ts').write_text(

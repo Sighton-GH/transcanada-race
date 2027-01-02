@@ -1,7 +1,10 @@
 """Run beside profiles.py with the same dependencies. Audit the distributed
 course file against original road and ground samples without starting a game."""
 from profiles import legs, load, inverse, cKDTree, np, sh, json, base64, Path
+import argparse
+import subprocess
 import sys
+import tempfile
 
 
 def decode(encoded):
@@ -23,8 +26,26 @@ def decode(encoded):
         yield kind, np.cumsum(values, axis=0) * [.5, .5, .01, 1]
 
 
-def audit(leg, encoded):
-    origin, basis, p, road, areas, _ = load(leg)
+def road_elevations(road_dir, route_id, count):
+    path = Path(road_dir) / (route_id + '.heights.bin')
+    if count <= 0 or path.stat().st_size != count * 8:
+        raise ValueError('Pavement elevation count or datum invalid: ' + route_id)
+    heights = np.fromfile(path, dtype='<f8')
+    if not np.isfinite(heights).all():
+        raise ValueError('Pavement elevation count or datum invalid: ' + route_id)
+    return heights
+
+
+def pavement_risk(pavement, road_heights, xy, width, level):
+    # A sampled plan-overlap flag, not proof of the final water mesh covering
+    # pavement. Both elevations are WGS84 ellipsoid metres.
+    d, j = pavement.query(xy)
+    return int(sum((d < width) & (road_heights[j] < level + .05))), d
+
+
+def audit(leg, encoded, road_dir):
+    origin, basis, p, road, areas, _ = load(leg, road_dir)
+    road_heights = road_elevations(road_dir, leg['routeId'], len(road))
     terrain = cKDTree(p[:, :2])
     pavement = cKDTree(road[:, :2])
     stats = dict(bodies=0, sections=0, falls=0, bankPairs=0, aboveBank=0, pavementRisk=0, unsupported=0)
@@ -53,8 +74,8 @@ def audit(leg, encoded):
         valid = np.isfinite(sides[0]+sides[1])
         stats['bankPairs'] += int(sum(valid))
         stats['aboveBank'] += int(sum(valid & (np.minimum(*sides) < level-.05)))
-        d, j = pavement.query(xy)
-        stats['pavementRisk'] += int(sum((d < width) & (road[j, 2] < level+.05)))
+        risk, d = pavement_risk(pavement, road_heights, xy, width, level)
+        stats['pavementRisk'] += risk
         dist, idx = terrain.query(xy)
         stats['unsupported'] += int(sum(dist > 15))
         difference = np.where((dist < 15) & (d < 900), p[idx, 2]-level, 0)
@@ -70,4 +91,13 @@ def audit(leg, encoded):
 if __name__ == '__main__':
     source = Path('src/world/generated/water-courses.ts').read_text()
     courses = json.loads(source.split('>>=', 1)[1].strip().rstrip(';'))
-    print(json.dumps({leg['id']:audit(leg, courses[leg['routeId']]) for leg in legs['legs']}))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--leg', choices=[leg['id'] for leg in legs['legs']], help='Audit one leg only')
+    args = parser.parse_args()
+    selected = [leg for leg in legs['legs'] if not args.leg or leg['id'] == args.leg]
+    with tempfile.TemporaryDirectory(prefix='water-audit-') as road_dir:
+        command = ['node', 'scripts/water/roads.mjs', road_dir, '--heights']
+        if args.leg:
+            command.append('--route-id=' + selected[0]['routeId'])
+        subprocess.run(command, check=True)
+        print(json.dumps({leg['id']: audit(leg, courses[leg['routeId']], road_dir) for leg in selected}))
