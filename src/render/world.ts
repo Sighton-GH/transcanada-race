@@ -199,7 +199,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    // The transparent grooves are below the painted line, even when the alpha-sorted meshes overlap.
    if(name==='road-marking-rumble')mesh.alphaIndex=0;
    let released=false;
-   reclaim?.push(()=>{if(released)return;released=true;unbindScannedMesh(mesh);mesh.dispose(false,false);});
+   reclaim?.push(()=>{if(released)return;unbindScannedMesh(mesh);mesh.dispose(false,false);released=true;});
    try{
     data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;data.colors=chunk.colors;
     if(chunk.sourceVertices)signSources.set(mesh,chunk.sourceVertices);
@@ -584,12 +584,18 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   if(staged)for(const mesh of staged)if(mesh.parent===root)fixed.push(mesh)
   if(staged)for(const mesh of last)if(mesh instanceof Mesh&&mesh.isEnabled(false)){mesh.setEnabled(false);staged.push(mesh)}
   for(const mesh of fixed){mesh.freezeWorldMatrix();still.add(mesh);}
-  let disposed=false;
+  let retiring=false,disposed=false;
   const dispose=()=>{
-   if(disposed)return;disposed=true;streamedInstallations.delete(key);
-   for(const mesh of fixed)still.delete(mesh);
-   if(kind==='road')for(const mesh of installed)removeMeshIdentity(roadMeshes,mesh);
-   for(const release of reclaim.splice(0))release();
+   if(disposed)return;
+   if(!retiring){retiring=true;for(const mesh of fixed)still.delete(mesh);
+    if(kind==='road')for(const mesh of installed)removeMeshIdentity(roadMeshes,mesh);}
+   // Continue retiring every independent resource after a failure. The streaming coordinator
+   // retains a failed cleanup lease and retries it; keep only callbacks that did not finish.
+   const failures:unknown[]=[];
+   for(const release of reclaim.splice(0)){try{release();}catch(error){reclaim.push(release);failures.push(error);}}
+   if(failures.length)throw new AggregateError(failures,`Streamed surface resource cleanup incomplete: ${String(failures[0])}`);
+   // Keep the key reserved until all resources are actually reclaimed, preventing duplicates.
+   streamedInstallations.delete(key);disposed=true;
   };
   streamedInstallations.set(key,{meshes:installed,dispose});
   if(kind==='road')roadMeshes.push(...installed);

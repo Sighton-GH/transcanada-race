@@ -397,6 +397,26 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   expect(world.roadMeshes).toHaveLength(0);
  });
 
+ it('retries a failed streamed renderer release without leaking or double-retiring the other meshes',()=>{
+  const {scene,world}=worldFixture(QUALITY.Minimum,'streamed');world.useStreamedSurfaces();
+  const {surface,uvs}=denseTileSurface(595),release=world.installStreamedSurface('retry-retirement','road',surface,uvs);
+  const meshes=installed(scene,'retry-retirement','road');expect(meshes.length).toBeGreaterThan(1);
+  const first=meshes[0]!,second=meshes[1]!,fail=vi.spyOn(first,'dispose').mockImplementationOnce(()=>{throw new Error('injected renderer disposal failure');}),retire=vi.spyOn(second,'dispose');
+  try{
+   expect(release).toThrow(/disposal failure/);
+   expect(first.isDisposed()).toBe(false);
+   expect(meshes.slice(1).every(mesh=>mesh.isDisposed())).toBe(true);
+   expect(retire).toHaveBeenCalledOnce();
+   // Do not admit another instance with the same key while a failed release remains outstanding.
+   expect(()=>world.installStreamedSurface('retry-retirement','road',surface,uvs)).toThrow(/already installed/);
+   expect(release).not.toThrow();
+   expect(first.isDisposed()).toBe(true);expect(fail).toHaveBeenCalledTimes(2);
+   expect(retire).toHaveBeenCalledOnce();
+   release();expect(fail).toHaveBeenCalledTimes(2);expect(retire).toHaveBeenCalledOnce();
+   const replacement=world.installStreamedSurface('retry-retirement','road',surface,uvs);replacement();
+  }finally{fail.mockRestore();retire.mockRestore();world.dispose();}
+ });
+
  it('follows the shared scanned PBR and Minimum materials without owning them',()=>{
   const {scene,world}=worldFixture(QUALITY.Minimum);
   world.useStreamedSurfaces();
