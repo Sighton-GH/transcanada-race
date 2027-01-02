@@ -7,7 +7,7 @@ import type { VehicleState, WheelId } from '../vehicles/types';
 import type { ReplayVehicle, ReplayVehiclePresentation } from '../race/replay';
 
 export function captureVehiclePresentation(vehicle: VehicleState): ReplayVehiclePresentation {
-  return structuredClone({ ...(vehicle.collapse?{collapse:vehicle.collapse,impactClock:vehicle.elapsedS}:{}),cosmetics: vehicle.cosmetics, damage: vehicle.damage, service: vehicle.service, accelerationMps2: vehicle.accelerationMps2,
+  return structuredClone({ ...(vehicle.collapse?{collapse:vehicle.collapse,impactClock:vehicle.elapsedS}:{}),...(vehicle.cruiseActive ? {cruiseActive: true} : {}), ...(vehicle.limiterEnabled ? {limiterEnabled: true} : {}), cosmetics: vehicle.cosmetics, damage: vehicle.damage, service: vehicle.service, accelerationMps2: vehicle.accelerationMps2,
     fuelL: vehicle.fuelL, batteryKwh: vehicle.batteryKwh, nitro: vehicle.nitro, temperatureC: vehicle.temperatureC, brakeTemperatureC: vehicle.brakeTemperatureC });
 }
 
@@ -34,6 +34,8 @@ export function replayVehicleState(record: ReplayVehicle): VehicleState {
   vehicle.damage.body = record.damage; if (record.paint) vehicle.cosmetics.paint = record.paint;
   if (record.presentation) {
     const p = record.presentation;
+    vehicle.cruiseActive = p.cruiseActive === true;
+    vehicle.limiterEnabled = p.limiterEnabled === true;
     if(p.collapse){vehicle.collapse={...p.collapse};vehicle.elapsedS=p.impactClock??0}
     vehicle.cosmetics = structuredClone(p.cosmetics); vehicle.damage = structuredClone(p.damage); vehicle.service = structuredClone(p.service);
     if (!validSupportTruck(vehicle.service.truck)) delete vehicle.service.truck;

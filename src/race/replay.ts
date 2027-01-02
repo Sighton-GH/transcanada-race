@@ -19,6 +19,8 @@ export interface ReplayVehicleSound {
 export interface ReplayVehiclePresentation {
   collapse?:import('../vehicles/crumple').Collapse;
   impactClock?:number;
+  /** Cockpit assist indicators; absent in legacy recordings and when inactive. */
+  cruiseActive?: boolean; limiterEnabled?: boolean;
   cosmetics: VehicleCosmetics; damage: DamageState; service: ServiceState;
   accelerationMps2: number; fuelL: number; batteryKwh: number; nitro: number;
   temperatureC: number; brakeTemperatureC: number;
@@ -286,6 +288,7 @@ function validateDamage(d: DamageState, vehicle: ReplayVehicle): void {
 function validatePresentation(p: ReplayVehiclePresentation, vehicle: ReplayVehicle): void {
   if(!p||!validCollapse(p.collapse)||p.impactClock!==undefined&&!Number.isFinite(p.impactClock))throw new Error('Invalid replay crush zones');
   if (!recordObject(p) || !recordObject(p.cosmetics) || !recordObject(p.damage) || !recordObject(p.damage.wheels) || !recordObject(p.service)) throw new Error('Invalid replay vehicle presentation');
+  if ([p.cruiseActive, p.limiterEnabled].some(value => value !== undefined && typeof value !== 'boolean')) throw new Error('Invalid replay driving-assist indicators');
   const color = (value: unknown) => typeof value === 'string' && /^#[a-fA-F0-9]{6}$/.test(value);
   if (!color(p.cosmetics.paint) || !color(p.cosmetics.wheelColor) || !Number.isFinite(p.cosmetics.metallic) || p.cosmetics.metallic < 0 || p.cosmetics.metallic > 1 || typeof p.cosmetics.stripe !== 'boolean') throw new Error('Invalid replay cosmetics');
   if (vehicle.paint !== undefined && vehicle.paint !== p.cosmetics.paint) throw new Error('Conflicting replay paint');

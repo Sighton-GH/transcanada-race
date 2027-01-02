@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createVehicleState } from '../src/vehicles/state';
 import { VEHICLES } from '../src/vehicles/definitions';
 import { createCampaign } from '../src/race/campaign';
-import { importReplay, sampleReplay, type ReplayData, type ReplayFrame, type ReplayVehicle } from '../src/race/replay';
+import { importReplay, sampleReplay, ReplayRecorder, type ReplayData, type ReplayFrame, type ReplayVehicle } from '../src/race/replay';
+import { panelWarning } from '../src/render/instrument-panel';
 import { captureVehiclePresentation, replayVehicleState } from '../src/render/replay-vehicle';
 
 function fixture() {
@@ -70,4 +71,34 @@ it.each([1.5, 2, 3])('keeps carried-forward roadside damage detached at replay t
   sample.surroundings!.walls[0]!.dv = 99;
   expect(recording).toEqual(before);
   expect(sampleReplay(recording, time)!.surroundings?.walls[0]?.dv).toBe(12);
+});
+
+describe('recorded cockpit driving-assist indicators', () => {
+  it('preserves actual dashboard indicators at and between recorded frames, including backwards seeks', () => {
+    const {vehicle, data} = fixture();
+    const recorder = new ReplayRecorder(data.datasetId, data.routeHash);
+    const flags = [[false, false], [false, true], [true, true], [false, false]] as const;
+    const warnings = ['', 'LIMIT', 'CRUISE', ''] as const;
+    for (let i = 0; i < flags.length; i++) {
+      [vehicle.cruiseActive, vehicle.limiterEnabled] = flags[i]!;
+      const frame = structuredClone(data.frames[0]!);
+      frame.timeS = i;
+      frame.worldUtcMs += 1000 * i;
+      frame.vehicles[0]!.presentation = captureVehiclePresentation(vehicle);
+      expect(panelWarning(vehicle, 60)).toBe(warnings[i]);
+      expect(recorder.record(frame)).toBe(true);
+    }
+    const replay = importReplay(recorder.export(), data.datasetId, data.routeHash);
+    for (const [time, warning] of [[0, ''], [1, 'LIMIT'], [1.75, 'LIMIT'], [2, 'CRUISE'], [3, ''], [2.5, 'CRUISE'], [0, '']] as const) {
+      const rendered = replayVehicleState(sampleReplay(replay, time)!.vehicles[0]!);
+      expect(panelWarning(rendered, 60)).toBe(warning);
+    }
+    expect(replay.frames[0]!.vehicles[0]!.presentation).not.toHaveProperty('cruiseActive');
+    expect(replay.frames[0]!.vehicles[0]!.presentation).not.toHaveProperty('limiterEnabled');
+  });
+  it.each(['cruiseActive','limiterEnabled'] as const)('rejects non-boolean imported %s', key => {
+    const {data} = fixture();
+    Object.assign(data.frames[0]!.vehicles[0]!.presentation!, {[key]: 'true'});
+    expect(() => importReplay(JSON.stringify(data), data.datasetId, data.routeHash)).toThrow(/replay/i);
+  });
 });
