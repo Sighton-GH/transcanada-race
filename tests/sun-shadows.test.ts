@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { CascadedShadowGenerator } from '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import { drawSliceBySlice, reachesSlice } from '../src/render/look/sun-shadows';
+import { drawSliceBySlice, reachesSlice, SceneryCasters } from '../src/render/look/sun-shadows';
 
 /** A stand-in with the parts of Babylon's cascaded shadows that the lists are made from. */
 function slices(centers: readonly Vector3[], halfM: readonly number[]) {
@@ -49,4 +49,20 @@ describe('the sun\'s shadows, slice by slice (G22)', () => {
     expect(map.isReadyForRendering()).toBe(true); expect(heard).toEqual([null]);
     expect(map.getCustomRenderList!(0, all, 2)).toEqual([trees]);
   });
+});
+
+
+it('keeps a failed scenery caster retirement retryable until its generator actually removes it', () => {
+  const casters = new SceneryCasters(), mesh = ball(0, 0, 0), active = new Set<AbstractMesh>();
+  let fail = true;
+  const add = vi.fn((own: AbstractMesh) => active.add(own));
+  const remove = vi.fn((own: AbstractMesh) => { if (fail) { fail = false; throw new Error('shadow caster removal failed'); } active.delete(own); });
+  casters.use({ addShadowCaster: add, removeShadowCaster: remove } as unknown as NonNullable<Parameters<SceneryCasters['use']>[0]>);
+  casters.add(mesh); casters.update(Vector3.Zero(), 100, 3);
+  expect(casters.count).toBe(1); expect(active.has(mesh)).toBe(true);
+  expect(() => casters.remove(mesh)).toThrow('shadow caster removal failed');
+  expect(casters.count).toBe(1); expect(active.has(mesh)).toBe(true);
+  casters.remove(mesh); expect(casters.count).toBe(0); expect(active.has(mesh)).toBe(false);
+  casters.remove(mesh); casters.update(Vector3.Zero(), 100, 3);
+  expect(remove).toHaveBeenCalledTimes(2); expect(add).toHaveBeenCalledOnce();
 });

@@ -53,7 +53,12 @@ export class SceneryCasters {
  private readonly all=new Set<AbstractMesh>();private readonly from=new Map<AbstractMesh,number>();private detail=-1;private revision=0;private seen=-1;private at:{x:number;z:number}|null=null;private casting=new Set<AbstractMesh>();private generator:ShadowGenerator|null=null;
  /** `fromDetail`: the look level from which it casts. Each caster is drawn once a slice, so the lighter levels keep to trees. */
  add(mesh:AbstractMesh,fromDetail=0):void{this.all.add(mesh);this.from.set(mesh,fromDetail);this.revision++;}
- remove(mesh:AbstractMesh):void{this.from.delete(mesh);if(this.all.delete(mesh))this.revision++;if(this.casting.delete(mesh))this.generator?.removeShadowCaster(mesh,false);}
+ remove(mesh:AbstractMesh):void{
+  this.from.delete(mesh);if(this.all.delete(mesh))this.revision++;
+  // Stop choosing the retired mesh immediately, but retain outstanding generator membership
+  // until its removal succeeds so the tile's cleanup lease can retry a failed operation.
+  if(this.casting.has(mesh)){this.generator?.removeShadowCaster(mesh,false);this.casting.delete(mesh);}
+ }
  /** Call when the shadow maps were made anew. */
  use(generator:ShadowGenerator|null):void{this.generator=generator;this.casting=new Set();this.seen=-1;}
  get count():number{return this.casting.size;}
