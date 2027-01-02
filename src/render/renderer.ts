@@ -749,12 +749,14 @@ export class GameRenderer {
   this.sprayers.length=0;
   const eye=this.scene.activeCamera?.globalPosition;if(!eye){this.light.upload();return;}
   const reachM=LAMP_LEVELS[detail]?.glowM??900,cars:LitCar[]=[];const add=(root:TransformNode,v:VehicleState,player:boolean,beaconS?:number)=>{
-   // By dry day no other car lights or sprays anything: their axes would be worked out for nothing.
-   if(!player&&beaconS===undefined&&(!wet&&this.brightness.headlights<=.02&&this.light.wetness<=.02||Math.hypot(root.position.x-eye.x,root.position.z-eye.z)>reachM))return;
+   const braking=brakeLampsOn(v,player);
+   // Dry-day coasting cars need no beams or spray, but visible brake glows
+   // remain important in daylight. Keep the same distance cutoff.
+   if(!player&&beaconS===undefined&&(!wet&&this.brightness.headlights<=.02&&this.light.wetness<=.02&&(!braking||v.destroyed)||Math.hypot(root.position.x-eye.x,root.position.z-eye.z)>reachM))return;
    const def=getVehicleDefinition(v.definitionId),turn=root.rotationQuaternion??Quaternion.FromEulerAngles(root.rotation.x,root.rotation.y,root.rotation.z),axis=(x:number,y:number,z:number)=>{const a=new Vector3(x,y,z).applyRotationQuaternion(turn);return [a.x,a.y,a.z] as const;},up=axis(0,1,0),p=root.position,low=def.cogHeightM;
    const ahead=axis(0,0,1);if(player)this.playerForward=ahead;const splash=player&&this.pictureInWater;if(splash||(wet||player&&this.gravelWake)&&Math.abs(v.speedMps)>9&&(!player||this.mode!=='cockpit'))this.sprayers.push({player,halfTrack:def.widthM*.39,x:p.x-up[0]*low-ahead[0]*def.lengthM*.32,y:p.y-up[1]*low-ahead[1]*def.lengthM*.32,z:p.z-up[2]*low-ahead[2]*def.lengthM*.32,fx:ahead[0],fy:ahead[1],fz:ahead[2],speed:Math.abs(v.speedMps)+(splash?14:0)});
    const places=lampPlaces(def);
-   cars.push({x:p.x-up[0]*low,y:p.y-up[1]*low,z:p.z-up[2]*low,forward:ahead,right:axis(1,0,0),up,halfLengthM:def.lengthM/2,halfWidthM:def.widthM/2,head:{across:places.head[1].x,up:places.head[1].y+low},tail:{across:places.tail[1].x,up:places.tail[1].y+low},wrecked:!!v.destroyed,braking:brakeLampsOn(v,player),player,beaconS});
+   cars.push({x:p.x-up[0]*low,y:p.y-up[1]*low,z:p.z-up[2]*low,forward:ahead,right:axis(1,0,0),up,halfLengthM:def.lengthM/2,halfWidthM:def.widthM/2,head:{across:places.head[1].x,up:places.head[1].y+low},tail:{across:places.tail[1].x,up:places.tail[1].y+low},wrecked:!!v.destroyed,braking,player,beaconS});
   };
   if(this.mode!=='menu')add(this.player.root,state,true);
   if(!this.replayFrame){

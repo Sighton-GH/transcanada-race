@@ -39,3 +39,25 @@ it('gives recorded emergency beacons the same real light pools and glows as live
   frame.vehicles=[];expect(draw()).toEqual({lamps:[],glows:0});
  }finally{lights.dispose();engine.dispose();}
 });
+
+it('keeps traffic brake glows visible on a dry day without activating ordinary lamps',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine),lights=new NightLights(scene);
+ try{
+  const camera=new FreeCamera('eye',new Vector3(0,2,-10),scene);scene.activeCamera=camera;camera.computeWorldMatrix();
+  const playerRoot=new TransformNode('player',scene),root=new TransformNode('traffic',scene);root.position.set(2,1,15);root.rotationQuaternion=Quaternion.Identity();
+  const player=createVehicleState('atlas-v16'),vehicle=createVehicleState('traffic-sedan',{x:2,y:1,z:15});
+  const actor={id:'traffic',vehicle,emergencyLights:false,lightPhaseS:0};
+  const renderer=Object.create(GameRenderer.prototype) as GameRenderer,setLamps=vi.fn();
+  Object.assign(renderer,{scene,settings:defaultSettings(),mode:'chase',origin:Vector3.Zero(),player:{root:playerRoot},npc:new Map([['traffic',{root}]]),worldActors:{ground:new Map([[actor.id,actor]])},physicalStates:new Map(),visualStates:new Map(),replayFrame:null,
+   sprayers:[],brightness:{headlights:0,street:0},light:{wetness:0,upload:vi.fn(),setLamps},nightLights:lights,roadScenes:{lamps:()=>[]},aircraftLight:{intensity:0},shadow:null,daylight:3,shelter:1,lampStepS:Infinity});
+  const draw=()=>{Reflect.get(renderer,'lightLamps').call(renderer,player,2,false);return {lamps:structuredClone(setLamps.mock.lastCall![0]),glows:lights.glows};};
+  vehicle.accelerationMps2=-.6;expect(draw()).toEqual({lamps:[],glows:2});expect(scene.getMeshByName('lamp-glows')?.isEnabled()).toBe(true);
+  vehicle.accelerationMps2=-.5;expect(draw()).toEqual({lamps:[],glows:0});
+  vehicle.accelerationMps2=-.6;vehicle.destroyed=true;expect(draw()).toEqual({lamps:[],glows:0});vehicle.destroyed=false;
+  root.position.z=1200;expect(draw()).toEqual({lamps:[],glows:0});root.position.z=15;
+  const record:ReplayVehicle={id:'traffic',carId:vehicle.definitionId,x:2,y:1,z:15,heading:0,speedMps:0,steer:0,wheelAngle:0,damage:0,braking:true};
+  const campaign=createCampaign({carId:player.definitionId,vehicleIds:[player.definitionId],seed:42});
+  Object.assign(renderer,{replayFrame:{timeS:0,worldUtcMs:campaign.worldUtcMs,progressM:0,vehicles:[record],weather:campaign.weather,events:[]},visualStates:new Map([['traffic',replayVehicleState(record)]])});
+  expect(draw()).toEqual({lamps:[],glows:2});
+ }finally{lights.dispose();engine.dispose();}
+});
