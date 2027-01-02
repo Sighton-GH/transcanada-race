@@ -38,6 +38,7 @@ class PoseTrack {
     d[o + 5] = q ? q.x : NaN; d[o + 6] = q ? q.y : 0; d[o + 7] = q ? q.z : 0; d[o + 8] = q ? q.w : 1;
     this.head = (this.head + 1) % KEPT; if (this.count < KEPT) this.count++;
   }
+  get earliest() { return this.count ? this.data[this.at(0)]! : Infinity; }
   get latest() { return this.count ? this.data[this.at(this.count - 1)]! : -Infinity; }
   /** The pose at a time, or null when nothing recorded reaches that far. */
   sample(time: number): Required<Pick<PosedState, 'position' | 'heading'>> & { rotation: VehicleState['rotation'] } | null {
@@ -146,7 +147,7 @@ export class DrivePresentation {
     const pose = track.sample(this.shown);
     if (!pose) return state;
     // The wheels turn with the body: wind the spin back by the same delay.
-    const back = Math.max(0, track.latest - this.shown) / 1000, wheels = { ...state.wheels };
+    const back = Math.max(0, track.latest - Math.max(this.shown,track.earliest)) / 1000, wheels = { ...state.wheels };
     if (back) for (const key of Object.keys(wheels) as (keyof typeof wheels)[]) {
       const wheel = wheels[key];
       if (wheel.angularSpeedRad) wheels[key] = { ...wheel, angleRad: wheel.angleRad - wheel.angularSpeedRad * back };
