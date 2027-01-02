@@ -1,3 +1,4 @@
+import {TANK_HILL_KNOWN_PRE_REVISIONS} from './generated/tank-hill-pre-revisions';
 /** Exact own V9 historical source identity, not a geometry-version alias.
  * These three complete clean checkouts independently streamed the same
  * prior native four-tile terrain/road/shoulder and full obstruction data. */
@@ -31,6 +32,9 @@ export const TANK_HILL_OWN_PRIOR_SOURCE={
  revisions:[...measuredRevisions,...treeIdenticalRevisions,...staticEndpointParityRevisions,...staticUnchangedGeometryRevisions,...staticDisjointRoadsideRevisions,...staticPostRoadsideRevisions,...staticDisjointSchkamRevisions,...staticPostSchkamRevisions]
 } as const;
 const sources=new Set<string>(TANK_HILL_OWN_PRIOR_SOURCE.revisions);
+// Admission is narrower than exclusion: every exact pre-model ancestor
+// contradicts a corrected marker, but only measured support families migrate.
+const knownPre=new Set<string>([...TANK_HILL_KNOWN_PRE_REVISIONS,...sources]);
 /** Called on ORIGINAL identity, before route hash normalization or retag.
  * Corrected-source selection belongs to the branch-specific dispatcher. */
 export function isPriorOwnTankHillSource(version:number|undefined,revision:string|undefined,originalRouteHash:string):boolean{
@@ -42,6 +46,6 @@ export function isPriorOwnTankHillSource(version:number|undefined,revision:strin
 export const TANK_HILL_OWN_CORRECTED_SUPPORT_SHA256='dc894fc3bb529c1777da64b42ef64653c30f667b0f20115fc5efe6ce136459d2';
 export function ownTankHillSourceState(version:number|undefined,revision:string|undefined,originalRouteHash:string,marker?:string):'prior'|'corrected'|'unknown'{
  if(marker===undefined&&isPriorOwnTankHillSource(version,revision,originalRouteHash))return 'prior';
- if(version===18&&marker===TANK_HILL_OWN_CORRECTED_SUPPORT_SHA256&&originalRouteHash===TANK_HILL_OWN_PRIOR_SOURCE.joinedRouteSha256&&!(revision&&sources.has(revision)))return 'corrected';
+ if(version===18&&marker===TANK_HILL_OWN_CORRECTED_SUPPORT_SHA256&&originalRouteHash===TANK_HILL_OWN_PRIOR_SOURCE.joinedRouteSha256&&!(revision&&knownPre.has(revision)))return 'corrected';
  return 'unknown';
 }

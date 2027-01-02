@@ -76,3 +76,22 @@ it('awaits async source acceptance for fallback and cancellation without acknowl
  const closingLoad=closing.load({datasetId:valid.datasetId},async s=>{began();await waiting;return s;});await entering;closing.close();finish();expect(await closingLoad).toBeNull();expect(closed.known).toBeUndefined();
  store.close();abandoned.close();
 });
+
+it('rejects corrected marker with any exact known pre-model revision without widening prior admission',async()=>{
+ const oldRevision='be0b886e1ad89acf48375664b51107f91d0354ec',currentRevision='f80a5274111156f05a31a6567f0b7582a0d0de21';
+ expect(TANK_HILL_OWN_PRIOR_SOURCE.revisions).not.toContain(oldRevision);
+ expect(ownTankHillSourceState(17,oldRevision,routeHash)).toBe('unknown');
+ expect(ownTankHillSourceState(18,oldRevision,routeHash,marker)).toBe('unknown');
+ expect(ownTankHillSourceState(18,'cb4db0f5ce2281da162eeef8fc5ba7c5368aa2ae',routeHash,marker)).toBe('unknown');
+ expect(ownTankHillSourceState(18,currentRevision,routeHash,marker)).toBe('corrected');
+ expect(ownTankHillSourceState(18,'14a74a7d0a738ee502e149844f3e1d9d3b65ccb8',routeHash,marker)).toBe('corrected');
+ expect(ownTankHillSourceState(18,undefined,routeHash,marker)).toBe('corrected');
+ expect(ownTankHillSourceState(18,'f'.repeat(40),routeHash,marker)).toBe('corrected');
+ for(const revision of TANK_HILL_OWN_PRIOR_SOURCE.revisions)expect(ownTankHillSourceState(17,revision,routeHash)).toBe('prior');
+ const route=routeFixture(),seed=await read(),replay=await decodeReplayFile(readFileSync(base+'.tcrreplay'),seed.datasetId,routeHash);
+ const bad=structuredClone(seed);bad.canyonVersion=18;bad.sourceRevision=oldRevision;bad.tankHillSupportSha256=marker;
+ const original=structuredClone(bad);await expect(prepareCanyonSave(route,bad)).rejects.toThrow(/Historical Tank Hill/);expect(()=>migrateCanyonSave(route,bad)).toThrow(/Historical Tank Hill/);expect(bad).toEqual(original);
+ const mixed=structuredClone(seed);mixed.recovery!.canyonVersion=18;mixed.recovery!.sourceRevision=oldRevision;mixed.recovery!.tankHillSupportSha256=marker;
+ const held=structuredClone(mixed);await expect(prepareCanyonSave(route,mixed)).rejects.toThrow(/recovery/);expect(()=>migrateCanyonSave(route,mixed)).toThrow(/recovery/);expect(mixed).toEqual(held);
+ replay.canyonVersion=18;replay.sourceRevision=oldRevision;replay.tankHillSupportSha256=marker;const film=structuredClone(replay);await expect(prepareCanyonReplay(route,replay)).rejects.toThrow(/Historical Tank Hill/);expect(()=>migrateCanyonReplay(route,replay)).toThrow(/Historical Tank Hill/);expect(replay).toEqual(film);
+});
