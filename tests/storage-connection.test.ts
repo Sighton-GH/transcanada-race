@@ -148,3 +148,16 @@ it('knows whether another tab has a drive under way, from Web Locks where the br
   // Given up before the browser answered.
   one.set(false); two.set(true); two.set(false); await settle(); expect(held).toEqual([]);
 });
+it('cancels released pending drive locks and cannot adopt a superseded grant for a new drive',async()=>{
+ const pending:{signal?:AbortSignal;grant:()=>Promise<void>}[]=[],locks={request:(_name:string,options:{signal?:AbortSignal},grant:()=>Promise<void>)=>{pending.push({signal:options.signal,grant});return new Promise(()=>undefined);},query:async()=>({held:[]})};
+ vi.stubGlobal('navigator',{locks});const tab=new DriveTab();
+ for(let i=0;i<100;i++){tab.set(true);tab.set(false);}tab.set(true);
+ expect(pending).toHaveLength(101);expect(pending.slice(0,-1).every(request=>request.signal?.aborted)).toBe(true);expect(pending.at(-1)!.signal?.aborted).toBe(false);
+ // Some implementations may ignore cancellation; a queued stale grant must still be released immediately.
+ const stale=pending[0]!.grant(),current=pending.at(-1)!.grant();await expect(stale).resolves.toBeUndefined();expect(await Promise.race([current.then(()=>true),Promise.resolve(false)])).toBe(false);
+ tab.set(false);await expect(current).resolves.toBeUndefined();
+});
+it('does not break driving when a partial Web Locks implementation throws synchronously',()=>{
+ const locks={request:vi.fn(()=>{throw new Error('Web Locks unavailable');}),query:async()=>({held:[]})};vi.stubGlobal('navigator',{locks});const tab=new DriveTab();
+ expect(()=>tab.set(true)).not.toThrow();expect(()=>tab.set(false)).not.toThrow();expect(locks.request).toHaveBeenCalledOnce();
+});
