@@ -155,6 +155,15 @@ describe('safe progress and recovery persistence',()=>{
   await expect(h.call('change',{target:input})).rejects.toThrow(/world position/);
   expect(h.store.save).not.toHaveBeenCalled();expect(h.game.vehicle.position).toEqual(h.route.sample(0));
  });
+ it('does not replace the stored drive before fixed-world restore validation succeeds',async()=>{
+  const h=runtime(),source=snapshotFor(h.route),previous=h.call<GameSnapshot<VehicleState>>('snapshot');
+  h.set('movingHandoff',false);h.set('saved',previous);
+  h.set('hopeFinish',{validateRestore:()=>{throw new Error('The saved finish is inconsistent.');}});
+  const input=document.createElement('input');input.type='file';input.id='import-save';
+  Object.defineProperty(input,'files',{value:[new File([await encodeSave(source)],'bad-finish.json',{type:'application/json'})]});
+  await expect(h.call('change',{target:input})).rejects.toThrow(/saved finish is inconsistent/);
+  expect(h.store.save).not.toHaveBeenCalled();expect(h.get('saved')).toEqual(previous);
+ });
  it('leaves the safe recovery snapshot unchanged when saving manual progress and tolerates a save write failure',async()=>{
   const h=runtime(),checkpoint=h.call<GameSnapshot<VehicleState>>('snapshot');h.set('checkpoint',checkpoint);
   h.game.campaign.elapsedS=2;h.game.campaign.worldUtcMs+=2000;
