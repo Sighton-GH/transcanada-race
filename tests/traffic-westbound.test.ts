@@ -172,3 +172,21 @@ it('stops a westbound driver behind a wreck in its own carriageway at Banff', as
   queueLook(me as never, [me, wreck] as never, route, { fog: 0, wetness: 0, temperatureC: 15 } as never, 5);
   expect(me.targetSpeedMps).toBeLessThan(1);
 });
+
+it('uses the westbound road’s own sight limits where the Banff carriageways diverge', async () => {
+  const { scanRoad } = await import('../src/ai/chain');
+  const expected = (s: number) => {
+    const h = trafficRoad(route, s, -1);
+    for (let d = 35; d < 350; d += 35) {
+      const p = trafficRoad(route, s - d, -1);
+      if (Math.cos(p.heading - h.heading) < .94 || p.grade - h.grade > .053) return d;
+    }
+    return 350;
+  };
+  const deviations: Array<{ station: number; expected: number; actual: number }> = [];
+  for (let s = 121000; s <= 123000; s += 50) {
+    const actual = scanRoad(route, s, -1, 350), want = expected(s);
+    if (actual !== want) deviations.push({ station: s, expected: want, actual });
+  }
+  expect(deviations).toEqual([]);
+});

@@ -9,12 +9,12 @@ export function usableSight(fog:number,wet:number,speed:number,delay:number){
 interface View {route:WorldRoute; m:number; direction:number; clear:number; time:number}
 /** What a driver could see of the road ahead at the last look: good for the next few metres, a twelfth of that distance at most. */
 const views=new WeakMap<WorldGroundActor,View>();
-export function scanRoad(route:WorldRoute,m:number,d:number,limit:number){
- const road=route.sample(m);
+export function scanRoad(route:WorldRoute,m:number,d:1|-1,limit:number){
+ const road=trafficRoad(route,m,d);
  for(let r=35;r<limit;r+=35){
   const at=m+r*d;
   if(at<0||at>route.length)break;
-  const next=route.sample(at);
+  const next=trafficRoad(route,at,d);
   if(Math.cos(next.heading-road.heading)<.94||(road.grade-next.grade)*d>.053)return r;
  }
  return limit;
