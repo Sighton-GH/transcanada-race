@@ -1,6 +1,6 @@
 // Rivals at race pace when out of sight (realism audit item 2, 17 Dec 2026). 06-RACER-AI, D39.
 import { describe, expect, it } from 'vitest';
-import { createRivals, stepRivals } from '../src/ai/rivals';
+import { createRivals, rivalOpenRoadMps, stepRivals } from '../src/ai/rivals';
 import { moveSpare, rivalCruiseSpeedMps, rivalFuelPace, rivalRoadLimitMps, rivalStyle, rivalTrafficFactor, routeCurvatureSampler, type RoadShape } from '../src/ai/rival-pace';
 import { getVehicleDefinition, requestService, VEHICLES } from '../src/vehicles';
 import type { RouteMetadata } from '../src/race/types';
@@ -25,6 +25,29 @@ describe('open-road rival pace', () => {
     const careful = rivalStyle({ pace: .79, caution: .98, consistency: .99 }), bold = rivalStyle({ pace: .95, caution: .73, consistency: .82 });
     for (const key of ['slowCornerG', 'fastCornerG', 'brakeG', 'cruiseShare', 'throttle'] as const) expect(bold[key], key).toBeGreaterThan(careful[key]);
     expect(bold.slowCornerG).toBeLessThan(1); expect(bold.fastCornerG).toBeLessThan(bold.slowCornerG); expect(bold.headwayS).toBeLessThan(careful.headwayS);
+  });
+  it('a driver from a save made before the field was spread drives exactly as it did', () => {
+    // Leila Stone and Jules Hart as they were until January 2027: a save keeps each rival's own traits.
+    const leila = rivalStyle({ pace: .95, caution: .8, efficiency: .85, consistency: .88 }), jules = rivalStyle({ pace: .79, caution: .96, efficiency: .91, consistency: .93 });
+    const was = { cruiseShare: [.97, .8], slowCornerG: [.96152, .76528], fastCornerG: [.7432, .5648], brakeG: [.6832, .5048], headwayS: [.3794, .6916], closingMps2: [6.332, 4.548], throttle: [1, .92], nitroRoomMps: [6.504, 11.856], wander: [.035882, .024118], tyreShare: [.72, .72] };
+    for (const [key, [fast, slow]] of Object.entries(was) as [keyof typeof was, number[]][]) { expect(leila[key], key).toBeCloseTo(fast!, 4); expect(jules[key], key).toBeCloseTo(slow!, 4); }
+  });
+  it('goes on getting slower below the careful driver and quicker above the quick one, without a step, and never beyond the car or its tyres', () => {
+    let last = rivalStyle({ pace: .55 });
+    for (let pace = .55; pace <= 1.0001; pace += .005) {
+      const style = rivalStyle({ pace: Math.min(1, pace) });
+      for (const key of ['cruiseShare', 'slowCornerG', 'fastCornerG', 'brakeG', 'throttle'] as const) { expect(style[key], `${key} at ${pace.toFixed(3)}`).toBeGreaterThanOrEqual(last[key] - 1e-9); expect(style[key] - last[key], `${key} at ${pace.toFixed(3)}`).toBeLessThan(.03); }
+      last = style;
+    }
+    expect(last.cruiseShare).toBeLessThan(1); expect(last.tyreShare).toBeLessThan(.85); expect(last.brakeG).toBeLessThan(1);
+  });
+  it('has a field with aces, quick and steady drivers and some most players can beat', () => {
+    const pace = createRivals(['atlas-v16']).map(r => r.traits.pace), between = (low: number, high: number) => pace.filter(p => p >= low && p < high).length;
+    expect(between(.97, 1.01)).toBe(3); expect(between(.88, .97)).toBe(5); expect(between(.79, .88)).toBe(3); expect(between(.6, .79)).toBe(4);
+  });
+  it('reads the slope from the road, so a climb slows a wasteful driver out of sight as it does near the player', () => {
+    const climb = routeCurvatureSampler(() => ({ heading: 0, grade: .05 }), 3000), [flat, hill] = [undefined, climb.gradeAt!(1500)].map(grade => rivalOpenRoadMps(createRivals(['atlas-v16']).find(r => r.id === 'luca-roy')!, {}, 20_000, 1, grade));
+    expect(climb.gradeAt!(1500)).toBeCloseTo(.05, 6); expect(hill!).toBeLessThan(flat! * .95);
   });
   it('eases off to make the next station rather than run dry, and only then', () => {
     expect(rivalFuelPace(1, .00001, 40_000)).toBe(1);

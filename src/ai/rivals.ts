@@ -6,23 +6,30 @@ import { createVehicleState, getVehicleDefinition, requestService, advanceVehicl
 import type { TrafficAgent } from './traffic';
 import { rivalCruiseSpeedMps, rivalForm, rivalFuelPace, rivalRoadLimitMps, rivalTrafficFactor, styleOf } from './rival-pace';
 
+/**
+ * The field (D39). `pace` is the driver's skill (rivalStyle in rival-pace.ts), spread on purpose: three aces at .97 to 1, five
+ * quick ones from .89 to .96, three steady ones in the .80s and four below .79 whom most players can beat. A race keeps the
+ * traits it began with in its save.
+ */
 const CAST: ReadonlyArray<readonly [string, string, string, string, RivalTraits]> = [
-  ['mara-vale', 'Mara Vale', 'An independent chassis engineer who trusts a patient line more than bravado.', '#d9e5e8', { pace: .84, caution: .92, efficiency: .94, consistency: .97 }],
-  ['noah-chen', 'Noah Chen', 'A quiet endurance specialist recording one last coast-to-coast journey.', '#9bdbcf', { pace: .82, caution: .9, efficiency: .98, consistency: .94 }],
-  ['ines-morin', 'Inès Morin', 'A precision driver with an exact memory for every mistake and every promise.', '#efd19b', { pace: .91, caution: .86, efficiency: .88, consistency: .98 }],
-  ['ari-bell', 'Ari Bell', 'A former hill-climb technician determined to finish on their own terms.', '#a8c7ef', { pace: .88, caution: .87, efficiency: .86, consistency: .91 }],
-  ['sana-malik', 'Sana Malik', 'An electric-drivetrain developer whose calm radio manner steadies the field.', '#9ce1b4', { pace: .86, caution: .93, efficiency: .99, consistency: .96 }],
-  ['luca-roy', 'Luca Roy', 'A confident newcomer learning that a long journey rewards restraint.', '#ed927e', { pace: .94, caution: .73, efficiency: .78, consistency: .82 }],
-  ['jules-hart', 'Jules Hart', 'A documentary sound recordist collecting the voices of a changing landscape.', '#d0b2ed', { pace: .79, caution: .96, efficiency: .91, consistency: .93 }],
-  ['elias-reed', 'Elias Reed', 'A mechanical restorer keeping an old promise to a friend at the other coast.', '#d3c8a4', { pace: .83, caution: .9, efficiency: .92, consistency: .91 }],
-  ['mei-park', 'Mei Park', 'A simulation engineer who has decided the road deserves the last word.', '#85bbd6', { pace: .9, caution: .89, efficiency: .95, consistency: .96 }],
-  ['ren-mercer', 'Ren Mercer', 'An exacting strategist whose competitive edge hides an unexpectedly generous spirit.', '#b5b9ca', { pace: .93, caution: .84, efficiency: .93, consistency: .94 }],
-  ['ava-desrosiers', 'Ava Desrosiers', 'A designer fascinated by the places between the familiar destinations.', '#c3d887', { pace: .85, caution: .91, efficiency: .9, consistency: .92 }],
-  ['theo-north', 'Theo North', 'A veteran test driver who measures success by bringing a car home intact.', '#839bba', { pace: .87, caution: .98, efficiency: .97, consistency: .99 }],
-  ['leila-stone', 'Leila Stone', 'A bold competitor rebuilding trust after an earlier race went wrong.', '#df9db7', { pace: .95, caution: .8, efficiency: .85, consistency: .88 }],
-  ['owen-sato', 'Owen Sato', 'A tire specialist with a gift for finding rhythm when conditions change.', '#b4d2cb', { pace: .89, caution: .92, efficiency: .93, consistency: .95 }],
-  ['celia-brooks', 'Celia Brooks', 'The organizer, racing beside the people whose stories made this journey possible.', '#e1bd83', { pace: .88, caution: .9, efficiency: .94, consistency: .97 }],
+  ['mara-vale', 'Mara Vale', 'An independent chassis engineer who trusts a patient line more than bravado.', '#d9e5e8', { pace: .82, caution: .92, efficiency: .94, consistency: .97 }],
+  ['noah-chen', 'Noah Chen', 'A quiet endurance specialist recording one last coast-to-coast journey.', '#9bdbcf', { pace: .77, caution: .9, efficiency: .98, consistency: .94 }],
+  ['ines-morin', 'Inès Morin', 'A precision driver with an exact memory for every mistake and every promise.', '#efd19b', { pace: .985, caution: .86, efficiency: .88, consistency: .98 }],
+  ['ari-bell', 'Ari Bell', 'A former hill-climb technician determined to finish on their own terms.', '#a8c7ef', { pace: .92, caution: .87, efficiency: .86, consistency: .91 }],
+  ['sana-malik', 'Sana Malik', 'An electric-drivetrain developer whose calm radio manner steadies the field.', '#9ce1b4', { pace: .85, caution: .93, efficiency: .99, consistency: .96 }],
+  ['luca-roy', 'Luca Roy', 'A confident newcomer learning that a long journey rewards restraint.', '#ed927e', { pace: .95, caution: .73, efficiency: .78, consistency: .82 }],
+  ['jules-hart', 'Jules Hart', 'A documentary sound recordist collecting the voices of a changing landscape.', '#d0b2ed', { pace: .66, caution: .96, efficiency: .91, consistency: .93 }],
+  ['elias-reed', 'Elias Reed', 'A mechanical restorer keeping an old promise to a friend at the other coast.', '#d3c8a4', { pace: .71, caution: .9, efficiency: .92, consistency: .91 }],
+  ['mei-park', 'Mei Park', 'A simulation engineer who has decided the road deserves the last word.', '#85bbd6', { pace: .96, caution: .89, efficiency: .95, consistency: .96 }],
+  ['ren-mercer', 'Ren Mercer', 'An exacting strategist whose competitive edge hides an unexpectedly generous spirit.', '#b5b9ca', { pace: 1, caution: .84, efficiency: .93, consistency: .97 }],
+  ['ava-desrosiers', 'Ava Desrosiers', 'A designer fascinated by the places between the familiar destinations.', '#c3d887', { pace: .74, caution: .91, efficiency: .9, consistency: .92 }],
+  ['theo-north', 'Theo North', 'A veteran test driver who measures success by bringing a car home intact.', '#839bba', { pace: .89, caution: .98, efficiency: .97, consistency: .99 }],
+  ['leila-stone', 'Leila Stone', 'A bold competitor rebuilding trust after an earlier race went wrong.', '#df9db7', { pace: .975, caution: .8, efficiency: .85, consistency: .9 }],
+  ['owen-sato', 'Owen Sato', 'A tire specialist with a gift for finding rhythm when conditions change.', '#b4d2cb', { pace: .94, caution: .92, efficiency: .93, consistency: .95 }],
+  ['celia-brooks', 'Celia Brooks', 'The organizer, racing beside the people whose stories made this journey possible.', '#e1bd83', { pace: .87, caution: .9, efficiency: .94, consistency: .97 }],
 ];
+/** Places in the cast, the best driver first. */
+export function castBySkill(): number[] { return CAST.map((_, index) => index).sort((a, b) => CAST[b]![4].pace - CAST[a]![4].pace); }
 export const RIVAL_HISTORY_LIMIT = 64;
 export function addRivalHistory(rival: RivalState, kind: string, detail: string): void {
   rival.history.push({ kind, detail, elapsedS: rival.elapsedS, progressM: rival.progressM });
@@ -63,11 +70,11 @@ export function plannedStop(rival: Readonly<RivalState>, stations: readonly numb
   return next - rival.progressM < 3000 && rival.energy - (target - rival.progressM) * perM * FUEL_MARGIN < FUEL_RESERVE ? next : null;
 }
 /** Speed a rival wants on the open road here: its own cruise, its form, and what its fuel allows. Shared by near and far driving. */
-export function rivalOpenRoadMps(rival: Readonly<RivalState>, route: Pick<RouteMetadata, 'servicePointsM'>, endM: number, grip: number): number {
+export function rivalOpenRoadMps(rival: Readonly<RivalState>, route: Pick<RouteMetadata, 'servicePointsM'>, endM: number, grip: number, grade = 0): number {
   const def = getVehicleDefinition(rival.carId), driven = rival.vehicle.distanceM;
   const next = rival.nextServiceM ?? route.servicePointsM?.find(m => m > rival.progressM + 3000 && m < endM) ?? endM;
   const fuel = driven > 3000 ? rivalFuelPace(rival.energy, rival.energyUsed / driven, Math.max(0, next - rival.progressM)) : 1;
-  return rivalCruiseSpeedMps(def, rival.traits, grip, rival.vehicle.damage.powertrain) * rivalForm(rival.id, styleOf(rival), rival.progressM) * fuel * raceForm(rival,grip,0);
+  return rivalCruiseSpeedMps(def, rival.traits, grip, rival.vehicle.damage.powertrain) * rivalForm(rival.id, styleOf(rival), rival.progressM) * fuel * raceForm(rival,grip,grade);
 }
 /** Whether a rival uses its nitro now, by the rule a player's nitro obeys: some room to speed up, a cool engine, and not run dry. */
 export function rivalNitro(rival: Readonly<RivalState>, targetMps: number, throttle: number): boolean {
@@ -124,7 +131,7 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
     const chunks = physicalRivalIds?.has(rival.id) ? 0 : Math.max(1, Math.ceil(dt / VEHICLE_FIXED_DT - 1e-9));
     const step = chunks ? dt / chunks : 0;
     // Pace is planned once per frame: open-road speed, the next bends and the traffic ahead.
-    let pace = chunks ? rivalOpenRoadMps(rival, route, end, grip) * rivalTrafficFactor(traffic, rival.progressM) : 0;
+    let pace = chunks ? rivalOpenRoadMps(rival, route, end, grip, route.curvatureAt?.gradeAt?.(rival.progressM)) * rivalTrafficFactor(traffic, rival.progressM) : 0;
     if (chunks && route.curvatureAt) pace = Math.min(pace, rivalRoadLimitMps(rival, def, route.curvatureAt, rival.progressM, end, grip, !rivalHasRoom(rival, rivals)));
     if (chunks && route.laneClosures) {
       const closures = route.laneClosures, queue = (others: Parameters<typeof closures.queueMps>[3]): number => closures.queueMps(rival.progressM, rival.vehicle.speedMps, rival.id, others, 'rival');

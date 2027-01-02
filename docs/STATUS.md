@@ -1,5 +1,34 @@
 # Development status
 
+## Rivals in cars like yours, from beginners to aces (G05, G09, G30, D39)
+
+The owner asked for more competition, with drivers of different skill. Measured on `f5acc6d3` and on this work, out of sight on a dry, empty road.
+
+- **Cars:** every rival drives a car within 5% of the player's over the whole race, the player's own model among them (`src/ai/field-pace.ts`, `STAGE_MINUTES`). Before, all ten
+  models took part whatever the player drove. The figures are whole races by one driver; a changed car needs a new one (`tests/field-pace.test.ts` drives three again).
+- **Drivers:** pace .66 to 1 in the cast (`src/ai/rivals.ts`), before .79 to .95. `rivalStyle` goes on beyond both ends, and between them it is as it was, so a race
+  saved earlier keeps the drivers it had. The best stay under their car's top speed and ask the tyres for at most 82% of their grip. No catch-up, no extra power.
+
+| First to last over 944 km | Time | Average |
+|---|---|---|
+| Before, any car | 220 to 247 min | 257 to 230 km/h |
+| Atlas V16, Boreal X and the like | 214 to 259 min | 264 to 219 km/h |
+| Monarch SS | 215 to 283 min | 264 to 200 km/h |
+| Kestrel H | 218 to 283 min | 259 to 200 km/h |
+| Aurora E | 224 to 283 min | 252 to 200 km/h |
+
+- **Near and far alike:** alone near the player with full physics, a driver covers 96 to 99% of what the same driver does out of sight (six stretches of 75 to 100 s). In ten such
+  drives in six cars, nine of them by the best drivers, nobody touched anything or left the road. A climb slowed wasteful drivers only near the player; now it does everywhere (`gradeAt`).
+- **The start on a two-way road:** each car waited until the one ahead rolled, and the back row stood for 8 s. The grid now gets away within 1 s (`GRID_LEAVES_S`).
+- **Coming back from the oncoming lane:** a slow car no longer moves over right in front of one closing at race speed, and that one slows as soon as it sees the move. In 14 packs of 45 s
+  in traffic on two-way roads 3 rivals were damaged, all in one pile-up as the player's autopilot squeezed past; before, 4 in 20 packs, all lightly.
+- **The autopilot no longer steers across the car beside it.** With both ways shut it planned a path through a car alongside, because crossing one cost nothing at low speed, and it counted on gaps
+  that open only for a speed it never drops to (`besideCost`, `waitMps` in `src/ai/flat-out.ts`). A rival also gives up a lane change when someone comes alongside in that lane (`rival-lanes.ts`).
+  40 drives of 45 s from the grid (ten cars, four starting places, without the autopilot's extra grip): no hits and 7 faint scrapes, before this 7 hits and 27 scrapes.
+- **The autopilot in traffic among the new rivals** averaged 322 km/h over six drives of 50 s, 341 among the old ones, and touched nothing in either. The new steering took nothing off it.
+- Left out of the change this began with (`00625a6a`): bigger batteries for the two electric cars. They would change the player's own cars and sourced figures, and an older save's full battery would read 46%.
+- Not measured: a person driving, and whole races in rain, snow or traffic.
+
 ## Old arrow keys, a drive that could not be read, lighter traffic steps (G08, G09, G15, G16)
 
 - **Keys:** older settings could give an arrow key a second job, so that Arrow Up drove and boosted at once. Loading now gives back only that action its usual key.

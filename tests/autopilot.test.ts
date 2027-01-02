@@ -54,6 +54,11 @@ it('brakes for a slow car in the lane it steers into before it is in line behind
   // Not for one it won't catch, one far ahead, or one in another lane.
   expect(input(90, 49).brake).toBe(0); expect(input(400, 19).brake).toBe(0); expect(input(90, 19, 6).brake).toBe(0);
 });
+it('a rival on a path slows for a slow car as soon as that car says it is moving into the path, not once it is there', () => {
+  const route = straightRoute(), state = carAt(route, 120, 1.8, 70), plan = { progressM: 120, laneOffsetM: 1.8, targetSpeedMps: 75, endM: route.length, closingBrakeMps2: 5, path: { offsetAt: () => 1.8, curvatureAt: () => 0 } };
+  const brake = (movingToM?: number) => routeFollowingControl(state, route, { ...plan, obstacles: [{ ...other('slow', 260, -1.8, 8), ...(movingToM === undefined ? {} : { movingToM }) }] }).input.brake;
+  expect(brake()).toBe(0); expect(brake(-1.8)).toBe(0); expect(brake(1.8)).toBeGreaterThan(.3);
+});
 describe('route follower pace options keep the rivals unchanged', () => {
   it.each(VEHICLES.map(v => v.id))('gives %s the same control with explicit rival defaults as with none', id => {
     const route = straightRoute({ bendAtM: 300 });

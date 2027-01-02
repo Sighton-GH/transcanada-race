@@ -17,6 +17,14 @@ describe('racing lanes', () => {
     const beside = lane(); chooseRacingLane(beside, view(), [slow, car('beside', -2, -2.3, 60)]); expect(beside.index).toBe(0);
     const behind = lane(); chooseRacingLane(behind, view(), [slow, car('fast', -40, -2.3, 80)]); expect(behind.index).toBe(0);
   });
+  it('gives up a lane change while it is still in its own lane when someone comes alongside in the other, or is about to', () => {
+    const moving = () => lane(1, 1.2), at = view({ lateralM: 1.2, speedMps: 26, wantedMps: 50 }), slow = car('slow', 60, 2.3, 20);
+    const free = moving(); chooseRacingLane(free, at, [slow]); expect(free.index).toBe(1);
+    const beside = moving(); chooseRacingLane(beside, at, [slow, car('beside', 3, -2.3, 26)]); expect(beside.index).toBe(0);
+    const comes = moving(); chooseRacingLane(comes, at, [slow, car('fast', -25, -2.3, 44)]); expect(comes.index).toBe(0);
+    // Across already: it goes on.
+    const over = lane(1, -1.2); chooseRacingLane(over, view({ lateralM: -1.2, speedMps: 26, wantedMps: 50 }), [slow, car('fast', -25, -2.3, 44)]); expect(over.index).toBe(1);
+  });
   it('does not take a lane another racer is already moving to', () => {
     const slow = car('slow', 90, 2.3, 28), moving = { ...car('other', 8, -5.5, 58), movingToM: -2.3 };
     const own = lane(); chooseRacingLane(own, view(), [slow, moving]); expect(own.index).toBe(0);
@@ -51,6 +59,13 @@ describe('racing lanes', () => {
   });
   it('pulls back in behind the car it was passing when someone comes the other way', () => {
     const out = lane(1, -1.9); chooseRacingLane(out, twoWay({ lateralM: -1.9 }), [car('slow', 40, 1.9, 50), car('truck', 300, -1.9, 28, -1)]); expect(out.index).toBe(0);
+  });
+  it('does not come back right in front of a racer closing at race speed, unless someone comes the other way', () => {
+    // Ren Mercer, slow in the oncoming lane beside a standing car, moved over 100 m ahead of a rival at 265 km/h (km 250.7, 2 January 2027).
+    const at = twoWay({ lateralM: -1.9, speedMps: 7 }), fast = car('fast', -101, 1.9, 73);
+    const out = lane(1, -1.9); chooseRacingLane(out, at, [fast]); expect(out.index).toBe(1);
+    const far = lane(1, -1.9); chooseRacingLane(far, at, [car('fast', -560, 1.9, 73)]); expect(far.index).toBe(0);
+    const met = lane(1, -1.9); chooseRacingLane(met, at, [fast, car('truck', 90, -1.9, 25, -1)]); expect(met.index).toBe(0);
   });
   it('waits behind a standing car with room to steer out again', () => {
     const own = lane(0, 1.9), wait = chooseRacingLane(own, twoWay({ speedMps: 20 }), [car('stopped', 60, 1.9, 0), car('truck', 150, -1.9, 28, -1)]);

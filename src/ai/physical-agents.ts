@@ -1,4 +1,4 @@
-import {raceForm,repairStop,wakeShare} from './racing-craft';
+import {repairStop,wakeShare} from './racing-craft';
 import {haulLimit,trailerMargin,sweptLane} from './haul';
 import {isRig,trailerLean} from '../vehicles/traffic-rigs';
 import {turnInput,type Turn} from './turnaround';
@@ -277,7 +277,8 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
     // On a path, a car ahead slows it only where the path reaches that car, or where the car itself is heading when it
     // gets there (it can stray from its path in a tight bend), within about a second and a half.
     const reachS = clamp((distance - (def.lengthM + other.lengthM) / 2) / Math.max(1, speed - other.speedMps * other.direction * direction), 0, 1.5);
-    const inPath = path ? Math.abs(other.laneOffsetM - pathOffset(other.progressM)) <= clearM
+    // So does one on its way into the path: waiting until it is there leaves too little road to slow down from race speed.
+    const inPath = path ? Math.abs(other.laneOffsetM - pathOffset(other.progressM)) <= clearM || other.movingToM !== undefined && Math.abs(other.movingToM - pathOffset(other.progressM)) <= clearM
       || distance < 4 + speed * 1.5 && (Math.abs(other.laneOffsetM - lateral) <= clearM || Math.abs(other.laneOffsetM - (lateral + lateralRate * reachS)) <= clearM)
       : Math.abs(other.laneOffsetM - lateral) <= clearM || Math.abs(other.laneOffsetM - lane) <= clearM && comesUpFast(distance, speed - other.speedMps * other.direction * direction, brakeAcceleration);
     if (!inPath) continue;
@@ -341,6 +342,8 @@ export interface PhysicalRouteActor {
   /** false when an external manager already integrates the far world pose. */
   transportFarPose?: boolean;
 }
+/** Seconds after GO in which the whole grid gets away. */
+const GRID_LEAVES_S = 10;
 export interface PhysicalAgentOptions {
   promotionRadiusM?: number; demotionRadiusM?: number;
   /** An actor that has been out of sight (a far integrator beyond this distance, or handed back
@@ -629,7 +632,8 @@ export class PhysicalAgentCoordinator {
           }
           return binding.progressM + m < this.route.length;
         } }, this.closures ? obstacles.filter(o => o.standOffM === undefined) : obstacles);
-      if (waitM !== null) this.rivalWaitsM.set(binding.id, waitM);
+      // At the start the car ahead stands because its turn to pull away has not come yet: nobody plans a way round it.
+      if (waitM !== null && elapsedS > GRID_LEAVES_S) this.rivalWaitsM.set(binding.id, waitM);
       lane.goalM = centres[lane.index];
       const seen = obstacles.find(o => o.id === binding.id); if (seen) seen.movingToM = lane.alone || lane.strayed ? undefined : lane.goalM;
     }
@@ -800,7 +804,7 @@ export class PhysicalAgentCoordinator {
       const rival = binding.rival, state = binding.vehicle, def = getVehicleDefinition(state.definitionId);
       // The same pace as far-off rivals (rival-pace.ts), bends included; the route follower adds gaps and its own steering.
       const grip = context.environment?.grip ?? 1, shape = this.shape = context.routeMetadata.curvatureAt, style = rival ? styleOf(rival) : null;
-      let target = rival ? rivalOpenRoadMps(rival, context.routeMetadata, end, grip) : binding.other!.targetSpeedMps;
+      let target = rival ? rivalOpenRoadMps(rival, context.routeMetadata, end, grip, this.route.sample(binding.progressM).grade) : binding.other!.targetSpeedMps;
       const guarded=isRig(def.id);
       if(guarded){
         const ahead=clamp(binding.progressM+binding.direction*Math.max(12,state.speedMps*1.4),0,end);
@@ -813,10 +817,6 @@ export class PhysicalAgentCoordinator {
       if (rival && shape) target = Math.min(target, rivalRoadLimitMps(rival, def, shape, binding.progressM, end, grip, !lane?.usesLine));
       const repairing=rival&&repairStop(rival,VEHICLE_FIXED_DT);
       if(repairing)target=0;
-      if(rival){
-        const grade=this.route.sample(binding.progressM).grade;
-        target*=raceForm(rival,grip,grade)/raceForm(rival,grip,0);
-      }
       if (rival && !repairing && rival.nextServiceM !== null && Math.abs(rival.nextServiceM - rival.progressM) < .75 && Math.abs(state.speedMps) < .4 && rival.status !== 'servicing' && requestService(state, 'stationary')) {
         rival.status = 'servicing'; addRivalHistory(rival, 'service-start', 'Entered an authored stationary service point.');
       }
@@ -865,7 +865,7 @@ export class PhysicalAgentCoordinator {
         maxThrottle: style?.throttle ?? binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: style?.headwayS ?? binding.other?.headwayS ?? 1.6, closingBrakeMps2: style ? style.closingMps2 * grip : binding.other?.kind === 'police' ? 5 * grip : undefined,
         ...(style ? { leastBrakeShare: .4, cornerTaper: { ...CORNER_TAPER, limitG: style.fastCornerG } } : {}), ...(style && !stopSample && !stop ? { path: this.lanePath(laneOffsetM, leave ? 0 : lane?.line ?? 0, shape), preview: this.previewOf(state.definitionId) } : {}),
         stopM: leave ? undefined : rival && (turnM !== undefined || this.rivalWaitsM.has(rival.id)) ? Math.min(turnM ?? Infinity, this.rivalWaitsM.get(rival.id) ?? Infinity, rival.nextServiceM ?? Infinity) : rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2,
-        cornerGripFraction: style ? .74 : binding.other?.cornerGripFraction, cornerLimitG: style?.slowCornerG ?? binding.other?.cornerLimitG, brakeGripFraction: style?.brakeG ?? binding.other?.brakeGripFraction, previewMaxM: style ? shape ? 60 : 700 : binding.other?.previewMaxM, lookaheadMaxM: style ? 80 : undefined, obstacles,selfId:binding.id,skipClosures:!!leave });
+        cornerGripFraction: style ? style.tyreShare + .02 : binding.other?.cornerGripFraction, cornerLimitG: style?.slowCornerG ?? binding.other?.cornerLimitG, brakeGripFraction: style?.brakeG ?? binding.other?.brakeGripFraction, previewMaxM: style ? shape ? 60 : 700 : binding.other?.previewMaxM, lookaheadMaxM: style ? 80 : undefined, obstacles,selfId:binding.id,skipClosures:!!leave });
       const service = rival?.status === 'servicing' ? { partnerPresent: true, resource: def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined;
       if (rival && target > 0) control.input.nitro = rivalNitro(rival, control.targetSpeedMps, control.input.throttle ?? 0) && control.curvaturePerM * state.speedMps * state.speedMps < NITRO_BEND_G * GRAVITY;
       this.physics.setAgentInput(binding.id, binding.other?.turn ? turnInput(binding.other.turn,state.speedMps) : binding.other?.backToM !== undefined ? backUpInput(this.route, state, binding.progressM, binding.laneOffsetM, binding.other.backToM, binding.other.kind === 'civilian') : control.input, { ...context.environment, service });

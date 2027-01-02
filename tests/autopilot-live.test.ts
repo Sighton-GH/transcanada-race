@@ -21,6 +21,7 @@ import { ROAD_USE } from '../src/ai/flat-out-line';
 import { STEERING } from '../src/ai/flat-out-steering';
 import { Autopilot } from '../src/ai/autopilot';
 import { LaneClosures } from '../src/ai/lane-closures';
+import { fieldVehicleIds } from '../src/ai/field-pace';
 import { PhysicalAgentCoordinator, plausibleProgressStep, routeFollowingControl, type PhysicalAgentContext } from '../src/ai/physical-agents';
 import { rivalRoadShape } from '../src/ai/rival-road';
 import { isDividedLaneGraph, trySpawnTraffic } from '../src/ai/traffic';
@@ -34,7 +35,7 @@ import { driveCoverage, hopePreviewPrefetch, viewPrefetch, keepsHandoffCoverage,
 import { WorldStreamingPilot, type PilotSection } from '../src/app/world-streaming-pilot';
 import { createCampaign, stepCampaign, weatherGrip } from '../src/race';
 import type { CampaignState, RouteMetadata } from '../src/race/types';
-import { AUTODRIVE_HELP, cancelService, createVehicleState, nextAutodriveHelp, getVehicleDefinition, requestService, restoreCondition, VEHICLE_FIXED_DT as dt, VEHICLES, type VehicleState } from '../src/vehicles';
+import { AUTODRIVE_HELP, cancelService, createVehicleState, nextAutodriveHelp, getVehicleDefinition, requestService, restoreCondition, VEHICLE_FIXED_DT as dt, type VehicleState } from '../src/vehicles';
 import { energyLeft } from '../src/ai/autopilot-pit';
 import { carriagewayLayout, ROADSIDE_M, twoWayLaneCentres } from '../src/world/carriageway';
 import { stationsForRoute } from '../src/world/fuel-stations';
@@ -64,7 +65,7 @@ async function drive(race: RaceWorld, roadChainageAt: ChainageAt, id: string, fr
   const physics = await PhysicsWorld.create(null, null, vehicle);
   const pilot = await WorldStreamingPilot.install(route, manifest.route.sha256, manifest.terrain!.sha256, physics, { useStreamedSurfaces() {}, installStreamedSurface: () => () => {} },
     new AbortController().signal, undefined, 'handoff', undefined, { waterLevelLocal: race.terrain.waterLevelLocal }, undefined, pilotSections(race));
-  const campaign: CampaignState = createCampaign({ carId: id, vehicleIds: VEHICLES.map(v => v.id), seed: Number(process.env.TCR_SEED ?? 0x51e2026), mode: trafficLevel ? 'campaign' : 'free-drive', initialWeather: (process.env.TCR_WEATHER ?? 'clear') as 'clear', startUtcMs: Date.UTC(2026, 6, 15, 18) });
+  const campaign: CampaignState = createCampaign({ carId: id, vehicleIds: fieldVehicleIds(id), seed: Number(process.env.TCR_SEED ?? 0x51e2026), mode: trafficLevel ? 'campaign' : 'free-drive', initialWeather: (process.env.TCR_WEATHER ?? 'clear') as 'clear', startUtcMs: Date.UTC(2026, 6, 15, 18) });
   campaign.progressM = campaign.validatedProgressM = fromM;
   if (trafficLevel) campaign.worldActors = createWorldActors(campaign.seed);
   const among = trafficLevel >= 2 && fromM > 200 && !!process.env.TCR_RIVALS;

@@ -10,7 +10,9 @@ const GRAVITY = 9.80665;
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x));
 const angle = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
 
-/** The figures below run from the most careful driver of the field (0) to its quickest (1). */
+/** Most g a car's tyres are asked for in a bend by all but the best drivers, as a share of what they hold. */
+const TYRE_SHARE = .72;
+/** The figures below run from a careful driver (0) to a quick one (1); `rivalStyle` goes on beyond both for beginners and aces. */
 const share = (value: number, low: number, high: number) => clamp((value - low) / (high - low), 0, 1);
 const between = (low: number, high: number, t: number) => low + (high - low) * t;
 /** How one rival drives: every figure is well inside what the car and its tyres can do, and comes only from the driver's traits. */
@@ -27,13 +29,29 @@ export interface RivalStyle {
   throttle: number; nitroRoomMps: number;
   /** Largest share of the pace lost on a less steady driver's off moments. */
   wander: number;
+  /** Most g the tyres are asked for in a bend, as a share of what they hold. */
+  tyreShare: number;
 }
 /** Speeds (m/s) between which slowCornerG eases to fastCornerG: at speed a car runs wider of its lane for the same g. */
 export const CORNER_TAPER = { fromMps: 40, toMps: 65 } as const;
+/**
+ * Pace at which the two ends of the field begin. Every driver was between them until January 2027, and drives exactly as
+ * before there, so a race saved earlier goes on with the field it had (a save keeps each rival's traits).
+ */
+const CAREFUL_PACE = .79, QUICK_PACE = .95;
+/** The slowest driver there is, at pace BEGINNER_PACE, and the best, at pace 1: still inside the car's own top speed and the grip of its tyres. */
+const BEGINNER_PACE = .6;
+const BEGINNER: RivalStyle = { cruiseShare: .6, slowCornerG: .5, fastCornerG: .37, brakeG: .34, headwayS: .75, closingMps2: 4, throttle: .9, nitroRoomMps: 22, wander: .07, tyreShare: .72 };
+const ACE: RivalStyle = { cruiseShare: .995, slowCornerG: 1.14, fastCornerG: .9, brakeG: .86, headwayS: .5, closingMps2: 5.2, throttle: 1, nitroRoomMps: 4, wander: .004, tyreShare: .82 };
+function toward(from: RivalStyle, to: RivalStyle, t: number): RivalStyle {
+  const mixed = { ...from }; for (const key of Object.keys(from) as (keyof RivalStyle)[]) mixed[key] = between(from[key], to[key], t); return mixed;
+}
 export function rivalStyle(traits: Pick<RivalTraits, 'pace'> & Partial<RivalTraits>): RivalStyle {
-  const quick = share(traits.pace, .79, .95), bold = share(1 - (traits.caution ?? .9), .02, .27), steady = share(traits.consistency ?? .95, .82, .99), daring = quick * .7 + bold * .3;
-  return { cruiseShare: between(.8, .97, quick), slowCornerG: between(.76, .98, daring), fastCornerG: between(.56, .76, daring), brakeG: between(.5, .7, daring),
-    headwayS: between(.7, .35, daring), closingMps2: between(4.5, 6.5, daring), throttle: between(.92, 1, quick), nitroRoomMps: between(12, 6, daring), wander: between(.05, .01, steady) };
+  const quick = share(traits.pace, CAREFUL_PACE, QUICK_PACE), bold = share(1 - (traits.caution ?? .9), .02, .27), steady = share(traits.consistency ?? .95, .82, .99), daring = quick * .7 + bold * .3;
+  const style: RivalStyle = { cruiseShare: between(.8, .97, quick), slowCornerG: between(.76, .98, daring), fastCornerG: between(.56, .76, daring), brakeG: between(.5, .7, daring),
+    headwayS: between(.7, .35, daring), closingMps2: between(4.5, 6.5, daring), throttle: between(.92, 1, quick), nitroRoomMps: between(12, 6, daring), wander: between(.05, .01, steady), tyreShare: TYRE_SHARE };
+  if (traits.pace > QUICK_PACE) return toward(style, ACE, share(traits.pace, QUICK_PACE, 1));
+  return traits.pace < CAREFUL_PACE ? toward(style, BEGINNER, share(CAREFUL_PACE - traits.pace, 0, CAREFUL_PACE - BEGINNER_PACE)) : style;
 }
 const styles = new WeakMap<object, RivalStyle>();
 function cachedStyle(traits: Pick<RivalTraits, 'pace'> & Partial<RivalTraits>): RivalStyle {
@@ -42,8 +60,8 @@ function cachedStyle(traits: Pick<RivalTraits, 'pace'> & Partial<RivalTraits>): 
 export function styleOf(rival: { traits: RivalTraits }): RivalStyle { return cachedStyle(rival.traits); }
 
 /**
- * Speed a rival holds on a straight, dry, empty road: 80 to 97% of the car's stock top speed (about 280 to 425 km/h),
- * whatever the posted limit. Wet roads and engine damage slow it. Bends, crests and traffic come on top.
+ * Speed a rival holds on a straight, dry, empty road: 60 to 99.5% of the car's stock top speed by driver, whatever the
+ * posted limit. Wet roads and engine damage slow it. Bends, crests and traffic come on top.
  */
 export function rivalCruiseSpeedMps(def: Pick<VehicleDefinition, 'stockTopSpeedMps'>, traits: Pick<RivalTraits, 'pace'> & Partial<RivalTraits>, grip: number, powertrainDamage: number): number {
   return def.stockTopSpeedMps * cachedStyle(traits).cruiseShare * Math.sqrt(clamp(grip, .15, 1)) * (1 - clamp(powertrainDamage, 0, 1) * .5);
@@ -54,12 +72,10 @@ export function rivalForm(id: string, style: Pick<RivalStyle, 'wander'>, progres
   return 1 - style.wander * (.5 + .5 * Math.sin(progressM / 1700 + h / 1000) * Math.cos(progressM / 6100 + h / 500));
 }
 
-/** Most g a car's tyres are asked for in a bend: never more than this share of what they hold. */
-const TYRE_SHARE = .72;
 /** Fastest speed for a bend. Over a crest (`crest`, 1/m) the tyres carry less the faster it goes, so they hold less too. */
 function cornerMps(curvature: number, style: RivalStyle, tyreGrip: number, grip: number, crest = 0): number {
   if (curvature < 1e-5) return Infinity;
-  const g = clamp(grip, .15, 1.2), slow = Math.min(style.slowCornerG, tyreGrip * TYRE_SHARE), fast = Math.min(style.fastCornerG, tyreGrip * TYRE_SHARE);
+  const g = clamp(grip, .15, 1.2), slow = Math.min(style.slowCornerG, tyreGrip * style.tyreShare), fast = Math.min(style.fastCornerG, tyreGrip * style.tyreShare);
   curvature += crest * g * slow;
   const plain = Math.sqrt(GRAVITY * g * slow / curvature); if (plain <= CORNER_TAPER.fromMps) return plain;
   // k v^2 = G g (slow - slope (v - from)) between the two speeds, `fast` above them.
@@ -76,10 +92,10 @@ export function moveSpare(speedMps: number, curvature: number, limitG = .62): nu
 const DIP_G = 1, CREST_G = .55;
 
 /**
- * The road ahead as a rival reads it: bends (1/m) and, where known, dips (positive) and crests by chainage, and the
- * racing line through the bends (signed curvature and offset from the road's centre, src/ai/rival-road.ts).
+ * The road ahead as a rival reads it: bends (1/m) and, where known, dips (positive) and crests by chainage, the slope, and
+ * the racing line through the bends (signed curvature and offset from the road's centre, src/ai/rival-road.ts).
  */
-export type RoadShape = ((progressM: number) => number) & { verticalAt?: (progressM: number) => number; lineCurvatureAt?: (progressM: number) => number; lineOffsetAt?: (progressM: number) => number };
+export type RoadShape = ((progressM: number) => number) & { verticalAt?: (progressM: number) => number; gradeAt?: (progressM: number) => number; lineCurvatureAt?: (progressM: number) => number; lineOffsetAt?: (progressM: number) => number };
 const ROUNDS_OFF_MPS = 45, STEP_M = 10, CHUNK = 128, AHEAD = 170;
 interface Profile { shape: RoadShape; grip: number; endM: number; carId: string; chunks: Map<number, Float32Array> }
 /** By driver: on the racing line, and held to a lane. */
@@ -141,18 +157,19 @@ export function rivalTrafficFactor(traffic: readonly Pick<TrafficAgent, 'progres
 
 /**
  * Centreline curvature (1/m) by chainage, from headings 5 m either side of each point, the same estimate the near route
- * follower uses, with the vertical curvature beside it (`verticalAt`). Precomputed every spacingM metres; looked up nearest.
+ * follower uses, with the vertical curvature (`verticalAt`) and the slope (`gradeAt`) beside it. Precomputed every spacingM metres; looked up nearest.
  */
 export function routeCurvatureSampler(sample: (chainage: number) => { heading: number; grade?: number }, lengthM: number, spacingM = 10): RoadShape {
   const count = Math.max(1, Math.ceil(lengthM / spacingM) + 1);
-  const table = new Float32Array(count), vertical = new Float32Array(count);
+  const table = new Float32Array(count), vertical = new Float32Array(count), slope = new Float32Array(count);
   for (let i = 0; i < count; i++) {
     const s = Math.min(lengthM, i * spacingM);
     const a = sample(Math.max(0, s - 5)), b = sample(Math.min(lengthM, s + 5));
     const span = Math.min(lengthM, s + 5) - Math.max(0, s - 5);
     table[i] = span > .1 ? Math.abs(angle(b.heading - a.heading)) / span : 0;
+    slope[i] = ((a.grade ?? 0) + (b.grade ?? 0)) / 2;
     vertical[i] = span > .1 ? ((b.grade ?? 0) - (a.grade ?? 0)) / span : 0;
   }
   const look = (values: Float32Array) => (progressM: number) => Number.isFinite(progressM) ? values[clamp(Math.round(progressM / spacingM), 0, count - 1)]! : 0;
-  return Object.assign(look(table), { verticalAt: look(vertical) });
+  return Object.assign(look(table), { verticalAt: look(vertical), gradeAt: look(slope) });
 }
