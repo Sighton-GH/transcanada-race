@@ -5,7 +5,7 @@ import { policeMarker } from '../ai/speed-check';
 import {CAR_OUTLINES} from './car-outlines';
 import {drawnWeather,skyCover,skyUtcMs} from '../race/drive-look';
 import type {Season,TimeOfDayMode} from '../race/types';
-import {isMobileDevice} from '../app/device';
+import {copyShortcut,isMobileDevice} from '../app/device';
 import {resolutionChoices,thisScreen} from '../render/resolution';
 import {AUTOPILOT_KMH,arrowAlternateConflict,DEFAULT_BINDINGS,keyLabel,QUALITY_NAMES} from '../app/settings';
 import type {Action,Settings} from '../app/settings';
@@ -27,7 +27,7 @@ import {repairCost} from '../app/repair';
 import {fillCost,repairPriceText} from '../app/service-bill';
 import {supportTruckHud} from '../app/support-truck';
 import {pursuitStatusLabel} from '../ai/pursuit';
-import {Minimap,MINIMAP_ZOOMS,type MinimapMarker,type MinimapZoom} from './minimap';
+import {Minimap,MINIMAP_ZOOMS,mapZoomWords,type MinimapMarker,type MinimapZoom} from './minimap';
 import {PlaceTracker,areaKindLabel,loadMinimapData,type MapArea} from './minimap-data';
 import {HIGHWAY_1_MAP} from './generated/highway-1-map';
 import {PAGE} from './page';
@@ -228,6 +228,9 @@ export class GameUI {
   const canvas=this.app.querySelector<HTMLCanvasElement>('#route-map')!;
   if(typeof Path2D==='undefined'||!canvas.getContext?.('2d'))return;
   this.minimap=new Minimap(canvas);this.minimap.setGround(this.cornerLand=new SatelliteMap(640,24));
+  // The words the label uses are the ones this device can act on, not the ones in the markup.
+  const words=mapZoomWords(document.documentElement.classList.contains('touch'));
+  canvas.setAttribute('aria-label',words.label);canvas.title=words.title;
   try{const saved=localStorage.getItem('tcr-minimap-zoom');if(MINIMAP_ZOOMS.includes(saved as MinimapZoom))this.mapZoom=saved as MinimapZoom;}catch{/* storage unavailable */}
   // Its size is observed, not read every frame, which would force a layout while driving.
   if(typeof ResizeObserver!=='undefined'){this.mapObserver=new ResizeObserver(entries=>{const box=entries.at(-1)!.contentRect;if(box.width&&box.height)this.mapSize={width:box.width,height:box.height};});this.mapObserver.observe(canvas);}
@@ -522,7 +525,7 @@ export class GameUI {
  private stopDetails(details?:string){return details?`<details class="stop-details"><summary>Show details</summary><pre tabindex="0">${esc(details)}</pre></details><button class="secondary stop-copy" data-copy-details>Copy details</button>`:'';}
  private wireDetails(){
   const copy=this.overlay.querySelector<HTMLButtonElement>('[data-copy-details]'),box=this.overlay.querySelector<HTMLDetailsElement>('.stop-details'),text=box?.querySelector('pre');if(!copy||!box||!text)return;
-  const byHand=()=>{box.open=true;const range=document.createRange();range.selectNodeContents(text);const chosen=window.getSelection();chosen?.removeAllRanges();chosen?.addRange(range);copy.textContent='Press Ctrl+C to copy the marked text';};
+  const byHand=()=>{box.open=true;const range=document.createRange();range.selectNodeContents(text);const chosen=window.getSelection();chosen?.removeAllRanges();chosen?.addRange(range);copy.textContent=`Press ${copyShortcut()} to copy the marked text`;};
   copy.addEventListener('click',()=>{if(!navigator.clipboard){byHand();return;}void navigator.clipboard.writeText(text.textContent??'').then(()=>{copy.textContent='Copied';},byHand);});
  }
  /** `connection`: a file did not come, rather than the game itself failing. */

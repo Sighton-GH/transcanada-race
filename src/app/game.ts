@@ -277,7 +277,14 @@ export class TransCanadaGame {
   this.audioScenes=new AudioSceneBuilder(this.physics);
   this.recorder=new ReplayRecorder(this.route.id,this.manifest.route.sha256);
   try{if(await this.readSave())this.checkpoint=checkpointFromSave(this.saved!);}catch(e){this.ui.toast(e instanceof Error?e.message:'Save unavailable');}
-  this.applySettings();this.renderer.update(this.vehicle,this.campaign,1/60,this.physics.body.rotation());startupMark?.('warmup:begin');await this.renderer.warmup(undefined,startupMark);startupMark?.('warmup:end');this.ready=true;if(this.race)this.ui.setRace({sections:this.race.sections});this.ui.ready(this.route,this.manifest,this.renderer.api);this.ui.setMode('menu');this.announceMovedBindings();if(new URLSearchParams(location.search).has('leg'))this.ui.toast('The race is one stage from Horseshoe Bay now, so the whole road is open.');
+  this.applySettings();this.renderer.update(this.vehicle,this.campaign,1/60,this.physics.body.rotation());startupMark?.('warmup:begin');await this.renderer.warmup(undefined,startupMark);startupMark?.('warmup:end');
+  // The drive's own warmup runs again at the moment the player presses drive, in the driving view: the first driving frame compiles the
+  // programs that view needs and the menu never asks for, which is seconds of frozen screen after the click. Ask for them here instead,
+  // while the loading screen is still up, then put the menu view back.
+  startupMark?.('warmup:driving-view:begin');
+  this.renderer.setCamera(this.drivingView());this.renderer.update(this.vehicle,this.campaign,0,this.physics.body.rotation());await this.renderer.warmup(undefined,startupMark);
+  this.renderer.setCamera('menu');this.renderer.update(this.vehicle,this.campaign,0,this.physics.body.rotation());
+  startupMark?.('warmup:driving-view:end');this.ready=true;if(this.race)this.ui.setRace({sections:this.race.sections});this.ui.ready(this.route,this.manifest,this.renderer.api);this.ui.setMode('menu');this.announceMovedBindings();if(new URLSearchParams(location.search).has('leg'))this.ui.toast('The race is one stage from Horseshoe Bay now, so the whole road is open.');
   this.ui.graphicsNote=this.renderer.fallbackReason;this.running=true;this.frame=requestAnimationFrame(this.frameCallback);
   if(this.diagnosticEnabled)Object.defineProperty(window,'__tcr',{value:{snapshot:()=>this.snapshot(),driveTelemetry:()=>this.driveTelemetry(),diagnostics:()=>this.diagnostics(),audioStream:()=>this.audio.captureStream(),profileRendering:()=>this.profileRendering()},configurable:true});
   startupMark?.('ready');
@@ -1069,7 +1076,7 @@ export class TransCanadaGame {
    // Commit the driving layout before warming the active view. The first HUD layout can take longer than a driving frame.
    this.mode='driving';this.ui.closeModal();this.ui.setMode('driving');
    if(this.diagnosticEnabled){performance.clearMarks('tcr-drive:layout');performance.clearMarks('tcr-drive:active');performance.mark('tcr-drive:layout');}
-   this.restoreReplayVisual();this.renderer.setReplayFrame(null);this.renderer.setCamera(this.drivingView());this.renderer.update(this.vehicle,this.campaign,0,this.physics.body.rotation());await this.renderer.warmup(prepareRestored?this.physicalAgents.options:undefined);
+   if(this.diagnosticEnabled)performance.mark('tcr-drive:pre-render');this.restoreReplayVisual();this.renderer.setReplayFrame(null);this.renderer.setCamera(this.drivingView());if(this.diagnosticEnabled)performance.mark('tcr-drive:render-begin');this.renderer.update(this.vehicle,this.campaign,0,this.physics.body.rotation());await this.renderer.warmup(prepareRestored?this.physicalAgents.options:undefined);if(this.diagnosticEnabled)performance.mark('tcr-drive:render-end');
    if(generation!==this.lifecycle)return;
    // Left for another window while the road or the picture was loading: only the autopilot starts without a driver.
    if((this.movingHandoff&&document.hidden)||(this.input.away&&!this.autopilotOn)){this.pause('Paused when the game lost focus.');return;}

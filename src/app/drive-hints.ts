@@ -30,7 +30,10 @@ export function lowEnergyNotice(input: LowEnergyInput): string {
   const where = input.hint ? (input.hint.includes(' HERE') ? ' There is a stop here.' : ` Next stop: ${input.hint}.`) : '';
   // The price is what a stop charges. The truck carries the same fuel for more, and says so only when a price is given.
   const cost = input.costText ? ` ${input.costText} at a stop.` : '';
-  const truck = `${input.touch ? ' Tap Support' : ` Press ${input.serviceKey}`} for the ${input.electric ? 'charging ' : 'support '}truck${input.costText ? ', which costs more' : ''}.`;
+  // On a touch screen the button is named Support truck, and it lives in the More sheet (touch-controls.ts).
+  const truck = input.touch
+    ? ` Tap Support truck under More${input.costText ? ', which costs more' : ''}.`
+    : ` Press ${input.serviceKey} for the ${input.electric ? 'charging ' : 'support '}truck${input.costText ? ', which costs more' : ''}.`;
   return `${what} is low.${where}${cost}${truck}`;
 }
 
@@ -43,7 +46,7 @@ export interface DamageInput {
 
 export function damageNotice(input: DamageInput): string {
   return input.touch
-    ? 'Parts wear as you drive. Stop and tap Repair, or tap Support for the truck.'
+    ? 'Parts wear as you drive. Stop and tap Repair under More, or call Support truck.'
     : `Parts wear as you drive. Stop and press ${input.repairKey} to repair them, or press ${input.serviceKey} for the support truck.`;
 }
 

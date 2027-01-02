@@ -23,9 +23,9 @@ describe('the low-fuel notice', () => {
     expect(lowEnergyNotice({ ...full, electric: true })).toContain('Charge is low.');
     expect(lowEnergyNotice({ ...full, electric: true })).toContain('charging truck');
   });
-  it('names the on-screen buttons on a touch screen', () => {
-    expect(lowEnergyNotice({ ...full, touch: true })).toContain('Tap Support');
-    expect(lowEnergyNotice({ ...full, touch: true, electric: true })).toContain('for the charging truck');
+  it('names the on-screen button on a touch screen, and the sheet it is in', () => {
+    expect(lowEnergyNotice({ ...full, touch: true })).toBe('Fuel is low. Next stop: FUEL 12 KM · PETRO-CANADA. About $118 to fill at a stop. Tap Support truck under More, which costs more.');
+    expect(lowEnergyNotice({ ...full, touch: true, electric: true })).toBe('Charge is low. Next stop: FUEL 12 KM · PETRO-CANADA. About $118 to fill at a stop. Tap Support truck under More, which costs more.');
   });
   it('leaves out a stop or a price it does not have', () => {
     expect(lowEnergyNotice({ ...full, hint: null, costText: null })).toBe('Fuel is low. Press F for the support truck.');
@@ -36,8 +36,7 @@ describe('the worn-parts notice', () => {
   it('names the keys on a keyboard and the buttons on a touch screen', () => {
     expect(damageNotice(dmg)).toContain('press G');
     expect(damageNotice(dmg)).toContain('press F for the support truck');
-    expect(damageNotice({...dmg,touch:true})).toContain('tap Repair');
-    expect(damageNotice({...dmg,touch:true})).toContain('tap Support');
+    expect(damageNotice({...dmg,touch:true})).toBe('Parts wear as you drive. Stop and tap Repair under More, or call Support truck.');
   });
 });
 

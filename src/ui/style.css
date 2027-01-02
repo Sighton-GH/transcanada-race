@@ -85,7 +85,7 @@ kbd{font:inherit;font-weight:600;font-size:.8em;line-height:1.3;display:inline-b
 .tabs button:hover{color:var(--white)}
 .tabs [aria-current]{color:var(--white);border-bottom-color:var(--accent)}
 .tabs button:focus-visible{outline-offset:-3px}
-.dialog-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 32px 26px;scrollbar-width:thin;scrollbar-color:#ffffff66 transparent;
+.dialog-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 32px 26px;scrollbar-width:thin;scrollbar-color:#ffffff66 transparent;overflow-wrap:break-word;
   /* A soft light at the edge where there is more to scroll to; the first two layers move with the text and cover it at either end. */
   background:linear-gradient(var(--panel) 40%,#0000) 0 0/100% 44px no-repeat local,linear-gradient(#0000,var(--panel) 60%) 0 100%/100% 44px no-repeat local,linear-gradient(#ffffff2b,#0000) 0 0/100% 16px no-repeat,linear-gradient(#0000,#ffffff2b) 0 100%/100% 16px no-repeat}
 [data-action=reset-tuning]{width:fit-content}
@@ -298,7 +298,7 @@ section>.secondary{margin-top:18px;width:max-content}
 .nitro-gauge.nitro-grip>span{font-size:.94rem}
 .nitro-gauge:is(.nitro-active,.nitro-grip,.nitro-cooldown,.nitro-low,.nitro-hot,.nitro-blocked)>b{display:none}
 .nitro-gauge.nitro-cooldown #nitro-fill{opacity:.45}
-.speed-controls{display:flex;gap:18px;font-size:1.05rem;font-weight:600;color:var(--accent)}
+.speed-controls{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:1.05rem;font-weight:600;color:var(--accent)}
 .speed-controls:has(:not([hidden])){margin-top:13px}
 .speed-controls:not(:has(:not([hidden]))){display:none}
 /* In the driver's seat the car's own dash shows the speed and gear. */
@@ -347,9 +347,9 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
 .race-countdown[data-cue="ready"]{font-size:clamp(1.8rem,3.6vw,2.8rem)}
 .race-countdown[data-cue="GO"]{color:var(--good)}
 /* At the edge of the map. */
-.edge-warning{position:absolute;top:18%;left:50%;transform:translateX(-50%);z-index:4;max-width:min(520px,80vw);padding:9px 18px;text-align:center;font-size:1.1rem;font-weight:600;background:var(--glass);border-left:4px solid var(--accent);border-radius:4px}
+.edge-warning{position:absolute;top:18%;left:50%;transform:translateX(-50%);z-index:4;width:max-content;max-width:min(520px,80vw);padding:9px 18px;text-align:center;font-size:1.1rem;font-weight:600;background:var(--glass);border-left:4px solid var(--accent);border-radius:4px}
 .notice .tiles{margin-top:10px}
-.crash-banner{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);z-index:25;padding:16px 28px;max-width:min(560px,86vw);text-align:center;font-size:1.15rem;line-height:1.4;background:#5c1610e6;border-radius:var(--radius);pointer-events:none}
+.crash-banner{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);z-index:25;width:max-content;padding:16px 28px;max-width:min(560px,86vw);text-align:center;font-size:1.15rem;line-height:1.4;background:#5c1610e6;border-radius:var(--radius);pointer-events:none}
 
 /* ---------- Photo mode and replays ---------- */
 .photo-tools{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:3;width:max-content;max-width:92vw;display:flex;align-items:center;gap:14px 24px;padding:12px 14px 12px 20px;background:var(--panel);border:1px solid var(--line);border-radius:10px;white-space:nowrap}
@@ -448,7 +448,12 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
   .menu-copy{width:min(520px,100vw - 72px)}
   .location-card{display:none}
   .menu-footer{gap:20px;flex-wrap:wrap;margin-top:12px}
-  .hud-help{left:4vw;bottom:210px;width:92vw}
+  /* The hint rows step back so the instruments keep their corners: the shortcut row goes first, as it already does at
+     620, and what is left sits in the gap the map and the instruments leave, the way the base layout places it. The
+     one-line floor keeps how to drive and pause on screen once the full key list has stepped back. */
+  html:not(.touch) .hud .driving-shortcuts{display:none}
+  html:not(.touch) .hud .control-floor{display:flex}
+  .hud-help{left:calc(var(--side) + var(--map-w) + 16px);bottom:22px;width:calc(100vw - 2*var(--side) - var(--map-w) - var(--dials-w) - 32px)}
   .hud-left{width:46vw}
   .hud{--dials-w:290px}
   .photo-tools{flex-wrap:wrap;width:92vw;white-space:normal}
@@ -587,6 +592,17 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
   .dialog-garage{height:64%;border-right:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0}
   .dialog-garage .dialog-header{padding-top:12px;padding-bottom:4px}
 }
+/* A short window shares its height between the top of the HUD and the instruments. While the autopilot banner
+   is up it already says how to take back control, so its hint steps aside as it does on a touch screen
+   (touch.css); any other message keeps two whole lines, and the corner map and the banner give up their
+   least important lines so no two of them run under each other. */
+@media (max-height:440px){
+  html:not(.touch) .hud.watching #toast.watch-hint{display:none}
+  html:not(.touch) .hud #toast{max-height:calc(2 * 1.35em + 18px);overflow:hidden}
+  html:not(.touch) .hud .map-card>div{display:none}
+  html:not(.touch) .hud .watch-banner .watch-more{display:none}
+}
+
 /* A short, wide window or a phone on its side. */
 @media (max-height:560px){
   .main-menu{padding-top:14px}
@@ -640,7 +656,9 @@ html.reduce-motion :is(.loading-line,.place-sign,.driving-shortcuts button){anim
  #app[data-hud="b"] .resources {align-self:center}
 }
 #photo-tools label {display:grid;gap:4px;font-size:14px}
-#photo-tools:has(label){flex-wrap:wrap;max-height:44vh;overflow:auto}
+#photo-tools:has(label){flex-wrap:wrap;max-height:66vh;overflow:auto}
+/* On a small screen with large text the sliders matter more than the hint, which only repeats what the player is already doing. */
+@media (max-width:820px) and (max-height:700px){#photo-tools span,#photo-tools>div::after{display:none}}
 @media(max-width:375px){
  #app:not([data-hud="now"]) .place-card {max-width:48vw}
  #app:not([data-hud="now"]) .region h2 {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

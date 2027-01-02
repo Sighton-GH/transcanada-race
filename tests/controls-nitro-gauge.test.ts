@@ -9,7 +9,7 @@ function car() { const v = createVehicleState('northstar-rs', { x: 0, y: 0, z: 0
 describe('nitro gauge label', () => {
   it('says BOOST while boosting and flags a grip limit', () => {
     const v = car(); v.nitroActive = true;
-    expect(nitroGauge(v, { held: true, throttleHeld: true })).toEqual({ state: 'active', label: 'NITRO · BOOST' });
+    expect(nitroGauge(v, { held: true, throttleHeld: true })).toEqual({ state: 'active', label: 'BOOST' });
     expect(nitroGauge(v, { held: true, throttleHeld: true, gripLimited: true }).state).toBe('grip');
   });
   it('explains why holding nitro does nothing', () => {
@@ -17,12 +17,12 @@ describe('nitro gauge label', () => {
     expect(nitroGauge(v).label).toBe('NITRO');
     expect(nitroGauge(v, { held: true, throttleKey: 'Z' }).label).toBe('NITRO · + Z');
     expect(nitroGauge(v, { held: true, throttleHeld: true, brakeHeld: true }).label).toBe('NITRO · BRAKE');
-    expect(nitroGauge(v, { held: true, throttleHeld: true, cornerAssist: true }).label).toBe('NITRO · CORNER');
+    expect(nitroGauge(v, { held: true, throttleHeld: true, cornerAssist: true }).label).toBe('CORNER');
     expect(nitroGauge(v, { held: true, throttleHeld: true, reverse: true }).label).toBe('NITRO · IN R');
     v.temperatureC = 140;
     expect(nitroGauge(v, { held: true, throttleHeld: true }).state).toBe('hot');
     v.temperatureC = 90; v.limiterEnabled = true; v.limiterTargetMps = 20; v.speedMps = 20;
-    expect(nitroGauge(v, { held: true, throttleHeld: true }).label).toBe('NITRO · LIMITER');
+    expect(nitroGauge(v, { held: true, throttleHeld: true }).label).toBe('LIMITER');
   });
   it('shows cooldown and low reserve before anything else', () => {
     const v = car(); v.nitro = 0; v.nitroCooldownS = 2.2;

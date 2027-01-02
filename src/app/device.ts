@@ -14,6 +14,8 @@ export function isMobileDevice(signals:DeviceSignals=deviceSignals()):boolean {
   if(/Macintosh/.test(userAgent)&&maxTouchPoints>1)return true;
   return coarsePointer&&maxTouchPoints>0&&!/Windows|CrOS/.test(userAgent);
 }
+/** The key that copies on this machine: Command on a Mac, Control everywhere else. */
+export function copyShortcut(userAgent:string=typeof navigator==='undefined'?'':navigator.userAgent):string {return /Macintosh|Mac OS X/.test(userAgent)?'Cmd+C':'Ctrl+C';}
 /** Start with the on-screen controls: the main pointer is a finger. */
 export function startsWithTouch(signals:DeviceSignals=deviceSignals()):boolean {return signals.maxTouchPoints>0&&(signals.coarsePointer||isMobileDevice(signals));}
 

@@ -10,6 +10,16 @@ import { MapPlane, ROAD_CLASSES, type Box, type MapArea, type MinimapData } from
 
 export type MinimapZoom = 'near' | 'area' | 'stage';
 export const MINIMAP_ZOOMS: readonly MinimapZoom[] = ['near', 'area', 'stage'];
+/**
+ * What the corner map says it does, in the words of the device showing it: a computer clicks it or
+ * presses M, a touch screen taps it and has no M (docs/MINIMAP.md).
+ */
+export function mapZoomWords(touch:boolean):{label:string;title:string} {
+  const what='Map around your car: roads, towns and the race road.';
+  return touch
+    ? {label:`${what} Tap it to change the zoom.`,title:'Tap to change the map zoom'}
+    : {label:`${what} Click or press M to change the zoom.`,title:'Click or press M to change the map zoom'};
+}
 export interface MinimapMarker { lon: number; lat: number; kind: 'rival' | 'police' | 'strip' | 'block'; colour?: string }
 export interface MinimapRoutePoint { lon: number; lat: number; chainage: number }
 export interface MinimapFrame {

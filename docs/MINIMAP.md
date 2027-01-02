@@ -47,8 +47,8 @@ The HUD's corner map (`src/ui/minimap.ts`) is a canvas drawn up to 30 times a se
   as flashing blue and red dots.
 - A north pointer, a scale bar in round distances and the zoom name.
 
-Click the map or press **M** (unless M is bound to a driving action) to change the zoom; the
-choice is kept in local storage:
+Click the map, tap it on a touch screen, or press **M** (unless M is bound to a driving action)
+to change the zoom; the choice is kept in local storage:
 
 | Zoom | View |
 | --- | --- |

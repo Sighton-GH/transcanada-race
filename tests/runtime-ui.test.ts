@@ -854,7 +854,7 @@ describe('keyboard driving reaches the simulation (G08.01; DOM fixture, stub phy
   const keys=document.querySelector('#drive-keys')!.textContent!;
   for(const part of ['W','S','A','D','Shift','+W','Nitro','Space','Handbrake','R','reverse'])expect(keys).toContain(part);
   v.nitroActive=true;v.nitro=60;h.game.ui.hudUpdate(v,h.game.campaign,false,10_000);
-  expect(document.querySelector('#nitro-label')!.textContent).toBe('NITRO · BOOST');
+  expect(document.querySelector('#nitro-label')!.textContent).toBe('BOOST');
   expect(document.querySelector('#nitro-gauge')!.classList.contains('nitro-active')).toBe(true);expect(hud.classList.contains('boosting')).toBe(true);
   v.nitroActive=false;v.nitro=0;v.nitroCooldownS=3.2;h.game.ui.hudUpdate(v,h.game.campaign,false,20_000);
   expect(document.querySelector('#nitro-label')!.textContent).toBe('NITRO · 4 S');expect(hud.classList.contains('boosting')).toBe(false);
