@@ -73,7 +73,8 @@ export function validateVehicleState(value: unknown): value is VehicleState {
   if ([s.fuelUsedL, s.energyUsedKwh, s.energyRegeneratedKwh, s.distanceM, s.elapsedS, s.peakSpeedMps, s.limiterTargetMps, s.cruiseTargetMps].some(n => n < 0)) return false;
   if (s.rotation && (![s.rotation.x, s.rotation.y, s.rotation.z, s.rotation.w].every(Number.isFinite) || Math.abs(Math.hypot(s.rotation.x, s.rotation.y, s.rotation.z, s.rotation.w) - 1) > 0.01)) return false;
   if (s.verticalSpeedMps !== undefined && (!Number.isFinite(s.verticalSpeedMps) || Math.abs(s.verticalSpeedMps) > 300)) return false;
-  if (s.angularVelocity && ![s.angularVelocity.x, s.angularVelocity.y, s.angularVelocity.z].every(Number.isFinite)) return false;
+  // Rapier stores body spin in float32. A finite JSON number can become Infinity at that boundary.
+  if (s.angularVelocity && ![s.angularVelocity.x, s.angularVelocity.y, s.angularVelocity.z].every(n => Number.isFinite(n) && Number.isFinite(Math.fround(n)))) return false;
   const clean = sanitizeTuning(s.tuning);
   if ((Object.keys(clean) as (keyof typeof clean)[]).some(key => clean[key] !== s.tuning[key])) return false;
   return true;

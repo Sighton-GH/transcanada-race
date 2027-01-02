@@ -44,6 +44,16 @@ function moveVehicle(vehicle: VehicleState, transform: RigidFrameTransform): voi
   if (vehicle.rotation) vehicle.rotation = { ...transform.rotation(vehicle.rotation) };
   if (vehicle.angularVelocity) vehicle.angularVelocity = transform.direction(vehicle.angularVelocity);
   vehicle.heading = turnHeading(vehicle.heading, transform);
+  // Trailer centres and rotations are relative to the tractor, but both
+  // velocity triples are in world coordinates (17 scalars per unit).
+  const poses = vehicle.trailerPoses;
+  if (poses) for (let k = 0, i = 0; k + 16 < poses.length; k += 17, i++) {
+    const v = transform.direction({ x: poses[k + 7]!, y: poses[k + 8]!, z: poses[k + 9]! });
+    const w = transform.direction({ x: poses[k + 10]!, y: poses[k + 11]!, z: poses[k + 12]! });
+    poses[k + 7] = v.x; poses[k + 8] = v.y; poses[k + 9] = v.z;
+    poses[k + 10] = w.x; poses[k + 11] = w.y; poses[k + 12] = w.z;
+    if (vehicle.hitches && vehicle.hitches.length > 2 * i + 3) vehicle.hitches[2 * i + 3] = w.y;
+  }
   // The support truck beside it (stations written before it was saved have none).
   const truck = vehicle.service?.truck;
   if (truck) {
@@ -83,6 +93,26 @@ export function migrateHopeSave<T extends Omit<GameSnapshot<VehicleState>, 'reco
     if (air) {
       air.position = transform.point(air.position); air.home = transform.point(air.home);
       air.velocity = transform.direction(air.velocity); air.heading = turnHeading(air.heading, transform);
+    }
+    // Debris and displaced props are recorded in the route's world frame,
+    // like the player, not in a trailer or model's relative coordinates.
+    const surroundings = c.surroundings;
+    if (surroundings) {
+      // Wall scars are absolute route points with horizontal strike vectors.
+      surroundings.walls = surroundings.walls.map(hit => {
+        const n = transform.direction({ x: hit.nx, y: 0, z: hit.nz });
+        return { ...hit, ...transform.point(hit), nx: n.x, nz: n.z };
+      });
+      if (surroundings.cargo) surroundings.cargo = surroundings.cargo.map(p => ({
+        ...p, ...transform.point(p), q: transform.rotation(p.q),
+        ...(p.velocity && { velocity: transform.direction(p.velocity) }),
+        ...(p.spin && { spin: transform.direction(p.spin) }),
+      }));
+      surroundings.props = surroundings.props.map(([id, p]) => [id, {
+        ...p, at: transform.point(p.at), turn: transform.rotation(p.turn),
+        ...(p.velocity && { velocity: transform.direction(p.velocity) }),
+        ...(p.spin && { spin: transform.direction(p.spin) }),
+      }]);
     }
     if (c.status === 'finale' || c.status === 'finished') { c.status = 'racing'; c.finishTimeS = null; c.finishRank = null; }
     item.globalPosition = race.route.frame.toGlobal(item.vehicle.position);

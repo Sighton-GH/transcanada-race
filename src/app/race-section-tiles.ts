@@ -105,18 +105,27 @@ interface Lease { groundCoordinates?: number; kind: string; mesh: SurfaceMesh; a
  */
 export function cutPast<T extends Lease>(leases: T[], route: WorldRoute, endM: number, hintM: number): T[] {
   return leases.flatMap(lease => {
-    const { positions, indices } = lease.mesh, a = lease.anchor, kept: number[] = [];
+    const { positions, indices, solid } = lease.mesh, a = lease.anchor;
     const bounded = (lease.groundCoordinates ?? 0) / 3;
-    for (let t = 0; t + 2 < indices.length; t += 3) {
-      if (indices[t]! < bounded) { kept.push(indices[t]!, indices[t + 1]!, indices[t + 2]!); continue; }
-      let x = 0, z = 0;
-      for (let k = 0; k < 3; k++) { const v = indices[t + k]! * 3; x += positions[v]!; z += positions[v + 2]!; }
-      const p = route.project(x / 3 + a.x, z / 3 + a.z, hintM, 1500);
-      if (p.chainage < (bounded ? endM - 8 : endM)) kept.push(indices[t]!, indices[t + 1]!, indices[t + 2]!);
-    }
-    if (kept.length === indices.length) return [lease];
+    const trim = (faces: Uint32Array): Uint32Array => {
+      const kept: number[] = [];
+      for (let t = 0; t + 2 < faces.length; t += 3) {
+        if (faces[t]! < bounded) { kept.push(faces[t]!, faces[t + 1]!, faces[t + 2]!); continue; }
+        let x = 0, z = 0;
+        for (let k = 0; k < 3; k++) { const v = faces[t + k]! * 3; x += positions[v]!; z += positions[v + 2]!; }
+        const p = route.project(x / 3 + a.x, z / 3 + a.z, hintM, 1500);
+        if (p.chainage < (bounded ? endM - 8 : endM)) kept.push(faces[t]!, faces[t + 1]!, faces[t + 2]!);
+      }
+      return kept.length === faces.length ? faces : Uint32Array.from(kept);
+    };
+    const kept = trim(indices);
+    // Rail and structure collision triangles may have their own index list.
+    // Keep it cut to the same package boundary even when the visible list
+    // didn't need trimming; an empty solid list is intentionally non-solid.
+    const keptSolid = solid === indices ? kept : solid && trim(solid);
+    if (kept === indices && keptSolid === solid) return [lease];
     if (!kept.length && lease.kind !== 'road' && lease.kind !== 'terrain' && lease.kind !== 'shoulder') return [];
-    lease.mesh = { ...lease.mesh, indices: Uint32Array.from(kept) };
+    lease.mesh = { ...lease.mesh, indices: kept, ...(solid ? { solid: keptSolid! } : {}) };
     return [lease];
   });
 }

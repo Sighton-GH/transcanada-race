@@ -50,9 +50,17 @@ test('G08/G12/G17 Freeplay picks a highway point or town and resumes there with 
   expect(middle).toBeGreaterThan(100_000);
   await canvas.tap({ position: { x: width * .8, y: height * .35 } });
   expect(Number(await go.getAttribute('data-value'))).toBeGreaterThan(middle);
+  // The land lies under the road: far more than the map's few flat colours.
+  await expect.poll(() => canvas.evaluate(element => {
+    const map = element as HTMLCanvasElement, pixels = map.getContext('2d')!.getImageData(0, 0, map.width, map.height).data, seen = new Set<number>();
+    for (let i = 0; i < pixels.length; i += 4 * 97) seen.add(pixels[i]! << 16 | pixels[i + 1]! << 8 | pixels[i + 2]!);
+    return seen.size;
+  }), { timeout: 30_000 }).toBeGreaterThan(200);
   const town = page.getByRole('button', { name: 'Revelstoke', exact: true });
   await town.click();
   await expect(page.locator('#map-choice-place')).toHaveText('Revelstoke');
+  await page.getByRole('button', { name: 'Close up' }).click();
+  await expect(slider).toHaveAttribute('step', '0.02');
   const destination = Number(await go.getAttribute('data-value'));
   await go.click();
   await expect.poll(driving, { timeout: 60_000 }).toBe(true);

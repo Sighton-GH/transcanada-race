@@ -10,7 +10,8 @@ for (const n of ['GPUSupportedFeatures', 'WGSLLanguageFeatures']) { const p = gl
 
 const [W, H] = (process.env.SIZE ?? '2560x1440').split('x').map(Number), proto = env.win.HTMLCanvasElement.prototype;
 proto.getBoundingClientRect = () => ({ left: 0, top: 0, right: W, bottom: H, width: W, height: H, x: 0, y: 0 });
-for (const [names, size] of [[['clientWidth', 'offsetWidth'], W], [['clientHeight', 'offsetHeight'], H]]) for (const k of names) Object.defineProperty(proto, k, { get: () => size, configurable: true });
+// The corner map is a small canvas: as large as the screen it would paint a hundred times the land it does.
+for (const [names, size] of [[['clientWidth', 'offsetWidth'], W], [['clientHeight', 'offsetHeight'], H]]) for (const k of names) Object.defineProperty(proto, k, { get() { return this.id === 'route-map' ? 220 : size; }, configurable: true });
 globalThis.innerWidth = W; globalThis.innerHeight = H;
 
 /** A 2D canvas only records its commands in a browser, so here they cost nothing. */

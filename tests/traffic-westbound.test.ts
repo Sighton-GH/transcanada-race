@@ -155,3 +155,38 @@ it('rides on the pavement that is drawn for the other direction, on both sides o
     }
   }
 }, 120_000);
+
+it('stops a westbound driver behind a wreck in its own carriageway at Banff', async () => {
+  const { queueLook, standsAt } = await import('../src/ai/chain');
+  const s = 121844, section = trafficSection(route, s, route.sample(s).width), offset = section.centreM - carriagewayLayout(westboundAt(route, s)!.width).laneCentresM[0]!;
+  const make = (id: string, progressM: number, speedMps: number) => {
+    const road = trafficRoad(route, progressM, -1);
+    const vehicle = createVehicleState('traffic-sedan', {
+      x: road.x + Math.cos(road.heading) * offset, y: road.y + .54, z: road.z - Math.sin(road.heading) * offset,
+    });
+    vehicle.speedMps = speedMps; vehicle.heading = road.heading + Math.PI;
+    return { id, progressM, direction: -1 as const, laneOffsetM: offset, targetSpeedMps: 30, initialTargetSpeedMps: 30, vehicle };
+  };
+  const me = make('traffic-1', s + 14, 1), wreck = { ...make('traffic-2', s, 0), incident: { time: 0 } };
+  expect(standsAt(wreck as never, route)).toBeCloseTo(offset, 4);
+  queueLook(me as never, [me, wreck] as never, route, { fog: 0, wetness: 0, temperatureC: 15 } as never, 5);
+  expect(me.targetSpeedMps).toBeLessThan(1);
+});
+
+it('uses the westbound road’s own sight limits where the Banff carriageways diverge', async () => {
+  const { scanRoad } = await import('../src/ai/chain');
+  const expected = (s: number) => {
+    const h = trafficRoad(route, s, -1);
+    for (let d = 35; d < 350; d += 35) {
+      const p = trafficRoad(route, s - d, -1);
+      if (Math.cos(p.heading - h.heading) < .94 || p.grade - h.grade > .053) return d;
+    }
+    return 350;
+  };
+  const deviations: Array<{ station: number; expected: number; actual: number }> = [];
+  for (let s = 121000; s <= 123000; s += 50) {
+    const actual = scanRoad(route, s, -1, 350), want = expected(s);
+    if (actual !== want) deviations.push({ station: s, expected: want, actual });
+  }
+  expect(deviations).toEqual([]);
+});

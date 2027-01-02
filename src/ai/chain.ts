@@ -1,4 +1,5 @@
 import {cargoKind} from '../world/scene-loads';
+import {trafficRoad} from './far-traffic';
 import type {WorldRoute} from '../world/route';
 import type {WorldGroundActor} from './world-actors';
 import type {WeatherState} from '../race/types';
@@ -15,12 +16,12 @@ export function usableSight(fog:number,wet:number,speed:number,delay:number,snow
 interface View {route:WorldRoute; m:number; direction:number; clear:number; time:number}
 /** What a driver could see of the road ahead at the last look: good for the next few metres, a twelfth of that distance at most. */
 const views=new WeakMap<WorldGroundActor,View>();
-export function scanRoad(route:WorldRoute,m:number,d:number,limit:number){
- const road=route.sample(m);
+export function scanRoad(route:WorldRoute,m:number,d:1|-1,limit:number){
+ const road=trafficRoad(route,m,d);
  for(let r=35;r<limit;r+=35){
   const at=m+r*d;
   if(at<0||at>route.length)break;
-  const next=route.sample(at);
+  const next=trafficRoad(route,at,d);
   if(Math.cos(next.heading-road.heading)<.94||(road.grade-next.grade)*d>.053)return r;
  }
  return limit;
@@ -47,7 +48,7 @@ export function restartLimit(time:number,release:number,speed:number,heavy:boole
 }
 /** Where a vehicle stands across the road: the one that broke down half in a lane is not where it was heading. */
 export function standsAt(b:WorldGroundActor,route:WorldRoute){
- const road=route.sample(b.progressM),{x,z}=b.vehicle.position;
+ const road=trafficRoad(route,b.progressM,b.direction),{x,z}=b.vehicle.position;
  return (x-road.x)*Math.cos(road.heading)-(z-road.z)*Math.sin(road.heading);
 }
 /**

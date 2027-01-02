@@ -1,45 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { fieldPaceOrder, fieldVehicleIds, racePaceMps, stageRangeKm } from '../src/ai/field-pace';
-import { VEHICLES, getVehicleDefinition } from '../src/vehicles';
+import { fieldModels, fieldPaceOrder, fieldVehicleIds, STAGE_MINUTES } from '../src/ai/field-pace';
+import { rivalRoadShape } from '../src/ai/rival-road';
+import { castBySkill, createRivals, stepRivals } from '../src/ai/rivals';
+import type { RouteMetadata } from '../src/race/types';
+import { VEHICLES } from '../src/vehicles';
+import { stationsForRoute } from '../src/world/fuel-stations';
+import { loadRaceWorld } from '../src/world/race-world';
+import { raceWorldFetch } from './support/race-world-fetch';
 
-/** The field a player's car races (D39): cars near it in stage pace, never cars it cannot race with. */
-describe('the field is drawn around the player car', () => {
+/** The field a player's car meets (D39): fifteen rivals in cars about as quick as it is. */
+describe('the field is drawn around the player\'s car', () => {
   const ids = VEHICLES.map(car => car.id);
-
-  it('gives fifteen rivals from the roster, always including the player car', () => {
+  it('has a stage time for every car of the roster and for no other', () => { expect(Object.keys(STAGE_MINUTES).sort()).toEqual([...ids].sort()); });
+  it('gives each of the fifteen rivals a car within 5% of the player\'s, in at least three models, the player\'s own among them', () => {
     for (const id of ids) {
-      const field = fieldVehicleIds(id);
-      expect(field, id).toHaveLength(15);
-      expect(field.every(car => ids.includes(car)), id).toBe(true);
-      expect(field, id).toContain(id);
+      const field = fieldVehicleIds(id); expect(field, id).toHaveLength(15); expect(field, id).toContain(id); expect(new Set(field).size, id).toBeGreaterThanOrEqual(3);
+      for (const car of field) expect(Math.abs(STAGE_MINUTES[car]! / STAGE_MINUTES[id]! - 1), `${id} against ${car}`).toBeLessThanOrEqual(.05);
     }
   });
-
-  it('keeps every rival inside the five-car window around the player car', () => {
-    const order = fieldPaceOrder(ids);
-    for (const id of ids) {
-      const at = order.indexOf(id), field = fieldVehicleIds(id), band = order.slice(Math.max(0, at - 2), Math.max(0, at - 2) + 5);
-      // The window slides inside the roster at either end, so a rival is always one of the five cars nearest the player's.
-      const near = order.filter((_, index) => Math.abs(index - at) <= 4).slice(0, 5);
-      for (const car of field) expect(band.includes(car) || near.includes(car), `${id} vs ${car}`).toBe(true);
-    }
+  it('has quicker and slower cars than the player\'s where the roster has them', () => {
+    for (const id of fieldPaceOrder().slice(2, -3)) { const times = fieldModels(id).map(car => STAGE_MINUTES[car]!); expect(Math.min(...times), id).toBeLessThan(STAGE_MINUTES[id]!); expect(Math.max(...times), id).toBeGreaterThan(STAGE_MINUTES[id]!); }
   });
-
-  it('pairs the electric cars with the cars that stop as often as they do', () => {
-    for (const id of ['aurora-e', 'vesper-e']) {
-      const field = fieldVehicleIds(id), pace = racePaceMps(getVehicleDefinition(id));
-      for (const car of field) expect(Math.abs(racePaceMps(getVehicleDefinition(car)) - pace) / pace, `${id} vs ${car}`).toBeLessThan(.06);
-    }
+  it('puts the best driver in the player\'s own model and its rivals in the nearest ones', () => {
+    for (const id of ids) { const field = fieldVehicleIds(id), best = castBySkill(); expect(field[best[0]!]).toBe(id); expect(new Set(best.slice(0, 3).map(i => field[i])).size).toBe(3); }
   });
-
-  it('rates a car by the range it can hold, so a big tank is not mistaken for a fast car', () => {
-    expect(stageRangeKm(getVehicleDefinition('aurora-e'))).toBeGreaterThan(90);
-    expect(stageRangeKm(getVehicleDefinition('kestrel-918'))).toBeGreaterThan(200);
-    // Every car can hold a sensible race pace, none is rated at zero or above its own top speed.
-    for (const car of VEHICLES) {
-      const pace = racePaceMps(car);
-      expect(pace, car.id).toBeGreaterThan(30);
-      expect(pace, car.id).toBeLessThanOrEqual(car.stockTopSpeedMps + 1e-9);
-    }
-  });
+  it('refuses a car without a stage time', () => { expect(() => fieldVehicleIds('no-such-car')).toThrow(/No stage time/); });
 });
+
+it('the stage times still hold: the quickest, a middling and the slowest petrol car driven again', async () => {
+  const { route } = await loadRaceWorld(raceWorldFetch());
+  const meta: RouteMetadata = { id: route.id, hash: 'pace', lengthM: route.length, availableLengthM: route.length, complete: true, progressIsContinuous: true, region: '', roadSpeedMps: 27.8, servicePointsM: stationsForRoute(route.id).map(s => s.chainageM), curvatureAt: rivalRoadShape(route) };
+  for (const id of ['meridian-h', 'monarch-ss', 'kestrel-918']) {
+    const rival = createRivals([id])[0]!; rival.traits = { pace: .9, caution: .87, efficiency: .93, consistency: .95 }; rival.releaseS = 0;
+    let t = 0; while (t < 20_000 && rival.status !== 'finished' && rival.status !== 'failed') { t += .1; stepRivals([rival], .1, t, meta, 1, undefined, []); }
+    expect(rival.status, id).toBe('finished'); expect(Math.abs(rival.finishTimeS! / 60 / STAGE_MINUTES[id]! - 1), `${id}: ${(rival.finishTimeS! / 60).toFixed(1)} min`).toBeLessThan(.01);
+  }
+}, 180_000);

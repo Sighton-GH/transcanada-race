@@ -11,6 +11,7 @@
 This file is a log: the newest entries stand on top, and old ones stay as they were written. Many faults below are fixed. Where
 that is so, a line that starts with "Now:" says it. What is still to do is in `docs/plans/`, one page a subject:
 
+- Autodrive at about 375 km/h changed its mind twice half a second before it met an oncoming car near km 563.1, went off the left shoulder and ended against a tree (one 120 km drive, traffic number 1, from km 480). Shorter drives through the same place, and 100 made-up meetings like it, went well, so the cause is not known.
 - the highway's own line, its bridges and the ramps: `docs/plans/highway/`, `roads-left.md`;
 - the frame rate and the driver's seat: `144-fps.md`, `drivers-seat.md`;
 - what only a real graphics card or phone can show: the lists "To check by hand" below, and `land-left.md`.

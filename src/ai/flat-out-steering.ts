@@ -57,12 +57,21 @@ export function steeringGains(def: VehicleDefinition, speedMps: number, stabilit
   return { off: K[0]!, slip: K[1]!, turn: K[2]!, yaw: K[3]!, preview };
 }
 
+// Gains depend only on the vehicle definition, stability setting and speed bin,
+// not on actor identity or the road. Reuse expensive solves across drivers.
+const sharedGains = new WeakMap<VehicleDefinition, [Map<number, SteeringGains>, Map<number, SteeringGains>]>();
+function gainsFor(def: VehicleDefinition, stability: boolean): Map<number, SteeringGains> {
+  let pair = sharedGains.get(def);
+  if (!pair) { pair = [new Map(), new Map()]; sharedGains.set(def, pair); }
+  return pair[stability ? 1 : 0];
+}
+
 export class PreviewSteering {
-  private readonly gains = new Map<number, SteeringGains>();
+  private gains = new Map<number, SteeringGains>();
   private def: VehicleDefinition | null = null; private stability = false;
   /** Steering angle (rad, positive right) for the car's errors from its path and the path's curvature ahead of it, looked up once for `every` steps. */
   angle(def: VehicleDefinition, stability: boolean, speedMps: number, offM: number, slipMps: number, headingErrorRad: number, yawRate: number, curvatureAhead: (metres: number) => number, every = 1): number {
-    if (def !== this.def || stability !== this.stability) { this.gains.clear(); this.def = def; this.stability = stability; }
+    if (def !== this.def || stability !== this.stability) { this.gains = gainsFor(def, stability); this.def = def; this.stability = stability; }
     const v = Math.max(STEERING.lowestMps, Math.min(STEERING.highestMps, speedMps)), f = v / STEERING.speedStepMps, i = Math.floor(f), t = f - i;
     const low = this.at(def, stability, i), high = this.at(def, stability, i + 1), mix = (a: number, b: number) => a + (b - a) * t;
     let angle = -(mix(low.off, high.off) * offM + mix(low.slip, high.slip) * slipMps + mix(low.turn, high.turn) * headingErrorRad + mix(low.yaw, high.yaw) * yawRate);

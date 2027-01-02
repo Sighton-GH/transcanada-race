@@ -49,6 +49,8 @@ export const DRIVE = {
   lookS: 7, cellM: .4, sidewaysMps: 5.5,
   /** Gap beside another car: never less than, taken only for want of a wider way, and wished for where there is room. */
   sideClearM: .3, sideTightM: .5, sideWishM: .9,
+  /** A car this near in length (m) counts as alongside; driving into or across it weighs this many times more than into one it can brake behind. */
+  besideM: 1, besideCost: 5,
   /** Seconds before reaching a car after which it changes the side it passes on only if that side closes. */
   settleS: 2.5,
   /** Sideways acceleration counted on to get across, off a straight path, as a share of the tyres' grip. */
@@ -66,7 +68,7 @@ export const DRIVE = {
   /** This much too fast to stop behind a car (m/s), it goes through a narrower gap instead, if there is one. */
   lateMps: 4,
   /** Slower speeds tried (as shares of the current one) to let a gap open before braking behind a car. */
-  waitShares: [.88, .75, .6] as readonly number[],
+  waitShares: [.88, .75, .6] as readonly number[], waitMps: 8,
 } as const;
 
 /** The road's direction changes by more than this (cosine of 0.2 rad) within two grid points only where its centre jumps. */
@@ -231,9 +233,10 @@ export class FlatOutDriver {
       }
       let found = this.search(movers, context, def, first, n, times, low, high, wish, bend, offset, speed, across(speed), old);
       if (found.blocked) {
-        for (const share of DRIVE.waitShares) {
+        // It never waits slower than waitMps, so a gap that only opens for a slower car than that is still shut.
+        for (const share of DRIVE.waitShares.map(share => Math.min(1, Math.max(share, DRIVE.waitMps / Math.max(1, speed))))) {
           const slower = times.map(time => time / share), other = this.search(movers, context, def, first, n, slower, low, high, wish, bend, offset, speed * share, across(speed * share), old);
-          if (!other.blocked) { found = other; this.capMps = Math.max(8, speed * share); break; }
+          if (!other.blocked) { found = other; this.capMps = Math.max(DRIVE.waitMps, speed * share); break; }
         }
       }
       if (found.blocked) {
@@ -363,15 +366,17 @@ export class FlatOutDriver {
     const D = DRIVE, cellM = squeeze ? D.cellM / 3 : D.cellM, outLow = low.slice(), outHigh = high.slice();
     let last = n - 1; while (last > 4 && times[last]! > D.lookS) last--;
     // Closed ranges at each point.
-    const closed: Array<Array<{ from: number; to: number; mover: Mover; side: -1 | 1 | 0; soon: boolean }>> = Array.from({ length: last + 1 }, () => []);
+    const closed: Array<Array<{ from: number; to: number; mover: Mover; side: -1 | 1 | 0; soon: boolean; beside: boolean }>> = Array.from({ length: last + 1 }, () => []);
     let any = false;
     for (const mover of movers) {
       const { other, sidewaysMps } = mover, half = (def.lengthM + other.lengthM) / 2 + (squeeze ? 1 : D.endClearM) + (squeeze ? D.endClearS / 3 : D.endClearS) * Math.abs(speed - other.speedMps * other.direction), wide = (def.widthM + other.widthM) / 2 + (squeeze ? .05 : D.sideClearM);
+      // Alongside now: slowing down does not avoid it, and there is no way across until one of the two is past.
+      const beside = Math.abs(other.progressM - context.progressM) < (def.lengthM + other.lengthM) / 2 + D.besideM;
       let nearest = -1, nearestM = Infinity, side: -1 | 1 | 0 = this.sides.get(other.id) ?? 0;
       const own: Array<{ side: -1 | 1 | 0 }> = [];
       const close = (i: number, t: number) => {
         const drift = squeeze ? 0 : clamp(sidewaysMps * Math.min(t, 1.2), -2.5, 2.5), at = other.laneOffsetM + drift, from = Math.min(at, other.laneOffsetM + drift * .5) - wide, to = Math.max(at, other.laneOffsetM + drift * .5) + wide;
-        const range = { from, to, mover, side, soon: t < D.settleS }; closed[i]!.push(range); own.push(range);
+        const range = { from, to, mover, side, soon: t < D.settleS, beside }; closed[i]!.push(range); own.push(range);
         // It has moved over since: no room left on the side chosen before.
         if (side && (side > 0 ? to > high[i]! + .2 : from < low[i]! - .2)) { side = 0; for (const each of own) each.side = 0; }
         if (wish[i]! > from && wish[i]! < to) any = true;
@@ -399,18 +404,18 @@ export class FlatOutDriver {
     // which is 6 g: the car ran wide out of its dodge at km 563 and off the road.
     const reach = Math.max(1, Math.ceil(D.sidewaysMps * GRID_M / Math.max(6, speed) / cellM));
     for (let i = from0 + 1; i <= last; i++) {
-      const ranges = closed[i]!, lo = low[i]!, hi = high[i]!, was = old && first + i < old.first + old.n && first + i >= old.first ? old.offset[first + i - old.first]! : wish[i]!;
+      const ranges = closed[i]!, besides = ranges.filter(r => r.beside), lo = low[i]!, hi = high[i]!, was = old && first + i < old.first + old.n && first + i >= old.first ? old.offset[first + i - old.first]! : wish[i]!;
       const later = times[i]! - times[from0]!, spread = push * later * later / 2 + cellM, onward = 2 * middle - before - bend[i - 1]!; before = middle; middle = onward;
       for (let c = 0; c < cells; c++) {
         const o = at(c); let here = .012 * (o - wish[i]!) ** 2 + .01 * (o - was) ** 2;
         if (Math.abs(o - middle) > spread) here += 200 + 60 * (Math.abs(o - middle) - spread);
         if (o < lo - .2) here += 40 * (lo - o) + 20; else if (o > hi + .2) here += 40 * (o - hi) + 20;
         for (const r of ranges) {
-          if (o > r.from && o < r.to) here += 400 + 200 * Math.min(o - r.from, r.to - o);
+          if (o > r.from && o < r.to) here += (400 + 200 * Math.min(o - r.from, r.to - o)) * (r.beside ? D.besideCost : 1);
           else { if (r.side && (o <= r.from ? -1 : 1) !== r.side) here += r.soon ? 120 : 2; const gap = o <= r.from ? r.from - o : o - r.to, short = D.sideWishM - D.sideClearM - gap; if (short > 0) here += 1.5 * short * short; if (gap < D.sideTightM - D.sideClearM) here += 3; }
         }
         let best = Infinity, bestFrom = c;
-        for (let p = Math.max(0, c - reach); p <= Math.min(cells - 1, c + reach); p++) { const moved = (p - c) * cellM, total = cost[p]! + .5 * moved * moved; if (total < best) { best = total; bestFrom = p; } }
+        for (let p = Math.max(0, c - reach); p <= Math.min(cells - 1, c + reach); p++) { const moved = (p - c) * cellM; let total = cost[p]! + .5 * moved * moved; if (besides.length && total < best) total += besides.some(r => at(p) <= r.from && at(c) >= r.to || at(p) >= r.to && at(c) <= r.from) ? 400 * D.besideCost : 0; if (total < best) { best = total; bestFrom = p; } }
         next[c] = best + here; from[i * cells + c] = bestFrom;
       }
       cost.set(next);

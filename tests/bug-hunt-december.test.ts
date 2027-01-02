@@ -101,6 +101,44 @@ describe('G16 saves', () => {
     near(out.vehicle.service.truck, { x: 8, y: 1, z: 44 }); expect(out.vehicle.service.truck.heading).toBeCloseTo(out.vehicle.heading);
     const { velocity, heading } = out.campaign.worldActors.helicopter; expect(Math.atan2(velocity.x, velocity.z)).toBeCloseTo(heading, 3);
   });
+  it('keeps trailer articulation while rotating its world velocities into the joined race frame', () => {
+    const own = { lat: 49.3, lon: -123.1, height: 0 }, shared = { lat: 50.5, lon: -119, height: 0 };
+    const transform = new LocalFrame(own).transformTo(new LocalFrame(shared));
+    const tractor = createVehicleState('traffic-semi', { x: 30, y: 2, z: 44 });
+    const relative = [0, .2, -8, 0, 0, 0, 1], speed = { x: 20, y: 1, z: 3 }, spin = { x: .1, y: .3, z: -.2 }, springs = [.01,.02,.03,.04];
+    tractor.trailerPoses = [...relative, speed.x, speed.y, speed.z, spin.x, spin.y, spin.z, ...springs];
+    tractor.hitches = [0, 0, 0, spin.y];
+    const c = createCampaign({ carId: 'atlas-v16', mode: 'free-drive', seed: 1 }) as any;
+    c.worldActors = { ground: [{ vehicle: tractor }], helicopter: null };
+    const out = migrateHopeSave({ datasetId: 'hope', campaign: c, vehicle: createVehicleState('atlas-v16') } as any, { id: 'hope', data: { origin: own } } as any, { route: { id: 'race', frame: new LocalFrame(shared) } as any, routeHash: 'r' }) as any;
+    const rig = out.campaign.worldActors.ground[0].vehicle, v = transform.direction(speed), w = transform.direction(spin);
+    expect(rig.trailerPoses).toEqual([...relative, v.x, v.y, v.z, w.x, w.y, w.z, ...springs]);
+    expect(rig.hitches).toEqual([0, 0, 0, w.y]);
+    expect(tractor.trailerPoses).toEqual([...relative, speed.x, speed.y, speed.z, spin.x, spin.y, spin.z, ...springs]);
+  });
+  it('carries saved displaced cargo and props into the joined world frame, including their motion', () => {
+    const own = { lat: 49.3, lon: -123.1, height: 0 }, shared = { lat: 50.5, lon: -119, height: 0 }, to = new LocalFrame(shared), transform = new LocalFrame(own).transformTo(to);
+    const c = createCampaign({ carId: 'atlas-v16', mode: 'free-drive', seed: 1 });
+    const p = { x: 14, y: 1, z: 80 }, q = { x: 0, y: .6, z: 0, w: .8 }, speed = { x: 1, y: 3, z: -5 }, spin = { x: .2, y: -.1, z: .3 };
+    c.surroundings = { at: 10, walls: [], trees: [], land: [], cargo: [{ ...p, kind: 2, q, velocity: speed, spin }], props: [['gate-1', { at: p, turn: q, crush: .25, velocity: speed, spin }]] };
+    const original = structuredClone(c.surroundings);
+    const out = migrateHopeSave({ datasetId: 'hope', campaign: c, vehicle: createVehicleState('atlas-v16') } as any, { id: 'hope', data: { origin: own } } as any, { route: { id: 'race', frame: to } as any, routeHash: 'r' }) as any;
+    // The original fixture intentionally shares objects between cargo and props.
+    // Both must be transformed exactly once without changing the original save.
+    const at = transform.point(p), turn = transform.rotation(q), velocity = transform.direction(speed), angular = transform.direction(spin);
+    expect(out.campaign.surroundings.cargo).toEqual([{ ...at, kind: 2, q: turn, velocity, spin: angular }]);
+    expect(out.campaign.surroundings.props).toEqual([['gate-1', { at, turn, crush: .25, velocity, spin: angular }]]);
+    expect(c.surroundings).toEqual(original);
+  });
+  it('keeps a saved wall impact at the same world location and rotates its strike direction', () => {
+    const own = { lat: 49.3, lon: -123.1, height: 0 }, shared = { lat: 50.5, lon: -119, height: 0 }, to = new LocalFrame(shared), transform = new LocalFrame(own).transformTo(to);
+    const c = createCampaign({ carId: 'atlas-v16', mode: 'free-drive', seed: 1 });
+    const hit = { x: 14, y: 1, z: 80, nx: .6, nz: .8, dv: 12, material: 'brick' as const };
+    c.surroundings = { at: 10, walls: [hit], trees: [], land: [], props: [] };
+    const out = migrateHopeSave({ datasetId: 'hope', campaign: c, vehicle: createVehicleState('atlas-v16') } as any, { id: 'hope', data: { origin: own } } as any, { route: { id: 'race', frame: to } as any, routeHash: 'r' }) as any;
+    const at = transform.point(hit), n = transform.direction({ x: hit.nx, y: 0, z: hit.nz });
+    expect(out.campaign.surroundings.walls).toEqual([{ ...hit, ...at, nx: n.x, nz: n.z }]);
+  });
   it('opens the backup when this world refuses the newer save, and then does not keep the refused one in its place', async () => {
     const vehicle = createVehicleState('atlas-v16'), save = (routeHash: string) => encodeSave({ schemaVersion: 1, releaseId: 'x', datasetId: 'race', routeHash, campaign: { ...createCampaign({ carId: 'atlas-v16', mode: 'free-drive', seed: 1 }), datasetId: 'race', routeHash }, vehicle, globalPosition: { lat: 49, lon: -123, height: 0 }, settingsRef: 'settings:v1' } as any);
     const strange = await save('b'.repeat(64)), good = await save('a'.repeat(64)), store = new BrowserSaveStore('x') as any; store.pair = async () => ({ current: strange, backup: good });

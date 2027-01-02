@@ -1,62 +1,40 @@
 /**
- * Which cars line up against the player (D39, 06-RACER-AI). The fifteen rivals are drawn from the
- * roster nearest the player's own car in expected stage pace, so the car chosen in the garage sets
- * the difficulty of the race instead of its result: a slow car races slow cars, and an electric car
- * races cars that stop as often as it does.
- *
- * Pace here is an engineering estimate of the average speed a car can hold over the stage, from what
- * the simulation itself charges it for: the drag and rolling work at a nominal race speed, the fuel
- * or charge that work costs, the range that gives between stops, and the time each stop takes out of
- * the average. It is not a measurement of any real car.
+ * Which cars line up against the player (D39, 06-RACER-AI). The fifteen rivals drive the cars nearest the player's own in
+ * pace over the stage, so the car chosen in the garage no longer decides the race: what separates the field is the drivers
+ * (the cast in rivals.ts), and a slow car meets slow cars.
  */
-import { VEHICLES, getVehicleDefinition, type VehicleDefinition } from '../vehicles';
-
-/** Nominal race speed the index is worked out at (m/s), and the stage it is measured over. */
-const RACE_SPEED_MPS = 70, STAGE_M = 943_930;
-/** Seconds a stop takes out of the average beyond the transfer itself: slowing down, standing still and getting going again. */
-const STOP_OVERHEAD_S = 60;
-/** Tank-to-wheel share of petrol, drivetrain share of a battery, and the share of a car's range a racer uses before stopping. */
-const ENGINE_SHARE = .32, DRIVE_SHARE = .9, USABLE_RANGE = .75;
-const PETROL_MJ_PER_L = 34.2, MJ_PER_KWH = 3.6;
-const AIR_DENSITY = 1.2, ROLLING_COEFFICIENT = .012, GRAVITY = 9.81;
-
-type PaceFields = Pick<VehicleDefinition, 'massKg' | 'dragAreaM2' | 'fuelCapacityL' | 'batteryCapacityKwh' | 'stockTopSpeedMps'> & Partial<Pick<VehicleDefinition, 'downforceAreaM2'>>;
-
-/** Kilometres the car covers between stops, at the nominal race speed. */
-export function stageRangeKm(def: PaceFields): number {
-  const speed = Math.min(RACE_SPEED_MPS, Math.max(1, def.stockTopSpeedMps));
-  const forceN = .5 * AIR_DENSITY * (def.dragAreaM2 + (def.downforceAreaM2 ?? 0) * .1) * speed * speed + ROLLING_COEFFICIENT * def.massKg * GRAVITY;
-  const tractionMjPerKm = forceN * 1000 / 1e6 / DRIVE_SHARE;
-  const storedMj = def.fuelCapacityL * PETROL_MJ_PER_L * ENGINE_SHARE + def.batteryCapacityKwh * MJ_PER_KWH * DRIVE_SHARE;
-  return tractionMjPerKm > 0 && storedMj > 0 ? storedMj / tractionMjPerKm : 0;
-}
-
-/** Average speed (m/s) the car can hold over the stage, stops included. */
-export function racePaceMps(def: PaceFields): number {
-  const speed = Math.min(RACE_SPEED_MPS, Math.max(1, def.stockTopSpeedMps));
-  const rangeKm = stageRangeKm(def) * USABLE_RANGE;
-  if (!(rangeKm > 0)) return speed;
-  const stops = Math.max(0, Math.ceil(STAGE_M / 1000 / rangeKm) - 1);
-  return STAGE_M / (STAGE_M / speed + stops * STOP_OVERHEAD_S);
-}
-
-/** Every roster car, quickest first by that estimate. */
-export function fieldPaceOrder(ids: readonly string[] = VEHICLES.map(car => car.id)): string[] {
-  return [...ids].sort((a, b) => racePaceMps(getVehicleDefinition(b)) - racePaceMps(getVehicleDefinition(a)) || (a < b ? -1 : a > b ? 1 : 0));
-}
+import { VEHICLES } from '../vehicles';
+import { castBySkill } from './rivals';
 
 /**
- * Cars for a field of `count` rivals around `carId`: the `window` cars nearest it in pace, taken in
- * pace order and repeated to fill the field. The player's own car is always one of them, so the
- * field is never made of cars the chosen one cannot race with.
+ * Minutes each car takes from Horseshoe Bay to Banff with the same good driver (pace .9) on a dry, empty road, refuelling
+ * included: the far-field simulation itself, run on 1 January 2027. tests/field-pace.test.ts drives some of them again. A
+ * new car, or a change to a car's engine, drag, tank or top speed, needs a new figure.
  */
-export function fieldVehicleIds(carId: string, count = 15, window = 5, ids: readonly string[] = VEHICLES.map(car => car.id)): string[] {
-  const order = fieldPaceOrder(ids);
-  if (!order.includes(carId)) throw new Error(`Unknown vehicle ${carId}`);
-  const at = order.indexOf(carId), span = Math.max(1, Math.min(window, order.length));
-  // Centre the window on the player's car, then slide it back inside the roster at either end.
-  let from = Math.round(at - (span - 1) / 2);
-  from = Math.max(0, Math.min(order.length - span, from));
-  const near = order.slice(from, from + span);
-  return Array.from({ length: Math.max(0, count) }, (_, index) => near[index % near.length]!);
+export const STAGE_MINUTES: Readonly<Record<string, number>> = {
+  'meridian-h': 221.8, 'northstar-rs': 222.7, 'boreal-absolut': 224.2, 'atlas-v16': 224.5, 'longbow-gt': 224.6, 'monarch-ss': 225.3,
+  'vector-h': 230.6, 'kestrel-918': 231.8, 'vesper-e': 240.9, 'aurora-e': 242.4,
+};
+/** At most this many models in a field, and none this much quicker or slower than the player's car. */
+const MODELS = 5, MOST_APART = .05;
+
+/** Every car of the roster, quickest over the stage first. */
+export function fieldPaceOrder(ids: readonly string[] = VEHICLES.map(car => car.id)): string[] {
+  return [...ids].sort((a, b) => STAGE_MINUTES[a]! - STAGE_MINUTES[b]! || (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/** The models a field around `carId` is made of, nearest in pace first: the same model itself, then its neighbours on both sides. */
+export function fieldModels(carId: string, ids?: readonly string[]): string[] {
+  const order = fieldPaceOrder(ids), at = order.indexOf(carId), own = STAGE_MINUTES[carId];
+  if (at < 0 || own === undefined) throw new Error(`No stage time for vehicle ${carId}`);
+  // Centred on the player's car, then slid back inside the roster at either end.
+  const from = Math.max(0, Math.min(order.length - MODELS, at - (MODELS - 1) / 2)), apart = (id: string) => Math.abs(STAGE_MINUTES[id]! / own - 1);
+  return order.slice(from, from + MODELS).filter(id => apart(id) <= MOST_APART).sort((a, b) => apart(a) - apart(b));
+}
+
+/** A car for each rival, in the cast's order (createRivals). Dealt out by skill, so the best drivers have the cars most like the player's and every level of driver has a mix. */
+export function fieldVehicleIds(carId: string): string[] {
+  const models = fieldModels(carId), cars: string[] = [];
+  castBySkill().forEach((driver, place) => { cars[driver] = models[place % models.length]!; });
+  return cars;
 }

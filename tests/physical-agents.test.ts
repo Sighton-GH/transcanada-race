@@ -5,7 +5,7 @@ import { streamingDemand, stoppingCollisionSpan, sweptCollisionSpan } from '../s
 import type { PhysicalAgentContext, PhysicalRouteActor } from '../src/ai/physical-agents';
 import { createRivals, stepRivals } from '../src/ai/rivals';
 import type { RivalState, RouteMetadata } from '../src/race/types';
-import { createVehicleState, getVehicleDefinition, VEHICLES, VEHICLE_FIXED_DT } from '../src/vehicles';
+import { createVehicleState, getVehicleDefinition, requestService, VEHICLES, VEHICLE_FIXED_DT } from '../src/vehicles';
 import { LocalFrame, geodesicDistance } from '../src/world/geodesy';
 import { WorldRoute } from '../src/world/route';
 import type { RouteCoordinate } from '../src/world/route';
@@ -52,6 +52,30 @@ function tick(fixture: Awaited<ReturnType<typeof setup>>, stepFar = true): void 
 }
 
 describe('persistent physical actor coordinator (synthetic actual-Rapier integration)', () => {
+  it('releases a physical rival whose station connection is interrupted by movement', async () => {
+    const f = await setup(); const r = f.rivals[0]!;
+    tick(f);
+    r.status = 'servicing'; r.nextServiceM = r.progressM; r.vehicle.batteryKwh = 10;
+    expect(requestService(r.vehicle, 'stationary')).toBe(true);
+    r.vehicle.service.phase = 'connecting';
+    f.coordinator.getPhysicalActor(r.id)!.body.setLinvel({ x: 0, y: 0, z: 2 }, true);
+    tick(f);
+    expect(r.vehicle.service.phase).toBe('cancelled');
+    expect(r.status).toBe('racing');
+    expect(r.history.at(-1)?.kind).toBe('service-interrupted');
+    for (let i = 0; i < 15 * 120 && !r.history.some(h => h.kind === 'service-start'); i++) tick(f);
+    expect(r.history.some(h => h.kind === 'service-start')).toBe(true);
+    expect(r.status).toBe('servicing');
+  });
+  it('does not hold a physical rival to a missed station behind it', async () => {
+    const f = await setup(); const r = f.rivals[0]!;
+    f.context.routeMetadata.servicePointsM = [0, 600];
+    r.nextServiceM = 0; r.vehicle.batteryKwh = 10; r.energy = .1;
+    for (let i = 0; i < 120; i++) tick(f);
+    expect(r.nextServiceM).toBe(600);
+    expect(r.progressM).toBeGreaterThan(20.2);
+    expect(r.vehicle.service.phase).toBe('idle');
+  });
   it('advances each nearby rival exactly once and copies authoritative resources into campaign snapshots', async () => {
     const f = await setup(); const rival = f.rivals[0]!;
     for (let i = 0; i < 1200; i++) tick(f);

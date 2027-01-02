@@ -170,6 +170,40 @@ describe('safe progress and recovery persistence',()=>{
   await expect(h.call('change',{target:input})).rejects.toThrow(/world position/);
   expect(h.store.save).not.toHaveBeenCalled();expect(h.game.vehicle.position).toEqual(h.route.sample(0));
  });
+ it('rejects a standalone Hope import with inconsistent coordinates before frame migration can conceal them',async()=>{
+  const h=runtime(),source=snapshotFor(h.route);
+  h.set('race',{sections:[{world:{route:h.route,manifest:manifestFor(h.route)}}]});
+  source.globalPosition.lat+=.1;
+  const input=document.createElement('input');input.type='file';input.id='import-save';
+  Object.defineProperty(input,'files',{value:[new File([await encodeSave(source)],'legacy-bad-position.json',{type:'application/json'})]});
+  await expect(h.call('change',{target:input})).rejects.toThrow(/world position/);
+  expect(h.store.save).not.toHaveBeenCalled();
+ });
+ it('does not replace the stored drive before fixed-world restore validation succeeds',async()=>{
+  const h=runtime(),source=snapshotFor(h.route),previous=h.call<GameSnapshot<VehicleState>>('snapshot');
+  h.set('movingHandoff',false);h.set('saved',previous);
+  h.set('hopeFinish',{validateRestore:()=>{throw new Error('The saved finish is inconsistent.');}});
+  const input=document.createElement('input');input.type='file';input.id='import-save';
+  Object.defineProperty(input,'files',{value:[new File([await encodeSave(source)],'bad-finish.json',{type:'application/json'})]});
+  await expect(h.call('change',{target:input})).rejects.toThrow(/saved finish is inconsistent/);
+  expect(h.store.save).not.toHaveBeenCalled();expect(h.get('saved')).toEqual(previous);
+ });
+ it('stores the actual restored checkpoint when an imported streamed pose cannot be placed',async()=>{
+  const h=runtime(),recovery=snapshotFor(h.route),source=structuredClone(recovery);
+  source.campaign.elapsedS=60;source.campaign.worldUtcMs+=60_000;source.campaign.progressM=30;source.campaign.validatedProgressM=30;
+  h.set('movingHandoff',true);
+  h.set('projectHandoffPose',vi.fn().mockImplementationOnce(()=>{throw new Error('Cannot place the imported pose');}));
+  h.set('installHandoffPose',vi.fn(async()=>undefined));h.set('resume',vi.fn(async()=>undefined));
+  const input=document.createElement('input');input.type='file';input.id='import-save';
+  Object.defineProperty(input,'files',{value:[new File([await encodeSave(withRecovery(source,recovery))],'bad-pose.json',{type:'application/json'})]});
+  try{
+   await h.call('change',{target:input});
+   expect(h.game.campaign.elapsedS).toBe(0);expect(h.store.save).toHaveBeenCalledOnce();
+   expect(h.store.save.mock.calls[0]![0].campaign.elapsedS).toBe(0);
+   expect(h.store.save.mock.calls[0]![0].recovery?.campaign.elapsedS).toBe(0);
+   expect(document.querySelector('#toast')?.textContent).toMatch(/last checkpoint/);
+  }finally{h.set('movingHandoff',false);}
+ });
  it('leaves the safe recovery snapshot unchanged when saving manual progress and tolerates a save write failure',async()=>{
   const h=runtime(),checkpoint=h.call<GameSnapshot<VehicleState>>('snapshot');h.set('checkpoint',checkpoint);
   h.game.campaign.elapsedS=2;h.game.campaign.worldUtcMs+=2000;
@@ -1161,4 +1195,15 @@ describe('scenery and time of day from the pause menu (G12/G17/G24)',()=>{
   const [first,second]=(h.get('recorder') as {snapshot():{frames:{scenery?:string;skyUtcMs?:number}[]}}).snapshot().frames.slice(-2);
   expect(first!.scenery).toBeUndefined();expect(first!.skyUtcMs).toBeUndefined();expect(second!.scenery).toBe('christmas');expect(second!.skyUtcMs).toBe(h.game.campaign.timeOfDay!.utcMs);
  });
+});
+
+it('shows the actual battery progress when a hybrid is explicitly charging',()=>{
+ const h=runtime(),def=VEHICLES.find(v=>v.propulsion==='hybrid')!,v=createVehicleState(def.id);
+ v.fuelL=def.fuelCapacityL*.8;v.batteryKwh=def.batteryCapacityKwh*.25;
+ Object.assign(v.service,{mode:'stationary',phase:'transferring',resource:'electric'});
+ h.game.ui.hudUpdate(v,h.game.campaign,false,1000);
+ expect(document.querySelector('#service-status')!.textContent).toMatch(/^CHARGING · 25%/);
+ Object.assign(v.service,{mode:'mobile'});
+ h.game.ui.hudUpdate(v,h.game.campaign,false,2000);
+ expect(document.querySelector('#service-status')!.textContent).toMatch(/^TRUCK · CHARGE 25%/);
 });

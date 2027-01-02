@@ -242,7 +242,10 @@ export class Coaster {
   /** Asks for the speed to aim at a few times a second (`target`), as the driver of a car with a body would have it. */
   look(state: VehicleState, elapsedS: number, mostMps2: number, target: () => number): void {
     if (elapsedS < this.lookAtS) return;
-    this.lookAtS = elapsedS + LOOK_S; this.accelerationMps2 = clamp((target() - state.speedMps) / .8, -BRAKE, state.fuelL > 0 ? mostMps2 : -.3);
+    this.lookAtS = elapsedS + LOOK_S;
+    const electric = getVehicleDefinition(state.definitionId).propulsion === 'electric';
+    const powered = electric ? state.batteryKwh > 0 : state.fuelL > 0;
+    this.accelerationMps2 = clamp((target() - state.speedMps) / .8, -BRAKE, powered ? mostMps2 : -.3);
   }
   /** `crossing`: on its way between a two-way road and its own carriageway beyond the median, which takes it 11 m across in 100 m. */
   move(state: VehicleState, laneOffsetM: number, dt: number, crossing = false): number {
@@ -275,8 +278,16 @@ export class Coaster {
     if(state.trailerPoses)delete state.trailerPoses;
     advanceHitches(def,state,dt);
     // Fuel for the work of holding or gaining speed on this slope, by the same efficiencies as with full physics (dynamics.ts).
-    const pull = Math.max(0, .5 * 1.225 * def.dragAreaM2 * v * v + def.massKg * (GRAVITY * (.012 + at.grade * this.direction) + this.accelerationMps2)), burnt = Math.min(state.fuelL, (pull * v / .91 / .32 / 34_000_000 + .00055) * dt);
-    state.fuelL -= burnt; state.fuelUsedL += burnt;
+    const pull = Math.max(0, .5 * 1.225 * def.dragAreaM2 * v * v + def.massKg * (GRAVITY * (.012 + at.grade * this.direction) + this.accelerationMps2));
+    if (def.propulsion === 'electric') {
+      // This simplified motion does not resolve individual brake/regen forces.
+      // Account for positive wheel work and accessories in the actual energy store.
+      const drawn = Math.min(state.batteryKwh, (pull * v / .95 / .93 + 800) * dt / 3_600_000);
+      state.batteryKwh -= drawn; state.energyUsedKwh += drawn;
+    } else {
+      const burnt = Math.min(state.fuelL, (pull * v / .91 / .32 / 34_000_000 + .00055) * dt);
+      state.fuelL -= burnt; state.fuelUsedL += burnt;
+    }
     for (const wheel of Object.values(state.wheels)) { wheel.angularSpeedRad = spin; wheel.angleRad = (wheel.angleRad + spin * dt) % (Math.PI * 2); wheel.slipRatio = 0; wheel.slipAngleRad = 0; }
     state.steeringAngleRad = def.lengthM > 12 || def.id==='traffic-bike'
       ? clamp(Math.atan(at.bend * this.direction * def.wheelbaseM),-def.maxSteerRad,def.maxSteerRad) : 0; state.distanceM += v * dt; state.elapsedS += dt;

@@ -73,3 +73,57 @@ describe('G16 equal time is equal motion on every display', () => {
     expect(Math.abs((-46 - camera.z) - lag)).toBeLessThan(.5);
   });
 });
+
+it('does not rewind visible wheel rotation to before a teleport’s first available pose',()=>{
+ const car=createVehicleState('atlas-v16'),view=new DrivePresentation(),dt=1/120;
+ view.reset(0,car);
+ car.position.x=1;view.record(car,dt);
+ view.sample(1.5*dt*1000,dt,car);
+ car.position.x=50;
+ car.wheels.frontLeft.angleRad=5;car.wheels.frontLeft.angularSpeedRad=30;
+ view.record(car,dt);
+ const shown=view.sample(2*dt*1000,dt,car);
+ expect(shown.position.x).toBe(50);
+ expect(shown.wheels.frontLeft.angleRad).toBe(5);
+ expect(car.wheels.frontLeft.angleRad).toBe(5);
+});
+
+it('still winds the wheel back by the same interpolated time inside the retained pose history',()=>{
+ const car=createVehicleState('atlas-v16'),view=new DrivePresentation(),dt=1/120;
+ view.reset(0,car);car.position.x=1;car.wheels.frontLeft.angleRad=5;car.wheels.frontLeft.angularSpeedRad=30;
+ view.record(car,dt);
+ const shown=view.sample(1.5*dt*1000,dt,car);
+ expect(shown.position.x).toBeCloseTo(.5);
+ expect(shown.wheels.frontLeft.angleRad).toBeCloseTo(5-30*dt/2);
+ expect(car.wheels.frontLeft.angleRad).toBe(5);
+});
+
+it('blends from a heading-only pose into a recorded rotation without a one-frame orientation jump',()=>{
+ const car=createVehicleState('atlas-v16'),view=new DrivePresentation(),dt=1/120;
+ delete car.rotation;car.heading=0;view.reset(0,car);
+ car.heading=Math.PI/2;car.rotation={x:0,y:Math.SQRT1_2,z:0,w:Math.SQRT1_2};view.record(car,dt);
+ const shown=view.sample(1.5*dt*1000,dt,car);
+ expect(shown.heading).toBeCloseTo(Math.PI/4);
+ expect(shown.rotation?.y).toBeCloseTo(Math.sin(Math.PI/8));
+ expect(shown.rotation?.w).toBeCloseTo(Math.cos(Math.PI/8));
+});
+
+it('does not draw a later physics rotation when sampling an older heading-only interval',()=>{
+ const car=createVehicleState('atlas-v16'),view=new DrivePresentation(),dt=1/120;
+ delete car.rotation;car.heading=0;view.reset(0,car);
+ car.heading=.2;view.record(car,dt);
+ car.heading=1;car.rotation={x:0,y:Math.sin(.5),z:0,w:Math.cos(.5)};view.record(car,dt);
+ const shown=view.sample(1.5*dt*1000,dt,car);
+ expect(shown.heading).toBeCloseTo(.1);
+ expect(shown.rotation).toBeUndefined();
+});
+
+it('also blends a rotation into the next heading-only pose',()=>{
+ const car=createVehicleState('atlas-v16'),view=new DrivePresentation(),dt=1/120;
+ car.heading=Math.PI/2;car.rotation={x:0,y:Math.SQRT1_2,z:0,w:Math.SQRT1_2};view.reset(0,car);
+ car.heading=0;delete car.rotation;view.record(car,dt);
+ const shown=view.sample(1.5*dt*1000,dt,car);
+ expect(shown.heading).toBeCloseTo(Math.PI/4);
+ expect(shown.rotation?.y).toBeCloseTo(Math.sin(Math.PI/8));
+ expect(shown.rotation?.w).toBeCloseTo(Math.cos(Math.PI/8));
+});

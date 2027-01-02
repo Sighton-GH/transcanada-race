@@ -68,7 +68,7 @@ Every key can be changed under **Controls**. The arrow keys always drive too.
 - **Zoom while driving:** scroll to bring the camera nearer or farther, or to narrow the view from the driver's seat. Each view keeps its zoom, and stops at the normal one on the way.
 - **Zoom:** scroll or pinch in autopilot, photo mode and replays. The farthest view is 5% of the current render distance, from 75 m on Minimum to 500 m on Extreme. A manual render distance takes precedence.
 - **If the drive stops by itself:** the pause menu says why, as far as it is known. Copy details gives the facts to send on.
-- **Controller:** left stick steers, right trigger accelerates, left trigger brakes, A is nitro and B is the handbrake. In menus, the D-pad or left stick moves, A selects, B goes back, and Start pauses and resumes.
+- **Controller:** left stick steers, right trigger accelerates, left trigger brakes, A is nitro and B is the handbrake. In menus, the D-pad or left stick moves, A selects, B goes back, and Start pauses and resumes. On the Freeplay map the shoulder buttons and triggers zoom.
 - **Phone or tablet:** steering, pedals and buttons appear on the screen. Settings has a steering pad or left and right buttons.
 
 If the game runs slowly, choose a lower graphics quality in **Settings**.

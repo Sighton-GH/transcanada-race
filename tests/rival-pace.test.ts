@@ -1,8 +1,8 @@
 // Rivals at race pace when out of sight (realism audit item 2, 17 Dec 2026). 06-RACER-AI, D39.
 import { describe, expect, it } from 'vitest';
-import { createRivals, stepRivals } from '../src/ai/rivals';
+import { createRivals, rivalOpenRoadMps, stepRivals } from '../src/ai/rivals';
 import { moveSpare, rivalCruiseSpeedMps, rivalFuelPace, rivalRoadLimitMps, rivalStyle, rivalTrafficFactor, routeCurvatureSampler, type RoadShape } from '../src/ai/rival-pace';
-import { getVehicleDefinition, VEHICLES } from '../src/vehicles';
+import { getVehicleDefinition, requestService, VEHICLES } from '../src/vehicles';
 import type { RouteMetadata } from '../src/race/types';
 
 const kmh = (mps: number) => mps * 3.6;
@@ -25,6 +25,29 @@ describe('open-road rival pace', () => {
     const careful = rivalStyle({ pace: .79, caution: .98, consistency: .99 }), bold = rivalStyle({ pace: .95, caution: .73, consistency: .82 });
     for (const key of ['slowCornerG', 'fastCornerG', 'brakeG', 'cruiseShare', 'throttle'] as const) expect(bold[key], key).toBeGreaterThan(careful[key]);
     expect(bold.slowCornerG).toBeLessThan(1); expect(bold.fastCornerG).toBeLessThan(bold.slowCornerG); expect(bold.headwayS).toBeLessThan(careful.headwayS);
+  });
+  it('a driver from a save made before the field was spread drives exactly as it did', () => {
+    // Leila Stone and Jules Hart as they were until January 2027: a save keeps each rival's own traits.
+    const leila = rivalStyle({ pace: .95, caution: .8, efficiency: .85, consistency: .88 }), jules = rivalStyle({ pace: .79, caution: .96, efficiency: .91, consistency: .93 });
+    const was = { cruiseShare: [.97, .8], slowCornerG: [.96152, .76528], fastCornerG: [.7432, .5648], brakeG: [.6832, .5048], headwayS: [.3794, .6916], closingMps2: [6.332, 4.548], throttle: [1, .92], nitroRoomMps: [6.504, 11.856], wander: [.035882, .024118], tyreShare: [.72, .72] };
+    for (const [key, [fast, slow]] of Object.entries(was) as [keyof typeof was, number[]][]) { expect(leila[key], key).toBeCloseTo(fast!, 4); expect(jules[key], key).toBeCloseTo(slow!, 4); }
+  });
+  it('goes on getting slower below the careful driver and quicker above the quick one, without a step, and never beyond the car or its tyres', () => {
+    let last = rivalStyle({ pace: .55 });
+    for (let pace = .55; pace <= 1.0001; pace += .005) {
+      const style = rivalStyle({ pace: Math.min(1, pace) });
+      for (const key of ['cruiseShare', 'slowCornerG', 'fastCornerG', 'brakeG', 'throttle'] as const) { expect(style[key], `${key} at ${pace.toFixed(3)}`).toBeGreaterThanOrEqual(last[key] - 1e-9); expect(style[key] - last[key], `${key} at ${pace.toFixed(3)}`).toBeLessThan(.03); }
+      last = style;
+    }
+    expect(last.cruiseShare).toBeLessThan(1); expect(last.tyreShare).toBeLessThan(.85); expect(last.brakeG).toBeLessThan(1);
+  });
+  it('has a field with aces, quick and steady drivers and some most players can beat', () => {
+    const pace = createRivals(['atlas-v16']).map(r => r.traits.pace), between = (low: number, high: number) => pace.filter(p => p >= low && p < high).length;
+    expect(between(.97, 1.01)).toBe(3); expect(between(.88, .97)).toBe(5); expect(between(.79, .88)).toBe(3); expect(between(.6, .79)).toBe(4);
+  });
+  it('reads the slope from the road, so a climb slows a wasteful driver out of sight as it does near the player', () => {
+    const climb = routeCurvatureSampler(() => ({ heading: 0, grade: .05 }), 3000), [flat, hill] = [undefined, climb.gradeAt!(1500)].map(grade => rivalOpenRoadMps(createRivals(['atlas-v16']).find(r => r.id === 'luca-roy')!, {}, 20_000, 1, grade));
+    expect(climb.gradeAt!(1500)).toBeCloseTo(.05, 6); expect(hill!).toBeLessThan(flat! * .95);
   });
   it('eases off to make the next station rather than run dry, and only then', () => {
     expect(rivalFuelPace(1, .00001, 40_000)).toBe(1);
@@ -83,4 +106,48 @@ describe('bends and traffic', () => {
     expect(kmh(onStraight)).toBeGreaterThan(300);
     expect(inBend).toBeLessThan(Math.sqrt(9.80665 * rivalStyle(rival!.traits).slowCornerG * 250) + 2);
   });
+});
+
+
+it('returns an interrupted far rival service to racing so it can retry', () => {
+  const [rival] = createRivals(['atlas-v16']);
+  const r = rival!, v = r.vehicle, route: RouteMetadata = { id: 'station-fixture', hash: 'x', lengthM: 20000, availableLengthM: 20000, complete: true, progressIsContinuous: true, roadSpeedMps: ROAD, servicePointsM: [500] };
+  r.status = 'servicing'; r.progressM = 500; r.nextServiceM = 500; r.energy = .2;
+  v.fuelL = 10; v.speedMps = 2;
+  expect(requestService(v, 'stationary')).toBe(true);
+  v.service.phase = 'connecting';
+  stepRivals([r], 1 / 120, 1, route, 1);
+  expect(v.service.phase).toBe('cancelled');
+  expect(r.status).toBe('racing');
+  expect(r.nextServiceM).toBe(500);
+  expect(r.history.at(-1)?.kind).toBe('service-interrupted');
+  for (let i = 0; i < 15 * 120 && !r.history.some(h => h.kind === 'service-start'); i++) stepRivals([r], 1 / 120, 1 + i / 120, route, 1);
+  expect(r.history.some(h => h.kind === 'service-start')).toBe(true);
+  expect(r.status).toBe('servicing');
+});
+
+
+it('does not refuel a far rival at a station it already missed', () => {
+  const [rival] = createRivals(['atlas-v16']);
+  const r = rival!, v = r.vehicle, route: RouteMetadata = { id: 'missed-station-fixture', hash: 'x', lengthM: 20000, availableLengthM: 20000, complete: true, progressIsContinuous: true, roadSpeedMps: ROAD, servicePointsM: [500, 10000] };
+  r.status = 'racing'; r.progressM = 520; r.nextServiceM = 500; r.energy = .2; v.fuelL = 10;
+  stepRivals([r], 1 / 120, 1, route, 1);
+  expect(r.nextServiceM).toBe(10000);
+  expect(v.service.phase).toBe('idle');
+  expect(r.status).toBe('racing');
+});
+
+
+it('keeps backward travel and lateral skid out of forward rival progress', () => {
+  const route: RouteMetadata = { id: 'signed-progress-fixture', hash: 'x', lengthM: 20000, availableLengthM: 20000, complete: true, progressIsContinuous: true, roadSpeedMps: ROAD };
+  const [back, slide] = createRivals(['atlas-v16']);
+  for (const r of [back!, slide!]) { r.status = 'racing'; r.progressM = 500; }
+  back!.vehicle.speedMps = -10;
+  slide!.vehicle.speedMps = 0; slide!.vehicle.lateralSpeedMps = 12;
+  const dt = 1 / 120;
+  stepRivals([back!, slide!], dt, 1, route, 1);
+  expect(back!.progressM).toBeCloseTo(500 - 10 * dt, 8);
+  expect(back!.vehicle.distanceM).toBeGreaterThan(0);
+  expect(slide!.progressM).toBeCloseTo(500, 8);
+  expect(slide!.vehicle.distanceM).toBeGreaterThan(0);
 });

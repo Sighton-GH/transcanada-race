@@ -12,13 +12,15 @@ export class DrivingEvents {
   private sinceS = 0;
   /** When the player was last in a closed lane: out past a cone and back in at once is the same offence. */
   private closedAtS = -Infinity;
+  private closedReported = false;
   private cooldownS = 0;
 
   sample(now: number, cars: readonly Car[], closed: boolean, outside: boolean): OffenceKind | undefined {
     if (now < this.nextS) return;
     this.nextS = now + .1;
     const p = cars[0]!, before = this.previous.get(p.id);
-    let event: OffenceKind | undefined = closed && now - this.closedAtS > CLOSED_LANE_AGAIN_S && p.speedMps > 3 ? 'closed-lane' : undefined;
+    if (now - this.closedAtS > CLOSED_LANE_AGAIN_S) this.closedReported = false;
+    let event: OffenceKind | undefined = closed && !this.closedReported && p.speedMps > 3 ? 'closed-lane' : undefined;
     if (closed) this.closedAtS = now;
     let following = '';
     for (const a of cars) {
@@ -37,6 +39,9 @@ export class DrivingEvents {
     if (following && now - this.sinceS >= 3) { event ??= 'tailgating'; this.sinceS = now + 12; }
     this.previous.clear();
     for (const car of cars) this.previous.set(car.id, car);
-    if (event && now >= this.cooldownS) { this.cooldownS = now + 3; return event; }
+    if (event && now >= this.cooldownS) {
+      if (event === 'closed-lane') this.closedReported = true;
+      this.cooldownS = now + 3; return event;
+    }
   }
 }

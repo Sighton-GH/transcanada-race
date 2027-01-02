@@ -172,6 +172,8 @@ export interface ServiceState {
   truck?: SupportTruckState;
 }
 export interface SupportTruckState {
+  /** Its logical position is beyond the available route; never draw or collide with a clamped pose. */
+  outsideRoute?: boolean;
   /** Along the route from the car's chainage (negative: behind it). */
   gapM: number;
   speedMps: number;

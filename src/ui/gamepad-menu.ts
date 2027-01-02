@@ -1,6 +1,6 @@
 /**
  * Menus and dialogs from a controller: D-pad or left stick moves the focus, A presses, B goes back,
- * Start pauses and resumes. Driving itself stays in src/app/input.ts. Runs only while a controller
+ * Start pauses and resumes, and the shoulder buttons and triggers zoom a map. Driving itself stays in src/app/input.ts. Runs only while a controller
  * is connected.
  */
 import { connectedGamepad } from '../app/gamepad';
@@ -56,11 +56,13 @@ export interface GamepadMenuHost {
   back(): void;
   /** Start: pause while driving, resume from the pause menu. */
   start(): void;
+  /** Shoulder buttons and triggers: right closer, left wider. */
+  zoom?(direction: 1 | -1): void;
 }
 const REPEAT_FIRST_MS = 380, REPEAT_MS = 130, POLL_MS = 50;
 
 export class GamepadMenu {
-  private padIndex = -1; private timer = 0; private held = new Set<string>(); private repeatAt = 0; private readonly abort = new AbortController();
+  private padIndex = -1; private timer = 0; private held = new Set<string>(); private repeatAt = 0; private zoomAt = 0; private readonly abort = new AbortController();
   constructor(private readonly host: GamepadMenuHost) {
     window.addEventListener('gamepadconnected', () => { if (!this.timer) this.timer = window.setInterval(() => this.poll(performance.now()), POLL_MS); }, { signal: this.abort.signal });
     window.addEventListener('gamepaddisconnected', () => { if (!this.pad()) this.stop(); }, { signal: this.abort.signal });
@@ -73,14 +75,18 @@ export class GamepadMenu {
     const pressed = (i: number) => !!pad.buttons[i]?.pressed, x = pad.axes[0] ?? 0, y = pad.axes[1] ?? 0, down = new Set<string>();
     if (pressed(0)) down.add('press'); if (pressed(1)) down.add('back'); if (pressed(9)) down.add('start');
     if (pressed(12) || y < -.6) down.add('up'); else if (pressed(13) || y > .6) down.add('down'); else if (pressed(14) || x < -.6) down.add('left'); else if (pressed(15) || x > .6) down.add('right');
+    if (pressed(5) || pressed(7)) down.add('closer'); else if (pressed(4) || pressed(6)) down.add('wider');
     const fresh = (name: string) => down.has(name) && !this.held.has(name), root = this.host.root();
     const direction = (['up', 'down', 'left', 'right'] as const).find(name => down.has(name));
     const move = direction && (fresh(direction) || now >= this.repeatAt) ? direction : null;
     if (move) this.repeatAt = now + (fresh(move) ? REPEAT_FIRST_MS : REPEAT_MS);
+    const zoom = (['closer', 'wider'] as const).find(name => down.has(name)), zooms = zoom && (fresh(zoom) || now >= this.zoomAt) ? zoom : null;
+    if (zooms) this.zoomAt = now + (fresh(zooms) ? REPEAT_FIRST_MS : REPEAT_MS);
     const start = fresh('start'), press = fresh('press'), back = fresh('back');
     this.held = down;
     if (start) { this.host.start(); return; }
     if (!root) return;
+    if (zooms) this.host.zoom?.(zooms === 'closer' ? 1 : -1);
     if (move && !((move === 'left' || move === 'right') && adjustControl(document.activeElement, move === 'left' ? -1 : 1))) moveFocus(root, move);
     if (press) { const active = document.activeElement; if (active instanceof HTMLElement && root.contains(active)) active.click(); else moveFocus(root, 'down'); }
     if (back) this.host.back();

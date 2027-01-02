@@ -16,6 +16,10 @@ export const RACING_LANES = {
   holdS: 1.2, returnHoldS: 1,
   /** Oncoming lane: seconds left over between being back and meeting someone, longest pass, and extra room to pull back in (m). */
   spareS: 2, passMaxS: 8, clearM: 14,
+  /** Another car this near in length (m) counts as alongside, and one from behind in the same lane that is there within so many seconds. */
+  besideM: 3, comesS: 1.5,
+  /** Braking (m/s²) counted on from a faster car behind when coming back in front of it. */
+  brakesMps2: 5,
 } as const;
 
 export interface RacingLaneState { index: number; offsetM: number; heldUntilS: number; decidedAtS: number;
@@ -91,10 +95,18 @@ export function chooseRacingLane(lane: RacingLaneState, view: RacingLaneView, ob
     const beside = others.filter(o => o.direction === 1 && inLane(o, last)), meet = meetS(speed);
     const next = beside.filter(o => o.progressM > view.progressM - half(o) - 4).sort((a, b) => a.progressM - b.progressM)[0];
     const passS = next ? (next.progressM - view.progressM + half(next) + 6) / Math.max(3, Math.max(speed, Math.min(view.wantedMps, speed + 6)) - next.speedMps) : 0;
-    const back = beside.every(o => { const gap = o.progressM - view.progressM; return gap > 0 ? gap > half(o) + 3 + Math.max(0, speed - o.speedMps) * (o.speedMps < 3 ? 2.2 : .7) : -gap > half(o) + 3 + Math.max(0, o.speedMps - speed); });
+    const back = beside.every(o => { const gap = o.progressM - view.progressM; const closing = Math.max(0, o.speedMps - speed);
+      // Not in front of one that comes up so much faster that it could not slow down in time, unless someone comes the other way.
+      return gap > 0 ? gap > half(o) + 3 + Math.max(0, speed - o.speedMps) * (o.speedMps < 3 ? 2.2 : .7) : -gap > half(o) + 3 + closing + (meet > R.closingS ? closing * closing / (2 * R.brakesMps2) : 0); });
     const queue = next && next.progressM - view.progressM < 40 + speed * 1.5 && next.speedMps < Math.min(view.wantedMps, speed + 1) - 1.5;
     if (back && (!queue || meet < passS + 1)) { lane.index = last; lane.heldUntilS = view.elapsedS + R.returnHoldS; }
     return null;
+  }
+  // Still on its way over, and someone has come alongside in that lane since, or will have in a moment: it stays where it was.
+  const near = view.lanesM.slice(0, view.own).reduce((best, at, index) => Math.abs(at - view.lateralM) < Math.abs(view.lanesM[best]! - view.lateralM) ? index : best, 0);
+  if (near !== lane.index && shutM(near) === undefined && others.some(o => o.direction === 1 && Math.abs(o.laneOffsetM - view.lanesM[lane.index]!) < 1.7 && (Math.abs(o.progressM - view.progressM) < half(o) + R.besideM
+    || o.progressM < view.progressM && view.progressM - o.progressM < half(o) + R.besideM + (o.speedMps - speed) * R.comesS))) {
+    lane.index = near; lane.heldUntilS = view.elapsedS + R.holdS; return null;
   }
   const shut = shutM(lane.index), endM = shut === undefined ? null : view.progressM + shut - view.lengthM / 2 - 12;
   if (shut !== undefined) {
@@ -120,7 +132,7 @@ export function chooseRacingLane(lane: RacingLaneState, view: RacingLaneView, ob
   const slow = ahead(last).filter(o => o.speedMps < Math.min(view.wantedMps, Math.max(speed, 12) + 1) - 2).sort((a, b) => a.progressM - b.progressM);
   if (!slow.length) return endM;
   // Everything nose to tail with the first slow car has to be passed in one go.
-  let tail = slow[0]!; for (const o of ahead(last)) if (o.progressM > tail.progressM && o.progressM - tail.progressM < half(o) + tail.lengthM / 2 + R.clearM + 8) tail = o;
+  let tail = slow[0]!; for (const o of ahead(last).sort((a, b) => a.progressM - b.progressM)) if (o.progressM > tail.progressM && o.progressM - tail.progressM < half(o) + tail.lengthM / 2 + R.clearM + 8) tail = o;
   const rate = Math.max(speed, Math.min(view.wantedMps, speed + 6)), relative = rate - tail.speedMps, passS = relative > 1 ? (tail.progressM - view.progressM + half(tail) + R.clearM) / relative : Infinity;
   const standing = tail.speedMps < 3, needS = standing ? Math.max(passS, 6) : passS;
   // Out early enough to be across before it reaches the car: later than that it has to slow down behind it first.

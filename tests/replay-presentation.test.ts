@@ -57,3 +57,17 @@ describe('detached recorded vehicle presentation', () => {
     const rendered = replayVehicleState(f.record); expect(rendered.definitionId).toBe(f.record.carId); expect(rendered.position).toEqual({ x: 10, y: 4, z: 30 });
   });
 });
+
+it.each([1.5, 2, 3])('keeps carried-forward roadside damage detached at replay time %s', time => {
+  const { data } = fixture();
+  data.frames[0]!.surroundings = { at: 0, walls: [{ x: 2, y: 3, z: 4, nx: 1, nz: 0, dv: 12 }], trees: [], land: [], props: [] };
+  const middle = structuredClone(data.frames[1]!); middle.timeS = 1; middle.worldUtcMs -= 1000;
+  data.frames.splice(1, 0, middle);
+  const recording = importReplay(JSON.stringify(data), data.datasetId, data.routeHash);
+  const before = structuredClone(recording);
+  const sample = sampleReplay(recording, time)!;
+  expect(sample.surroundings?.walls[0]?.dv).toBe(12);
+  sample.surroundings!.walls[0]!.dv = 99;
+  expect(recording).toEqual(before);
+  expect(sampleReplay(recording, time)!.surroundings?.walls[0]?.dv).toBe(12);
+});

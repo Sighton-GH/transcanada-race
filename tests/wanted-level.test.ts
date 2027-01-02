@@ -143,6 +143,22 @@ describe('wanted level: cooling down', () => {
     expect(state.wanted!.lastEvent).toBe('escaped'); expect(state.requestedGroundUnits).toBe(0);
   });
 
+  it('requires a fresh clean period after an unwitnessed at-fault collision', () => {
+    const state = createPursuit('balanced'), clock = { t: 0 };
+    state.wanted!.offences = 1; state.wanted!.total = 1;
+    const fade = PURSUIT_PRESETS.balanced.fadeS;
+    run(state, fade - 1, cruise(25), clock);
+    run(state, DT, cruise(20, { collisionSeverity: .3, collisionWith: 'object', witness: 'none' }), clock);
+    run(state, 2, cruise(25), clock);
+    expect(offences(state)).toBe(1);
+    run(state, fade, cruise(25), clock);
+    expect(offences(state)).toBe(0);
+    state.wanted!.offences = 1;
+    run(state, fade - 1, cruise(25), clock);
+    run(state, DT, cruise(20, { collisionSeverity: .3, collisionWith: 'vehicle', witness: 'none', impactAtFault: false }), clock);
+    run(state, 2, cruise(25), clock);
+    expect(offences(state)).toBe(0);
+  });
   it('outside a chase, clean driving out of sight forgives one offence per fade time', () => {
     const state = createPursuit('balanced'), clock = { t: 0 };
     state.wanted!.offences = 2; state.wanted!.total = 2;

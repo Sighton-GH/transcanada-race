@@ -32,6 +32,16 @@ export const IDLE_INPUT: Readonly<VehicleInput> = Object.freeze({ throttle: 0, b
  * from the internally integrated position during normal driving.
  */
 export function stepVehicle(state: VehicleState, input: VehicleInput, environment: VehicleEnvironment = {}, dt = VEHICLE_FIXED_DT): VehicleTelemetry {
+  return stepVehicleState(state, input, environment, dt, true);
+}
+/** Same fixed-step dynamics and state integration, without allocating contact telemetry nobody reads.
+ * Used only by off-screen simulation and calibration; physical chassis still consume stepVehicle. */
+export function advanceVehicle(state: VehicleState, input: VehicleInput, environment: VehicleEnvironment = {}, dt = VEHICLE_FIXED_DT): void {
+  stepVehicleState(state, input, environment, dt, false);
+}
+function stepVehicleState(state: VehicleState, input: VehicleInput, environment: VehicleEnvironment, dt: number, telemetry: true): VehicleTelemetry;
+function stepVehicleState(state: VehicleState, input: VehicleInput, environment: VehicleEnvironment, dt: number, telemetry: false): void;
+function stepVehicleState(state: VehicleState, input: VehicleInput, environment: VehicleEnvironment, dt: number, telemetry: boolean): VehicleTelemetry | void {
   if (!Number.isFinite(dt) || dt <= 0 || dt > 1 / 30) throw new Error('Vehicle step must be positive and no larger than 1/30 second; runtime uses 1/120.');
   const own = getVehicleDefinition(state.definitionId), def = helpedDefinition(own, environment.autodriveHelp);
   if (environment.externalMotion) {
@@ -354,11 +364,11 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   }
   const distance = Math.hypot(speed, state.lateralSpeedMps) * dt;
   state.distanceM += distance; state.peakSpeedMps = Math.max(state.peakSpeedMps, absSpeed);
-  const wheelForces: WheelForce[] = WHEEL_IDS.map((id, index) => {
+  const wheelForces: WheelForce[] | undefined = telemetry ? [] : undefined;
+  for (let index = 0; index < WHEEL_IDS.length; index++) {
+    const id = WHEEL_IDS[index]!;
     const front = id.startsWith('front'); const left = id.endsWith('Left'); const w = state.wheels[id];
     const driven = def.drivetrain === 'awd' || !front;
-    const axleLoad = front ? frontLoad : rearLoad;
-    const forceShare = axleLoad > 0 ? (capacity[index] ?? 0) / axleLoad : 0;
     w.slipRatio = driven && wheelSpin ? (state.assists.traction ? 0.08 : 0.35) : brakeLock ? -0.95 : 0;
     w.slipAngleRad = front ? frontSlip : rearSlip;
     w.angularSpeedRad = speed / (def.wheelRadiusM*(state.damage.flats?.[id]!==undefined?1-.18*state.damage.wheels[id]:1)) * (1 + w.slipRatio);
@@ -370,15 +380,19 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     w.angleRad = (w.angleRad + w.angularSpeedRad * dt) % (Math.PI * 2);
     const tyreWork = Math.abs(w.slipAngleRad) * absSpeed * 0.8 + Math.abs(w.slipRatio) * absSpeed * 0.3;
     w.temperatureC += (tyreWork - (w.temperatureC - ambient) * 0.06) * dt;
-    return { id, grounded: w.grounded,
-      positionLocalM: { x: (left ? -1 : 1) * def.trackM / 2, y: -def.cogHeightM, z: front ? a : -b },
-      forceLocalN: {
-        x: (front ? frontLat : rearLat) * forceShare,
-        y: normalLoads[index] ?? 0,
-        z: (front ? axleFx.front : axleFx.rear) * forceShare,
-      },
-    };
-  });
+    if (wheelForces) {
+      const axleLoad = front ? frontLoad : rearLoad;
+      const forceShare = axleLoad > 0 ? (capacity[index] ?? 0) / axleLoad : 0;
+      wheelForces.push({ id, grounded: w.grounded,
+        positionLocalM: { x: (left ? -1 : 1) * def.trackM / 2, y: -def.cogHeightM, z: front ? a : -b },
+        forceLocalN: {
+          x: (front ? frontLat : rearLat) * forceShare,
+          y: normalLoads[index] ?? 0,
+          z: (front ? axleFx.front : axleFx.rear) * forceShare,
+        },
+      });
+    }
+  }
   // Energy is drawn from actual tractive work plus bounded idle/accessory and launch losses.
   const shaftPower = Math.min(powerBudget, Math.max(0, deliveredDrive * speed / driveEfficiency) + throttle * Math.min(18000, powerBudget * 0.02));
   const brakingWorkW = Math.max(0, deliveredBrakeSigned * speed);
@@ -422,6 +436,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     brakeJPerKg: (brakingWorkW - regenPower) * dt / def.massKg, springTravelM, rough: Boolean(environment.rough) });
   collectFilm(state, environment, distance, dt);
   stepService(state, environment, dt);
+  if (!wheelForces) return;
   return { longitudinalForceN: longitudinalForce, lateralForceN: lateralForce, yawTorqueNm: yawTorque,
     driveForceN: deliveredDrive, brakeForceN: Math.abs(deliveredBrakeSigned), dragForceN: drag, downforceN: downforce,
     rollingForceN: deliveredRolling, powerW: shaftPower, regenPowerW: regenPower, throttle, brake, tyreGrip, wheelForces,

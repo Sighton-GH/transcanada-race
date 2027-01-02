@@ -1,10 +1,51 @@
 # Development status
 
+## Rivals in cars like yours, from beginners to aces (G05, G09, G30, D39)
+
+The owner asked for more competition, with drivers of different skill. Measured on `f5acc6d3` and on this work, out of sight on a dry, empty road.
+
+- **Cars:** every rival drives a car within 5% of the player's over the whole race, the player's own model among them (`src/ai/field-pace.ts`, `STAGE_MINUTES`). Before, all ten
+  models took part whatever the player drove. The figures are whole races by one driver; a changed car needs a new one (`tests/field-pace.test.ts` drives three again).
+- **Drivers:** pace .66 to 1 in the cast (`src/ai/rivals.ts`), before .79 to .95. `rivalStyle` goes on beyond both ends, and between them it is as it was, so a race
+  saved earlier keeps the drivers it had. The best stay under their car's top speed and ask the tyres for at most 82% of their grip. No catch-up, no extra power.
+
+| First to last over 944 km | Time | Average |
+|---|---|---|
+| Before, any car | 220 to 247 min | 257 to 230 km/h |
+| Atlas V16, Boreal X and the like | 214 to 259 min | 264 to 219 km/h |
+| Monarch SS | 215 to 283 min | 264 to 200 km/h |
+| Kestrel H | 218 to 283 min | 259 to 200 km/h |
+| Aurora E | 224 to 283 min | 252 to 200 km/h |
+
+- **Near and far alike:** alone near the player with full physics, a driver covers 96 to 99% of what the same driver does out of sight (six stretches of 75 to 100 s). In ten such
+  drives in six cars, nine of them by the best drivers, nobody touched anything or left the road. A climb slowed wasteful drivers only near the player; now it does everywhere (`gradeAt`).
+- **The start on a two-way road:** each car waited until the one ahead rolled, and the back row stood for 8 s. The grid now gets away within 1 s (`GRID_LEAVES_S`).
+- **Coming back from the oncoming lane:** a slow car no longer moves over right in front of one closing at race speed, and that one slows as soon as it sees the move. In 14 packs of 45 s
+  in traffic on two-way roads 3 rivals were damaged, all in one pile-up as the player's autopilot squeezed past; before, 4 in 20 packs, all lightly.
+- **The autopilot no longer steers across the car beside it.** With both ways shut it planned a path through a car alongside, because crossing one cost nothing at low speed, and it counted on gaps
+  that open only for a speed it never drops to (`besideCost`, `waitMps` in `src/ai/flat-out.ts`). A rival also gives up a lane change when someone comes alongside in that lane (`rival-lanes.ts`).
+  40 drives of 45 s from the grid (ten cars, four starting places, without the autopilot's extra grip): no hits and 7 faint scrapes, before this 7 hits and 27 scrapes.
+- **The autopilot in traffic among the new rivals** averaged 322 km/h over six drives of 50 s, 341 among the old ones, and touched nothing in either. The new steering took nothing off it.
+- Left out of the change this began with (`00625a6a`): bigger batteries for the two electric cars. They would change the player's own cars and sourced figures, and an older save's full battery would read 46%.
+- Not measured: a person driving, and whole races in rain, snow or traffic.
+
 ## Old arrow keys, a drive that could not be read, lighter traffic steps (G08, G09, G15, G16)
 
 - **Keys:** older settings could give an arrow key a second job, so that Arrow Up drove and boosted at once. Loading now gives back only that action its usual key.
 - **Saves:** where the storage did not answer at the start, a new drive could be written over the old one without a question. Now the pause menu asks. A new drive over a broken save, or over none, still starts and saves. Tests: `tests/storage-connection.test.ts`, `tests/unread-save-game.test.ts`.
 - **Traffic:** the cars ahead are sorted by lane once a step: 18 down to 7 microseconds a step for 51 cars, with the same result to the byte. The player's place on the road is looked up once less a step.
+
+## The maps show the land from above (G08, G12, G16, G17)
+
+- **Both maps were a yellow line on a dark ground.** The towns, side roads and borders had never loaded: `loadMinimapData` used the reader for world packages, which refuses any address outside
+  `/world/`, and the map lies under `/map/`; the error was swallowed. It has its own reader now and says so when it fails. The "Entering" signs, which need the same data, come with it.
+- **Land, water, hills, fields, streets and roofs under both maps**, painted in a worker from the mountain tiles, the far land and the land cells (`docs/MINIMAP.md`). New downloads: 170 KiB for the
+  whole road when a drive starts, then 5 to 15 KiB a square; closer squares use files the drive reads anyway.
+- **The Freeplay map zooms smoothly** from the whole road to 160 m round the pin (900 m before), draws every point of the road close up, and the slider steps 1 km, 100 m or 20 m with the zoom.
+- **The corner map draws less than it would have:** land and roads go into a picture of their own that is turned and moved, and painted anew about every 800 m.
+- Seen in drawings of the real map code, not yet in a browser. A square takes 45 to 110 ms from the mountain tiles and up to 1.1 s the first time from the land cells, in the worker (software, slow computer).
+- `tests/satellite-map.test.ts`, `tests/race-and-freeplay-menus.test.ts`, `tests/browser/highway-map.spec.ts`.
+
 
 ## Twilight keeps its warmth away from the sun
 

@@ -1,8 +1,26 @@
 # Corner map and "Entering" signs
 
+## The land from above
+
+Both maps lie on a picture of the land, painted from what the game already ships; nothing comes from a satellite service.
+
+| How close | What it is painted from |
+| --- | --- |
+| The whole road, and squares of 53 by 56 km (434 and 217 m a pixel) | Ready pictures, `public/map/land-*.webp` (106 files, about 720 KiB; the whole road is 170 KiB) |
+| 108 and 54 m a pixel | The mountain tiles: heights every 97 m and OpenStreetMap cover, 32 km either side of the road; the coarse far land beyond them |
+| 27 m to 1.7 m a pixel | The land cells beside the road over that: fields, lots, streets, water and, from 7 m, roofs |
+
+- `src/ui/satellite-paint.ts` paints, in a worker of its own (`src/app/satellite.worker.ts`). `src/ui/satellite-map.ts` asks for two squares at a time, draws what it
+  has and shows the coarser land until the sharper one is there, so no picture of the game waits for it. The far land ends in the maps' own dark ground.
+- The Freeplay map keeps 96 squares in memory (24 MiB) and lets go of all of them when it closes; the corner map keeps 24.
+- The corner map draws land, borders and roads into a canvas of its own, and only turns and moves that one. It is painted anew when the car has gone some 800 m, the zoom
+  changed or sharper land arrived (at most every 0.4 s).
+- `npm run land:build` paints the ready pictures again (needed when the mountain tiles or the far land change), `npm run land:check` compares; the tests run the check.
+- It is always summer on the map.
+
 ## Freeplay highway map
 
-In Pause, choose **Go to a place on the map**. Click or tap to snap the pin to the nearest highway point. Drag to pan, scroll or pinch to zoom, and choose **Whole road** to reset the view. The slider starts at the car's location. Use arrow keys or the controller's D-pad to step by a kilometre, or choose a named stop. **Drive from here** saves a new checkpoint. The car stops clear of incidents where possible and leaves at least 2 km to drive to Banff. You can jump again after arriving, unless the car is totalled. Race keeps the corner map for navigation only.
+In Pause, choose **Go to a place on the map**. Click or tap to snap the pin to the nearest highway point. Drag to pan, scroll or pinch to zoom, press twice to go close, or use **+**, **−** and **0** on the keyboard and the shoulder buttons or triggers of a controller. It goes from the whole road to about 160 m round the pin. **Close up** goes to the pin, **Whole road** back. The slider starts at the car's location. Use arrow keys or the controller's D-pad to step by a kilometre (100 m once the map shows less than 25 km to either side, 20 m below 2.5 km), or choose a named stop. **Drive from here** saves a new checkpoint. The car stops clear of incidents where possible and leaves at least 2 km to drive to Banff. You can jump again after arriving, unless the car is totalled. Race keeps the corner map for navigation only.
 
 ## Corner map
 
@@ -19,8 +37,8 @@ The HUD's corner map (`src/ui/minimap.ts`) is a canvas drawn up to 30 times a se
   ways into rings; the Fraser runs the length of the canyon as one long ring and Shuswap Lake as
   a multi-armed one. OpenStreetMap contributors, ODbL 1.0, credited with the rest in the asset.
 - **Municipalities.** Official boundaries from *Municipalities – Legally Defined
-  Administrative Areas of BC* and the City of Calgary, filled, outlined and named. The one
-  the car is in is shaded lighter and named at the top left of the map.
+  Administrative Areas of BC* and the City of Calgary, outlined and named (and filled until the land from above is there). The one
+  the car is in is named at the top left of the map.
 - **Communities.** National Road Network place names on the highway (Yale, Boston Bar,
   Savona, Field…) and the stage checkpoints with BC Geographical Names positions.
 - **The race road** of the current stage: the part already driven dimmed, the rest bright,
@@ -78,11 +96,6 @@ Licence – City of Calgary), BC Geographical Names.
 
 ## Not yet
 
-- **No water or coastline.** No usable source could be reached from the session that built
-  this: Overpass and the Natural Earth host are not reachable there, and the OpenStreetMap
-  land and lake files on npm (`@geo-maps`) are snapped to a grid of about 400 m, which drew
-  lakes as triangles. A water layer can be added from an OpenStreetMap fetch the way
-  `npm run osm:fetch` works for the roadside.
 - Roads outside the 21 BC towns are only the Trans-Canada Highway network.
 - Checked in unit tests and in canvas renders of the real drawing code
   (`@napi-rs/canvas`); not yet in a browser drive.
