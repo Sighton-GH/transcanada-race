@@ -1103,6 +1103,47 @@ describe('two tabs and one saved drive',()=>{
   expect(h.get('mode')).toBe('driving');expect(h.game.campaign.elapsedS).toBe(500);
   h.game.pause();expect(document.querySelector('[data-action="save-other"]')).toBeNull();drive(h,510);await h.call('action','save');expect(box.current!.campaign.elapsedS).toBe(510);
  });
+ async function delayedOtherChoice(){
+  const h=runtime();h.set('running',true);simulationTimerControl();h.set('canSave',()=>true);vi.stubGlobal('indexedDB',new FakeIDB());
+  const store=new BrowserSaveStore<VehicleState>(),other=new BrowserSaveStore<VehicleState>(),original=h.call<GameSnapshot<VehicleState>>('snapshot');
+  h.set('store',store);h.set('saved',original);await store.save(original);
+  const newer=structuredClone(original);newer.campaign.elapsedS=500;newer.campaign.worldUtcMs=newer.campaign.startUtcMs+500_000;await other.save(newer);
+  drive(h,60);h.game.pause();await h.call('action','save');expect(h.get('otherSave')).toBe(true);
+  const load=store.load.bind(store);let release:()=>void=()=>undefined;const gate=new Promise<void>(resolve=>{release=resolve;});
+  const deferred=vi.spyOn(store,'load').mockImplementationOnce(async(...args)=>{await gate;return load(...args);});
+  const selection=h.call('action','save-other');await vi.waitFor(()=>expect(deferred).toHaveBeenCalledOnce());
+  return {h,store,other,original,selection,release};
+ }
+ it('cancels a pending other-drive choice if the player resumes their own drive first',async()=>{
+  const {h,store,other,original,selection,release}=await delayedOtherChoice();
+  try{
+   await h.call('action','resume');expect(h.get('mode')).toBe('driving');expect(h.game.campaign.elapsedS).toBe(60);
+   release();await selection;
+   expect(h.game.campaign.elapsedS).toBe(60);expect(h.get('saved')).toBe(original);
+   await expect(store.save(original,{keepOthers:true})).rejects.toMatchObject({code:'conflict'});expect((await other.load())!.snapshot.campaign.elapsedS).toBe(500);
+  }finally{release();other.close();}
+ });
+ it('does not overwrite the shared save with a competing Save Here while opening another drive',async()=>{
+  const {h,other,selection,release}=await delayedOtherChoice();
+  try{
+   await h.call('action','save-here');expect((await other.load())!.snapshot.campaign.elapsedS).toBe(500);
+   release();await selection;expect(h.game.campaign.elapsedS).toBe(500);expect(h.get('mode')).toBe('driving');
+  }finally{release();other.close();}
+ });
+ it('finishes an intentional Save Here without opening a pause dialog over a resumed drive',async()=>{
+  const h=runtime(),box=shared(h);h.set('running',true);simulationTimerControl();await h.call('action','save');
+  const newer=structuredClone(box.current!);newer.campaign.elapsedS=500;newer.campaign.worldUtcMs=newer.campaign.startUtcMs+500_000;box.current=newer;
+  drive(h,60);h.game.pause();await h.call('action','save');expect(h.get('otherSave')).toBe(true);
+  const store=h.get('store') as BrowserSaveStore<VehicleState>,save=store.save.bind(store);let release:()=>void=()=>undefined;const gate=new Promise<void>(resolve=>{release=resolve;});
+  const pending=vi.spyOn(store,'save').mockImplementationOnce(async(...args)=>{await gate;return save(...args);});
+  const keeping=h.call('action','save-here');await vi.waitFor(()=>expect(pending).toHaveBeenCalledOnce());
+  try{
+   await h.call('action','save-other');expect(h.game.campaign.elapsedS).toBe(60);
+   await h.call('action','resume');expect(h.game.ui.modal).toBe('');
+   release();await keeping;
+   expect(box.current!.campaign.elapsedS).toBe(60);expect(h.get('mode')).toBe('driving');expect(h.game.ui.modal).toBe('');expect(h.game.campaign.paused).toBe(false);
+  }finally{release();}
+ });
  it('says in New drive when another tab is driving, without holding the dialog up',async()=>{
   const h=runtime();shared(h);let answer:(yes:boolean)=>void=()=>undefined;h.set('mode','menu');h.set('driveTab',{set:vi.fn(),another:()=>new Promise<boolean>(resolve=>{answer=resolve;})});
   const opened=h.call('action','new');expect(h.game.ui.modal).toBe('start');const notice=document.querySelector<HTMLElement>('#other-tab')!;expect(notice.hidden).toBe(true);

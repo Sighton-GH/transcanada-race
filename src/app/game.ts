@@ -200,7 +200,7 @@ export class TransCanadaGame {
  private readonly upkeep=new CarUpkeep();
  private routeMetadata!:RouteMetadata;private nitroDriver:NitroDriverInput={};private driveGripLimited=0;private fuelStop=new FuelStop([]);private lastImpact=0;private lastScrapeS=0;private lastEnergy=0;private lastDistance=0;private remapping:Action|null=null;private lastAutoSaveS=0;private resetRequested=false;private readonly direction=new DriveDirection();private readonly autopilot=new Autopilot();private autopilotOn=false;private autopilotLimiter:boolean|null=null;private autopilotRepairs=false;private autopilotLast:AutopilotStep|null=null;private readonly crash=new CrashSequence();private readonly countdown=new StartCountdown();private wantedSeen:{campaign:CampaignState|null;serial:number}={campaign:null,serial:0};
  private touch!:TouchControls;private readonly wakeLock=new DriveWakeLock();private readonly mobile=isMobileDevice();
- private lifecycle=0;private transitionBusy=false;private profileBusy=false;private fatal=false;private rendererNeedsRecovery=false;private drivingCamera:'chase'|'cockpit'='chase';private pauseReason='Your journey is paused.';private simulationTimer:number|null=null;private pendingSimulationCpuMs=0;private stallFrameTrace:FrameTrace[]|null=null;private stallContext:StallContext|null=null;private lastPresentationRafMs:number|null=null;private lastPresentationSeenMs:number|null=null;
+ private lifecycle=0;private transitionBusy=false;private saveChoiceEpoch=0;private profileBusy=false;private fatal=false;private rendererNeedsRecovery=false;private drivingCamera:'chase'|'cockpit'='chase';private pauseReason='Your journey is paused.';private simulationTimer:number|null=null;private pendingSimulationCpuMs=0;private stallFrameTrace:FrameTrace[]|null=null;private stallContext:StallContext|null=null;private lastPresentationRafMs:number|null=null;private lastPresentationSeenMs:number|null=null;
  private readonly abort=new AbortController();private metrics:number[]=[];private errorCount=0;private savedApi:Settings['api'];
  private readonly logbook:Recorder;
  private readonly recordingTrace:FrameTrace={atMs:0,rafIntervalMs:0,mode:'driving',clockMs:0,updateMs:0,audioMs:0,drawMs:0,hudMs:0,totalMs:0};
@@ -1059,6 +1059,8 @@ export class TransCanadaGame {
  }
  private async resume(audioReady?:Promise<boolean>,prepareRestored=false){
   if(['restart-required','coverage-end','finished'].includes(this.campaign.status)){this.ui.toast('Restore an available recovery checkpoint before continuing.');return;}
+  // Resuming the present drive supersedes an unfinished choice to open the other tab’s drive.
+  this.saveChoiceEpoch++;
   // Fingers left on the screen from before the pause do not drive.
   if(this.mode!=='driving')this.touch.release();
   if(this.rendererNeedsRecovery)await this.rebuildRenderer();
@@ -1261,7 +1263,7 @@ export class TransCanadaGame {
   if(!this.ready){if(action==='close'&&this.mode==='menu'&&this.ui.modal==='garage')this.ui.closeModal();return;}
   // Whatever else is pressed, the key being changed no longer waits.
   if(action!=='remap')this.remapping=null;
-  const transition=['begin','continue','restart','home','save-other','jump','replay-exit'].includes(action);if(transition&&this.transitionBusy)return;if(transition)this.transitionBusy=true;
+  const transition=['begin','continue','restart','home','save-here','save-other','jump','replay-exit'].includes(action);if(transition&&this.transitionBusy)return;if(transition)this.transitionBusy=true;
   const startsAudio=action==='begin'||action==='jump'||action==='save-other'||(action==='continue'&&!!this.saved)||(action==='restart'&&this.recoveryAvailable())||(action==='resume'&&!['restart-required','coverage-end','finished'].includes(this.campaign.status))||(action==='pause'&&this.mode==='paused')||(action==='close'&&this.ui.modal==='pause')||(action==='replay-play'&&!this.replayPlaying&&!this.replayExiting);
   const audioReady=startsAudio?this.unlockAudioGesture():undefined;
   try{switch(action){
@@ -1323,9 +1325,10 @@ export class TransCanadaGame {
     const outcome=requestRepair(this.vehicle,campaignWallet(this.campaign),this.isAtStation(this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350)));if(outcome.paid)this.repairing=this.vehicle;
     this.audio.playUI(outcome.ok?'service':'error');this.ui.toast(outcome.message);break;}
    case 'save':if(!this.canSave()){this.ui.toast('Save after the vehicle is safely on the road. Your recovery checkpoint is unchanged.');break;}try{await this.persist();this.ui.toast('Drive saved to this browser.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;
-   case 'save-here':if(this.mode!=='paused')break;try{await this.persist(this.canSave()||this.campaign.status==='finished'||!this.checkpoint?undefined:this.checkpoint,true);this.showPause();this.ui.toast('This drive is saved. The other tab asks before it saves over it.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;
-   case 'save-other':{if(this.mode!=='paused')break;const own=this.saved;let found=false;try{found=await this.readSave();}catch(error){this.saved=own;this.ui.toast(`The other tab's drive could not be opened. ${error instanceof Error?error.message:String(error)}`);break;}
-    if(found){await this.restore(this.saved!,false,audioReady);}break;}
+   case 'save-here':{if(this.mode!=='paused')break;const generation=this.lifecycle;try{await this.persist(this.canSave()||this.campaign.status==='finished'||!this.checkpoint?undefined:this.checkpoint,true);if(this.mode==='paused'&&generation===this.lifecycle)this.showPause();this.ui.toast('This drive is saved. The other tab asks before it saves over it.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;}
+   case 'save-other':{if(this.mode!=='paused')break;const own=this.saved,choice=++this.saveChoiceEpoch,generation=this.lifecycle,stillCurrent=()=>!this.abort.signal.aborted&&this.mode==='paused'&&generation===this.lifecycle&&choice===this.saveChoiceEpoch;
+    let found=false;try{found=await this.readSave(stillCurrent);}catch(error){if(stillCurrent()){this.saved=own;this.ui.toast(`The other tab's drive could not be opened. ${error instanceof Error?error.message:String(error)}`);}break;}
+    if(found&&stillCurrent()){await this.restore(this.saved!,false,audioReady);}break;}
    case 'restart':if(this.recoveryAvailable()){await this.restore(this.checkpoint!,true,audioReady);try{await this.persist();}catch(error){this.ui.toast(`Recovery restored in memory, but browser storage is unavailable: ${error instanceof Error?error.message:String(error)}`);}}else this.ui.toast('This drive has no stored recovery checkpoint. A manual save is not a checkpoint.');break;
    case 'map':if(this.mode==='paused'&&this.canJump())this.ui.showMap({progressM:this.campaign.progressM,heading:this.vehicle.heading},this.campaign.rivals.length>0,this.terrain);break;
    case 'jump':await this.jump(Number(value),audioReady);break;
