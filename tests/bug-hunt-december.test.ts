@@ -101,6 +101,21 @@ describe('G16 saves', () => {
     near(out.vehicle.service.truck, { x: 8, y: 1, z: 44 }); expect(out.vehicle.service.truck.heading).toBeCloseTo(out.vehicle.heading);
     const { velocity, heading } = out.campaign.worldActors.helicopter; expect(Math.atan2(velocity.x, velocity.z)).toBeCloseTo(heading, 3);
   });
+  it('keeps trailer articulation while rotating its world velocities into the joined race frame', () => {
+    const own = { lat: 49.3, lon: -123.1, height: 0 }, shared = { lat: 50.5, lon: -119, height: 0 };
+    const transform = new LocalFrame(own).transformTo(new LocalFrame(shared));
+    const tractor = createVehicleState('traffic-semi', { x: 30, y: 2, z: 44 });
+    const relative = [0, .2, -8, 0, 0, 0, 1], speed = { x: 20, y: 1, z: 3 }, spin = { x: .1, y: .3, z: -.2 }, springs = [.01,.02,.03,.04];
+    tractor.trailerPoses = [...relative, speed.x, speed.y, speed.z, spin.x, spin.y, spin.z, ...springs];
+    tractor.hitches = [0, 0, 0, spin.y];
+    const c = createCampaign({ carId: 'atlas-v16', mode: 'free-drive', seed: 1 }) as any;
+    c.worldActors = { ground: [{ vehicle: tractor }], helicopter: null };
+    const out = migrateHopeSave({ datasetId: 'hope', campaign: c, vehicle: createVehicleState('atlas-v16') } as any, { id: 'hope', data: { origin: own } } as any, { route: { id: 'race', frame: new LocalFrame(shared) } as any, routeHash: 'r' }) as any;
+    const rig = out.campaign.worldActors.ground[0].vehicle, v = transform.direction(speed), w = transform.direction(spin);
+    expect(rig.trailerPoses).toEqual([...relative, v.x, v.y, v.z, w.x, w.y, w.z, ...springs]);
+    expect(rig.hitches).toEqual([0, 0, 0, w.y]);
+    expect(tractor.trailerPoses).toEqual([...relative, speed.x, speed.y, speed.z, spin.x, spin.y, spin.z, ...springs]);
+  });
   it('opens the backup when this world refuses the newer save, and then does not keep the refused one in its place', async () => {
     const vehicle = createVehicleState('atlas-v16'), save = (routeHash: string) => encodeSave({ schemaVersion: 1, releaseId: 'x', datasetId: 'race', routeHash, campaign: { ...createCampaign({ carId: 'atlas-v16', mode: 'free-drive', seed: 1 }), datasetId: 'race', routeHash }, vehicle, globalPosition: { lat: 49, lon: -123, height: 0 }, settingsRef: 'settings:v1' } as any);
     const strange = await save('b'.repeat(64)), good = await save('a'.repeat(64)), store = new BrowserSaveStore('x') as any; store.pair = async () => ({ current: strange, backup: good });
