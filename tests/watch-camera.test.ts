@@ -274,3 +274,28 @@ it('borrows no additional meshes and preserves the live particle random stream t
   expect(snapshot(sceneA)).toEqual(snapshot(sceneB));expect(a.counts).toEqual(b.counts);
  }finally{a.dispose();b.dispose();engineA.dispose();engineB.dispose();}
 });
+
+it('keeps the replay cockpit still at a held braking frame and independent of previous live or replay seat motion',()=>{
+ const {renderer,camera,state,campaign}=rendererFixture();
+ Object.assign(Reflect.get(renderer,'settings'),{cameraShake:true,reducedMotion:false});
+ renderer.setCamera('cockpit');
+ renderer.update(state,campaign,0);const neutral=camera.rotation.clone();
+ state.accelerationMps2=-11;state.lateralAccelerationMps2=10;
+ for(let i=0;i<12;i++)renderer.update(state,campaign,.05);
+ expect(Math.abs(camera.rotation.x-neutral.x)).toBeGreaterThan(.01);
+ expect(Math.abs(camera.rotation.z-neutral.z)).toBeGreaterThan(.02);
+ const frame={timeS:3,worldUtcMs:campaign.worldUtcMs,progressM:0,vehicles:[],weather:campaign.weather,events:[]};
+ renderer.setReplayFrame(frame);
+ state.lateralAccelerationMps2=0;
+ renderer.update(state,campaign,0);const first=camera.rotation.clone();
+ for(let i=0;i<12;i++)renderer.update(state,campaign,.05);
+ expect.soft(Vector3.Distance(first,camera.rotation),'paused replay drift').toBeLessThan(1e-8);
+ expect.soft(Vector3.Distance(neutral,camera.rotation),'live seat motion leak').toBeLessThan(1e-8);
+ state.accelerationMps2=9;renderer.setReplayFrame({...frame,timeS:8});renderer.update(state,campaign,.05);
+ state.accelerationMps2=-11;renderer.setReplayFrame(frame);renderer.update(state,campaign,.05);
+ expect.soft(Vector3.Distance(first,camera.rotation),'backward seek').toBeLessThan(1e-8);
+ renderer.setReplayFrame(null);state.lateralAccelerationMps2=10;
+ for(let i=0;i<12;i++)renderer.update(state,campaign,.05);
+ expect(Math.abs(camera.rotation.x-neutral.x)).toBeGreaterThan(.01);
+ expect(Math.abs(camera.rotation.z-neutral.z)).toBeGreaterThan(.02);
+});

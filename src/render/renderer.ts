@@ -548,7 +548,9 @@ export class GameRenderer {
   // Reuse the quaternion, but assign it via the setter to invalidate Babylon’s cached world matrix.
   const player=this.player;player.root.position.set(state.position.x-this.origin.x,state.position.y-this.origin.y,state.position.z-this.origin.z);const pose=rotation??state.rotation,playerTurn=player.root.rotationQuaternion??new Quaternion();if(pose)playerTurn.set(pose.x,pose.y,pose.z,pose.w);else Quaternion.RotationYawPitchRollToRef(state.heading,0,0,playerTurn);player.root.rotationQuaternion=playerTurn;
   const forward=new Vector3(Math.sin(state.heading),0,Math.cos(state.heading)),pos=player.root.position;{const before=this.look.zoom.seat;this.look.update(dt,state.speedMps,this.settings.reducedMotion);if(this.look.zoom.seat!==before)this.applyFov();}
-  if(this.mode==="cockpit"&&this.settings.cameraShake&&!this.settings.reducedMotion)this.seatMotion.step(getVehicleDefinition(state.definitionId).massKg,state.lateralAccelerationMps2,state.accelerationMps2,dt);else this.seatMotion.reset();
+  // The recorded pose already carries the physical body motion; the live
+  // camera spring is not recorded and must not advance at a held replay cursor.
+  if(this.mode==="cockpit"&&this.settings.cameraShake&&!this.settings.reducedMotion&&!this.replayFrame)this.seatMotion.step(getVehicleDefinition(state.definitionId).massKg,state.lateralAccelerationMps2,state.accelerationMps2,dt);else this.seatMotion.reset();
   if(this.arrival.observe(campaign.status==='finished',!!this.replayFrame))clearArrival(this.canvas);
   this.letOrbitOut();
   this.showroom.show(this.garageView&&this.mode==='menu',player,this.playerDefinition,this.orbit);
