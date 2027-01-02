@@ -285,8 +285,8 @@ export class TransCanadaGame {
  }
  /** From the menu, where no drive of this tab's is at stake: takes up what another tab has saved since. */
  private lookForOtherSave(){if(this.ready&&!this.transitionBusy)void this.readOtherSave();}
- private async readOtherSave(duringTransition=false){
-  const generation=this.lifecycle,stillCurrent=()=>!this.abort.signal.aborted&&this.mode==='menu'&&generation===this.lifecycle&&(duringTransition||!this.transitionBusy);
+ private async readOtherSave(duringTransition=false,stillRelevant=()=>true){
+  const generation=this.lifecycle,stillCurrent=()=>!this.abort.signal.aborted&&this.mode==='menu'&&generation===this.lifecycle&&(duringTransition||!this.transitionBusy)&&stillRelevant();
   if(!stillCurrent())return;
   try{if(await this.store.changedElsewhere()&&stillCurrent())await this.readSave(stillCurrent);}catch(error){if(stillCurrent())console.warn('The save could not be read again',error);}
  }
@@ -1434,13 +1434,30 @@ export class TransCanadaGame {
    try{const data=await decodeReplayFile(await file.arrayBuffer(),this.route.id,this.manifest.route.sha256);if(generation!==this.lifecycle)return;if(this.race||this.route.id==='nrn-bc-hope-offline-v1'&&data.canyonVersion!==undefined&&data.canyonVersion>=2&&data.canyonVersion<ROAD_GEOMETRY_VERSION)migrateCanyonReplay(this.route,data,SOURCE_REVISION);if(await this.openReplay(data))this.ui.toast('Replay imported. Your paused drive is unchanged.');}
    finally{this.transitionBusy=false;target.value='';}
   }
-  if(target.id==='import-save'&&target instanceof HTMLInputElement&&target.files?.[0]){if(target.files[0].size>4*1024**2+1024)throw new Error('Save file exceeds 4 MiB');if(this.transitionBusy)return;this.transitionBusy=true;try{const snapshot=await this.decodeSaveFile(await target.files[0].text());validateRestoreWorld(snapshot,this.route.frame);if(await this.store.changedElsewhere()){
-   // At the main menu no drive is at stake here: the other tab's is taken up as the saved one, and importing again replaces it.
-   if(this.mode==='menu'){await this.readOtherSave(true);if(this.ui.modal==='saves')this.ui.saves();throw new Error('Not imported yet: another tab has saved a drive since. Continue journey opens that one. To replace it, import the file again.');}
-   this.otherSave=true;this.showPause();throw new Error('Not imported: another tab has saved a drive since. Choose first which one to keep.');}let restoredRecovery=false;
-   await this.restore(snapshot,false,undefined,restored=>{restoredRecovery=restored!==snapshot;return this.keepImported(restored);});if(!this.unfinished&&!restoredRecovery)this.ui.toast('Imported saved drive.');}catch(error){
-   // The drive is open but could not start, as when the graphics card answers too late: the pause menu says so and goes on from there. A word in passing left the car standing on the road.
-   if(this.movingHandoff&&!this.ready||this.mode==='driving'&&this.campaign.paused)this.fail(error);else throw error;}finally{this.transitionBusy=false;target.value='';}}
+  if(target.id==='import-save'&&target instanceof HTMLInputElement&&target.files?.[0]){
+   if(!['menu','paused'].includes(this.mode)||this.transitionBusy)return;
+   const file=target.files[0];if(file.size>4*1024**2+1024)throw new Error('Save file exceeds 4 MiB');
+   const generation=this.lifecycle,choice=this.saveChoiceEpoch,mode=this.mode,modal=this.ui.modal,attached=target.isConnected;
+   const stillCurrent=()=>!this.abort.signal.aborted&&generation===this.lifecycle&&choice===this.saveChoiceEpoch&&mode===this.mode&&modal===this.ui.modal&&(!attached||target.isConnected);
+   this.transitionBusy=true;let handling=false;
+   try{
+    const text=await file.text();if(!stillCurrent())return;
+    const snapshot=await this.decodeSaveFile(text);if(!stillCurrent())return;
+    validateRestoreWorld(snapshot,this.route.frame);
+    const changed=await this.store.changedElsewhere();if(!stillCurrent())return;
+    if(changed){
+     // At the main menu no drive is at stake here: the other tab's is taken up as the saved one, and importing again replaces it.
+     if(this.mode==='menu'){await this.readOtherSave(true,stillCurrent);if(!stillCurrent())return;handling=true;if(this.ui.modal==='saves')this.ui.saves();throw new Error('Not imported yet: another tab has saved a drive since. Continue journey opens that one. To replace it, import the file again.');}
+     handling=true;this.otherSave=true;this.showPause();throw new Error('Not imported: another tab has saved a drive since. Choose first which one to keep.');
+    }
+    handling=true;let restoredRecovery=false;
+    await this.restore(snapshot,false,undefined,restored=>{restoredRecovery=restored!==snapshot;return this.keepImported(restored);});if(!this.unfinished&&!restoredRecovery&&!this.abort.signal.aborted)this.ui.toast('Imported saved drive.');
+   }catch(error){
+    if(this.abort.signal.aborted||!handling&&!stillCurrent())return;
+    // The drive is open but could not start, as when the graphics card answers too late: the pause menu says so and goes on from there. A word in passing left the car standing on the road.
+    if(this.movingHandoff&&!this.ready||this.mode==='driving'&&this.campaign.paused)this.fail(error);else throw error;
+   }finally{this.transitionBusy=false;target.value='';}
+  }
  }
  private applySettings(){this.crash.slowMotion=this.settings.wreckSlowMotion;this.crash.setReducedMotion(this.settings.reducedMotion||!this.settings.cameraShake);if(!saveSettings(this.settings))this.ui.toast('Browser settings storage is unavailable. These preferences apply for this session.');this.ui.updateBindings(this.settings);this.audio.updateSettings(this.settings);this.input.updateSettings(this.settings);this.touch.configure(this.settings);this.syncAssists();if(this.renderer)this.renderer.setQuality(this.settings);document.documentElement.style.setProperty('--text-scale',String(this.settings.textScale));}
  private fail(error:unknown){if(this.fatal||this.abort.signal.aborted)return;

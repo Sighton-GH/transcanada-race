@@ -193,6 +193,61 @@ describe('safe progress and recovery persistence',()=>{
    expect(document.querySelector('#toast')?.textContent).toMatch(/last checkpoint/);
   }finally{h.set('movingHandoff',false);}
  });
+ async function delayedSaveImport(h:ReturnType<typeof runtime>){
+  const source=snapshotFor(h.route);source.campaign.elapsedS=500;source.campaign.worldUtcMs+=500_000;
+  const text=await encodeSave(source),file=new File([text],'delayed-save.json'),input=document.querySelector<HTMLInputElement>('#import-save')!;
+  let release:(text:string)=>void=()=>undefined;vi.spyOn(file,'text').mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  Object.defineProperty(input,'files',{value:[file]});const importing=h.call('change',{target:input});
+  return {importing,release:()=>release(text)};
+ }
+ it('does not import a save over the present drive after a paused player resumes while reading the file',async()=>{
+  const h=runtime();h.set('running',true);simulationTimerControl();h.game.campaign.elapsedS=60;h.game.campaign.worldUtcMs+=60_000;h.game.pause();
+  const {importing,release}=await delayedSaveImport(h);
+  try{
+   await h.call('action','resume');expect(h.game.campaign.elapsedS).toBe(60);release();await importing;
+   expect(h.game.campaign.elapsedS).toBe(60);expect(h.get('mode')).toBe('driving');expect(h.store.save).not.toHaveBeenCalled();
+  }finally{release();}
+ });
+ it('does not import a save after the player closes its menu file dialog during reading',async()=>{
+  const h=runtime();h.set('mode','menu');h.game.ui.setMode('menu');h.game.ui.saves();
+  const {importing,release}=await delayedSaveImport(h);
+  try{
+   await h.call('action','close');expect(h.game.ui.modal).toBe('');release();await importing;
+   expect(h.get('mode')).toBe('menu');expect(h.game.ui.modal).toBe('');expect(h.store.save).not.toHaveBeenCalled();
+  }finally{release();}
+ });
+ it('ignores a late import conflict after the player has resumed the present drive',async()=>{
+  const h=runtime();h.set('running',true);simulationTimerControl();h.game.pause();
+  let release:(changed:boolean)=>void=()=>undefined;h.store.changedElsewhere.mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  const source=snapshotFor(h.route),input=document.querySelector<HTMLInputElement>('#import-save')!;Object.defineProperty(input,'files',{value:[new File([await encodeSave(source)],'delayed-conflict.json')]});
+  const importing=h.call('change',{target:input});try{
+   await vi.waitFor(()=>expect(h.store.changedElsewhere).toHaveBeenCalledOnce());await h.call('action','resume');release(true);
+   await expect(importing).resolves.toBeUndefined();expect(h.game.ui.modal).toBe('');expect(h.get('otherSave')).toBe(false);expect(h.store.save).not.toHaveBeenCalled();
+  }finally{release(false);}
+ });
+ it('abandons a decoded import result if its file dialog closes before asynchronous preparation finishes',async()=>{
+  const h=runtime();h.set('mode','menu');h.game.ui.setMode('menu');h.game.ui.saves();
+  const decode=(h.get('decodeSaveFile') as (text:string)=>Promise<GameSnapshot<VehicleState>>).bind(h.game);
+  let release:()=>void=()=>undefined;const gate=new Promise<void>(resolve=>{release=resolve;});let prepared=false;
+  h.set('decodeSaveFile',async(text:string)=>{const decoded=await decode(text);prepared=true;await gate;return decoded;});
+  const source=snapshotFor(h.route),input=document.querySelector<HTMLInputElement>('#import-save')!;Object.defineProperty(input,'files',{value:[new File([await encodeSave(source)],'prepared-save.json')]});
+  const importing=h.call('change',{target:input});try{
+   await vi.waitFor(()=>expect(prepared).toBe(true));await h.call('action','close');release();await importing;
+   expect(h.get('mode')).toBe('menu');expect(h.store.changedElsewhere).not.toHaveBeenCalled();expect(h.store.save).not.toHaveBeenCalled();
+  }finally{release();}
+ });
+ it('preserves an unseen other-tab save on first import and accepts an intentional retry',async()=>{
+  const h=runtime();h.set('mode','menu');h.game.ui.setMode('menu');h.game.ui.saves();
+  vi.stubGlobal('indexedDB',new FakeIDB());const store=new BrowserSaveStore<VehicleState>(),other=new BrowserSaveStore<VehicleState>(),original=h.call<GameSnapshot<VehicleState>>('snapshot');
+  h.set('store',store);h.set('saved',original);await store.save(original);
+  const newer=structuredClone(original);newer.campaign.elapsedS=500;newer.campaign.worldUtcMs+=500_000;await other.save(newer);
+  const source=snapshotFor(h.route);source.campaign.elapsedS=200;source.campaign.worldUtcMs+=200_000;const file=new File([await encodeSave(source)],'chosen-save.json');
+  const importing=()=>{const input=document.querySelector<HTMLInputElement>('#import-save')!;Object.defineProperty(input,'files',{value:[file]});return h.call('change',{target:input});};
+  try{
+   await expect(importing()).rejects.toThrow(/Not imported yet/);expect((await other.load())!.snapshot.campaign.elapsedS).toBe(500);expect(h.get('mode')).toBe('menu');
+   await importing();expect(h.game.campaign.elapsedS).toBe(200);expect(h.get('mode')).toBe('driving');const saved=await other.load();expect(saved!.snapshot.campaign.elapsedS).toBe(200);
+  }finally{other.close();}
+ });
  it('leaves the safe recovery snapshot unchanged when saving manual progress and tolerates a save write failure',async()=>{
   const h=runtime(),checkpoint=h.call<GameSnapshot<VehicleState>>('snapshot');h.set('checkpoint',checkpoint);
   h.game.campaign.elapsedS=2;h.game.campaign.worldUtcMs+=2000;
