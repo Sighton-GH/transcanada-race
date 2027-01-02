@@ -1272,7 +1272,9 @@ export class TransCanadaGame {
    else if(this.saved&&this.campaign.elapsedS-this.saved.campaign.elapsedS>5)kept='The car cannot be saved where it stands. Continue goes back to your last save.';
   }
   this.endAutopilot();
-  this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);setPaused(this.campaign,true);void this.wakeLock.set(false);await this.audio.pause();this.endCrash();this.restoreReplayVisual();parkDamage(this.vehicle);this.mode='menu';this.driveTab.set(false);this.replay=null;this.replayPlaying=false;this.ui.closeModal();this.ui.setMode('menu');this.renderer.setReplayFrame(null);
+  this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);setPaused(this.campaign,true);void this.wakeLock.set(false);
+  // The audio graph is silenced synchronously; a stalled device suspend must not hold the menu hostage.
+  void this.audio.pause().catch(error=>console.warn('Audio pause failed',error));this.endCrash();this.restoreReplayVisual();parkDamage(this.vehicle);this.mode='menu';this.driveTab.set(false);this.replay=null;this.replayPlaying=false;this.ui.closeModal();this.ui.setMode('menu');this.renderer.setReplayFrame(null);
   if(this.savedApi!==this.settings.api||this.rendererNeedsRecovery){
    await this.rebuildRenderer();
   }

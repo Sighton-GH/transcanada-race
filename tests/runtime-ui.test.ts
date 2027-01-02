@@ -306,6 +306,18 @@ describe('lifecycle and reachable interactions',()=>{
   // A subsequent intentional request still enters photo mode.
   await h.call('action','photo');expect(h.get('mode')).toBe('photo');expect(document.querySelector<HTMLElement>('#photo-tools')!.hidden).toBe(false);expect(h.renderer.setCamera).toHaveBeenLastCalledWith('photo');
  });
+ it('returns to the menu without waiting for the browser’s audio device to suspend',async()=>{
+  const h=runtime();h.set('running',true);simulationTimerControl();h.set('saved',h.call('snapshot'));h.game.pause();let release:()=>void=()=>undefined;mocks.audioPause.mockClear();mocks.audioPause.mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  const home=h.call('action','home');try{
+   await Promise.resolve();expect(h.get('mode')).toBe('menu');expect(h.game.ui.modal).toBe('');expect(h.renderer.setCamera).toHaveBeenLastCalledWith('menu');
+   await home;expect(h.get('transitionBusy')).toBe(false);
+   await h.call('action','continue');expect(h.get('mode')).toBe('driving');release();await Promise.resolve();expect(h.get('mode')).toBe('driving');
+  }finally{release();await home;}
+ });
+ it('does not abandon returning home because suspending an interrupted audio device failed',async()=>{
+  const h=runtime();h.game.pause();mocks.audioPause.mockRejectedValueOnce(new Error('Audio device interrupted'));
+  await expect(h.call('action','home')).resolves.toBeUndefined();expect(h.get('mode')).toBe('menu');expect(h.get('fatal')).toBe(false);
+ });
  it('focus loss while audio unlock is pending does not restart sound or driving afterwards',async()=>{
   const h=runtime();let unlock:()=>void=()=>undefined;mocks.audioUnlock.mockImplementationOnce(()=>new Promise<void>(resolve=>{unlock=resolve;}));
   const pending=h.call('action','resume');await Promise.resolve();h.game.pause('Focus lost');unlock();await pending;
