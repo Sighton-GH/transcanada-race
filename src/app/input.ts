@@ -36,7 +36,7 @@ function shiftTwin(code:string):string {
 }
 const moveTowards=(value:number,target:number,maxStep:number)=>Math.abs(target-value)<=maxStep+1e-9?target:value+Math.sign(target-value)*maxStep;
 export class InputController {
-  private brakePointer=false;
+  private brakePointer=false;private readonly brakeKeyboard=new Set<string>();
   /** Disabled for a moment by the game itself while driving goes on: keys pressed meanwhile still count afterwards. */
   private heldOver=false;
   private keys=new Set<string>(); private steering=0; private fullHeldS=0; private turnYawRate=0; private enabled=false; private speedMps=0; private motion:SteeringMotion|null=null;
@@ -60,11 +60,19 @@ export class InputController {
       },opts);
       for(const event of ['pointerup','pointercancel','lostpointercapture'])
         button.addEventListener(event,()=>{this.brakePointer=false;},opts);
+      button.addEventListener('blur',()=>this.brakeKeyboard.clear(),opts);
     }
     window.addEventListener('keydown',e=>{
       if(editableTarget(e.target)){this.clear();return;}
       // Escape still leaves the dialog while one of its fields has the focus.
       if(inputTarget(e.target)&&e.code!=='Escape')return;
+      if(button&&e.target===button&&BUTTON_ACTIVATION_KEYS.includes(e.code)){
+        // This button is a hold control, not a click action. Keep keyboard and pointer holds independent.
+        this.keys.delete(e.code);
+        if(!this.enabled||e.ctrlKey||e.metaKey||e.altKey)return;
+        e.preventDefault();if(!e.repeat||this.brakeKeyboard.has(e.code))this.brakeKeyboard.add(e.code);
+        this.touch?.show(false);return;
+      }
       if(nativeActionButton(e.target)&&BUTTON_ACTIVATION_KEYS.includes(e.code)){this.keys.delete(e.code);return;}
       // Leave browser and system shortcuts (Ctrl/Cmd/Alt combinations) to the browser.
       // Shift combinations still count, so Shift+W keeps the throttle and nitro both held.
@@ -76,9 +84,9 @@ export class InputController {
       if(binding && !e.repeat && !DRIVING_ACTIONS.includes(binding)) this.action(binding);
     },opts);
     window.addEventListener('keyup',e=>{
-      this.keys.delete(e.code);
+      this.keys.delete(e.code);this.brakeKeyboard.delete(e.code);
       // macOS does not send keyup for keys released while Command is held.
-      if(e.code==='MetaLeft'||e.code==='MetaRight')this.keys.clear();
+      if(e.code==='MetaLeft'||e.code==='MetaRight'){this.keys.clear();this.brakeKeyboard.clear();}
     },opts);
     // On a phone the window loses focus to a keyboard, a permission sheet or full screen while the game stays
     // in view and the fingers keep driving; only a hidden page pauses there. A laptop with a touch screen has other
@@ -88,8 +96,9 @@ export class InputController {
     // A context menu or a focused form control swallows the matching keyup.
     window.addEventListener('contextmenu',()=>this.clear(),opts);
     document.addEventListener('focusin',e=>{
+      if(e.target!==button)this.brakeKeyboard.clear();
       if(inputTarget(e.target)||editableTarget(e.target))this.clear();
-      else if(nativeActionButton(e.target))for(const code of BUTTON_ACTIVATION_KEYS)this.keys.delete(code);
+      else if(nativeActionButton(e.target)||e.target===button)for(const code of BUTTON_ACTIVATION_KEYS)this.keys.delete(code);
     },opts);
     document.addEventListener('visibilitychange',()=>{if(document.hidden){this.clear();this.lostFocus('hidden');}},opts);
   }
@@ -112,7 +121,7 @@ export class InputController {
     this.motion=ok?{...motion,steeringHelp:motion.steeringHelp&&this.settings.steeringHelp}:null;
     this.setSpeed(ok?motion.speedMps:0);
   }
-  clear(keepHeld=false){if(keepHeld)return;this.brakePointer=false;this.keys.clear();this.steering=0;this.fullHeldS=0;this.turnYawRate=0;}
+  clear(keepHeld=false){if(keepHeld)return;this.brakePointer=false;this.brakeKeyboard.clear();this.keys.clear();this.steering=0;this.fullHeldS=0;this.turnYawRate=0;}
   private padIndex=-1;
   private held(action:Action,alternate=''):boolean {
     const code=this.settings.bindings[action];
@@ -162,7 +171,9 @@ export class InputController {
     if(motion)this.turnYawRate+=(motion.yawRate-this.turnYawRate)*Math.min(1,step/TURN_YAW_SMOOTHING_S);
     const shaped=analogSteer?this.steering:keyboardShape(this.steering,this.speedMps);
     const steer=helped?steeringCommand(shaped,motion,overLimit,this.turnYawRate):this.steering;
-    if(this.brakePointer||hold||this.held('brakeOnly'))return {throttle:0,brake:1,steer,nitro:false,handbrake:false,brakeOnly:true};
+    // Focus can disappear without blur when a control is removed from the DOM.
+    if(this.brakeKeyboard.size&&document.activeElement?.id!=='hold-brake')this.brakeKeyboard.clear();
+    if(this.brakePointer||this.brakeKeyboard.size||hold||this.held('brakeOnly'))return {throttle:0,brake:1,steer,nitro:false,handbrake:false,brakeOnly:true};
     return {throttle,brake,steer,nitro,handbrake};
   }
   dispose(){this.abort.abort();this.clear();}

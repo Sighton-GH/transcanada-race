@@ -103,6 +103,40 @@ describe('keyboard driving keys',()=>{
   button.focus();expect(h.input.sample(DT).handbrake).toBe(false);
   key('keyup','Space',{key:' '},button);button.blur();expect(h.input.sample(DT).handbrake).toBe(false);
  });
+ it('holds brake-only from Space or Enter when the Brake button is focused, and releases on keyup or focus loss',()=>{
+  document.body.innerHTML='<button id="hold-brake" type="button">Brake</button>';
+  const h=create(),button=document.querySelector<HTMLButtonElement>('button')!;button.focus();
+  expect(key('keydown','Space',{key:' '},button).defaultPrevented).toBe(true);
+  expect(h.input.sample(DT)).toMatchObject({throttle:0,brake:1,brakeOnly:true,handbrake:false,nitro:false});
+  key('keydown','Enter',{key:'Enter'},button);key('keyup','Space',{key:' '},button);
+  expect(h.input.sample(DT)).toMatchObject({brake:1,brakeOnly:true});
+  key('keyup','Enter',{key:'Enter'},button);expect(h.input.sample(DT).brake).toBe(0);
+  key('keydown','Space',{key:' '},button);button.blur();expect(h.input.sample(DT)).toMatchObject({brake:0,handbrake:false});
+  key('keyup','Space',{key:' '});key('keydown','Space',{key:' '});expect(h.input.sample(DT).handbrake).toBe(true);
+ });
+ it('does not turn a repeated road key into a new brake hold when focus changes',()=>{
+  document.body.innerHTML='<button id="hold-brake" type="button">Brake</button>';
+  const h=create(),button=document.querySelector<HTMLButtonElement>('button')!;
+  key('keydown','Space',{key:' '});expect(h.input.sample(DT).handbrake).toBe(true);
+  button.focus();key('keydown','Space',{key:' ',repeat:true},button);
+  expect(h.input.sample(DT)).toMatchObject({brake:0,handbrake:false});
+  key('keyup','Space',{key:' '},button);key('keydown','Space',{key:' '},button);
+  expect(h.input.sample(DT)).toMatchObject({brake:1,brakeOnly:true});
+  h.input.setEnabled(false);h.input.setEnabled(true);expect(h.input.sample(DT).brake).toBe(0);
+ });
+ it('keeps the Brake button held independently by pointer and keyboard, without losing the normal remapped brake key',()=>{
+  document.body.innerHTML='<button id="hold-brake" type="button">Brake</button>';
+  const settings=defaultSettings();settings.bindings.brakeOnly='KeyJ';
+  const h=create(settings),button=document.querySelector<HTMLButtonElement>('button')!;button.focus();
+  Object.defineProperty(button,'setPointerCapture',{configurable:true,value:vi.fn()});
+  button.dispatchEvent(new PointerEvent('pointerdown',{pointerId:4,button:0,bubbles:true,cancelable:true}));
+  key('keydown','Space',{key:' '},button);
+  button.dispatchEvent(new PointerEvent('pointerup',{pointerId:4,button:0,bubbles:true}));
+  expect(h.input.sample(DT)).toMatchObject({brake:1,brakeOnly:true,handbrake:false});
+  key('keyup','Space',{key:' '},button);expect(h.input.sample(DT).brake).toBe(0);
+  button.blur();key('keydown','KeyJ');expect(h.input.sample(DT)).toMatchObject({brake:1,brakeOnly:true});
+  key('keyup','KeyJ');expect(h.input.sample(DT).brake).toBe(0);
+ });
  it('holds the handbrake on Space',()=>{
   const h=create();
   key('keydown','Space');expect(h.input.sample(DT).handbrake).toBe(true);
