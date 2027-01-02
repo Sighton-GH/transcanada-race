@@ -1265,6 +1265,19 @@ it('supersedes an intervening replay request when scrubbing back to a cooling ro
  }finally{finish();h.set('movingHandoff',false);}
 });
 
+it('accepts a replay station rounded within the permitted route-end tolerance',async()=>{
+ const h=runtime();h.set('movingHandoff',true);const end=h.route.length;
+ const readiness=vi.fn((d:{chainage:number;actorSpans:{startChainage:number;endChainage:number}[]})=>{
+  if(d.chainage>end||d.actorSpans.some(span=>span.endChainage>end||span.startChainage<0||span.startChainage>span.endChainage))throw new Error('Invalid national streaming demand');
+  return{ready:true,requiredTileIds:['finish']};
+ });
+ h.set('streamingPilot',{fitsOccupied:()=>true,readiness,prepareCoverage:vi.fn(),setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn()});
+ try{
+  await h.call<Promise<void>>('loadReplayRoad',end+.005,50);
+  expect(readiness).toHaveBeenCalledWith(expect.objectContaining({chainage:end,actorSpans:[{startChainage:Math.max(0,end-300),endChainage:end}]}));
+ }finally{h.set('movingHandoff',false);}
+});
+
 it('holds replay playback and the last drawn car until its requested road is ready',async()=>{
  const h=runtime();
  h.call<void>('recordReplayFrame',{throttle:.2,brake:0,steer:0});

@@ -765,8 +765,10 @@ export class TransCanadaGame {
  /** Loads the road under a replayed car: a recording reaches back several kilometres, farther than the drive keeps road. The simulation is stopped meanwhile. */
  private loadReplayRoad(progressM:number,speedMps:number):Promise<void>{
   const pilot=this.streamingPilot;if(!this.movingHandoff||!pilot){this.replayRoadIsReady=true;return Promise.resolve();}
-  const span=(aheadM:number)=>({startChainage:Math.max(0,progressM-300),endChainage:Math.min(this.route.length,progressM+aheadM)});
-  let demand:NationalDemand={chainage:progressM,velocityMps:0,latencySeconds:0,brakingDecelerationMps2:2,actorSpans:[span(600+Math.abs(speedMps)*5)]};
+  // Replay imports allow centimetre rounding at the finish. Collision requests still require an exact in-range station.
+  const chainage=Math.min(this.route.length,Math.max(0,progressM));
+  const span=(aheadM:number)=>({startChainage:Math.max(0,chainage-300),endChainage:Math.min(this.route.length,chainage+aheadM)});
+  let demand:NationalDemand={chainage,velocityMps:0,latencySeconds:0,brakingDecelerationMps2:2,actorSpans:[span(600+Math.abs(speedMps)*5)]};
   if(!pilot.fitsOccupied(demand))demand={...demand,actorSpans:[span(300)]};
   const coverage=pilot.readiness(demand),key=coverage.requiredTileIds.join(':');this.replayRoadIsReady=coverage.ready;
   if(coverage.ready)this.replayRoadFailure=null;
