@@ -149,7 +149,7 @@ it('G03/G19/G22 drives mapped ramps and crossroads of the race road without leav
 
 it('drives the corrected Pacific Way shared-host ramp nose on real streamed collision', {timeout:240000}, async()=>{
  vi.stubGlobal('fetch',raceWorldFetch());
- const race=await loadRaceWorld(raceWorldFetch()),installer=new RampInstaller();
+ const race=await loadRaceWorldWithTerrains(raceWorldFetch()),installer=new RampInstaller();
  try{
   for(const sample of [{route:'hwy1-cache-creek-kamloops-dev-v1',group:'367-77557',link:'r15'}]){
    const section=race.sections.find(s=>s.world.route.id===sample.route)!,route=section.world.route,move=route.frame.transformTo(race.route.frame);
