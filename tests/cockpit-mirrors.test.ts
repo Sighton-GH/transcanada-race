@@ -686,3 +686,28 @@ it('prepares wet windscreen glass before rain and returns it to the dry state',a
  const restore=glass.rehearse();expect(mesh.isEnabled()).toBe(true);
  restore();expect(mesh.isEnabled()).toBe(false);glass.dispose();
 });
+
+it('replays the same deterministic windscreen rain as the live cockpit, including backward seeks',async()=>{
+ const {WindscreenRain}=await import('../src/render/look/windscreen-rain');
+ const {ArrivalFrameGate}=await import('../src/ui/photo-options');
+ const {EyeAdaptation}=await import('../src/render/look/exposure');
+ const h=rendererFixture(),glass=new WindscreenRain(h.scene),mesh=h.scene.getMeshByName('windscreen-rain')!;
+ // Actual visual updates, with the renderer's established lightweight NullEngine fixture.
+ Object.assign(Reflect.get(h.renderer,'settings'),{quality:'Medium'});Object.assign(h.renderer,{windscreen:glass,eye:new EyeAdaptation(),arrival:new ArrivalFrameGate(),people:{update:vi.fn(),recordedCrews:()=>new Map()}});
+ Object.assign(Reflect.get(h.renderer,'route'),{undividedAt:()=>false,sample:()=>({lat:49.37,lon:-123.27,x:0,y:0,z:0,width:8,heading:0,height:0,structure:'road'})});
+ h.admit(true);h.state.speedMps=22;
+ h.campaign.weather={...h.campaign.weather,kind:'rain',intensity:.8,wetness:.9,fog:.03};
+ const update=(at:number,replay:boolean)=>{
+  h.campaign.elapsedS=at;h.renderer.setReplayFrame(replay?{timeS:at,worldUtcMs:h.campaign.worldUtcMs,progressM:0,weather:h.campaign.weather,events:[],vehicles:[]}:null);
+  h.renderer.update(h.state,h.campaign,1/60);expect(h.renderer.render(16)).toBe(true);
+  return {enabled:mesh.isEnabled(),state:structuredClone(Reflect.get(glass,'state'))};
+ };
+ const live=update(3,false);expect(live.enabled).toBe(true);expect(live.state.wet).toBeCloseTo(.35+.65*.8,6);
+ expect(update(3,true)).toEqual(live);
+ const later=update(4,true);expect(later.enabled).toBe(true);expect(later.state.timeS).toBe(4);
+ expect(update(3,true)).toEqual(live);
+ h.campaign.weather={...h.campaign.weather,kind:'clear',intensity:0,wetness:0};expect(update(5,true).enabled).toBe(false);
+ h.campaign.weather={...h.campaign.weather,kind:'rain',intensity:.8,wetness:.9};h.renderer.setCamera('chase');expect(update(3,true).enabled).toBe(false);
+ h.renderer.setCamera('cockpit');Object.assign(Reflect.get(h.renderer,'settings'),{quality:'Minimum'});expect(update(3,true).enabled).toBe(false);
+ glass.dispose();
+});
