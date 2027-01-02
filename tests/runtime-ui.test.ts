@@ -539,6 +539,21 @@ describe('lifecycle and reachable interactions',()=>{
    hidden=false;document.dispatchEvent(new Event('visibilitychange'));await vi.waitFor(()=>expect(h.renderer.setCamera).toHaveBeenLastCalledWith('menu'));expect(rebuild).toHaveBeenCalledOnce();
   }finally{if(descriptor)Object.defineProperty(document,'hidden',descriptor);else Reflect.deleteProperty(document,'hidden');}
  });
+ it('closes a replacement graphics device created after game disposal without restoring the menu',async()=>{
+  const h=runtime();h.set('mode','menu');h.set('ready',true);const next=rendererStub();let restore:(value:ReturnType<typeof rendererStub>)=>void=()=>undefined;
+  mocks.createRenderer.mockReset();mocks.createRenderer.mockImplementationOnce(()=>new Promise(resolve=>{restore=resolve;}));
+  const ready=vi.spyOn(h.game.ui,'ready'),failure=vi.spyOn(h.game.ui,'error');
+  h.call('graphicsLost');await vi.waitFor(()=>expect(mocks.createRenderer).toHaveBeenCalledOnce());
+  await h.game.dispose();restore(next);await vi.waitFor(()=>expect(next.dispose).toHaveBeenCalledOnce());
+  expect(h.game.renderer).toBe(h.renderer);expect(next.setOrigin).not.toHaveBeenCalled();expect(next.setCamera).not.toHaveBeenCalled();expect(ready).not.toHaveBeenCalled();expect(failure).not.toHaveBeenCalled();
+ });
+ it('does not retry failed replacement creation after game disposal',async()=>{
+  const h=runtime();let reject:(reason:Error)=>void=()=>undefined;mocks.createRenderer.mockReset();
+  mocks.createRenderer.mockImplementationOnce(()=>new Promise((_resolve,fail)=>{reject=fail;}));
+  const rebuilding=h.call('rebuildRenderer'),outcome=rebuilding.catch(error=>error);
+  await h.game.dispose();reject(new Error('Device gone'));
+  expect(await outcome).toMatchObject({name:'AbortError'});expect(mocks.createRenderer).toHaveBeenCalledOnce();h.call('fail',new Error('Late replacement failure'));expect(h.get('fatal')).toBe(false);
+ });
  it('treats a lost graphics device as a pause and rebuilds it on a new canvas when the player continues',async()=>{
   const h=runtime();h.set('running',true);simulationTimerControl();controlPerformanceNow(1000);await h.call('action','resume');
   // The frame being drawn can fail before the browser's own event arrives.

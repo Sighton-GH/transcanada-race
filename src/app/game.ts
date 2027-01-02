@@ -992,11 +992,14 @@ export class TransCanadaGame {
  }
  /** A new renderer on a new canvas, holding the same cars, road tiles and origin as the old one. */
  private async rebuildRenderer(){
+  const signal=this.abort.signal;signal.throwIfAborted();
   this.ready=false;this.ui.loading('Rebuilding the graphics device…');this.streamingPilot?.detachRenderer();
   try{this.renderer.dispose();}catch(error){console.warn('The lost renderer did not close cleanly',error);}
   const create=()=>GameRenderer.create(this.ui.freshCanvas(),this.route,this.terrain,this.settings,getVehicleDefinition(this.vehicle.definitionId),()=>this.graphicsLost(),this.useStreamingPilot?'streamed':'legacy',()=>this.ui.freshCanvas());
   // Right after a loss the device may still refuse; it is asked once more.
-  this.renderer=await create().catch(async error=>{console.warn('The graphics device is not back yet',error);await new Promise(resolve=>setTimeout(resolve,1500));return create();});this.followLevel();
+  const replacement=await create().catch(async error=>{signal.throwIfAborted();console.warn('The graphics device is not back yet',error);await new Promise(resolve=>setTimeout(resolve,1500));signal.throwIfAborted();return create();});
+  if(signal.aborted){try{replacement.dispose();}catch(error){console.warn('The cancelled replacement renderer did not close cleanly',error);}signal.throwIfAborted();}
+  this.renderer=replacement;this.followLevel();
   this.renderer.cameraSolids=new WorldCameraSolids(this.physics);this.renderer.footing=(x,z,y)=>this.physics.roadHeightAt(x,z,y,1.2);
   this.renderer.setPhysicalStates(this.physicalAgents.states);this.renderer.setOrigin(this.physics.origin);this.renderer.setWorldActors(this.worldActors.scene);
   this.streamingPilot?.attachRenderer(this.renderer);this.verticalUp=null;this.syncVertical();
@@ -1435,7 +1438,7 @@ export class TransCanadaGame {
    if(this.movingHandoff&&!this.ready||this.mode==='driving'&&this.campaign.paused)this.fail(error);else throw error;}finally{this.transitionBusy=false;target.value='';}}
  }
  private applySettings(){this.crash.slowMotion=this.settings.wreckSlowMotion;this.crash.setReducedMotion(this.settings.reducedMotion||!this.settings.cameraShake);if(!saveSettings(this.settings))this.ui.toast('Browser settings storage is unavailable. These preferences apply for this session.');this.ui.updateBindings(this.settings);this.audio.updateSettings(this.settings);this.input.updateSettings(this.settings);this.touch.configure(this.settings);this.syncAssists();if(this.renderer)this.renderer.setQuality(this.settings);document.documentElement.style.setProperty('--text-scale',String(this.settings.textScale));}
- private fail(error:unknown){if(this.fatal)return;
+ private fail(error:unknown){if(this.fatal||this.abort.signal.aborted)return;
   // A lost device can surface as an error from the frame being drawn before the browser's own event arrives.
   if(this.ready&&GRAPHICS_INTERRUPTED.test(error instanceof Error?error.message:String(error))){console.warn(error);this.graphicsLost(error);return;}
   this.fatal=true;this.errorCount++;this.lifecycle++;this.running=false;this.ready=false;cancelAnimationFrame(this.frame);this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);this.mode='paused';setPaused(this.campaign,true);void this.audio.pause().catch(audioError=>console.warn('Audio pause failed',audioError));console.error(error);const message=error instanceof Error?error.message:String(error),report=this.report('error',message,error);this.logbook.pause('fatal',report.details);this.ui.error(message,report.details,isPassingFailure(error)&&(!(error instanceof TypeError)||/fetch|network|load failed/i.test(message)));}
