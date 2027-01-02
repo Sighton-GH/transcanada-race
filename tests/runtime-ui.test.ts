@@ -1902,3 +1902,12 @@ it('retires the renderer, store, simulation and UI even while hardware audio clo
  finally{release();await disposed;audio.dispose=original;}
  expect(finished).toHaveBeenCalledOnce();
 });
+
+it('does not show a stale other-tab warning on a newly opened drive-options dialog',async()=>{
+ const h=runtime();h.set('mode','menu');h.game.ui.setMode('menu');let finish:(another:boolean)=>void=()=>undefined;
+ const another=vi.fn().mockImplementationOnce(()=>new Promise<boolean>(resolve=>{finish=resolve;})).mockResolvedValue(false);
+ h.set('driveTab',{another,set:vi.fn()});
+ const old=h.call('action','new');await vi.waitFor(()=>expect(another).toHaveBeenCalledOnce());await h.call('action','close');await h.call('action','new');
+ const notice=document.querySelector<HTMLElement>('#other-tab')!;expect(notice.hidden).toBe(true);finish(true);await old;expect(notice.hidden).toBe(true);
+ another.mockResolvedValueOnce(true);await h.call('action','close');await h.call('action','new');expect(document.querySelector<HTMLElement>('#other-tab')!.hidden).toBe(false);
+});

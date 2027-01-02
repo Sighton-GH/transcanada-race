@@ -161,3 +161,11 @@ it('does not break driving when a partial Web Locks implementation throws synchr
  const locks={request:vi.fn(()=>{throw new Error('Web Locks unavailable');}),query:async()=>({held:[]})};vi.stubGlobal('navigator',{locks});const tab=new DriveTab();
  expect(()=>tab.set(true)).not.toThrow();expect(()=>tab.set(false)).not.toThrow();expect(locks.request).toHaveBeenCalledOnce();
 });
+it('bounds stalled advisory lock queries, releases cancelled callers, and retries once the native query settles',async()=>{
+ vi.useFakeTimers();let finish:(value:{held:{name:string}[]})=>void=()=>undefined;
+ const query=vi.fn(()=>new Promise<{held:{name:string}[]}>(resolve=>{finish=resolve;}));vi.stubGlobal('navigator',{locks:{query}});const tab=new DriveTab(),lifetime=new AbortController();
+ try{const first=tab.another(lifetime.signal);lifetime.abort();await expect(first).resolves.toBe(false);expect(query).toHaveBeenCalledOnce();
+  const waiting=Array.from({length:20},()=>tab.another());await vi.advanceTimersByTimeAsync(2000);await expect(Promise.all(waiting)).resolves.toEqual(Array(20).fill(false));expect(query).toHaveBeenCalledOnce();
+  finish({held:[]});await Promise.resolve();await Promise.resolve();query.mockResolvedValueOnce({held:[{name:'transcanada-race:drive'}]});await expect(tab.another()).resolves.toBe(true);expect(query).toHaveBeenCalledTimes(2);
+ }finally{finish({held:[]});vi.useRealTimers();}
+});
