@@ -252,6 +252,7 @@ export class Forest {
   batch.mesh.setVerticesBuffer(new VertexBuffer(this.scene.getEngine(),data,'treeSize',true,false,4));return batch.sizes=data;
  }
  private plantedTrees:readonly ForestTree[]=[];private readonly models:(NearModel|undefined)[]=[];private bytes:ArrayBuffer|null=null;
+ private nearAssetsReady=false;private nearMeshesReady=false;
  private detail=0;private half:boolean|null=null;private look:SceneryLook='summer';private lon=-122;/** Where the near models were chosen, and the way the camera was going (nothing: it stood). */
  private at:{x:number;z:number;azimuth:number;goX:number;goZ:number}|null=null;private reachTo=0;private mostReach=0;private eye:{x:number;z:number}|null=null;private disposed=false;
  private readonly sheets=new Set<Texture>();
@@ -560,6 +561,11 @@ export class Forest {
    s.previousEyeX=this.eye?this.eye.x-origin.x:eye.x
    s.previousEyeZ=this.eye?this.eye.z-origin.z:eye.z
   }
+  // The model file and both texture atlases arrive independently. Do not
+  // let the far-card shader give way to models that cannot be drawn yet.
+  // Readiness changes must trigger a selection even at a stationary camera.
+  const ready=!!(this.bytes&&level.near&&s.nearColour?.isReady()&&s.nearShape?.isReady());
+  if(ready!==this.nearAssetsReady){this.nearAssetsReady=ready;this.at=null;}
   s.timeS=timeS;s.windy=windy;s.car.x=car.x;s.car.y=car.y+.6;s.car.z=car.z;s.clear=clear?THINNED:0;
   const x=eye.x+origin.x,z=eye.z+origin.z,azimuth=Math.atan2(sunward.x,sunward.z);
   if(this.close.update(x,z,this.detail,this.look))this.at=null;s.closeReachM=this.close.reachM;
@@ -571,10 +577,15 @@ export class Forest {
   this.updateFalls();this.growFill();this.verge.update(x,z);
   // Where the crowd around the camera changes, the change-over follows more slowly than the camera goes, so that no tree turns back to its other form
   // while one drives toward it; and never farther out than there are models.
+  // Mesh data are installed synchronously; shader preparation may not be.
+  // A pending near model must not make an opaque hole in the far cards.
+  // Check only a changed or pending selection, not every mesh every frame.
+  if(ready&&!this.nearMeshesReady)this.nearMeshesReady=this.models.every(model=>!model?.mesh.isEnabled(false)||model.mesh.isReady()&&model.mesh.subMeshes.every(sub=>this.nearMaterial.isReadyForSubMesh(model.mesh,sub,true)));
+  if(!ready||!this.nearMeshesReady){s.nearReachM=0;return;}
   const pace=REACH_PACE*moved+REACH_CREEP_M;s.nearReachM=Math.min(this.reachTo===0?0:this.mostReach,s.nearReachM+clamp(this.reachTo-s.nearReachM,-pace,pace));if(this.reachTo-s.nearReachM>level.nearM*.6)s.nearReachM=this.reachTo;
  }
  private choose(x:number,z:number,level:typeof FOREST_LEVELS[number],azimuth:number,sunY:number):void{
-  this.selection++;
+  this.selection++;this.nearMeshesReady=false;
   // `d` is how near a tree can come, by its own measure of far (nearReachOf), before the next choice: whatever can come within reach by then gets its model now.
   const {goX,goZ}=this.at!,ahead=goX||goZ?CHOOSE_M+STEP_AT_MOST_M:0,near:{t:ForestTree;d:number}[]=[],shadow=sunY>.03?level.shadowM:0,within=level.nearM*CHANGE_ENDS,cast=this.casting;cast.count=0;
   const look=(trees:readonly ForestTree[],castM=shadow)=>{for(const t of trees){const dx=t.x-x,dz=t.z-z,d=dx*dx+dz*dz;if(within>0&&d<(within*2+CHOOSE_M*2)**2){const on=clamp(dx*goX+dz*goZ,0,ahead),e=(Math.hypot(dx-goX*on,dz-goZ*on)-ASIDE_M)/nearReachOf(TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M);if(e<within)near.push({t,d:e});}if(d<castM*castM&&t.heightM>1.2&&(!this.leaning.has(t)||this.grounded.has(t)))cast.add(t,d,castM);}};
@@ -586,7 +597,7 @@ export class Forest {
   near.sort((a,b)=>a.d-b.d);
   // The usual number, and for a while the ones beyond it that stand as models now.
   let held=0;while(held<near.length&&near[held]!.d<this.state.nearReachM*CHANGE_ENDS)held++;
-  const usual=this.bytes?level.near:0,chosen=near.slice(0,Math.max(usual,Math.min(held,Math.floor(usual*NEAR_SPARE)))),upTo=(n:number)=>near.length>n?Math.max(1,Math.min(level.nearM,near[n]!.d/CHANGE_ENDS)):level.nearM;
+  const usual=this.nearAssetsReady?level.near:0,chosen=near.slice(0,Math.max(usual,Math.min(held,Math.floor(usual*NEAR_SPARE)))),upTo=(n:number)=>near.length>n?Math.max(1,Math.min(level.nearM,near[n]!.d/CHANGE_ENDS)):level.nearM;
   this.reachTo=usual?upTo(usual):0;this.mostReach=usual?upTo(chosen.length):0;this.nearCount=chosen.length;this.nearAt.clear();this.tilted.clear();this.seenFall=-1;
   const groups=new Map<number,ForestTree[]>();for(const {t} of chosen){const g=groups.get(t.model);if(g)g.push(t);else groups.set(t.model,[t]);}
   for(const [index,model] of this.models.entries())if(model&&!groups.has(index))model.mesh.setEnabled(false);
