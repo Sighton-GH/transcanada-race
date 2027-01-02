@@ -355,6 +355,20 @@ function lerpRotation(a: Rotation, b: Rotation, t: number): Rotation {
   const x = lerp(a.x, b.x * sign, t), y = lerp(a.y, b.y * sign, t), z = lerp(a.z, b.z * sign, t), w = lerp(a.w, b.w * sign, t), norm = Math.hypot(x, y, z, w);
   return { x: x / norm, y: y / norm, z: z / norm, w: w / norm };
 }
+/** Trailer centres, rotations, velocities and suspension are captured in the
+ * tractor's local frame. Smooth the same units only; legacy records without
+ * physical trailer poses retain their existing steering-based approximation. */
+function sampleArticulation(vehicle: ReplayVehicle, target: ReplayVehicle, t:number):void{
+  const h=vehicle.hitches, nextH=target.hitches;
+  if(h&&nextH&&h.length===nextH.length)for(let i=0;i<h.length;i++)h[i]=i%2?lerp(h[i],nextH[i],t):lerpAngle(h[i],nextH[i],t);
+  const a=vehicle.trailerPoses,b=target.trailerPoses;
+  if(!a||!b||a.length!==b.length)return;
+  for(let k=0;k<a.length;k+=17){
+    const q=lerpRotation({x:a[k+3],y:a[k+4],z:a[k+5],w:a[k+6]},{x:b[k+3],y:b[k+4],z:b[k+5],w:b[k+6]},t);
+    for(let i=0;i<17;i++)if(i<3||i>6)a[k+i]=lerp(a[k+i],b[k+i],t);
+    a[k+3]=q.x;a[k+4]=q.y;a[k+5]=q.z;a[k+6]=q.w;
+  }
+}
 /** Playback consumes recorder/import-validated data, produces detached render
  * data, and never accepts a live CampaignState. */
 export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | null {
@@ -405,6 +419,7 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
     // A washed/serviced car becomes clean at the recorded event, not before it.
     if (vehicle.film && target.film) for (const i of [0,1,2] as const) vehicle.film[i] = lerp(vehicle.film[i],target.film[i],t);
     if (vehicle.rotation && target.rotation) vehicle.rotation = lerpRotation(vehicle.rotation, target.rotation, t);
+    sampleArticulation(vehicle,target,t);
     if (vehicle.wheels && target.wheels) for (const key of Object.keys(vehicle.wheels) as WheelId[]) {
       const wa=vehicle.wheels[key],wb=target.wheels[key];if(!wa||!wb)continue;
       const rawDelta=wb.angleRad-wa.angleRad,expectedDelta=(wa.angularSpeedRad*.5+wb.angularSpeedRad*.5)*(b.timeS-a.timeS),turns=Math.round((expectedDelta-rawDelta)/(Math.PI*2));
