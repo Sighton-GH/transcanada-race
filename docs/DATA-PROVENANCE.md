@@ -1011,3 +1011,6 @@ supplements only coarse or absent terrain on the bounded far hillside.
 No proprietary imagery, new lake elevation, moved outline, invented
 structure, road or rail geometry, or raw package changes. Federal source
 under Open Government Licence – Canada; 1 m coverage not validated.
+
+## Fraser Canyon unnamed tributary near km232.332 (Jan 1 2027)
+Retained 65×65 original HRDEM 1 m bare-earth crop in assets/geodata/fraser-232-tributary, source and SHA receipt adjacent. NRCan CanElevation, Open Government Licence – Canada. The 1 m source and MRDEM30 independently indicate the small unnamed channel and bank lie far above the main Fraser datum here. Source OSM way 202852228 v2 (ODbL) and provincial Freshwater Atlas reach 701221631 identify the tributary, not an assigned water level. Compile with tools/geodata/compile_fraser_232_tributary.py; source-specific callback supplements only missing detailed terrain and caps mistaken high-bank lowering toward the much lower main river. Feathered at the crop boundary, no change to mapped water outlines, highway or rail alignment. Source sample/actual map receipts and remaining local flow flags in the WR015 handoff.

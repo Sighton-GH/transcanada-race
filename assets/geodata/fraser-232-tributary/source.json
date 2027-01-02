@@ -1,0 +1,88 @@
+{
+  "url": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-dtm.tif",
+  "etag": "\"6af5ce3ffc6d44efff8a6c179cca19b3-487\"",
+  "transform": [
+    1.0,
+    0,
+    -2000000.0,
+    0,
+    -1.0,
+    500000.0
+  ],
+  "tileRow": 36,
+  "tileCol": 308,
+  "compressedOffset": 42937486714,
+  "compressedBytes": 1140724,
+  "compressedSha": "eb3c841e52361b256744575478fc563874a24a2e1fcaab4995802b3ed06edad0",
+  "sha256": "4a4dbee02af56734b6f94d202f95c51a964bb958d0b4af7ef380030701544db1",
+  "countValid": 262144,
+  "geokeys": {
+    "1024": 1,
+    "1025": 1,
+    "2054": 9102,
+    "3072": 3979,
+    "3076": 9001
+  },
+  "rows": [
+    {
+      "label": "wet edge",
+      "actualHeight": 124.93477237317711,
+      "lat": 49.83551122817312,
+      "lon": -121.43935435656356,
+      "sourceOrthometric": 159.996826171875,
+      "sourceEllipsoid": 143.79256697185338,
+      "error": -18.857794598676264
+    },
+    {
+      "label": "outer bank",
+      "actualHeight": 121.64855682104826,
+      "lat": 49.835520818873356,
+      "lon": -121.43936221278399,
+      "sourceOrthometric": 159.9832763671875,
+      "sourceEllipsoid": 143.77903696801513,
+      "error": -22.130480146966875
+    },
+    {
+      "label": "inner bank",
+      "actualHeight": 112.72649339213967,
+      "lat": 49.83550046683963,
+      "lon": -121.43935127745605,
+      "sourceOrthometric": 160.39578247070312,
+      "sourceEllipsoid": 144.19150144327432,
+      "error": -31.465008051134646
+    }
+  ],
+  "conversion": {
+    "model": "CGG2013a NAD83(CSRS)v6 geoid undulation",
+    "source": "https://cdn.proj.org/ca_nrc_CGG2013an83.tif",
+    "sourceSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+    "sourceRasterScaleApplied": 0.001,
+    "sourceRasterOffsetApplied": 0.0,
+    "license": "https://open.canada.ca/en/open-government-licence-canada",
+    "method": "Apply GeoTIFF band scale/offset before bilinear geoid undulation N; NAD83 ellipsoidal h = CGVD2013 orthometric H + N; published NAD83(CSRS) to WGS84 (2) 3D Helmert",
+    "horizontalTransformationAccuracyMetres": 1,
+    "epochLimitation": "NRN generic NAD83(CSRS) source does not identify coordinate epoch; no sub-metre surveying claim"
+  },
+  "cropShape": [
+    65,
+    65
+  ],
+  "cropBlockWindow": [
+    334,
+    353,
+    399,
+    418
+  ],
+  "cropGlobalWindow": [
+    18766,
+    158049,
+    18831,
+    158114
+  ],
+  "cropSha256": "6a5ab5b6ad9e10e02f6657205a56ecb5841852448cc2f6a2bd7d678915535990",
+  "encoding": "row-major little-endian float32 CGVD2013 orthometric metres",
+  "sourceRasterCRS": "EPSG:3979",
+  "licence": "https://open.canada.ca/en/open-government-licence-canada",
+  "attribution": "Natural Resources Canada CanElevation HRDEM 1m bare-earth DTM, Open Government Licence \u2013 Canada.",
+  "mappedStream": "OSM 202852228 v2 (ODbL); BC Freshwater Atlas reach 701221631 / blue line key 356210718; unnamed. Native terrain survey, not measured water level."
+}

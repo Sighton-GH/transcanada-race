@@ -38,6 +38,10 @@
 - The inactive settings slider adjustment is fixed in the audit candidate and covered by a menu-poll regression. A native controller and browser scene acceptance check remain outstanding.
 - The already-connected controller startup timer also has a focused regression fix. Actual hardware controller coverage remains open.
 - Controller handoff no longer inherits another controller’s held button state in focused and isolated Chromium simulated-input checks.
+## Unnamed Fraser tributary near km232.332 (1 January 2027; G02/G03/G16)
+
+Current two unsupported water edges (worst3.29m, historically larger) were reproduced on both primary and peer. Native source terrain on the missing mesh and a cap on procedural excavation toward the unrelated Fraser datum restore the local bank; zero unsupported-edge fault remains on the exact target tile. A real uphill-flow report is reduced, not eliminated. The separate geodetic audit correction removes tangent-frame false uphill results and exposes a previously masked genuine flag at km296.774. The known-fault registry is unchanged; full map, physics and release checks remain open.
+
 ## Unnamed lake near Harper Creek, bounded bank correction (1 January 2027; G02/G03/G16)
 
 The earlier 13.42 m hanging-water edge at km489.757 was reproduced in five

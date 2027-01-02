@@ -4,6 +4,7 @@ import {collapseWetBankSlivers} from '../world/wet-bank-slivers';
 import type {SectionMeeting} from '../world/section-meeting';
 import {bankCut} from '../world/river-bank';
 import {fraserTributaryBank} from '../world/fraser-tributary-bank';
+import {fraser232Survey} from '../world/fraser-232-tributary';
 import {closeGround} from '../world/close-ground';
 import {outline,bankGrid} from '../world/water-outline';
 import {wash,gullyDepth} from "../world/habitat";
@@ -223,7 +224,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     }
     return part;
   };
-  const bankSurvey=route.id==='hwy1-hope-cache-creek-dev-v1'&&from<54700&&to>54400?fraserTributaryBank(route.frame.origin):undefined;
+  const bankSurvey=route.id==='hwy1-hope-cache-creek-dev-v1'?(from<54700&&to>54400?fraserTributaryBank(route.frame.origin):from<61800&&to>60600?fraser232Survey(route.frame.origin).excavation:undefined):undefined;
   // Coarse land ends beside a river as high as it stands there: it comes down to the water over the last metres, as a bank does.
   // A brook that joins it comes down with the land. Only the place itself is asked, so two road pieces agree along their seam.
   for(let i=0;i<p.length;i+=3){
