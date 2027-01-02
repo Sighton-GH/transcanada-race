@@ -16,7 +16,7 @@ export function pilotSections(race: RaceWorld): PilotSection[] {
 }
 
 let world: Promise<RaceWorldWithTerrains> | undefined;
-export const raceWorld = (): Promise<RaceWorld> => world ??= loadRaceWorldWithTerrains(raceWorldFetch());
+export const raceWorld = (): Promise<RaceWorldWithTerrains> => world ??= loadRaceWorldWithTerrains(raceWorldFetch());
 
 type CollisionObserver = (surface: { positions: Float32Array; indices: Uint32Array }, terrain: boolean) => void;
 
