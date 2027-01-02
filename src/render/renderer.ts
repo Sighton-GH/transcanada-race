@@ -737,7 +737,11 @@ export class GameRenderer {
   if(!this.replayFrame){
    for(const actor of this.worldActors.ground.values()){const visual=this.npc.get(actor.id);if(visual?.root.isEnabled())add(visual.root,actor.vehicle,false,actor.emergencyLights&&!this.settings.reducedMotion?actor.lightPhaseS:undefined);}
    for(const [id,v] of this.physicalStates){if(this.worldActors.ground.has(id))continue;const visual=this.npc.get(id);if(visual?.root.isEnabled())add(visual.root,v,false);}
-  }else for(const [id,v] of this.visualStates){const visual=this.npc.get(id);if(visual?.root.isEnabled())add(visual.root,v,false);}
+  }else for(const recorded of this.replayFrame.vehicles){
+   if(recorded.id==='player')continue;
+   const visual=this.npc.get(recorded.id),v=this.visualStates.get(recorded.id);
+   if(v&&visual?.root.isEnabled())add(visual.root,v,false,recorded.emergencyLights&&!this.settings.reducedMotion?(recorded.lightPhaseS??this.seaTime):undefined);
+  }
   const a=this.aircraftLight,beam=a.intensity>0?{x:a.position.x,y:a.position.y,z:a.position.z,dx:a.direction.x,dy:a.direction.y,dz:a.direction.z,angle:a.angle/2,power:325*a.intensity}:null;
   if(this.shadow)this.shadow.darkness=shadeOpen(this.daylight);
   const nearbyLamps=this.nightLights.update({eye,origin:this.origin,headlights:this.brightness.headlights,tail:this.tailShare(),street:this.brightness.street,daylight:this.daylight*this.shelter,cars,beam,works:this.roadScenes.lamps(),detail,fromInside:this.mode==='cockpit'});
