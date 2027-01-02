@@ -201,6 +201,10 @@ export async function loadRaceWorld(fetcher: typeof fetch = (input, init) => fet
     const terrainReady = () => (terrain ??= world.terrain ? Promise.resolve(world.terrain) : withRetries(() => loadWorldTerrain(stallLimited(sectionFetch), world.manifest, 'hope-preview')).then(grid => {
       world.terrain = grid;
       return grid;
+    }).catch(error => {
+      // A later player retry must be able to fetch again after all network attempts failed.
+      terrain = undefined;
+      throw error;
     }));
     if (world.chapterIndex) throw new Error(`The ${section.leg.title} section cannot be a release chapter of the race route`);
     if (world.route.id !== section.leg.routeId) throw new Error(`The ${section.leg.title} section loaded ${world.route.id}, not ${section.leg.routeId}`);
