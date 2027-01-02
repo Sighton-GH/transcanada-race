@@ -13,6 +13,7 @@ import { assertJsonValue, ROAD_GEOMETRY_VERSION, validRoadGeometryVersion, type 
 import { clamp } from './random';
 import { validScenePlan, type RoadScenePlan } from '../world/road-scenes';
 import type { RecoveryCue } from './recovery-visuals';
+import { MAX_REPLAY_CREW_ACTORS, sampleReplayCrew, validReplayCrew, type ReplayCrew } from './replay-crew';
 import { validRecordedRoadFilm, type RecordedRoadFilm } from './replay-road-film';
 export interface ReplayVehicleSound {
   rpm: number; load: number; gear: number; slip: number; turbo: number; nitro: boolean;
@@ -36,6 +37,8 @@ export interface ReplayVehicle {
   paint?: string;
   /** Accumulated road grime and snow; absence is a clean coating. */
   film?: RecordedRoadFilm;
+  /** Actual rendered roadside crew, not authoritative simulation state. */
+  crewVisual?: ReplayCrew;
   presentation?: ReplayVehiclePresentation;
   /** For traffic and police, recorded without a presentation: brake lights on, and what is broken when anything is. */
   braking?: boolean; hurt?: DamageState;
@@ -217,6 +220,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   if (!within(frame.weather.nextChangeS, 0, REPLAY_NUMERIC_LIMITS.timeS + 900)) throw new Error('Invalid replay weather time');
   if (!Number.isInteger(frame.weather.rng) || !within(frame.weather.rng, 0, 0xffffffff)) throw new Error('Invalid replay weather random seed');
   const ids = new Set<string>();
+  let crewActors=0;
   for (const vehicle of frame.vehicles) {
     if (!recordObject(vehicle) || !identifier(vehicle.id) || !identifier(vehicle.carId) || ids.has(vehicle.id)) throw new Error('Replay contains invalid or duplicate vehicle identities');
     ids.add(vehicle.id);
@@ -237,6 +241,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
       if (![sound.rpm,sound.load,sound.gear,sound.slip,sound.turbo].every(Number.isFinite) || sound.rpm<0 || sound.rpm>50000 || sound.load<0 || sound.load>1 || !Number.isInteger(sound.gear) || sound.gear<0 || sound.gear>20 || Math.abs(sound.slip)>10 || sound.turbo<0 || sound.turbo>1 || typeof sound.nitro!=='boolean') throw new Error('Invalid replay sound telemetry');
     }
     if (vehicle.paint !== undefined && (typeof vehicle.paint !== 'string' || !/^#[a-fA-F0-9]{6}$/.test(vehicle.paint))) throw new Error('Invalid replay paint');
+    if (!validReplayCrew(vehicle.crewVisual)||vehicle.crewVisual&&(vehicle.id==='player'||++crewActors>MAX_REPLAY_CREW_ACTORS)) throw new Error('Invalid replay crew presentation');
     if (!validRecordedRoadFilm(vehicle.film)) throw new Error('Invalid replay road film');
     if (vehicle.presentation !== undefined) validatePresentation(vehicle.presentation, vehicle);
     if (vehicle.destroyed !== undefined && typeof vehicle.destroyed !== 'boolean') throw new Error('Invalid replay wreck state');
@@ -426,6 +431,7 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
     if (vehicle.film && target.film) for (const i of [0,1,2] as const) vehicle.film[i] = lerp(vehicle.film[i],target.film[i],t);
     if (vehicle.rotation && target.rotation) vehicle.rotation = lerpRotation(vehicle.rotation, target.rotation, t);
     sampleArticulation(vehicle,target,t);
+    sampleReplayCrew(vehicle.crewVisual,target.crewVisual,t);
     if (vehicle.wheels && target.wheels) for (const key of Object.keys(vehicle.wheels) as WheelId[]) {
       const wa=vehicle.wheels[key],wb=target.wheels[key];if(!wa||!wb)continue;
       const rawDelta=wb.angleRad-wa.angleRad,expectedDelta=(wa.angularSpeedRad*.5+wb.angularSpeedRad*.5)*(b.timeS-a.timeS),turns=Math.round((expectedDelta-rawDelta)/(Math.PI*2));

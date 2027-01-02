@@ -13,6 +13,7 @@ import type { Vec3 } from '../world/geodesy';
 import {insideTunnel} from '../world/highway-structures';
 import { replayDestruction } from '../race/replay-destruction';
 import {recordRoadFilm} from '../race/replay-road-film';
+import {rebasePresentedCrew} from '../race/replay-crew';
 import {briefRecord,captureVehiclePresentation,replayVehicleState} from '../render/replay-vehicle';
 import {recoveryCue} from '../race/recovery-visuals';
 import {decodeReplayFile,encodeReplayFile,MAX_REPLAY_FILE_BYTES} from '../race/replay-file';
@@ -671,17 +672,21 @@ export class TransCanadaGame {
  }
  private damageTime=-10;
  private damageSeen='';
+ private warnedCrewReplayRebase=false;
  private beforeReplayDamage?:import('../race/surroundings').Surroundings;
  // undefined: new recording; null: no recorded roadside damage; number: last applied snapshot.
  private damageCursor:number|null|undefined;
  private recordReplayFrame(input:VehicleInput){
   const pose=(id:string,vehicle:VehicleState):ReplayVehicle=>({id,carId:vehicle.definitionId,x:vehicle.position.x,y:vehicle.position.y,z:vehicle.position.z,heading:vehicle.heading,speedMps:vehicle.speedMps,steer:vehicle.steeringAngleRad,wheelAngle:vehicle.wheels.frontLeft.angleRad,damage:vehicle.damage.body,paint:vehicle.cosmetics.paint,presentation:captureVehiclePresentation(vehicle),...recordRoadFilm(vehicle.film),...replayDestruction(vehicle),...(vehicle.rotation?{rotation:{...vehicle.rotation}}:{}),wheels:Object.fromEntries(Object.entries(vehicle.wheels).map(([key,wheel])=>[key,{angleRad:wheel.angleRad,compressionM:wheel.compressionM,angularSpeedRad:wheel.angularSpeedRad}])),velocity:vehicleAudioVelocity(vehicle),sound:vehicleSound(vehicle,id==='player'?input.throttle:undefined)});
   const rivals=this.campaign.rivals.filter(rival=>this.physicalAgents.states.has(rival.id)&&Math.abs(rival.progressM-this.campaign.progressM)<600&&rival.status!=='queued').map(rival=>pose(rival.id,rival.vehicle));
+  const crewPictures=this.renderer.replayCrewPresentation?.(this.campaign.runId,this.campaign.elapsedS);
   const actors=this.worldActors.replayVehicles().map(recorded=>{
    const state=this.physicalAgents.states.get(recorded.id),actor=this.worldActors.scene.ground.get(recorded.id);
    const recovery=actor?recoveryCue(actor,this.worldActors.scene.ground):undefined;
    const brief=state?{...briefRecord(recorded,state,!!actor?.crew),...(recorded.actorKind==='police'?{sound:vehicleSound(state)}:{})}:recorded;
-   return recovery?{...brief,recovery}:brief;
+   const crew=crewPictures?.get(recorded.id),crewVisual=crew&&rebasePresentedCrew(crew,{position:{x:brief.x,y:brief.y,z:brief.z},heading:brief.heading});
+   if(crew&&!crewVisual&&!this.warnedCrewReplayRebase){this.warnedCrewReplayRebase=true;console.warn('A rendered roadside crew exceeded replay pose bounds after rebasing');}
+   return recovery||crewVisual?{...brief,...(recovery?{recovery}:{}),...(crewVisual?{crewVisual}:{})}:brief;
   });
   // Outside this window LaneClosures uses the default indication. Only store non-default states.
   const roadSignals=this.laneClosures?.scenes.filter(s=>s.shared&&Math.abs(s.closedFromM-this.campaign.progressM)<=6000)

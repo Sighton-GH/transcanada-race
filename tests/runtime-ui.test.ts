@@ -730,6 +730,20 @@ describe('recorded finish and garage presentation',()=>{
  });
 });
 describe('portable replay controller integration',()=>{
+ it('records only renderer-provided crew presentation for the matching recorded actors',()=>{
+  const h=runtime(),cue={role:0,lead:[0,0,0,0,1,0,0,0,0,0]},vehicles=[{id:'seen',carId:'police-sedan',x:0,y:1,z:2,heading:0,speedMps:0,steer:0,wheelAngle:0,damage:0},{id:'other',carId:'police-sedan',x:0,y:1,z:3,heading:0,speedMps:0,steer:0,wheelAngle:0,damage:0}];
+  const picture={base:{position:{x:0,y:1,z:2},heading:0},cue};
+  const presented=vi.fn(()=>new Map([['seen',picture],['not-recorded',picture]]));
+  Object.assign(h.get('worldActors') as object,{replayVehicles:()=>vehicles});
+  Object.assign(h.renderer,{replayCrewPresentation:presented});
+  h.call<void>('recordReplayFrame',{throttle:0,brake:0,steer:0});
+  const frame=(h.get('recorder') as ReplayRecorder).snapshot().frames[0]!;
+  expect(presented).toHaveBeenCalledWith(h.game.campaign.runId,h.game.campaign.elapsedS);
+  expect(frame.vehicles.find(v=>v.id==='seen')!.crewVisual).toEqual(cue);
+  expect(frame.vehicles.find(v=>v.id==='other')).not.toHaveProperty('crewVisual');
+  expect(frame.vehicles.some(v=>v.id==='not-recorded')).toBe(false);
+ });
+
  function recording(h:ReturnType<typeof runtime>){
   h.call<void>('recordReplayFrame',{throttle:.2,brake:0,steer:0});h.game.campaign.elapsedS=1;h.game.campaign.worldUtcMs+=1000;h.call<void>('recordReplayFrame',{throttle:.2,brake:0,steer:0});
   const data=(h.get('recorder') as ReplayRecorder).snapshot();

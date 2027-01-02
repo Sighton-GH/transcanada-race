@@ -79,6 +79,7 @@ import {getVehicleDefinition} from '../vehicles/definitions';
 import {replayVehicleState} from './replay-vehicle';
 import {observeWebGLReadiness} from './scene-readiness-observer';
 import type {ReplayFrame} from '../race/replay';
+import {freshReplayCrews,type PresentedCrewFrame} from '../race/replay-crew';
 import type {WorldRoute} from '../world/route';
 import type {TerrainGrid} from '../world/terrain';
 import type {CampaignState} from '../race/types';
@@ -145,7 +146,7 @@ export class GameRenderer {
  private sky:Mesh;private readonly atmosphere:Atmosphere;/** What rivers and lakes mirror (water-picture.ts). */private readonly waterPicture:WaterPicture;private readonly post:PostEffects;private lightSun={x:.4,y:.6,z:.2};/** Unit vector toward the sun in the route frame. */private readonly sunward=new Vector3(.4,.8,.2);private seaTime=0;private observer:ResizeObserver;private supportTruck:SupportTruckVisual;private captureRequested=false;
  private lastLightTime=-Infinity;private litLook:SceneryLook|null=null;private weatherRain=0;
  /** Roadworks and crash scenes; `sceneSignals` tells what the portable signals at one show (src/ai/lane-closures.ts). */
- private readonly people:People;
+ private readonly people:People;private presentedCrewFrame?:PresentedCrewFrame;private nextCrewFrame?:PresentedCrewFrame;
  private readonly cargo:ReturnType<typeof cargoLayer>;private readonly chips:ReturnType<typeof rubbleLayer>;private readonly dust:ReturnType<typeof rubbleLayer>;
  readonly roadScenes:RoadScenesVisual;sceneSignals:((scene:RoadScene)=>{ours:boolean;theirs:boolean})|undefined;private lastSceneTime=0;
  private weather:WeatherVisual;private replayFrame:ReplayFrame|null=null;private visualStates=new Map<string,VehicleState>();
@@ -371,7 +372,8 @@ export class GameRenderer {
  /** Put the watch camera back behind the car (the camera key in watch mode). */
  resetWatchCamera(){this.letOrbitOut();if(this.mode==='watch')this.watchRig.reset(this.orbit);}
  get cameraMode(){return this.mode;}
- setReplayFrame(frame:ReplayFrame|null){this.replayFrame=frame;}
+ setReplayFrame(frame:ReplayFrame|null){this.replayFrame=frame;this.presentedCrewFrame=undefined;this.nextCrewFrame=undefined;}
+ replayCrewPresentation(runId:string,timeS:number){return freshReplayCrews(this.presentedCrewFrame,runId,timeS);}
  /** Compile the actual view before starting its authoritative clock. Shader stalls must not consume race time. */
  warmup(restoredActorBudget?:RestoredVisualBudget,startupMark?:(phase:string)=>void){
   if(this.warmupTask)return this.warmupTask;
@@ -702,7 +704,8 @@ export class GameRenderer {
   const season=sceneryLook(campaign),sky=drawnWeather(campaign);
   this.cargo?.(this.origin,this.replayFrame?this.replayFrame.cargo??EMPTY_LOADS:undefined);this.chips?.(this.origin,this.activeProfile().detail);this.dust?.(this.origin,this.activeProfile().detail);
   if(this.people){this.people.responders=this.replayFrame?undefined:this.worldActors.ground;this.people.floor=this.footing;}
-  this.people?.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars},this.activeProfile().detail<2?0:1,sky.kind==='rain'||sky.kind==='snow'?sky.intensity:0,season==='winter'||season==='christmas');
+  this.people?.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars},this.activeProfile().detail<2?0:1,sky.kind==='rain'||sky.kind==='snow'?sky.intensity:0,season==='winter'||season==='christmas',this.replayFrame?.vehicles);
+  if(!this.replayFrame)this.nextCrewFrame={runId:campaign.runId,timeS,crews:this.people.recordedCrews()};
   cars.length=physicalCount;
   const replaySignals=this.replayFrame?.roadSignals;
   const signals=this.replayFrame ? (replaySignals ? (scene:RoadScene)=>replaySignals.find(s=>s.id===scene.id)??{ours:true,theirs:false} : undefined) : this.sceneSignals;
@@ -749,6 +752,7 @@ export class GameRenderer {
  render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;this.checkDisplay();if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;this.adaptive.prepared=this.preparedTier;if(this.levelDue&&this.adaptive.needsWhole(nowS)&&this.onLevelNeeded){this.onLevelNeeded();return false;}if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.adaptive.tier!==this.autoTier){this.setLevelWhileDriving();this.onLevelChange?.();}else if(!this.settings.resolutionLines&&Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}
   this.post.focus(this.mode==='photo'?photoOptions.focus:0,photoOptions.lens);
   this.applyVisualUpdates();this.post.beginFrame(frameMs/1000,this.weatherRain,this.sprayers.length);this.drawFrame();
+  if(!this.replayFrame)this.presentedCrewFrame=this.nextCrewFrame;
   this.arrival.capture(!!this.replayFrame,()=>{
    const photo=finishPhoto(this.canvas),shot=document.getElementById('arrival-frame')
    if(shot instanceof HTMLCanvasElement)shot.getContext('2d')?.drawImage(photo,0,0,shot.width,shot.height)

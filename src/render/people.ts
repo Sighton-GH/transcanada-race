@@ -19,6 +19,21 @@ import type {WorldActorScene} from '../ai/world-actors';
 import {getVehicleDefinition} from '../vehicles';
 import {crewWalk,doorAt,emptyWalk,excursion,EXIT_M,springPose,threatened} from '../ai/crew-motion';
 import {CREW,CrewFigure,type Aim,type CarBox} from './crew-figures';
+import type {ReplayVehicle} from '../race/replay';
+import {validReplayCrew,type CrewAnchor,type CrewBase,type CrewPerson,type PresentedCrew,type ReplayCrew} from '../race/replay-crew';
+const cm=(n:number)=>Math.round(n*100),mr=(n:number)=>Math.round(Math.atan2(Math.sin(n),Math.cos(n))*1000);
+function packCrewAnchor(v:CrewBase,f:Aim):CrewAnchor{
+ const c=Math.cos(v.heading),s=Math.sin(v.heading),x=f.x-v.position.x,z=f.z-v.position.z;
+ return [cm(x*c-z*s),cm(f.y-v.position.y),cm(x*s+z*c),mr(f.heading-v.heading)];
+}
+function unpackCrewAnchor(v:CrewBase,a:readonly [number,number,number,number,...number[]]):Aim{
+ const c=Math.cos(v.heading),s=Math.sin(v.heading),x=a[0]/100,z=a[2]/100;
+ return {x:v.position.x+c*x+s*z,y:v.position.y+a[1]/100,z:v.position.z-s*x+c*z,heading:v.heading+a[3]/1000};
+}
+function packCrewPerson(v:CrewBase,f:CrewFigure,p:Path):CrewPerson{
+ const action=p.action??0;
+ return [...packCrewAnchor(v,f),Math.floor(p.seed*137),f.walked>0?Math.max(1,cm(f.walked)):0,cm(f.swing),cm(f.crouch),action>.1?Math.max(11,cm(action)):Math.min(10,cm(action)),cm(p.wave??0)];
+}
 interface Path { /** Still bent from the seat, 0..1. */crouch?:number;/** How far the legs swing, 0 standing; without it they do as soon as somebody walks. */swing?:number; role?:number; action?:number; wave?:number; motion?:{time:number;at:number;forward:boolean;walk:number;pause:number}; a:Vec3; b:Vec3; seed:number; work:boolean; cycle:boolean; crossing?:boolean }
 type Actor=WorldActorScene['ground'] extends ReadonlyMap<string,infer A>?A:never;
 /** Whoever came with one vehicle: the one who drives, a second medic, and what they carry or put down. */
@@ -83,6 +98,10 @@ export class People {
  responders?:WorldActorScene['ground'];
  private readonly walk=emptyWalk();
  private readonly teams=new WeakMap<object,Team>();private readonly close:CarBox[]=[];
+ private presentedCrews=new Map<string,PresentedCrew>();
+ private warnedCrew=false;
+ recordedCrews():ReadonlyMap<string,PresentedCrew>{return this.presentedCrews;}
+
  /** Height of the ground at a place in the route's frame, near an expected height; the game sets it. */
  floor?:(x:number,z:number,y:number)=>number|undefined;
  private readonly matrix=new Float32Array(MAX*16);
@@ -106,7 +125,7 @@ export class People {
   }
  }
  prewarm(){return this.mesh.material!.forceCompilationAsync(this.mesh,{useInstances:true});}
- update(view:SceneView,level:number,wet:number,winter:boolean){
+ update(view:SceneView,level:number,wet:number,winter:boolean,replay?:readonly ReplayVehicle[]){
   if(this.lastPlan!==view.plan){
    this.lastPlan=view.plan;this.works=[];
    for(const s of roadScenes(this.route,view.plan))if(s.kind==='construction'&&s.side==='right'&&s.outerM-s.lineM>2.5){
@@ -114,7 +133,7 @@ export class People {
     this.works.push(path(roadSpot(this.route,at,s.outerM-1),roadSpot(this.route,at+4,s.outerM-1),true));
    }
   }
-  this.count=0;
+  this.count=0;this.presentedCrews=new Map();
   const eyeX=view.origin.x+view.camera.x,eyeZ=view.origin.z+view.camera.z;
   const density=(view.sunHeight<0?.15:1)*(1-wet*.68)*(winter?.7:1);
   let shown=0;
@@ -191,7 +210,7 @@ export class People {
     shown++;
    }
   };
-  this.crews(view,eyeX,eyeZ);
+  if(replay)this.drawRecordedCrews(replay,view,eyeX,eyeZ);else this.crews(view,eyeX,eyeZ);
   visit(this.works);visit(this.local);
   for(const list of this.groups){if(shown>=(level?12:2))break;visit(list);}
   if(this.mesh.isEnabled()!==!!this.count)this.mesh.setEnabled(!!this.count);
@@ -214,18 +233,25 @@ export class People {
     this.teams.set(actor,team);
    }
    const dt=Math.max(0,view.timeS-team.seenS);team.seenS=view.timeS;
-   const second=this.pose(actor,team,view,dt,atWindow);atWindow||=second;
+   const cue:ReplayCrew={role:team.lead.role as ReplayCrew['role']};
+   const second=this.pose(actor,team,view,dt,atWindow,cue);atWindow||=second;
    const far=Math.hypot(v.position.x-eyeX,v.position.z-eyeZ)>70;
    for(const [who,look] of [[team.leader,team.lead],[team.partner,team.mate]] as const){
     if(!who.shown||this.close.some(c=>Math.abs(c.speedMps)>2.5&&threatened(who.x,who.z,[{...c,speedMps:0,halfWidthM:c.halfWidthM-.4,halfLengthM:c.halfLengthM-.4}])))continue;
     look.crouch=who.crouch;look.swing=who.swing;
+    const count=this.count;
     this.figure(who.x-view.origin.x,who.y-view.origin.y,who.z-view.origin.z,Math.sin(who.heading),Math.cos(who.heading),look,who.walked,far,false);
+    if(this.count>count)cue[who===team.leader?'lead':'mate']=packCrewPerson(v,who,look);
+   }
+   if(cue.lead||cue.mate||cue.bed||cue.flares||cue.hose){
+    if(validReplayCrew(cue))this.presentedCrews.set(actor.id,{base:{position:{...v.position},heading:v.heading},cue});
+    else if(!this.warnedCrew){this.warnedCrew=true;console.warn('A rendered roadside crew exceeded replay pose bounds');}
    }
    if(t===undefined&&!team.leader.shown&&!team.partner.shown)this.teams.delete(actor);
   }
  }
  /** Moves one vehicle's crew on by a frame. Returns whether its officer is at the player's window. */
- private pose(actor:Actor,team:Team,view:SceneView,dt:number,windowTaken:boolean):boolean{
+ private pose(actor:Actor,team:Team,view:SceneView,dt:number,windowTaken:boolean,cue:ReplayCrew):boolean{
   const v=actor.vehicle,t=v.crewTime,def=getVehicleDefinition(v.definitionId),role=team.lead.role!,s=Math.sin(v.heading),c=Math.cos(v.heading),under=v.position.y-def.cogHeightM,wide=def.widthM/2,tail=-def.lengthM/2;
   const door=def.id.startsWith('aid-')?doorAt(def.lengthM):def.lengthM*.12;
   const at=(x:number,z:number,up=0,look=0):Aim=>({x:v.position.x+c*x+s*z,y:under+up,z:v.position.z-s*x+c*z,heading:v.heading+look});
@@ -270,29 +296,23 @@ export class People {
   if(role===1){const next=run(partner,mate);partner.step(dt,at(0,tail+.35,.5,Math.PI),at(0,tail-1.05,0,Math.PI),next.to,next.hurry,cars,this.floor);}
   const p=team.lead,q=team.mate,arrived=leader.leftM<.6;
   p.action=springPose(p.action??0,work&&arrived?1:0,dt);q.action=springPose(q.action??0,role===1&&work&&partner.leftM<.6?1:0,dt);p.wave=Math.sin(5*(t??0));
-  if(role===1)this.stretcher(team,at,view,t,tail,load,patient,dt);
+  if(role===1)this.stretcher(team,at,view,t,tail,load,patient,dt,v,cue);
   if(role===0&&!window){
    if(p.action>.5&&!team.flares)team.flares={x:leader.x,y:leader.y,z:leader.z,heading:leader.heading};
    if(team.flares&&leader.shown){
-    const f=team.flares,frame=this.at(f,view);
-    for(let i=0;i<4;i++){
-     this.limb(frame,.58,.02,i*1.8,.09,i*1.8,.21,0xff5a11);this.limb(frame,.58,.05,i*1.8,.38,i*1.8,.07,0xffedce);this.limb(frame,.58,.34,i*1.8,.47,i*1.8,.09,0xff2607);
-    }
+    const f=team.flares;this.drawFlares(f,view);cue.flares=packCrewAnchor(v,f);
    }
   }
   if(role===2&&p.action>.1){
    // The hose lies on the ground from the truck to the firefighter, and water comes out at its end.
    const from=at(-wide,door-1.6),away=Math.hypot(leader.x-from.x,leader.z-from.z),way=turnTo(leader.x-from.x,leader.z-from.z);
-   this.limb(this.at({x:leader.x,y:leader.y,z:leader.z,heading:way},view),0,.07,-away,.07,-.1,.095,0xc24b19);
-   const frame=this.at(leader,view);
-   this.limb(frame,.16,.09,-.1,.85,.43,.09,0xbf7637);
-   for(let i=0;i<7;i++)this.limb(frame,.12+.12*Math.sin(i),.86-i*.12,.45+i*.21,.78-i*.12,.66+i*.21,.06+i*.035,0xeaf7ff);
+   this.drawHose(leader,away,way,view);cue.hose=[...packCrewAnchor(v,leader),cm(away),mr(way-v.heading)];
   }
   return window;
  }
  private at(o:Aim,view:SceneView):Frame{return {x:o.x-view.origin.x,y:o.y-view.origin.y,z:o.z-view.origin.z,s:Math.sin(o.heading),c:Math.cos(o.heading),scale:1,drop:0};}
  /** Between the two medics, or in front of the one who pushes it; into the van over its back sill at the end. */
- private stretcher(team:Team,at:(x:number,z:number,up?:number,look?:number)=>Aim,view:SceneView,t:number|undefined,tail:number,load:number,patient:boolean,dt:number){
+ private stretcher(team:Team,at:(x:number,z:number,up?:number,look?:number)=>Aim,view:SceneView,t:number|undefined,tail:number,load:number,patient:boolean,dt:number,v:CrewBase,cue:ReplayCrew){
   const {leader,partner}=team;
   if(t===undefined||t<1.5||load>=1||!partner.shown&&load<.5){team.bed=null;return;}
   const gap=Math.hypot(leader.x-partner.x,leader.z-partner.z);let want:Aim;
@@ -304,13 +324,43 @@ export class People {
   // It has two ends that look alike: it turns by the shorter way to either.
   let turn=Math.atan2(Math.sin(want.heading-bed.heading),Math.cos(want.heading-bed.heading));if(Math.abs(turn)>Math.PI/2)turn-=Math.sign(turn)*Math.PI;
   bed.x+=(want.x-bed.x)*k;bed.y+=(want.y-bed.y)*k;bed.z+=(want.z-bed.z)*k;bed.heading+=turn*k;
-  const f=this.at(bed,view),folded=Math.max(0,Math.min(1,(load-.4)*6));
+  const folded=Math.max(0,Math.min(1,(load-.4)*6));
+  this.drawStretcher(bed,folded,patient,view);cue.bed=[...packCrewAnchor(v,bed),folded<1?Math.min(99,cm(folded)):100,patient?1:0];
+ }
+ private drawStretcher(bed:Aim,folded:number,patient:boolean,view:SceneView){
+  const f=this.at(bed,view);
   this.limb(f,0,.86,-.95,.86,.95,.64,0xffbe44,.13);this.limb(f,0,.96,-.9,.96,.89,.6,0xe4eeee,.15);
   if(patient){
    const face=skin[2]!;
    this.limb(f,0,1.12,-.64,1.11,.74,.52,0x88b4c6,.3);this.limb(f,0,1.12,-.9,1.12,-.63,.21,face,.22);this.limb(f,0,1.21,-.87,1.22,-.73,.11,0xf5f7ed,.05);
   }
   if(folded<1)for(const end of [-.8,.79])for(const side of [-.24,.24])this.limb(f,side,.05+.75*folded,end,.86,end,.05,0x9daebb);
+ }
+ private drawFlares(f:Aim,view:SceneView){
+  const frame=this.at(f,view);
+  for(let i=0;i<4;i++){
+   this.limb(frame,.58,.02,i*1.8,.09,i*1.8,.21,0xff5a11);this.limb(frame,.58,.05,i*1.8,.38,i*1.8,.07,0xffedce);this.limb(frame,.58,.34,i*1.8,.47,i*1.8,.09,0xff2607);
+  }
+ }
+ private drawHose(leader:Aim,away:number,way:number,view:SceneView){
+  this.limb(this.at({x:leader.x,y:leader.y,z:leader.z,heading:way},view),0,.07,-away,.07,-.1,.095,0xc24b19);
+  const frame=this.at(leader,view);
+  this.limb(frame,.16,.09,-.1,.85,.43,.09,0xbf7637);
+  for(let i=0;i<7;i++)this.limb(frame,.12+.12*Math.sin(i),.86-i*.12,.45+i*.21,.78-i*.12,.66+i*.21,.06+i*.035,0xeaf7ff);
+ }
+ private drawRecordedCrews(vehicles:readonly ReplayVehicle[],view:SceneView,eyeX:number,eyeZ:number){
+  for(const v of vehicles){
+   const cue=v.crewVisual,range=Math.hypot(v.x-eyeX,v.z-eyeZ);
+   if(!cue||range>210||this.count>1500)continue;
+   const base:CrewBase={position:{x:v.x,y:v.y,z:v.z},heading:v.heading};
+   if(cue.bed)this.drawStretcher(unpackCrewAnchor(base,cue.bed),cue.bed[4]/100,!!cue.bed[5],view);
+   if(cue.flares)this.drawFlares(unpackCrewAnchor(base,cue.flares),view);
+   if(cue.hose)this.drawHose(unpackCrewAnchor(base,cue.hose),cue.hose[4]/100,base.heading+cue.hose[5]/1000,view);
+   for(const f of [cue.lead,cue.mate])if(f){
+    const who=unpackCrewAnchor(base,f),look:Path={a:who,b:who,seed:(f[4]+.5)/137,role:cue.role,work:true,cycle:false,swing:f[6]/100,crouch:f[7]/100,action:f[8]/100,wave:f[9]/100};
+    this.figure(who.x-view.origin.x,who.y-view.origin.y,who.z-view.origin.z,Math.sin(who.heading),Math.cos(who.heading),look,f[5]/100,range>70,false);
+   }
+  }
  }
  /** An ellipsoid between two joints. `f` and `F` lie ahead of the frame's middle, `side` to its right. */
  private limb(frame:Frame,side:number,h:number,f:number,H:number,F:number,width:number,colour:number,depth=width){

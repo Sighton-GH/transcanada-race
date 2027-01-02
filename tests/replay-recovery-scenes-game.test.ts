@@ -72,6 +72,49 @@ it('records recovery work screens and tow lines in the actual scene, including b
     game.renderer.setReplayFrame(sampleReplay(old,first));update();
     expect(state().map(items=>items.length)).toEqual([0,0]);
 
+    // A real, nearby promoted driver leaves a stopped wreck. The crew
+    // renderer advances from its actual live pose; recording must collect
+    // the completed draw, rather than fabricate a person from outside=true.
+    game.renderer.setReplayFrame(null);
+    const player=game.vehicle.position;
+    const range=(a:any)=>Math.hypot(a.vehicle.position.x-player.x,a.vehicle.position.z-player.z);
+    const driver=[...game.worldActors.scene.ground.values()].filter((a:any)=>a.kind==='civilian'&&!a.crew&&!a.vehicle.destroyed&&game.physicalAgents.states.has(a.id)&&range(a)<150).sort((a,b)=>range(a)-range(b))[0] as any;
+    expect(driver).toBeDefined();
+    const stopped=driver.vehicle;
+    stopped.speedMps=0;stopped.crewTime=1.2;stopped.outside=true;
+    driver.incident={time:game.campaign.elapsedS-10,station:driver.progressM,sent:0,next:game.campaign.elapsedS+60};
+    update();
+    game.campaign.elapsedS+=3;stopped.crewTime+=3;
+    update();
+    const pictures=game.renderer.people.recordedCrews(),picture=pictures.get(driver.id);
+    expect(picture?.cue.lead).toBeDefined();
+    const walkers=scene.getMeshByName('walkers');
+    expect(walkers.isEnabled()).toBe(true);
+    const firstMatrices=()=>Array.from(game.renderer.people.matrix.slice(0,4*16) as Float32Array);
+    const firstColours=()=>Array.from(game.renderer.people.colour.slice(0,4*4) as Float32Array);
+    const liveMatrices=firstMatrices(),liveColours=firstColours();
+    game.recorder.clear();
+    game.recordReplayFrame({throttle:0,brake:1,steer:0});
+    const crewRecording=game.recorder.snapshot() as ReplayData;
+    const crewFrame=crewRecording.frames[0]!;
+    expect(crewFrame.vehicles.find(v=>v.id===driver.id)?.crewVisual?.lead).toBeDefined();
+    const crewReplay=await decodeReplayFile(await encodeReplayFile(crewRecording),crewRecording.datasetId,crewRecording.routeHash);
+    delete driver.incident;delete stopped.crewTime;stopped.outside=false;
+    const crewAt=sampleReplay(crewReplay,crewFrame.timeS)!;
+    game.renderer.setReplayFrame(crewAt);update();
+    expect(walkers.isEnabled()).toBe(true);
+    expect(game.renderer.people.recordedCrews().size).toBe(0);
+    const replayMatrices=firstMatrices();
+    expect(firstColours()).toEqual(liveColours);
+    expect(Math.max(...replayMatrices.map((n,i)=>Math.abs(n-liveMatrices[i])))).toBeLessThan(.045);
+    // An older recording has no such cues even if live actors exist.
+    const crewLegacy=structuredClone(crewReplay);
+    for(const frame of crewLegacy.frames)for(const vehicle of frame.vehicles)delete vehicle.crewVisual;
+    game.renderer.setReplayFrame(sampleReplay(crewLegacy,crewFrame.timeS));update();
+    expect(!walkers.isEnabled()||Math.max(...firstMatrices().map((n,i)=>Math.abs(n-liveMatrices[i])))>.1).toBe(true);
+    game.renderer.setReplayFrame(crewAt);update();
+    expect(Math.max(...firstMatrices().map((n,i)=>Math.abs(n-replayMatrices[i])))).toBeLessThan(.00001);
+
     expect(errors).toEqual([]);
   } finally {await game.dispose();vi.restoreAllMocks();}
 },120_000);
