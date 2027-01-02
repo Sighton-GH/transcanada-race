@@ -17,9 +17,9 @@ export function roadChoices(tiles:readonly Tile[]){
 }
 /** No service worker or manifest override. These are the exact checked
  * packages used by the current game, including overlapped boundary tiles. */
-export function roadDownload(tiles:readonly Tile[]){
+export function roadDownload(tiles:readonly Tile[],lifetime?:AbortSignal){
   const anchor=document.querySelector('[data-action="save-log"]');
-  if(!anchor||!tiles.length||typeof caches==='undefined')return;
+  if(!anchor||!tiles.length||typeof caches==='undefined'||lifetime?.aborted)return;
   const choices=roadChoices(tiles);
   const list=document.createElement('select'),button=document.createElement('button'),status=document.createElement('p');
   list.setAttribute('aria-label','Road section');
@@ -39,9 +39,11 @@ export function roadDownload(tiles:readonly Tile[]){
   let job:AbortController|undefined;
   button.onclick=async()=>{
     if(job){job.abort();return;}
+    if(lifetime?.aborted)return;
     const section=choices.get(list.value)!;
     job=new AbortController();
-    const {signal}=job,fetchRoad=stallLimited(fetch);
+    const {signal}=job,fetchRoad=stallLimited(fetch),cancel=()=>job?.abort(lifetime?.reason);
+    lifetime?.addEventListener('abort',cancel,{once:true});
     list.disabled=true;button.textContent='Cancel download';
     let done=0;
     try{
@@ -54,6 +56,6 @@ export function roadDownload(tiles:readonly Tile[]){
       status.textContent=`Done. All ${done} pieces are on this device.`;
     }catch{
       status.textContent=(signal.aborted?'Stopped.':'It did not finish. Check your connection and the free space on this device.')+` ${done} of ${section.length} pieces are kept, and the next download goes on from there.`;
-    }finally{job=undefined;button.textContent=title;list.disabled=false;}
+    }finally{lifetime?.removeEventListener('abort',cancel);job=undefined;button.textContent=title;list.disabled=false;}
   };
 }

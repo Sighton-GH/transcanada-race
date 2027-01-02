@@ -91,7 +91,9 @@ function focusKey(element:Element|null):string|null{
 const NO_3D_GRAPHICS=/WebGL ?2? (is unavailable|not supported)|(unable|failed) to (create|initialize) (a )?WebGL/i;
 export class GameUI {
  canvas:HTMLCanvasElement;private app:HTMLElement;private menu:HTMLElement;private hud:HTMLElement;private overlay:HTMLElement;private toastElement:HTMLElement;private toastTimer=0;
- private abort=new AbortController();private previousFocus:HTMLElement|null=null;private minimap:Minimap|null=null;private mapCostMs=0;private mapEveryMs=33;private mapZoom:MinimapZoom='near';private lastMap=0;private mapLoad:Promise<void>|null=null;private mapRetryTimer=0;private mapRetryMs=MAP_DATA_RETRY_MS;private readonly places=new PlaceTracker();private currentArea:MapArea|null=null;private signTimer=0;private mapKeyFree=true;
+ private abort=new AbortController();private dialogLifetime=new AbortController();
+ get dialogSignal():AbortSignal{return this.dialogLifetime.signal;}
+ private previousFocus:HTMLElement|null=null;private minimap:Minimap|null=null;private mapCostMs=0;private mapEveryMs=33;private mapZoom:MinimapZoom='near';private lastMap=0;private mapLoad:Promise<void>|null=null;private mapRetryTimer=0;private mapRetryMs=MAP_DATA_RETRY_MS;private readonly places=new PlaceTracker();private currentArea:MapArea|null=null;private signTimer=0;private mapKeyFree=true;
  /** World actors for police markers on the corner map; set by the game. */
  mapTraffic:(()=>Iterable<MapTrafficActor>)|null=null;
  /** Horseshoe Bay longitude, used until a route is loaded. */
@@ -284,7 +286,7 @@ export class GameUI {
  freshCanvas():HTMLCanvasElement{const next=this.canvas.cloneNode(false) as HTMLCanvasElement;this.canvas.replaceWith(next);this.canvas=next;return next;}
  private modalInert(enabled:boolean){for(const child of this.app.children)if(child instanceof HTMLElement&&child!==this.overlay&&child!==this.toastElement)child.inert=enabled&&!(child===this.canvas&&this.modal==='replay');}
  showModal(id:string,title:string,body:string,footer='',closable=id!=='error',tabs=''){
-  this.closeHighwayMap();
+  this.dialogLifetime.abort();this.dialogLifetime=new AbortController();this.closeHighwayMap();
   if(id==='garage'){if(this.modal==='start'){this.backToStart=true;this.keepAnswers();}}else this.backToStart=false;
   if(!this.modal)this.previousFocus=document.activeElement as HTMLElement;
   if(this.overlay.contains(this.toastElement))this.app.append(this.toastElement);
@@ -300,7 +302,7 @@ export class GameUI {
   const tab=this.openTab;this.openTab=false;
   requestAnimationFrame(()=>{if(!this.abort.signal.aborted&&this.modal===id)((tab?this.overlay.querySelector<HTMLElement>('.tabs [aria-current]'):null)??this.overlay.querySelector<HTMLElement>('[data-first]:not([disabled])')??this.overlay.querySelector<HTMLElement>('.dialog-body :is(button,input,select):not([disabled],[tabindex="-1"],[hidden] *),.dialog-footer .primary')??this.overlay.querySelector<HTMLElement>('button:not([disabled])'))?.focus({preventScroll:true});});
  }
- closeModal(){this.closeHighwayMap();const back=this.backToStart;this.backToStart=false;if(this.overlay.contains(this.toastElement))this.app.append(this.toastElement);this.overlay.hidden=true;this.overlay.innerHTML='';this.overlay.classList.remove('replay-overlay');this.modal='';this.modalInert(false);if(this.previousFocus?.isConnected)this.previousFocus.focus();this.previousFocus=null;if(back)this.action('new');}
+ closeModal(){this.dialogLifetime.abort();this.closeHighwayMap();const back=this.backToStart;this.backToStart=false;if(this.overlay.contains(this.toastElement))this.app.append(this.toastElement);this.overlay.hidden=true;this.overlay.innerHTML='';this.overlay.classList.remove('replay-overlay');this.modal='';this.modalInert(false);if(this.previousFocus?.isConnected)this.previousFocus.focus();this.previousFocus=null;if(back)this.action('new');}
  /** Shows one section of a dialog with tabs; the keyboard section is the controls dialog. */
  private showTab(tab:string){
   if(this.modal==='settings'&&tab==='keys'){this.openTab=true;this.action('controls');return;}
@@ -571,5 +573,5 @@ export class GameUI {
   nearFinish&&this.hopeDrive?approach:campaign.director.active?.description??update);
  set('hud-checkpoint',this.hopeDrive&&campaign.nextCheckpointM>HOPE_SCORING_CHAINAGE_M?'FINISH · HOPE 171.275 KM':this.route&&!this.hopeDrive&&!this.route.fullRouteComplete?`${(this.route.length/1000).toFixed(2)} KM MAPPED SECTION`:`NEXT SAVE · ${(campaign.nextCheckpointM/1000).toFixed(0)} KM`);}
  get hasStarted(){return this.started;}
- dispose(){this.closeHighwayMap();this.cornerLand?.dispose();this.cornerLand=null;clearTimeout(this.mapRetryTimer);this.mapRetryTimer=0;clearTimeout(this.toastTimer);clearTimeout(this.captionTimer);clearTimeout(this.signTimer);this.gamepad.dispose();this.mapObserver?.disconnect();this.telemetryObserver?.disconnect();this.abort.abort();}
+ dispose(){this.dialogLifetime.abort();this.closeHighwayMap();this.cornerLand?.dispose();this.cornerLand=null;clearTimeout(this.mapRetryTimer);this.mapRetryTimer=0;clearTimeout(this.toastTimer);clearTimeout(this.captionTimer);clearTimeout(this.signTimer);this.gamepad.dispose();this.mapObserver?.disconnect();this.telemetryObserver?.disconnect();this.abort.abort();}
 }
