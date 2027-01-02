@@ -208,7 +208,7 @@ export class TransCanadaGame {
  private readonly diagnosticEnabled=new URLSearchParams(location.search).has('diagnostics')&&new URLSearchParams(location.search).get('diagnostics')!=='log';private frameTrace:FrameTrace[]=[];
  private readonly simulationTrace:SimulationTrace[]=[];
  /** Why the drive last stopped by itself, until it goes on. */
- private stopped:StopReport|null=null;private readonly stopLog=new StopLog(()=>this.renderer?.shadersBuilt??0,this.abort.signal);
+ private stopped:StopReport|null=null;private stallReportTimer=0;private readonly stopLog=new StopLog(()=>this.renderer?.shadersBuilt??0,this.abort.signal);
  constructor(){
   this.campaign=createCampaign({carId:this.vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),startUtcMs:Date.UTC(2026,6,15,18)});setPaused(this.campaign,true);
   this.ui=new GameUI((action,value)=>{this.input.present();void this.action(action,value).catch(e=>this.fail(e));});this.ui.unattended=()=>this.watchedFromAway();
@@ -875,7 +875,7 @@ export class TransCanadaGame {
   };
   const report=told();this.pause(report.text,report);
   // The browser says a moment later what held the page up.
-  window.setTimeout(()=>{if(this.stopped!==report||this.mode!=='paused')return;const more=told();this.stopped=more;this.logbook.event('stop',more.details);this.pauseReason=more.text;if(this.ui.modal==='pause')this.showPause();},LATER_MS);
+  window.clearTimeout(this.stallReportTimer);this.stallReportTimer=window.setTimeout(()=>{this.stallReportTimer=0;if(this.abort.signal.aborted||this.stopped!==report||this.mode!=='paused')return;const more=told();this.stopped=more;this.logbook.event('stop',more.details);this.pauseReason=more.text;if(this.ui.modal==='pause')this.showPause();},LATER_MS);
  }
  /** Pauses the drive and says why, with the details for the pause menu. */
  private stopFor(kind:StopKind,text:string,error?:unknown,more:readonly string[]=[]){this.pause(text,this.report(kind,text,error,more));}
@@ -1521,7 +1521,7 @@ export class TransCanadaGame {
  private async disposeGame():Promise<void>{
   this.lifecycle++;this.running=false;
   const failures:unknown[]=[];const close=(operation:()=>void)=>{try{operation();}catch(error){failures.push(error);}};
-  close(()=>cancelAnimationFrame(this.frame));close(()=>this.input.dispose());close(()=>this.touch.dispose());
+  close(()=>cancelAnimationFrame(this.frame));close(()=>window.clearTimeout(this.stallReportTimer));this.stallReportTimer=0;close(()=>this.input.dispose());close(()=>this.touch.dispose());
   close(()=>this.driveTab.set(false));close(()=>{void this.wakeLock.set(false);});close(()=>this.stopSimulation());
   const removeActors=()=>{close(()=>this.worldActors?.reset());close(()=>this.physicalAgents?.clear(this.campaign.rivals));};
   const moving=this.movingHandoff;

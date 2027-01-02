@@ -578,6 +578,14 @@ describe('lifecycle and reachable interactions',()=>{
   vi.mocked(log.freeze).mockRestore();await freeze();vi.spyOn(log,'freeze').mockImplementation((...a)=>({...look(...a),longTaskMs:2900}));
   await h.call('action','resume');h.game.pause();await new Promise(resolve=>setTimeout(resolve,500));expect(said()).toBe('Your journey is paused.');expect(document.querySelector('.stop-details')).toBeNull();
  });
+ it('does not run delayed freeze diagnostics or redraw a pause dialog after game disposal',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000);
+  await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;time.advance(10);pulse();time.advance(3000);pulse();
+  expect(h.get('mode')).toBe('paused');expect(document.querySelector('.pause-reason')?.textContent).toContain('The cause is not known.');
+  const log=h.get('stopLog') as {freeze(from:number,to:number,source:string):unknown},freeze=vi.spyOn(log,'freeze'),redraw=vi.spyOn(h.game.ui,'pause');
+  await h.game.dispose();await new Promise(resolve=>setTimeout(resolve,500));
+  expect(freeze).not.toHaveBeenCalled();expect(redraw).not.toHaveBeenCalled();
+ });
  it('preserves a two-second simulation stall and its timing evidence',async()=>{
   const h=runtime();h.set('running',true);h.set('diagnosticEnabled',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
   await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;
