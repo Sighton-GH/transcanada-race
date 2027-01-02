@@ -10,6 +10,7 @@ import { vi } from 'vitest';
 import GL from './webgl2-constants.json';
 import { raceWorldFetch } from './race-world-fetch';
 import { MemoryStore, realGame } from './real-game';
+import { firstBadFloat } from './float-upload-check';
 
 const SETTINGS = 'transcanada-race:settings:v1';
 const KINDS = ['Buffer', 'Framebuffer', 'Program', 'Query', 'Renderbuffer', 'Shader', 'Texture', 'VertexArray'] as const;
@@ -21,7 +22,11 @@ export class Books {
 }
 function standIn(canvas: HTMLCanvasElement, books: Books): any {
   // Babylon gives a light without an end an endless range, so only a matrix may not hold infinity.
-  const check = (what: string, data: any) => { if (books.notANumber.length < 5 && data instanceof Float32Array) for (let i = 0; i < data.length; i++) if (Number.isNaN(data[i]) || !Number.isFinite(data[i]) && what.startsWith('uniformMatrix')) { books.notANumber.push(`${what}: ${data[i]} at ${i} of ${data.length}\n${new Error().stack?.split('\n').slice(3, 9).join('\n')}`); return; } };
+  const check = (what: string, data: any) => {
+    if(books.notANumber.length>=5||!(data instanceof Float32Array))return;
+    const i=firstBadFloat(what,data);
+    if(i>=0)books.notANumber.push(`${what}: ${data[i]} at ${i} of ${data.length}\n${new Error().stack?.split('\n').slice(3,9).join('\n')}`);
+  };
   const own: any = {
     ...GL, canvas, drawingBufferWidth: canvas.width, drawingBufferHeight: canvas.height, getParameter: (p: number) => LIMITS[p] ?? 0,
     getExtension: (name: string) => /anisotropic/.test(name) ? { TEXTURE_MAX_ANISOTROPY_EXT: 34046, MAX_TEXTURE_MAX_ANISOTROPY_EXT: 34047 } : /color_buffer|float_linear|half_float|debug_renderer/.test(name) ? { UNMASKED_VENDOR_WEBGL: 37445, UNMASKED_RENDERER_WEBGL: 37446 } : null,
