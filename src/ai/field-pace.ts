@@ -8,12 +8,14 @@ import { castBySkill } from './rivals';
 
 /**
  * Minutes each car takes from Horseshoe Bay to Banff with the same good driver (pace .9) on a dry, empty road, refuelling
- * included: the far-field simulation itself, run on 1 January 2027. tests/field-pace.test.ts drives some of them again. A
- * new car, or a change to a car's engine, drag, tank or top speed, needs a new figure.
+ * included: the far-field simulation itself, run on 1 January 2027. The two electric cars were re-measured on this branch,
+ * whose battery holds 260 kWh where that first run had 120: their rows were about eight minutes too slow and now carry the
+ * branch's own figures, with the kestrel reproduced to 0.2% as the control. tests/field-pace.test.ts drives some of them
+ * again. A new car, or a change to a car's engine, drag, tank or top speed, needs a new figure.
  */
 export const STAGE_MINUTES: Readonly<Record<string, number>> = {
   'meridian-h': 221.8, 'northstar-rs': 222.7, 'boreal-absolut': 224.2, 'atlas-v16': 224.5, 'longbow-gt': 224.6, 'monarch-ss': 225.3,
-  'vector-h': 230.6, 'kestrel-918': 231.8, 'vesper-e': 240.9, 'aurora-e': 242.4,
+  'vector-h': 230.6, 'kestrel-918': 231.8, 'vesper-e': 232.6, 'aurora-e': 233.8,
 };
 /** At most this many models in a field, and none this much quicker or slower than the player's car. */
 const MODELS = 5, MOST_APART = .05;
