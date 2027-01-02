@@ -67,6 +67,23 @@ describe('the land beside the road is solid (G06/G08)', () => {
     for (let n = 0; n < 24; n++) world.step({ throttle: 0, brake: 1, steer: 0 });
     expect(world.land.stats.active).toBe(1);
   });
+
+  it('promotes a round trunk beside a vehicle corner instead of treating its bounding box as a collision',async()=>{
+    const car={x:0,z:0,heading:0,halfLengthM:2,halfWidthM:.9},near={at:{x:1.15,y:0,z:2.25},halfLength:0,halfWidth:.3,turn:0};
+    expect(standsIn(car,near)).toBe(false);
+    expect(standsIn(car,{...near,at:{x:1.05,y:0,z:2.15}})).toBe(true);
+    const angle=.7,c=Math.cos(angle),s=Math.sin(angle),at=(x:number,z:number)=>({x:x*c+z*s,y:0,z:-x*s+z*c});
+    expect(standsIn({...car,heading:angle},{...near,at:at(1.15,2.25)})).toBe(false);
+    expect(standsIn({...car,heading:angle},{...near,at:at(1.05,2.15)})).toBe(true);
+    const state=createVehicleState('atlas-v16',{x:0,y:.7,z:0}),world=await PhysicsWorld.create(flat,null,state);owned.push(world);
+    const things=Float32Array.from([1.15,0,2.25,0,.3,5,1,0]);
+    world.land.addTile('corner',undefined,solidLand(undefined,undefined,things));
+    world.land.update([car]);expect(world.land.stats.active).toBe(1);
+    world.land.removeTile('corner');const overlapping=Float32Array.from([1.05,0,2.15,0,.3,5,1,0]);
+    world.land.addTile('overlap',undefined,solidLand(undefined,undefined,overlapping));
+    world.land.update([car]);expect(world.land.stats.active).toBe(0);
+    world.land.update([{...car,z:-3}]);expect(world.land.stats.active).toBe(1);
+  });
   it('knows a car beside a wall from one in it', () => {
     const car = { x: 0, z: 0, heading: 0, halfLengthM: 2, halfWidthM: .9 }, wall = (x: number) => ({ at: { x, y: 0, z: 0 }, halfLength: 20, halfWidth: .15, turn: Math.PI / 2 });
     expect(standsIn(car, wall(.5))).toBe(true); expect(standsIn(car, wall(1.2))).toBe(false);

@@ -253,7 +253,12 @@ export function standsIn(car: PlanOfCar, solid: { readonly at: Readonly<Vec3>; r
   if (dx * dx + dz * dz > far * far) return false;
   // Along and across the car, then along and across the solid: apart on any one of them is apart.
   const fx = Math.sin(car.heading), fz = Math.cos(car.heading), ux = Math.cos(solid.turn), uz = Math.sin(solid.turn), a = Math.abs(fx * ux + fz * uz), b = Math.abs(fx * uz - fz * ux);
-  if (!solid.halfLength) return Math.abs(dx * fx + dz * fz) < car.halfLengthM + long && Math.abs(dx * fz - dz * fx) < car.halfWidthM + long;
+  if (!solid.halfLength) {
+    // A round trunk or post has no solid material in the corners of its
+    // bounding box. Only suppress an actually intersecting collider at spawn.
+    const along=Math.max(0,Math.abs(dx*fx+dz*fz)-car.halfLengthM),across=Math.max(0,Math.abs(dx*fz-dz*fx)-car.halfWidthM);
+    return along*along+across*across<long*long;
+  }
   return Math.abs(dx * fx + dz * fz) < car.halfLengthM + long * a + solid.halfWidth * b && Math.abs(dx * fz - dz * fx) < car.halfWidthM + long * b + solid.halfWidth * a
     && Math.abs(dx * ux + dz * uz) < long + car.halfLengthM * a + car.halfWidthM * b && Math.abs(dx * uz - dz * ux) < solid.halfWidth + car.halfLengthM * b + car.halfWidthM * a;
 }
