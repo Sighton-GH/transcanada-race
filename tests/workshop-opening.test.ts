@@ -74,7 +74,7 @@ it('does not let a failed optional release poison live collision retirement', as
   try {
     port.onmessage!({ data: { type: 'ready' } } as MessageEvent<WorkshopReply>);
     const preparing = workshop.prepare('old', new AbortController().signal);
-    port.onmessage!({ data: { type: 'done', id: 1, tile: { surfaces: [], trunks: [] } } } as MessageEvent<WorkshopReply>);
+    port.onmessage!(new MessageEvent<WorkshopReply>('message', { data: { type: 'done', id: 1, tile: { surfaces: [], trunks: [] } } }));
     const made = await preparing;
     vi.mocked(port.postMessage).mockImplementationOnce(() => { throw new Error('Worker transport unavailable'); });
     expect(() => made!.release()).not.toThrow();
