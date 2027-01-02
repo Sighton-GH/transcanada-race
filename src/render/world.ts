@@ -412,7 +412,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   if(surface.inland)beds.add(coords);
   return part.land?part:{...part,land:coords};
  }):parts;
- const streamedInstallations=new Map<string,{meshes:Mesh[];dispose:()=>void}>();
+ const streamedInstallations=new Map<string,{meshes:Mesh[];dispose:()=>void;rollback?:true}>();
  // Staging yields to the frame, so reserve its key before the first allocation, not only when the last slice completes.
  const stagingInstallations=new Set<string>();
  // Tile meshes never move on their own: their matrices are worked out once, and again only when the origin moves.
@@ -421,9 +421,13 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  function* installSteps(staged:Mesh[]|null,id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings){
   if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');
   const key=`${id}:${kind}`;
-  if(streamedInstallations.has(key)||stagingInstallations.has(key))throw new Error(`Streamed surface is already installed or being installed: ${key}`);
+  const outstanding=streamedInstallations.get(key);
+  if(stagingInstallations.has(key)||(outstanding&&!outstanding.rollback))throw new Error(`Streamed surface is already installed or being installed: ${key}`);
   stagingInstallations.add(key);
   try{
+  // A partial failed installation has no returned disposer for the streaming coordinator to own.
+  // Finish that retained rollback before allocating a replacement with the same tile key.
+  outstanding?.dispose();
   let first=scene.meshes.length;
   // Only take ownership of meshes made during this synchronous slice.
   function* pause(){
@@ -449,7 +453,12 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   }
   if(surface.positions.length%3!==0||surface.indices.length%3!==0||uvs.length!==(surface.positions.length/3)*2)throw new Error(`Streamed surface arrays are inconsistent: ${key}`);
   const reclaim:Array<()=>void>=[];
-  let installed:Mesh[];const hills:Mesh[]=[];
+  const reclaimAll=()=>{
+   const failures:unknown[]=[];
+   for(const release of reclaim.splice(0)){try{release();}catch(error){reclaim.push(release);failures.push(error);}}
+   if(failures.length)throw new AggregateError(failures,`Streamed surface resource cleanup incomplete: ${String(failures[0])}`);
+  };
+  let installed:Mesh[]=[],fixed:Mesh[]=[];const hills:Mesh[]=[];
   try{
    if(kind==='terrain'&&surface.land)land?.know(surface.land);
    // Barriers, rails and bridge structure keep their authored faces (a deck underside faces
@@ -579,12 +588,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     reclaim.push(yield* hillside!.add(hills,surface.interval!,id,mesh=>!surface.land&&!wideHills.has(mesh)))
     if(staged)first=scene.meshes.length
    }
-  }catch(error){
-   for(const release of reclaim.splice(0))release();
-   throw error;
-  }
   const last=scene.meshes.slice(first)
-  const fixed=last.filter((mesh):mesh is Mesh=>mesh instanceof Mesh&&mesh.parent===root);
+  fixed=last.filter((mesh):mesh is Mesh=>mesh instanceof Mesh&&mesh.parent===root);
   if(staged)for(const mesh of staged)if(mesh.parent===root)fixed.push(mesh)
   if(staged)for(const mesh of last)if(mesh instanceof Mesh&&mesh.isEnabled(false)){mesh.setEnabled(false);staged.push(mesh)}
   for(const mesh of fixed){mesh.freezeWorldMatrix();still.add(mesh);}
@@ -595,15 +600,24 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     if(kind==='road')for(const mesh of installed)removeMeshIdentity(roadMeshes,mesh);}
    // Continue retiring every independent resource after a failure. The streaming coordinator
    // retains a failed cleanup lease and retries it; keep only callbacks that did not finish.
-   const failures:unknown[]=[];
-   for(const release of reclaim.splice(0)){try{release();}catch(error){reclaim.push(release);failures.push(error);}}
-   if(failures.length)throw new AggregateError(failures,`Streamed surface resource cleanup incomplete: ${String(failures[0])}`);
+   reclaimAll();
    // Keep the key reserved until all resources are actually reclaimed, preventing duplicates.
    streamedInstallations.delete(key);disposed=true;
   };
   streamedInstallations.set(key,{meshes:installed,dispose});
   if(kind==='road')roadMeshes.push(...installed);
   return dispose;
+  }catch(error){
+   for(const mesh of fixed)still.delete(mesh);
+   if(kind==='road')for(const mesh of installed)removeMeshIdentity(roadMeshes,mesh);
+   try{reclaimAll();streamedInstallations.delete(key);}
+   catch(cleanupError){
+    const retry=()=>{reclaimAll();streamedInstallations.delete(key);};
+    streamedInstallations.set(key,{meshes:[],dispose:retry,rollback:true});
+    throw new AggregateError([error,cleanupError],`Streamed surface installation and rollback failed: ${String(error)}`);
+   }
+   throw error;
+  }
   }finally{stagingInstallations.delete(key);}
  };
 

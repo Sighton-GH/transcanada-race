@@ -434,6 +434,40 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   }finally{second.stage?.dispose();staged.dispose();world.dispose();}
  });
 
+ it('retains a failed staged renderer rollback until a same-key retry can finish cleanup',async()=>{
+  const {scene,world}=worldFixture(QUALITY.Minimum,'streamed');world.useStreamedSurfaces();
+  const {surface,uvs}=denseTileSurface(595);let turns=0,first:Mesh|undefined,second:Mesh|undefined;
+  try{
+   const failure=await world.stageParts(async()=>{if(++turns===2){
+    const meshes=installed(scene,'failed-stage','road');first=meshes[0]!;second=meshes[1]!;
+    vi.spyOn(first,'dispose').mockImplementationOnce(()=>{throw new Error('injected rollback disposal failure');});vi.spyOn(second,'dispose');
+    throw new Error('injected stage cancellation');
+   }},'failed-stage','road',surface,uvs).then(()=>null,error=>error as Error);
+   expect(failure).toBeInstanceOf(Error);expect(first).toBeDefined();expect(second).toBeDefined();
+   expect(first!.isDisposed()).toBe(false);expect(second!.isDisposed()).toBe(true);
+   expect(String(failure)).toContain('stage cancellation');
+   const release=world.installStreamedSurface('failed-stage','road',surface,uvs);
+   expect(first!.isDisposed()).toBe(true);expect(vi.mocked(first!.dispose)).toHaveBeenCalledTimes(2);
+   expect(vi.mocked(second!.dispose)).toHaveBeenCalledOnce();
+   expect(installed(scene,'failed-stage','road')).not.toContain(first);
+   release();
+  }finally{if(first)vi.mocked(first.dispose).mockRestore();if(second)vi.mocked(second.dispose).mockRestore();world.dispose();}
+ });
+
+ it('reclaims an abandoned staged rollback when the world closes without revisiting its tile',async()=>{
+  const {scene,world}=worldFixture(QUALITY.Minimum,'streamed');world.useStreamedSurfaces();
+  const {surface,uvs}=denseTileSurface(595);let stranded:Mesh|undefined;
+  try{
+   await expect(world.stageParts(async()=>{
+    stranded=installed(scene,'abandoned-stage','road')[0]!;
+    vi.spyOn(stranded,'dispose').mockImplementationOnce(()=>{throw new Error('injected retirement failure');});
+    throw new Error('abandoned stage');
+   },'abandoned-stage','road',surface,uvs)).rejects.toThrow(/abandoned stage/);
+   expect(stranded!.isDisposed()).toBe(false);
+   world.dispose();expect(stranded!.isDisposed()).toBe(true);expect(vi.mocked(stranded!.dispose)).toHaveBeenCalledTimes(2);
+  }finally{if(stranded)vi.mocked(stranded.dispose).mockRestore();}
+ });
+
  it('follows the shared scanned PBR and Minimum materials without owning them',()=>{
   const {scene,world}=worldFixture(QUALITY.Minimum);
   world.useStreamedSurfaces();
