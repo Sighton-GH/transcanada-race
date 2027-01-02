@@ -10,7 +10,7 @@ import { CHAPTERS } from '../src/race/story';
 import type { ChapterDefinition } from '../src/race/types';
 import { validateSnapshot } from '../src/storage/save';
 
-const base = () => (JSON.parse(gunzipSync(readFileSync('tests/fixtures/old-saves/9ace6ca-chase.json.gz')).toString()) as any).snapshot;
+const base = () => (JSON.parse(gunzipSync(readFileSync('tests/fixtures/old-saves/9ace6ca-chase.json.gz')).toString()) as { snapshot: unknown }).snapshot;
 const extraChapter = { id: 'pei-crossing', title: 'The last shore', region: 'Atlantic', objective: 'Reach the far coast.', speaker: 'Celia', text: 'One more road.', beats: [{ speaker: 'Celia', text: 'One more road.', durationS: 2 }] } as unknown as ChapterDefinition;
 /** A save of a drive that has been through every chapter the story has. */
 function throughEveryChapter() {
