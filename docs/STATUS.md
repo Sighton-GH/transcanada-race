@@ -1,5 +1,9 @@
 # Development status
 
+## Fraser far-bank terrain near km 228 (2 January 2027; G02, G03, G16, G23)
+
+Two separate far-bank clusters on tiles 025/026 retained the previously reported 3.947 m and 11.131 m unsupported water edges. Source-backed native MRDEM 30 m terrain corrects the bounded fallback where there is no detailed terrain. On the same 21 native-source probes, ground MAE improves from 90.08 to 7.76 m and 37.17 to 0.78 m respectively; all 21 retain nearby mapped water. Both clusters fall from 4 and 3 hanging edges to zero using the unchanged audit. All road, shoulder, structure, and rail arrays match byte-for-byte; visible water area changes by −0.041% and +0.012%, and the uphill-water diagnostic improves from 5.788 to 4.419 m on tile 025, unchanged at 1.506 m on 026. No additions to the local surface inspector's findings. The residual uphill flow, broader map diagnostics and actual hardware visual inspection remain open.
+
 ## Reject saves with spin outside the solver’s numeric representation (G06, G12)
 
 - A checksum-valid player or rival save could contain a finite JavaScript angular velocity (for example `1e100`) that Rapier converts to Infinity in its float32 body state. The new source validator rejects values that overflow at that boundary before a drive can be installed or persisted; ordinary recorded spin and legacy saves without it are unchanged.

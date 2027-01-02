@@ -34,7 +34,7 @@ import { approachSurface, coveredSpans, overpassApproaches, overpassPlans, OVERP
 import { linkGroundChains } from './road-link-meshes';
 import { linkPlans } from './road-links';
 import { MeshHeights, NaturalGround, type NaturalMesh } from './natural-ground';
-import { fraserWestBankSampler } from './fraser-west-bank-sampler';
+import { fraserWestBankSampler, fraser228BankSampler } from './fraser-west-bank-sampler';
 import { newAftonFarGroundSampler } from './new-afton-far-ground';
 import { harperWetlandGroundSampler } from './harper-wetland-ground';
 import { fraser232Survey } from './fraser-232-tributary';
@@ -311,6 +311,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   const neighbours = (input.neighbours ?? []).filter(n => n.route === route);
   // A retained native survey supplements only the unsurveyed Fraser bank.
   const survey = (start < 54_000 && end > 50_100 ? fraserWestBankSampler(route.id, route.frame.origin) : undefined) ??
+    (start < 58_500 && end > 54_700 ? fraser228BankSampler(route.id, route.frame.origin) : undefined) ??
     (start < 68_200 && end > 63_800 ? newAftonFarGroundSampler(route.id, route.frame.origin) : undefined) ??
     (route.id==='hwy1-hope-cache-creek-dev-v1'&&start<61800&&end>60600 ? fraser232Survey(route.frame.origin).ground : undefined);
   const coarse = start < 44_000 && end > 38_000 ? harperWetlandGroundSampler(route.id, route.frame.origin) : undefined;

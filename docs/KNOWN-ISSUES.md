@@ -2,6 +2,10 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Fraser far-bank terrain, km 228.253 and 228.705 (2 January 2027; G02, G03, G16)
+
+A bounded source-backed correction now removes the two historical unsupported-edge clusters (4 + 3 edges), preserving the mapped water and identical road/structure surfaces in the exact local comparison. Remaining uphill flow is not eliminated and nearby steep 30 m terrain is not a precise stream survey. Keep known-fault buckets until the complete route audit; no hardware visual acceptance inferred.
+
 ## Save body-spin overflow (1 January 2027; G06, G12)
 
 - A checksum-valid save with a finite angular velocity beyond float32 range entered Rapier as Infinity. Now: invalid player/rival spin is rejected before restoring or writing the snapshot. Actual Rapier boundary regression and ordinary/legacy spin tests pass on the local correction; browser and full candidate validation remain pending. No migration of valid saves is required.
@@ -85,7 +89,7 @@ The previously recorded 82.22 m hanging water edge at km 225.835 is no longer
 reported in the exact 223–229 km bounded map audit after the native HRDEM bank
 excavation cap. The remaining 16 flags at that earlier checkpoint included creek hanging edges at
 223.375, 228.253 and 228.705. The first is now covered by the separate
-far-bank survey correction above; the latter two remain unresolved. Do not retire known
+far-bank survey correction above; the latter two are addressed by the bounded km 228 native far-bank survey above. Do not retire known
 fault buckets without the complete independent audit and release process.
 
 ## Cache Creek far hillside, residual join faults (1 January 2027; G02, G03, G16)

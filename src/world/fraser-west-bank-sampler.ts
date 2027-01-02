@@ -3,10 +3,22 @@
  * terrain, and fade this bounded correction at the perimeter. */
 import { LocalFrame, type Geodetic } from './geodesy';
 import { SurfaceSampler } from './surface-sampler';
-import { FRASER_WEST_ROWS as rows, FRASER_WEST_COLUMNS as columns, FRASER_WEST_POINTS as points, FRASER_WEST_WEIGHT as surveyWeight } from './generated/fraser-west-bank';
+import { FRASER_WEST_ROWS, FRASER_WEST_COLUMNS, FRASER_WEST_POINTS, FRASER_WEST_WEIGHT } from './generated/fraser-west-bank';
+import { FRASER_228_ROWS, FRASER_228_COLUMNS, FRASER_228_POINTS, FRASER_228_WEIGHT } from './generated/fraser-228-bank';
 
 export function fraserWestBankSampler(id: string, origin: Geodetic): ((x: number, z: number, base: number) => number) | undefined {
   if (id !== 'hwy1-hope-cache-creek-dev-v1') return undefined;
+  return bankSurvey(origin, FRASER_WEST_ROWS, FRASER_WEST_COLUMNS, FRASER_WEST_POINTS, FRASER_WEST_WEIGHT);
+}
+
+/** Additional retained MRDEM window near km228: source where the coarse
+ * fallback misses the bank, outside the detailed road strip. */
+export function fraser228BankSampler(id:string,origin:Geodetic){
+  if(id!=='hwy1-hope-cache-creek-dev-v1')return undefined;
+  return bankSurvey(origin,FRASER_228_ROWS,FRASER_228_COLUMNS,FRASER_228_POINTS,FRASER_228_WEIGHT);
+}
+
+function bankSurvey(origin:Geodetic, rows:number,columns:number,points:readonly number[],surveyWeight:readonly number[]):(x:number,z:number,base:number)=>number{
   const frame = new LocalFrame(origin);
   const positions = new Float64Array(points.length), weights = new Float64Array(rows * columns), indices: number[] = [];
   let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;

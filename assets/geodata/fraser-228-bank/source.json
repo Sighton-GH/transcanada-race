@@ -1,0 +1,382 @@
+{
+  "url": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif",
+  "etag": "\"1bf055857edce86b1311967c8d88395e-9997\"",
+  "transform": [
+    30,
+    0,
+    -2500020,
+    0,
+    -30,
+    4000020
+  ],
+  "sourceTiles": [
+    {
+      "row": 229,
+      "column": 42,
+      "byteOffset": 69472553393,
+      "bytes": 1167367,
+      "compressedSha256": "734922370194ac03a71079f5d792743728404339f9f24854b59e21a935273086",
+      "pixelSha256": "7cea9e667063f945777bee333a0650b3911b134586ed78621159babfddbec155"
+    }
+  ],
+  "cropShape": [
+    33,
+    36
+  ],
+  "cropGlobalWindow": [
+    117338,
+    21844,
+    117371,
+    21880
+  ],
+  "cropSha256": "e849e4f1b37e034328f0ed59ceec59360d9dfeaf0c671eb683746ff038bca35b",
+  "nodata": -32767,
+  "license": "https://open.canada.ca/en/open-government-licence-canada",
+  "scope": "Native terrain in two bounded far-bank areas near km 228.253 and 228.705, where final ground overestimates the native gorge floor. No near-highway detailed terrain, road geometry, or mapped water outline changes.",
+  "windows": [
+    {
+      "centerRow": 117357,
+      "centerCol": 21858,
+      "radius": 9,
+      "feather": 4,
+      "roadStartM": 220,
+      "roadWidthM": 100
+    },
+    {
+      "centerRow": 117352,
+      "centerCol": 21866,
+      "radius": 9,
+      "feather": 4,
+      "roadStartM": 220,
+      "roadWidthM": 100
+    }
+  ],
+  "comparison": [
+    {
+      "tile": "hwy1-hope-cache-creek-025",
+      "key": "edge",
+      "source": {
+        "lat": 49.81118894884918,
+        "lon": -121.45849042717587,
+        "height": 206.73433042597026
+      },
+      "x": -1844263.4718638763,
+      "y": 479289.35104978655,
+      "row": 117357.18829834045,
+      "col": 21858.05093787079,
+      "orthometric": 96.30823241567485,
+      "nativeEllipsoid": 80.0862642256543
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-025",
+      "key": "outer",
+      "source": {
+        "lat": 49.811188865363185,
+        "lon": -121.45850759652173,
+        "height": 205.14761730935425
+      },
+      "x": -1844264.6025404213,
+      "y": 479289.84040829615,
+      "row": 117357.17198639012,
+      "col": 21858.013248652624,
+      "orthometric": 96.5801461959331,
+      "nativeEllipsoid": 80.35821479465812
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-025",
+      "key": "inner",
+      "source": {
+        "lat": 49.81118772762367,
+        "lon": -121.45847836894355,
+        "height": 191.89272372890264
+      },
+      "x": -1844262.7351222043,
+      "y": 479288.87755332724,
+      "row": 117357.20408155577,
+      "col": 21858.075495926525,
+      "orthometric": 96.08957451778575,
+      "nativeEllipsoid": 79.86757941916585
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-025",
+      "key": "edge",
+      "source": {
+        "lat": 49.81135685381742,
+        "lon": -121.45871181463205,
+        "height": 172.62165663577616
+      },
+      "x": -1844270.4796875974,
+      "y": 479312.8005724542,
+      "row": 117356.40664758487,
+      "col": 21857.817343746756,
+      "orthometric": 105.89970447030075,
+      "nativeEllipsoid": 89.6783529901877
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-025",
+      "key": "outer",
+      "source": {
+        "lat": 49.81135425575,
+        "lon": -121.45869661357771,
+        "height": 169.13921882212162
+      },
+      "x": -1844269.5983597084,
+      "y": 479312.09629727906,
+      "row": 117356.43012342403,
+      "col": 21857.846721343052,
+      "orthometric": 105.40066731777321,
+      "nativeEllipsoid": 89.17928098887205
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-025",
+      "key": "inner",
+      "source": {
+        "lat": 49.811358612645705,
+        "lon": -121.45873030481886,
+        "height": 165.53340061288327
+      },
+      "x": -1844271.6145047094,
+      "y": 479313.5150940606,
+      "row": 117356.38283019798,
+      "col": 21857.779516509687,
+      "orthometric": 106.47551229693505,
+      "nativeEllipsoid": 90.25420202780515
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-025",
+      "key": "edge",
+      "source": {
+        "lat": 49.811207267552135,
+        "lon": -121.45847533132401,
+        "height": 205.08898444473743
+      },
+      "x": -1844261.6602311968,
+      "y": 479290.7713874507,
+      "row": 117357.14095375164,
+      "col": 21858.111325626774,
+      "orthometric": 96.48540530620708,
+      "nativeEllipsoid": 80.26342009473592
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-025",
+      "key": "outer",
+      "source": {
+        "lat": 49.811198927239154,
+        "lon": -121.45848706985824,
+        "height": 202.55239026714116
+      },
+      "x": -1844262.8044061642,
+      "y": 479290.2657994737,
+      "row": 117357.15780668422,
+      "col": 21858.07318646119,
+      "orthometric": 96.4839627437364,
+      "nativeEllipsoid": 80.26199572812766
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-025",
+      "key": "inner",
+      "source": {
+        "lat": 49.81121503024912,
+        "lon": -121.45846585564426,
+        "height": 200.35219705849886
+      },
+      "x": -1844260.6904631234,
+      "y": 479291.28400033305,
+      "row": 117357.12386665557,
+      "col": 21858.14365122922,
+      "orthometric": 96.50726074306789,
+      "nativeEllipsoid": 80.28526170458645
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-025",
+      "key": "edge",
+      "source": {
+        "lat": 49.810383875311885,
+        "lon": -121.45880213661115,
+        "height": 156.62384579330683
+      },
+      "x": -1844320.0042130111,
+      "y": 479216.73161815037,
+      "row": 117359.60894606166,
+      "col": 21856.166526232962,
+      "orthometric": 96.85551976521255,
+      "nativeEllipsoid": 80.63354158308357
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-025",
+      "key": "outer",
+      "source": {
+        "lat": 49.81039434641657,
+        "lon": -121.45880377773686,
+        "height": 152.66838260553777
+      },
+      "x": -1844319.6427541838,
+      "y": 479217.8412755551,
+      "row": 117359.5719574815,
+      "col": 21856.17857486054,
+      "orthometric": 96.93329680810746,
+      "nativeEllipsoid": 80.71133096795529
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-025",
+      "key": "inner",
+      "source": {
+        "lat": 49.8103727701222,
+        "lon": -121.45880297586015,
+        "height": 152.60801270324737
+      },
+      "x": -1844320.556889237,
+      "y": 479215.6295670478,
+      "row": 117359.64568109841,
+      "col": 21856.148103692103,
+      "orthometric": 96.82994616397254,
+      "nativeEllipsoid": 80.60796041041613
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-026",
+      "key": "edge",
+      "source": {
+        "lat": 49.8132876427523,
+        "lon": -121.45628723947813,
+        "height": 135.04883156437427
+      },
+      "x": -1844024.8341316567,
+      "y": 479438.3422961074,
+      "row": 117352.22192346309,
+      "col": 21866.005528944777,
+      "orthometric": 91.28620472215336,
+      "nativeEllipsoid": 75.06121562980115
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-026",
+      "key": "outer",
+      "source": {
+        "lat": 49.81327861182043,
+        "lon": -121.45627977578539,
+        "height": 123.91155911423266
+      },
+      "x": -1844024.7488666116,
+      "y": 479437.20991075144,
+      "row": 117352.25966964163,
+      "col": 21866.008371112945,
+      "orthometric": 91.10768687476471,
+      "nativeEllipsoid": 74.88267422560602
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-026",
+      "key": "inner",
+      "source": {
+        "lat": 49.81329532793455,
+        "lon": -121.45629999182842,
+        "height": 129.1694533349946
+      },
+      "x": -1844025.3268059695,
+      "y": 479439.4915078019,
+      "row": 117352.18361640659,
+      "col": 21865.989106467685,
+      "orthometric": 91.50717365194797,
+      "nativeEllipsoid": 75.28221850655973
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-026",
+      "key": "edge",
+      "source": {
+        "lat": 49.8132876427523,
+        "lon": -121.45628723947813,
+        "height": 135.04883156437427
+      },
+      "x": -1844024.8341316567,
+      "y": 479438.3422961074,
+      "row": 117352.22192346309,
+      "col": 21866.005528944777,
+      "orthometric": 91.28620472215336,
+      "nativeEllipsoid": 75.06121562980115
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-026",
+      "key": "outer",
+      "source": {
+        "lat": 49.81329532793455,
+        "lon": -121.45629999182842,
+        "height": 129.1694533349946
+      },
+      "x": -1844025.3268059695,
+      "y": 479439.4915078019,
+      "row": 117352.18361640659,
+      "col": 21865.989106467685,
+      "orthometric": 91.50717365194797,
+      "nativeEllipsoid": 75.28221850655973
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-026",
+      "key": "inner",
+      "source": {
+        "lat": 49.81327861182043,
+        "lon": -121.45627977578539,
+        "height": 123.91155911423266
+      },
+      "x": -1844024.7488666116,
+      "y": 479437.20991075144,
+      "row": 117352.25966964163,
+      "col": 21866.008371112945,
+      "orthometric": 91.10768687476471,
+      "nativeEllipsoid": 74.88267422560602
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-026",
+      "key": "edge",
+      "source": {
+        "lat": 49.813287639488934,
+        "lon": -121.45628370511896,
+        "height": 135.0491352044046
+      },
+      "x": -1844024.6023031436,
+      "y": 479438.2394994102,
+      "row": 117352.22535001967,
+      "col": 21866.01325656188,
+      "orthometric": 91.2991020522816,
+      "nativeEllipsoid": 75.07410528231412
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-026",
+      "key": "outer",
+      "source": {
+        "lat": 49.81329124024431,
+        "lon": -121.45630008163528,
+        "height": 132.58057369850576
+      },
+      "x": -1844025.5158391835,
+      "y": 479439.07949900377,
+      "row": 117352.1973500332,
+      "col": 21865.982805360552,
+      "orthometric": 91.4676674952184,
+      "nativeEllipsoid": 75.24270921386778
+    },
+    {
+      "tile": "hwy1-hope-cache-creek-026",
+      "key": "inner",
+      "source": {
+        "lat": 49.81328201704034,
+        "lon": -121.45627527358732,
+        "height": 111.95398885663599
+      },
+      "x": -1844024.3008062132,
+      "y": 479437.42477601196,
+      "row": 117352.25250746627,
+      "col": 21866.02330645956,
+      "orthometric": 91.20030765442232,
+      "nativeEllipsoid": 74.97528800182045
+    }
+  ],
+  "conversion": {
+    "model": "CGG2013a NAD83(CSRS)v6 geoid undulation",
+    "source": "https://cdn.proj.org/ca_nrc_CGG2013an83.tif",
+    "sourceSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+    "sourceRasterScaleApplied": 0.001,
+    "sourceRasterOffsetApplied": 0.0,
+    "license": "https://open.canada.ca/en/open-government-licence-canada",
+    "method": "Apply GeoTIFF band scale/offset before bilinear geoid undulation N; NAD83 ellipsoidal h = CGVD2013 orthometric H + N; published NAD83(CSRS) to WGS84 (2) 3D Helmert",
+    "horizontalTransformationAccuracyMetres": 1,
+    "epochLimitation": "NRN generic NAD83(CSRS) source does not identify coordinate epoch; no sub-metre surveying claim"
+  }
+}
