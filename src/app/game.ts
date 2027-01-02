@@ -962,7 +962,10 @@ export class TransCanadaGame {
  /** The browser took the graphics device back (common on phones after a while in the background). Continue rebuilds it. */
  private graphicsLost(error?:unknown){this.logbook.event('device-lost');
   const known=this.rendererNeedsRecovery;this.rendererNeedsRecovery=true;
-  if(this.mode==='menu'){if(!known)void this.whenVisible().then(()=>this.rendererNeedsRecovery&&this.ready&&this.mode==='menu'?this.rebuildRenderer().then(()=>this.renderer.setCamera('menu')):undefined).catch(error=>this.fail(error));return;}
+  if(this.mode==='menu'){if(!known)void this.whenVisible().then(async visible=>{
+   if(!visible||this.abort.signal.aborted||!this.rendererNeedsRecovery||!this.ready||this.mode!=='menu')return;
+   await this.rebuildRenderer();if(!this.abort.signal.aborted&&this.mode==='menu')this.renderer.setCamera('menu');
+  }).catch(error=>{if(!this.abort.signal.aborted)this.fail(error);});return;}
   if(!known||this.mode!=='paused')this.stopFor('graphics-lost','The browser or the graphics driver took the graphics card away from the game, and does not say why. A driver restart, a full graphics memory or a computer waking up can do it. Your drive is safe. Continue driving draws the road again.',error);
  }
  /** Automatic changes its graphics level by itself while driving (GameRenderer.render). */
@@ -978,7 +981,15 @@ export class TransCanadaGame {
   try{await this.renderer.warmup();}
   finally{this.settingLevel=false;if(generation===this.lifecycle&&this.mode==='driving'&&!this.campaign.paused){this.lastPresentationRafMs=this.lastPresentationSeenMs=null;this.lastRender=this.lastFrame=0;this.lastDrawnMs=performance.now();this.clock.resume();}}
  }
- private whenVisible():Promise<void>{return document.hidden?new Promise(resolve=>{const seen=()=>{if(document.hidden)return;document.removeEventListener('visibilitychange',seen);resolve();};document.addEventListener('visibilitychange',seen,{signal:this.abort.signal});}):Promise.resolve();}
+ private whenVisible():Promise<boolean>{
+  const signal=this.abort.signal;if(signal.aborted)return Promise.resolve(false);if(!document.hidden)return Promise.resolve(true);
+  return new Promise(resolve=>{
+   const finish=(visible:boolean)=>{document.removeEventListener('visibilitychange',seen);signal.removeEventListener('abort',cancelled);resolve(visible);};
+   const seen=()=>{if(!document.hidden)finish(!signal.aborted);},cancelled=()=>finish(false);
+   document.addEventListener('visibilitychange',seen);signal.addEventListener('abort',cancelled,{once:true});
+   if(signal.aborted)cancelled();else if(!document.hidden)seen();
+  });
+ }
  /** A new renderer on a new canvas, holding the same cars, road tiles and origin as the old one. */
  private async rebuildRenderer(){
   this.ready=false;this.ui.loading('Rebuilding the graphics device…');this.streamingPilot?.detachRenderer();

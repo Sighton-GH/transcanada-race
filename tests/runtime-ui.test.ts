@@ -502,6 +502,43 @@ describe('lifecycle and reachable interactions',()=>{
   await h.call('action','resume');expect(timers.callbacks.size).toBe(1);
   await h.game.dispose();expect(timers.callbacks.size).toBe(0);expect((h.get('clock') as FixedClock).paused).toBe(true);
  });
+ it('settles a hidden device-recovery waiter when the game is disposed instead of leaving it pending',async()=>{
+  const descriptor=Object.getOwnPropertyDescriptor(document,'hidden');let hidden=true;Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
+  const h=runtime();
+  try{
+   const waiting=h.call<Promise<boolean>>('whenVisible');
+   (h.get('abort') as AbortController).abort();await Promise.resolve();
+   expect(await Promise.race([waiting,Promise.resolve('still pending')])).toBe(false);
+   hidden=false;document.dispatchEvent(new Event('visibilitychange'));
+   expect(await h.call<Promise<boolean>>('whenVisible')).toBe(false);
+  }finally{if(descriptor)Object.defineProperty(document,'hidden',descriptor);else Reflect.deleteProperty(document,'hidden');}
+ });
+ it('completes a hidden recovery waiter when the page really becomes visible',async()=>{
+  const descriptor=Object.getOwnPropertyDescriptor(document,'hidden');let hidden=true;Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
+  const h=runtime();
+  try{
+   const waiting=h.call<Promise<boolean>>('whenVisible');document.dispatchEvent(new Event('visibilitychange'));
+   expect(await Promise.race([waiting,Promise.resolve('still pending')])).toBe('still pending');
+   hidden=false;document.dispatchEvent(new Event('visibilitychange'));expect(await waiting).toBe(true);
+   expect(await h.call<Promise<boolean>>('whenVisible')).toBe(true);
+  }finally{if(descriptor)Object.defineProperty(document,'hidden',descriptor);else Reflect.deleteProperty(document,'hidden');}
+ });
+ it('does not rebuild after a hidden menu recovery is cancelled by disposal',async()=>{
+  const descriptor=Object.getOwnPropertyDescriptor(document,'hidden');let hidden=true;Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
+  const h=runtime();h.set('mode','menu');h.set('ready',true);const rebuild=vi.fn(async()=>undefined),fail=vi.fn();h.set('rebuildRenderer',rebuild);h.set('fail',fail);
+  try{
+   h.call('graphicsLost');await h.game.dispose();hidden=false;document.dispatchEvent(new Event('visibilitychange'));await Promise.resolve();
+   expect(rebuild).not.toHaveBeenCalled();expect(fail).not.toHaveBeenCalled();
+  }finally{if(descriptor)Object.defineProperty(document,'hidden',descriptor);else Reflect.deleteProperty(document,'hidden');}
+ });
+ it('rebuilds the hidden menu renderer only when the page has returned',async()=>{
+  const descriptor=Object.getOwnPropertyDescriptor(document,'hidden');let hidden=true;Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
+  const h=runtime();h.set('mode','menu');h.set('ready',true);const rebuild=vi.fn(async()=>undefined);h.set('rebuildRenderer',rebuild);
+  try{
+   h.call('graphicsLost');document.dispatchEvent(new Event('visibilitychange'));await Promise.resolve();expect(rebuild).not.toHaveBeenCalled();
+   hidden=false;document.dispatchEvent(new Event('visibilitychange'));await vi.waitFor(()=>expect(h.renderer.setCamera).toHaveBeenLastCalledWith('menu'));expect(rebuild).toHaveBeenCalledOnce();
+  }finally{if(descriptor)Object.defineProperty(document,'hidden',descriptor);else Reflect.deleteProperty(document,'hidden');}
+ });
  it('treats a lost graphics device as a pause and rebuilds it on a new canvas when the player continues',async()=>{
   const h=runtime();h.set('running',true);simulationTimerControl();controlPerformanceNow(1000);await h.call('action','resume');
   // The frame being drawn can fail before the browser's own event arrives.
