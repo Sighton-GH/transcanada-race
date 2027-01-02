@@ -34,6 +34,8 @@ export interface ReplayVehicle {
   presentation?: ReplayVehiclePresentation;
   /** For traffic and police, recorded without a presentation: brake lights on, and what is broken when anything is. */
   braking?: boolean; hurt?: DamageState;
+  /** Preserve actual wreck state near the rounded damage threshold; older recordings infer it from damage. */
+  destroyed?: boolean;
   velocity?: Vec3; sound?: ReplayVehicleSound;
   actorKind?: 'civilian' | 'police'; model?: WorldActorModel; emergencyLights?: boolean; lightPhaseS?: number;
   /** Visible crash-recovery equipment; absent in older recordings and ordinary traffic. */
@@ -231,6 +233,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     }
     if (vehicle.paint !== undefined && (typeof vehicle.paint !== 'string' || !/^#[a-fA-F0-9]{6}$/.test(vehicle.paint))) throw new Error('Invalid replay paint');
     if (vehicle.presentation !== undefined) validatePresentation(vehicle.presentation, vehicle);
+    if (vehicle.destroyed !== undefined && typeof vehicle.destroyed !== 'boolean') throw new Error('Invalid replay wreck state');
     if (vehicle.braking !== undefined && typeof vehicle.braking !== 'boolean') throw new Error('Invalid replay brake lights');
     if (vehicle.indicator !== undefined && vehicle.indicator !== 'left' && vehicle.indicator !== 'right') throw new Error('Invalid replay indicator');
     if (vehicle.hazards !== undefined && typeof vehicle.hazards !== 'boolean') throw new Error('Invalid replay hazard lights');

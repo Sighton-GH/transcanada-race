@@ -16,6 +16,7 @@ import { eastHasExtra } from '../world/lane-survey';
 import { QueryFilterFlags, Ray } from '@dimforge/rapier3d-compat';
 import type { CampaignState, RouteMetadata } from '../race/types';
 import { hasPolice } from '../race/game-mode';
+import { replayDestruction } from '../race/replay-destruction';
 import type { ReplayAircraft, ReplayVehicle } from '../race/replay';
 import type { Vec3, VehicleState } from '../vehicles';
 import { createVehicleState, getVehicleDefinition, advanceVehicle, validateVehicleState, VEHICLE_FIXED_DT } from '../vehicles';
@@ -1534,7 +1535,7 @@ export class WorldActorManager {
   }
   replayVehicles():ReplayVehicle[]{
     const turns = new Map(this.campaign?.traffic.agents.map(agent => [agent.id, agent.indicator] as const));
-    return [...this.visible.values()].map(actor=>{const v=actor.vehicle,indicator=turns.get(actor.id);return{id:actor.id,carId:v.definitionId,actorKind:actor.kind,model:actor.model,emergencyLights:actor.emergencyLights,lightPhaseS:actor.lightPhaseS,...(indicator==='left'||indicator==='right'?{indicator}:{}),...(actor.incident||actor.crew||actor.queue?{hazards:true}:{}),x:v.position.x,y:v.position.y,z:v.position.z,heading:v.heading,speedMps:v.speedMps,steer:v.steeringAngleRad,wheelAngle:v.wheels.frontLeft.angleRad,damage:v.damage.body,paint:v.cosmetics.paint,...(v.rotation?{rotation:{...v.rotation}}:{}),wheels:Object.fromEntries(Object.entries(v.wheels).map(([id,w])=>[id,{angleRad:w.angleRad,compressionM:w.compressionM,angularSpeedRad:w.angularSpeedRad}]))};});
+    return [...this.visible.values()].map(actor=>{const v=actor.vehicle,indicator=turns.get(actor.id);return{id:actor.id,carId:v.definitionId,actorKind:actor.kind,model:actor.model,emergencyLights:actor.emergencyLights,lightPhaseS:actor.lightPhaseS,...(indicator==='left'||indicator==='right'?{indicator}:{}),...(actor.incident||actor.crew||actor.queue?{hazards:true}:{}),x:v.position.x,y:v.position.y,z:v.position.z,heading:v.heading,speedMps:v.speedMps,steer:v.steeringAngleRad,wheelAngle:v.wheels.frontLeft.angleRad,damage:v.damage.body,paint:v.cosmetics.paint,...replayDestruction(v),...(v.rotation?{rotation:{...v.rotation}}:{}),wheels:Object.fromEntries(Object.entries(v.wheels).map(([id,w])=>[id,{angleRad:w.angleRad,compressionM:w.compressionM,angularSpeedRad:w.angularSpeedRad}]))};});
   }
   replayAircraft():ReplayAircraft[]{const aircraft=this.scene.helicopter;return aircraft?[{id:aircraft.id,position:{...aircraft.position},velocity:{...aircraft.velocity},heading:aircraft.heading,bankRad:aircraft.bankRad,rotorAngleRad:aircraft.rotorAngleRad,rotorSpeedRadS:aircraft.rotorSpeedRadS,phase:aircraft.phase,searchlight:aircraft.searchlight,lineOfSight:aircraft.lineOfSight}]:[];}
 }
