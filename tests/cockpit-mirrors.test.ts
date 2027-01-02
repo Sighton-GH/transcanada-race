@@ -22,6 +22,8 @@ import { createCarVisual, type CarMirrorSurface } from '../src/render/car';
 import { ChaseFollow } from '../src/render/chase-camera';
 import { MouseLook } from '../src/render/mouse-look';
 import { GameRenderer } from '../src/render/renderer';
+import { ArrivalFrameGate } from '../src/ui/photo-options';
+import { EyeAdaptation } from '../src/render/look/exposure';
 import { defaultSettings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
 import {skyUtcMs} from '../src/race/drive-look';
@@ -100,13 +102,14 @@ function rendererFixture() {
   };
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
   Object.assign(renderer, { seatMotion: new SeatMotion(),panelClock:new RouteClockCache(),panelTime:'--:--',
+    arrival:new ArrivalFrameGate(),people:{update:vi.fn(),recordedCrews:()=>new Map(),dispose:vi.fn()},
     look: new MouseLook(), stopLook: () => undefined, chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
     engine, scene, camera, orbit, canvas: { toBlob: vi.fn(), removeEventListener: vi.fn() }, api: 'WebGL 2', fallbackReason: '',
-    settings: { ...defaultSettings(), quality: 'Minimum' }, mode: 'cockpit', route: { sample: () => ({ lat: 49.37, lon: -123.27, x: 0, y: 0, z: 0 }) }, origin: Vector3.Zero(),
+    settings: { ...defaultSettings(), quality: 'Minimum' }, mode: 'cockpit', route: { undividedAt:()=>false, sample: () => ({ lat: 49.37, lon: -123.27, x: 0, y: 0, z: 0, width:8, heading:0,height:0,structure:'road' }) }, origin: Vector3.Zero(),
     player,
     world: { snow: { amount: 0 }, root: new TransformNode('world', scene), water: MeshBuilder.CreateBox('water-fixture', { size: .1 }, scene), trees: [], update: worldUpdate, setAmbience: vi.fn(), dispose: vi.fn() },
     weather: { update: weatherUpdate, dispose: vi.fn(), count: 0 }, sky,
-    ...atmosphereStub(), aircraftLight: { intensity: 0 },
+    ...atmosphereStub(), eye:new EyeAdaptation(), aircraftLight: { intensity: 0 },
     supportTruck: new SupportTruckVisual(scene), roadScenes: new RoadScenesVisual(scene, null as unknown as WorldRoute),
     npc: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates: new Map(), worldActors: { ground: new Map(), helicopter: null },
     preparedActorRunId: null, preparedActorIds: new Set<string>(), preparedActorBudget: null,
@@ -689,12 +692,9 @@ it('prepares wet windscreen glass before rain and returns it to the dry state',a
 
 it('replays the same deterministic windscreen rain as the live cockpit, including backward seeks',async()=>{
  const {WindscreenRain}=await import('../src/render/look/windscreen-rain');
- const {ArrivalFrameGate}=await import('../src/ui/photo-options');
- const {EyeAdaptation}=await import('../src/render/look/exposure');
  const h=rendererFixture(),glass=new WindscreenRain(h.scene),mesh=h.scene.getMeshByName('windscreen-rain')!;
  // Actual visual updates, with the renderer's established lightweight NullEngine fixture.
- Object.assign(Reflect.get(h.renderer,'settings'),{quality:'Medium'});Object.assign(h.renderer,{windscreen:glass,eye:new EyeAdaptation(),arrival:new ArrivalFrameGate(),people:{update:vi.fn(),recordedCrews:()=>new Map()}});
- Object.assign(Reflect.get(h.renderer,'route'),{undividedAt:()=>false,sample:()=>({lat:49.37,lon:-123.27,x:0,y:0,z:0,width:8,heading:0,height:0,structure:'road'})});
+ Object.assign(Reflect.get(h.renderer,'settings'),{quality:'Medium'});Object.assign(h.renderer,{windscreen:glass});
  h.admit(true);h.state.speedMps=22;
  h.campaign.weather={...h.campaign.weather,kind:'rain',intensity:.8,wetness:.9,fog:.03};
  const update=(at:number,replay:boolean)=>{
