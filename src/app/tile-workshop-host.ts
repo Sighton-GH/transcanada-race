@@ -44,6 +44,7 @@ function movedTo(line: MarkingLine, { x, y, z }: Readonly<Vec3>): MarkingLine {
 
 export class TileWorkshopHost {
   private opened: Promise<WorkshopParts> | null = null;
+  private broken=false;
   private readonly tiles = new Map<string, NationalTileData>();
   private readonly prepared = new Map<number, NationalInstalledTile>();
   private readonly running = new Map<number, AbortController>();
@@ -54,20 +55,28 @@ export class TileWorkshopHost {
   private queue: Promise<unknown> = Promise.resolve();
   constructor(private readonly post: (reply: WorkshopReply, transfer: Transferable[]) => void, private readonly fetcher: typeof fetch = (input, init) => fetch(input, init)) {}
 
+  private fail(error:unknown):void{
+    if(this.broken)return;this.broken=true;
+    for(const controller of this.running.values())controller.abort();
+    for(const installed of this.prepared.values()){try{installed.dispose();}catch{/* The worker is being retired. */}}
+    this.prepared.clear();this.tiles.clear();
+    try{this.post({type:'broken',message:String(error)},[]);}catch{/* The page also has a worker silence deadline. */}
+  }
   receive(request: WorkshopRequest): void {
+    if(this.broken)return;
     if (request.type === 'open') {
       if(request.pack3)Object.assign(pack3,request.pack3);
       this.opened = this.open(request.lengthM);
       // Ready once the tiles that stand on the page are known here: the next one joins its ground to theirs.
-      this.opened.then(async () => { while (this.standing) await this.queue; this.post({ type: 'ready' }, []); }).catch((error: unknown) => { this.post({ type: 'broken', message: String(error) }, []); });
+      this.opened.then(async () => { while (this.standing&&!this.broken) await this.queue; if(!this.broken)this.post({ type: 'ready' }, []); }).catch((error: unknown) => this.fail(error));
       return;
     }
     if (request.type === 'stand') {
       const { id, tileId } = request, controller = new AbortController();
       this.running.set(id, controller);
       this.standing++;
-      // Without it the next tile meets the ground beside it less exactly; nothing else depends on it.
-      this.queue = this.queue.then(() => this.install(id, tileId, controller.signal)).catch(() => undefined).then(() => { this.standing--; this.running.delete(id); });
+      // A missing standing neighbor can change a future tile's road seam. Use the page's installed neighbors instead of accepting a different worker result.
+      this.queue = this.queue.then(() => this.install(id, tileId, controller.signal)).catch((error:unknown)=>{if(!controller.signal.aborted)this.fail(error);}).then(() => { this.standing--; this.running.delete(id); });
       return;
     }
     if (request.type === 'release') {
@@ -82,12 +91,12 @@ export class TileWorkshopHost {
     const work = request.type === 'read' ? this.read(tileId, controller.signal).then(tile => { const { pilotSurfaces: _raw, ...light } = tile; return light as NationalTileData; })
       : (this.queue = this.queue.then(() => { setGroundTier(request.detail ?? 2); return this.prepare(id, tileId, controller.signal, request.paint); }));
     void Promise.resolve(work as Promise<NationalTileData | WorkshopTile>).then(tile => {
-      this.post({ type: 'done', id, tile }, request.type === 'prepare' ? [...buffersOf(tile)] : []);
+      if(!this.broken&&!controller.signal.aborted)this.post({ type: 'done', id, tile }, request.type === 'prepare' ? [...buffersOf(tile)] : []);
     }, (error: unknown) => {
       const abandoned=this.prepared.get(id);
       if(abandoned){this.prepared.delete(id);abandoned.dispose();}
       const known = error instanceof Error || error instanceof DOMException;
-      this.post({ type: 'failed', id, name: known ? error.name : 'Error', message: known ? error.message : String(error) }, []);
+      if(!this.broken&&!controller.signal.aborted)this.post({ type: 'failed', id, name: known ? error.name : 'Error', message: known ? error.message : String(error) }, []);
     }).finally(() => { this.running.delete(id); });
     this.queue = this.queue.catch(() => undefined);
   }
@@ -111,9 +120,9 @@ export class TileWorkshopHost {
     return WorldStreamingPilot.workshop(route, physics, renderer, sections);
   }
   private async read(tileId: string, signal: AbortSignal): Promise<NationalTileData> {
-    const parts = await this.opened!, descriptor = parts.descriptors.get(tileId);
+    const parts = await this.opened!;signal.throwIfAborted();const descriptor = parts.descriptors.get(tileId);
     if (!descriptor) throw new Error(`Unknown road tile ${tileId}`);
-    const tile = await parts.readTile(descriptor, signal);
+    const tile = await parts.readTile(descriptor, signal);signal.throwIfAborted();
     this.tiles.delete(tileId); this.tiles.set(tileId, tile);
     for (const old of [...this.tiles.keys()].slice(0, -READ_TILES_KEPT)) this.tiles.delete(old);
     return tile;
@@ -126,7 +135,7 @@ export class TileWorkshopHost {
     const tile = this.tiles.get(tileId) ?? await this.read(tileId, signal);
     timer?.mark('read');
     const stage = await parts.installer.prepare(tile, { frame: parts.frame, generation: 0, signal, maximumResidentBytes: Number.MAX_SAFE_INTEGER });
-    timer?.mark('geometry');
+    timer?.mark('geometry');if(signal.aborted){stage.discard();abandon();}
     const capture = this.capture = { surfaces: [] as WorkshopSurface[], solids: new Set<SurfaceMesh>(), trunks: [] as SolidTrunk[] };
     let installed: NationalInstalledTile;
     try { installed = stage.commit(); } catch (error) { stage.discard(); throw error; } finally { this.capture = null; }
