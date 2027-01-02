@@ -9,6 +9,10 @@
 - The IR17 geometry v17 migration has actual positive proof on published v15/v16 and distinguishable live v2. The older audit versions v3–14, including a same-integer-version v12 profile change, need exact source-family/formed-ground provenance before broader compatibility is claimed. Ambiguous source-less exports must not be guessed or silently presented as verified.
 - Additional active work: worker/page lazy-terrain mesh parity, long replay-render integration, and the exact local combined peer branch; no release gates waived.
 
+## Burnaby Lake stage and visual verification (2 January 2027; G02, G03, G16, G23)
+
+Complete source-outline repair restores six missing actual water probes while preserving both mapped source islands, two dry banks and all115 identical dry road samples. Newly recovered estimated WGS84 ellipsoid stages vary −7.6714 to−7.0032m, a natural still-water body requires source-backed level review; do not infer a surveyed absolute stage. No hanging edges, uphill maxima tile15 .31085m and tile16 .48060m retained, pre-existing pavement diagnostics unchanged. Exact shoreline/hardware visual acceptance is not claimed.
+
 ## Shuswap Lake residual stage and visual verification (2 January 2027; G02, G03, G16, G23)
 
 The paired four-tile actual stream check recovered all six previously absent source-wet points without changing road geometry or any of the 96 dry lane samples. Three newly covered Sorrento probes have 328.140–328.620 m WGS84 ellipsoid stage, 0.420–0.900 m below the existing 329.04 m scene target measured at the other seven wet probes. The source outline repair does not establish an independently surveyed lake stage; retain this level-accuracy issue for source-based refinement, alongside the unchanged tile031 uphill-water diagnostic (13.608 m) and native hardware visual acceptance. Do not invent a level or lower the audit threshold.

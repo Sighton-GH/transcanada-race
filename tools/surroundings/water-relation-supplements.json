@@ -96,5 +96,20 @@
       "0,0": "36df2ea8d5ebe7bf984bd56a9e80b717c2060c1736375fbc9f5c1318056e9289",
       "0,1": "5d4312b6c032e23469483293bd5afab92b6f7bc693169ededf1714d5fa92ace1"
     }
+  },
+  {
+    "routeId": "nrn-bc-hope-offline-v1",
+    "sectionId": "hope",
+    "relationId": 2392999,
+    "source": "https://www.openstreetmap.org/relation/2392999",
+    "sourceFile": "assets/geodata/osm-roadside/hope-highway-1/raw/chunk-005.json.gz",
+    "sourceSha256": "9a8e76d68881a3a7c7fb8650caf857eaa905a2fd6f8abe5a439a457b3313a223",
+    "members": 8,
+    "outerRings": 1,
+    "innerRings": 2,
+    "evidence": "Burnaby Lake cell 5,-4 raw row647 (current fitted row648) matches all 662 unique old non-rim vertices to the complete pinned source shoreline within 0.353m. Exact matching endpoints stitch eight ways into one outer and two closed inner rings. The old water outline has 750.5m of odd-crossing scanline bands, dropping 507204.36m² of legitimate water; the closed source clipping restores overlap of 506848.43m² (99.92982%). The buffered-cell area IoU is 99.81247%. Both true source islands are retained; adjacent cell 6,-4 is already even and not changed. No stage correction or surveyed elevation is inferred.",
+    "replace": {
+      "5,-4": "e7b973a6f1feb42f51cec851a65e2124c6caa32055d85382dbff0af9333ea348"
+    }
   }
 ]
