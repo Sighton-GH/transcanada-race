@@ -184,15 +184,15 @@ export function matchJoinWidths(sections: ReadonlyArray<{ route: WorldRoute } & 
   }
 }
 
-/** Loads all route shells at once; terrain beyond the bootstrap section is downloaded on demand. */
-export async function loadRaceWorld(fetcher: typeof fetch = (input, init) => fetch(input, init), sections: readonly RaceSection[] = RACE_SECTIONS, origin: Geodetic = RACE_FRAME_ORIGIN): Promise<RaceWorld> {
+/** Loads the route shells and first terrain once, leaving later terrain available on demand. The geometry
+ * worker uses the same checked, retryable section loader without assembling a second joined route. */
+export async function loadRaceSections(fetcher: typeof fetch = (input, init) => fetch(input, init), sections: readonly RaceSection[] = RACE_SECTIONS): Promise<RaceWorldSection[]> {
   const worlds = await Promise.all(sections.map((section, i) => {
     const sectionFetch = legWorldFetch(section.leg, fetcher);
     // The first section's package contains the joined route's bootstrap terrain.
     const load: () => Promise<LoadedWorld | WorldShell> = i === 0 ? () => loadWorld(stallLimited(sectionFetch), 'hope-preview') : () => loadWorldShell(stallLimited(sectionFetch), 'hope-preview');
     return withRetries(load).then(world => ({ world, fetch: sectionFetch }));
   }));
-  const frame = new LocalFrame(origin);
   const loaded: RaceWorldSection[] = sections.map((section, i) => {
     const { world: packageWorld, fetch: sectionFetch } = worlds[i]!;
     const world = packageWorld as SectionWorld;
@@ -213,6 +213,12 @@ export async function loadRaceWorld(fetcher: typeof fetch = (input, init) => fet
     return { ...section, world, fetch: sectionFetch, terrainReady };
   });
   matchJoinWidths(loaded.map(s => ({ route: s.world.route, startM: s.startM, endM: s.endM, offsetM: s.offsetM })));
+  return loaded;
+}
+
+/** Loads the race sections and assembles the joined route in its shared frame. */
+export async function loadRaceWorld(fetcher: typeof fetch = (input, init) => fetch(input, init), sections: readonly RaceSection[] = RACE_SECTIONS, origin: Geodetic = RACE_FRAME_ORIGIN): Promise<RaceWorld> {
+  const loaded = await loadRaceSections(fetcher, sections), frame = new LocalFrame(origin);
   const first = loaded[0]!.world;
   // The first section's package carries the bootstrap terrain (loadRaceWorld above).
   const terrain = terrainInFrame(first.terrain!, frame);

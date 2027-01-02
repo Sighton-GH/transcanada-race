@@ -8,15 +8,14 @@ import {postBends} from '../world/roadside-damage';
  * over the same packages, with a physics world and a renderer that only write down what they are given. A tile stays
  * "installed" here while the page uses it, so the next tile joins its ground to it exactly as on the page.
  */
-import { RACE_FRAME_ORIGIN, RACE_SECTIONS, legWorldFetch } from '../race/legs';
+import { RACE_FRAME_ORIGIN } from '../race/legs';
 import { laidPaint } from '../render/pavement-paint';
 import type { MarkingLine, Point } from '../render/road-markings';
 import type { SurfaceMesh } from '../render/world';
 import { LocalFrame, type Vec3 } from '../world/geodesy';
-import { loadWorld } from '../world/load-world';
 import type { NationalTileData } from '../world/national-data';
 import type { NationalInstalledTile } from '../world/national-streaming';
-import { matchJoinWidths, RACE_ROUTE_ID } from '../world/race-world';
+import { loadRaceSections, RACE_ROUTE_ID } from '../world/race-world';
 import type { WorldRoute } from '../world/route';
 import type { PhysicsWorld } from './physics-world';
 import type { PilotSection } from './race-section-tiles';
@@ -28,16 +27,14 @@ import { WorldStreamingPilot, type WorkshopParts } from './world-streaming-pilot
 /** Read tiles kept until they are prepared; more than the page ever has under way. */
 const READ_TILES_KEPT = 6;
 
-/** Every section's package, one after another; only what tile preparation reads is kept. */
+/** Open the same checked route shells as the page. A later terrain outage must not disable the whole worker. */
 async function loadSections(fetcher: typeof fetch): Promise<PilotSection[]> {
-  const sections: PilotSection[] = [];
-  for (const section of RACE_SECTIONS) {
-    const read = legWorldFetch(section.leg, fetcher), { route, manifest, terrain } = await loadWorld(read, 'hope-preview');
-    sections.push({ route, startM: section.startM, endM: section.endM, offsetM: section.offsetM, routeSha256: manifest.route.sha256, terrainSha256: manifest.terrain!.sha256,
-      fetch: read, servedAt: section.leg.servedAt, grading: { waterLevelLocal: terrain.waterLevelLocal, ground: (x: number, z: number) => terrain.sampleHeight(x, z) } } as PilotSection);
-  }
-  matchJoinWidths(sections);
-  return sections;
+  return (await loadRaceSections(fetcher)).map(section => ({
+    route: section.world.route, startM: section.startM, endM: section.endM, offsetM: section.offsetM,
+    routeSha256: section.world.manifest.route.sha256, terrainSha256: section.world.manifest.terrain!.sha256,
+    fetch: section.fetch, servedAt: section.leg.servedAt, terrainReady: section.terrainReady,
+    get grading() { const terrain = section.world.terrain; return terrain ? { waterLevelLocal: terrain.waterLevelLocal, ground: (x: number, z: number) => terrain.sampleHeight(x, z) } : undefined; },
+  }));
 }
 /** A line planned in route coordinates, from the tile's anchor. */
 function movedTo(line: MarkingLine, { x, y, z }: Readonly<Vec3>): MarkingLine {
