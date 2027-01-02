@@ -120,7 +120,7 @@ export class SatelliteMap {
         view.add(key); if (this.eligible(key)) wanted.push(tile);
       }
     }
-    this.wanted = wanted; this.view = view; this.pump();
+    this.wanted = wanted; this.view = view; this.trim(); this.pump();
   }
   dispose(): void {
     if (this.disposed) return; this.disposed = true;

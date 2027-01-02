@@ -70,6 +70,14 @@ describe('the picture under the maps', () => {
     expect(asked.length).toBeGreaterThan(7); expect(new Set(asked).size).toBe(asked.length); expect(map.held).toBe(asked.length - 1);
     for (let look = 0; look < 3; look++) { map.draw(pen().ctx, plane, { west: -118.01, east: -118, south: 50.6, north: 50.605 }, 200); while (sent.length) answer(); } expect(map.held).toBe(6);
   });
+  it('releases surplus view bitmaps immediately when zooming out to only the existing overview',()=>{
+    const {sent,map,answer,closed}=make(6),view={west:-121.6,east:-121.2,south:50.45,north:50.7};
+    try {
+      for(let look=0;look<40;look++){map.draw(pen().ctx,plane,view,60);while(sent.length)answer();}
+      const held=map.held,prior=closed.mock.calls.length;expect(held).toBeGreaterThan(6);
+      map.draw(pen().ctx,plane,box,700);expect(sent).toHaveLength(0);expect(map.held).toBe(6);expect(closed.mock.calls.length-prior).toBe(held-6);
+    }finally{map.dispose();}
+  });
   it('retries the whole-road overview after a transient failure, even when no close-up squares are wanted', () => {
     const { sent, map, answer, pass } = make(), draw=()=>map.draw(pen().ctx,plane,box,700);
     try { draw();expect(answer(false).tile).toBeNull();draw();expect(sent).toHaveLength(0);pass(21_000);draw();expect(sent[0]?.tile).toBeNull();answer();expect(map.ready).toBe(true); }
