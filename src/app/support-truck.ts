@@ -39,7 +39,9 @@ export function placeSupportTruck(state: VehicleState, route: WorldRoute, chaina
   const truck = state.service.truck;
   if (!truck) return;
   const { axlesM, halfTrackM } = SUPPORT_TRUCK, clamp = (m: number) => Math.max(0, Math.min(route.length, m));
-  const at = clamp(chainageM + truck.gapM), s = route.sample(at), front = route.sample(clamp(at + axlesM[0])), rear = route.sample(clamp(at + axlesM[2]));
+  const logical=chainageM+truck.gapM;
+  if(logical<0||logical>route.length)truck.outsideRoute=true;else delete truck.outsideRoute;
+  const at = clamp(logical), s = route.sample(at), front = route.sample(clamp(at + axlesM[0])), rear = route.sample(clamp(at + axlesM[2]));
   // Between its own axles, so it turns through a bend instead of from one straight of the line to the next.
   const run = Math.hypot(front.x - rear.x, front.z - rear.z), along = run > .5 ? Math.atan2(front.x - rear.x, front.z - rear.z) : s.heading, grade = run > .5 ? (front.y - rear.y) / run : s.grade;
   const heading = along + (truck.yawRad ?? 0), sin = Math.sin(heading), cos = Math.cos(heading), level = 1 / Math.hypot(1, grade);
@@ -71,7 +73,7 @@ export function advanceSupportTruck(state: VehicleState, route: WorldRoute, chai
   if (!state.service.truck && state.service.mode !== 'mobile') return undefined;
   const partner = stepSupportTruck(state, supportTruckRoad(route, chainageM, lateralM, obstacles), dt);
   placeSupportTruck(state, route, chainageM, ground);
-  return partner;
+  return partner&&state.service.truck?.outsideRoute?{...partner,partnerPresent:false}:partner;
 }
 
 /** HUD line for the mobile service, e.g. "TRUCK · SLOW TO 110 KM/H" or "TRUCK · FUEL 64%". */
@@ -82,7 +84,7 @@ export function supportTruckHud(state: Readonly<VehicleState>, fraction: number)
   if (service.phase === 'connecting' || service.phase === 'transferring') return 'TRUCK · HOSE CONNECTING';
   if (service.phase === 'requested' || service.phase === 'approaching') {
     if (state.speedMps > SUPPORT_TRUCK.topSpeedMps - .5) return `TRUCK · SLOW TO ${Math.round(SUPPORT_TRUCK.adviseSpeedMps * 3.6)} KM/H`;
-    if (!truck || truck.gapM <= -SUPPORT_TRUCK.joinBehindM + .5) return 'TRUCK · ON ITS WAY';
+    if (!truck || truck.outsideRoute || truck.gapM <= -SUPPORT_TRUCK.joinBehindM + .5) return 'TRUCK · ON ITS WAY';
     return Math.abs(truck.gapM) < 8 ? 'TRUCK · HOLD YOUR SPEED' : `TRUCK · ${Math.round(Math.abs(truck.gapM))} M ${truck.gapM < 0 ? 'BEHIND' : 'AHEAD'}`;
   }
   return null;
