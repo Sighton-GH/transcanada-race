@@ -80,5 +80,21 @@
       "-8,-5": "5cfd801f287e8a89a7740768790fc30630fd4e49493fdd2290cbc4e410997b6c",
       "-6,-3": "78827476b4fd360ecd79aa56647728dbd87b61e8b51de9e6e4405421d9c4ea17"
     }
+  },
+  {
+    "routeId": "hwy1-kamloops-salmon-arm-dev-v1",
+    "sectionId": "kamloops-salmon-arm",
+    "relationId": 11359982,
+    "source": "https://www.openstreetmap.org/relation/11359982",
+    "sourceFile": "assets/geodata/osm-roadside/hwy1-kamloops-salmon-arm/raw/chunk-009.json.gz",
+    "sourceSha256": "53d57a1f5951ea35e2c06e66e71a16c5875d5d76219646f135122b8a84fbf298",
+    "members": 4,
+    "outerRings": 1,
+    "innerRings": 0,
+    "evidence": "Two incomplete Little Shuswap Lake rows match all 164 unique non-rim vertices within 0.3344m of the complete pinned source shoreline. Only the two independently fingerprinted incomplete rows are replaced; no stage change. 0.5m source-plan scan identifies 4.136194 km² valid source water in the formerly odd bands and 4.136085 km² recovered (99.99735%). Buffered-cell IoU 99.9888–99.9931%. No old ambiguous wet highway station flagged in these rows.",
+    "replace": {
+      "0,0": "36df2ea8d5ebe7bf984bd56a9e80b717c2060c1736375fbc9f5c1318056e9289",
+      "0,1": "5d4312b6c032e23469483293bd5afab92b6f7bc693169ededf1714d5fa92ace1"
+    }
   }
 ]

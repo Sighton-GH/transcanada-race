@@ -13,6 +13,10 @@
 
 The paired four-tile actual stream check recovered all six previously absent source-wet points without changing road geometry or any of the 96 dry lane samples. Three newly covered Sorrento probes have 328.140–328.620 m WGS84 ellipsoid stage, 0.420–0.900 m below the existing 329.04 m scene target measured at the other seven wet probes. The source outline repair does not establish an independently surveyed lake stage; retain this level-accuracy issue for source-based refinement, alongside the unchanged tile031 uphill-water diagnostic (13.608 m) and native hardware visual acceptance. Do not invent a level or lower the audit threshold.
 
+## Little Shuswap Lake stage (2 January 2027; G02, G03, G16, G23)
+
+The separate native source outline repair restores all three missing actual mapped-water samples on tile027 while preserving all 27 dry lane samples and the exact road geometry. Actual lake stages at the five tested source points near section km60.6 are 327.1498–327.2991m WGS84 ellipsoid, below the nearby existing estimated 328.39m scenery profile (which ends locally at km60). The historic 08LE057 gauge provides local-datum stage records and a historical GSC adjustment, not a certified current ellipsoidal target. Retain stage accuracy/flatness and hardware imagery as outstanding checks; do not assign the larger Shuswap Lake stage or a historic observation without source datum and seasonal design decisions.
+
 ## Fraser far-bank terrain, km 228.253 and 228.705 (2 January 2027; G02, G03, G16)
 
 A bounded source-backed correction now removes the two historical unsupported-edge clusters (4 + 3 edges), preserving the mapped water and identical road/structure surfaces in the exact local comparison. Remaining uphill flow is not eliminated and nearby steep 30 m terrain is not a precise stream survey. Keep known-fault buckets until the complete route audit; no hardware visual acceptance inferred.
