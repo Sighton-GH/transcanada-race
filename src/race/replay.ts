@@ -456,6 +456,13 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
     vehicle.wheelAngle = vehicle.wheels ? lerpAngle(vehicle.wheelAngle, target.wheelAngle, t) : vehicle.wheelAngle + (spun + Math.round((rolled - spun) / (2 * Math.PI)) * 2 * Math.PI) * t;
     if (vehicle.velocity && target.velocity) for (const key of ['x','y','z'] as const) vehicle.velocity[key]=lerp(vehicle.velocity[key],target.velocity[key],t);
     if (vehicle.sound && target.sound) for (const key of ['rpm','load','slip','turbo'] as const) vehicle.sound[key]=lerp(vehicle.sound[key],target.sound[key],t);
+    // The actor advances its beacon phase in simulation time modulo one second.
+    // Only interpolate when both recorded endpoints confirm that clock moved; a
+    // held or discontinuous phase remains held, including legacy omissions.
+    if(t>0&&vehicle.lightPhaseS!==undefined&&target.lightPhaseS!==undefined){
+      const duration=b.timeS-a.timeS,raw=target.lightPhaseS-vehicle.lightPhaseS,delta=raw+Math.round(duration-raw);
+      if(delta>=0&&Math.abs(delta-duration)<=.0003)vehicle.lightPhaseS=(vehicle.lightPhaseS+delta*t)%1;
+    }
     if(vehicle.recovery?.screenFraction!==undefined&&target.recovery?.screenFraction!==undefined)vehicle.recovery.screenFraction=lerp(vehicle.recovery.screenFraction,target.recovery.screenFraction,t);
     if(vehicle.recovery?.anchorOffset&&target.recovery?.anchorOffset)for(const key of ['x','z'] as const)vehicle.recovery.anchorOffset[key]=lerp(vehicle.recovery.anchorOffset[key],target.recovery.anchorOffset[key],t);
     // Brief recordings omit closed doors. Their renderer also treats absence
