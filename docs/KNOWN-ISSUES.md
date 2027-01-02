@@ -2,6 +2,13 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Port Mann, source water boundaries and historical IR17 compatibility (2 January 2027; G02, G03, G06, G12, G15, G16, G23)
+
+- The false north-interchange flood is corrected in a matched candidate frame and independently probed streamed surfaces. Other incomplete source water relations remain to be reconstructed; the 95 incomplete polygons found in the source-only scan are not a measured count of visually flooded places. The positive collector guardrail inventories at the north and south approaches still require exact mesh and matched render validation.
+- Single-sample ghost-tree arrival is addressed and a later actual screenshot shows solid visible crowns, but the camera heading differed; a matched-view check and native hardware testing remain.
+- The IR17 geometry v17 migration has actual positive proof on published v15/v16 and distinguishable live v2. The older audit versions v3–14, including a same-integer-version v12 profile change, need exact source-family/formed-ground provenance before broader compatibility is claimed. Ambiguous source-less exports must not be guessed or silently presented as verified.
+- Additional active work: worker/page lazy-terrain mesh parity, long replay-render integration, and the exact local combined peer branch; no release gates waived.
+
 ## Fraser far-bank terrain, km 228.253 and 228.705 (2 January 2027; G02, G03, G16)
 
 A bounded source-backed correction now removes the two historical unsupported-edge clusters (4 + 3 edges), preserving the mapped water and identical road/structure surfaces in the exact local comparison. Remaining uphill flow is not eliminated and nearby steep 30 m terrain is not a precise stream survey. Keep known-fault buckets until the complete route audit; no hardware visual acceptance inferred.
