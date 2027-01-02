@@ -11,8 +11,11 @@ import { LocalFrame } from '../world/geodesy';
 import { LandCells } from '../world/land-cells';
 import { LAND, THINGS } from '../world/land-classes';
 import { LAND_STEP_M, MAP_PX, paintSquare, SQUARE_M, type OpenCell } from '../world/land-map';
-import { COVER, MOUNTAIN_SAMPLES, mountainColumn, mountainRow, mountainLat, mountainLon, mountainTileAt, MountainTiles } from '../world/mountain-tiles';
+import { COVER, canUnpackMountains, MOUNTAIN_SAMPLES, mountainColumn, mountainRow, mountainLat, mountainLon, mountainTileAt, MountainTiles } from '../world/mountain-tiles';
 import { reliefNoise } from '../world/natural-ground';
+import { readBoundedBytes } from '../world/bounded-bytes';
+import { sha256 } from '../world/route';
+import { stallLimited } from '../world/stall-limited';
 import { SECTION_ORIGINS } from './generated/satellite-map';
 import { CELLS_FROM_LEVEL, tileBox, TILE_PX, type LonLatBox, type SatelliteTile } from './satellite-grid';
 
@@ -135,11 +138,12 @@ export class SatellitePainter {
 
   private async window(box: LonLatBox): Promise<Window> {
     const c0 = Math.floor(mountainColumn(box.west)) - 2, c1 = Math.floor(mountainColumn(box.east)) + 3, r0 = Math.floor(mountainRow(box.north)) - 2, r1 = Math.floor(mountainRow(box.south)) + 3, columns = c1 - c0 + 1, rows = r1 - r0 + 1;
-    const height = new Float32Array(columns * rows).fill(NaN), cover = new Uint8Array(columns * rows), waits: Promise<void>[] = []; let blank = false;
+    const height = new Float32Array(columns * rows).fill(NaN), cover = new Uint8Array(columns * rows), waits: Promise<void>[] = [], unpack = canUnpackMountains(); let blank = false;
     for (let ty = r0 >> 8; ty <= r1 >> 8; ty++) for (let tx = c0 >> 8; tx <= c1 >> 8; tx++) {
-      const info = mountainTileAt(tx, ty); if (!info) { blank = true; continue; }
+      const info = mountainTileAt(tx, ty); if (!info || !unpack) { blank = true; continue; }
       waits.push(this.mountains.load(info).then(tile => {
-        if (!tile) { blank = true; return; }
+        // Only unindexed land and browsers without decompression deliberately use the far grid.
+        if (!tile) throw new Error(`Satellite mountain source incomplete at ${tx}/${ty}`);
         for (let r = Math.max(r0, ty << 8); r <= Math.min(r1, (ty << 8) + 255); r++) for (let c = Math.max(c0, tx << 8); c <= Math.min(c1, (tx << 8) + 255); c++) {
           const from = (r - (ty << 8)) * MOUNTAIN_SAMPLES + c - (tx << 8), to = (r - r0) * columns + c - c0; height[to] = tile.heights[from]!; cover[to] = tile.cover[from]!;
         }
@@ -153,7 +157,13 @@ export class SatellitePainter {
     let asked = this.far.get(info.url);
     if (!asked) {
       const failed = () => { this.far.delete(info.url); return null; };
-      asked = this.fetcher(info.url).then(async answer => { const bytes = answer.ok ? await answer.arrayBuffer() : null; return bytes?.byteLength === info.bytes ? { west: info.west, south: info.south, columns: info.columns, rows: info.rows, heights: new Int16Array(bytes) } : failed(); }).catch(failed);
+      asked = (async () => {
+        const answer = await stallLimited(this.fetcher)(info.url);
+        if (!answer.ok || !answer.body) { void answer.body?.cancel().catch(() => undefined); return failed(); }
+        const bytes = await readBoundedBytes(answer.body, info.bytes);
+        if (await sha256(bytes.buffer) !== info.sha256) return failed();
+        return { west: info.west, south: info.south, columns: info.columns, rows: info.rows, heights: new Int16Array(bytes.buffer) };
+      })().catch(failed);
       this.far.set(info.url, asked);
     }
     return asked;
@@ -161,19 +171,24 @@ export class SatellitePainter {
   /** Beyond the mountain tiles: the far land's heights, and water where they stand at the sea or lie level. */
   private async fillFar(box: LonLatBox, land: Window): Promise<void> {
     const margin = .01, infos = FAR_TERRAIN_TILES.tiles.filter(t => t.west < box.east + margin && t.west + FAR_TERRAIN_TILES.tileLon > box.west - margin && t.south < box.north + margin && t.south + FAR_TERRAIN_TILES.tileLat > box.south - margin);
-    const grids = (await Promise.all(infos.map(t => this.farGrid(t)))).filter(g => g !== null);
+    const loaded = await Promise.all(infos.map(t => this.farGrid(t))), grids = loaded.filter(g => g !== null), missing = infos.filter((_, i) => loaded[i] === null);
     for (let r = 0; r < land.rows; r++) {
       const lat = mountainLat(r + land.r0);
       for (let c = 0; c < land.columns; c++) {
         const k = r * land.columns + c; if (!Number.isNaN(land.height[k]!)) continue;
-        const lon = mountainLon(c + land.c0); land.height[k] = 0;
+        const lon = mountainLon(c + land.c0); land.height[k] = 0; let filled = false;
         for (const g of grids) {
           const fx = (lon - g.west) / FAR_TERRAIN_TILES.dLon, fy = (lat - g.south) / FAR_TERRAIN_TILES.dLat; if (fx < 0 || fy < 0 || fx > g.columns - 1 || fy > g.rows - 1) continue;
           const i = Math.min(g.columns - 2, Math.floor(fx)), j = Math.min(g.rows - 2, Math.floor(fy)), a = g.heights[j * g.columns + i]!, b = g.heights[j * g.columns + i + 1]!, d = g.heights[(j + 1) * g.columns + i]!, e = g.heights[(j + 1) * g.columns + i + 1]!;
           const u = fx - i, v = fy - j; land.height[k] = (a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + e * u) * v;
           if (Math.max(a, b, d, e) <= 0 || a === b && b === d && d === e && a < 1900) land.cover[k] = COVER.water;
-          break;
+          filled = true; break;
         }
+        // A neighboring successful grid may cover a shared edge. Otherwise an indexed gap is a retry, not sea level.
+        if (!filled && missing.some(info => {
+          const x = (lon - info.west) / FAR_TERRAIN_TILES.dLon, y = (lat - info.south) / FAR_TERRAIN_TILES.dLat;
+          return x >= 0 && y >= 0 && x <= info.columns - 1 && y <= info.rows - 1;
+        })) throw new Error(`Satellite far terrain source incomplete near ${lon},${lat}`);
       }
     }
   }

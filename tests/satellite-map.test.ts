@@ -13,6 +13,8 @@ import { known, SatellitePainter } from '../src/ui/satellite-paint';
 import { LocalFrame } from '../src/world/geodesy';
 import { LandCells } from '../src/world/land-cells';
 import { LAND_CELLS } from '../src/world/generated/land-cells';
+import { FAR_TERRAIN_TILES } from '../src/render/generated/far-terrain';
+import { mountainColumn,mountainRow,mountainTileAt,mountainTileUrl } from '../src/world/mountain-tiles';
 
 const tileAt = (lon: number, lat: number, level: number): SatelliteTile => ({ level, column: Math.floor((lon - GRID.west) / GRID.lon * 2 ** level), row: Math.floor((GRID.north - lat) / GRID.lat * 2 ** level) });
 
@@ -86,6 +88,42 @@ describe('published land source retry in satellite painting',()=>{
       scope.onmessage!({data:{id:2,tile,width:640}} as MessageEvent<SatelliteRequest>);
       await vi.waitFor(()=>expect(scope.postMessage).toHaveBeenCalledWith({id:2,picture:bitmap},[bitmap]));expect(makeBitmap).toHaveBeenCalledOnce();expect(attempts()).toBe(2);
     }finally{paint.mockRestore();vi.unstubAllGlobals();}
+  });
+});
+
+describe('published height source retry in satellite painting',()=>{
+  const around=(lon:number,lat:number)=>({west:lon-.0005,east:lon+.0005,south:lat-.0005,north:lat+.0005});
+  const urlOf=(input:RequestInfo|URL)=>typeof input==='string'?input:input instanceof URL?input.pathname:input.url;
+  it('does not publish permanently coarsened land when an indexed mountain file briefly fails',async()=>{
+    const lon=-122.5,lat=49.4,info=mountainTileAt(Math.floor(mountainColumn(lon))>>8,Math.floor(mountainRow(lat))>>8)!;expect(info).toBeDefined();
+    let attempts=0;const fetcher=vi.fn(async(input:RequestInfo|URL)=>{const url=urlOf(input);if(url===mountainTileUrl(info)&&++attempts===1)return new Response(null,{status:503});return fileFetch(url);});
+    const painter=new SatellitePainter(fetcher as typeof fetch),box=around(lon,lat);
+    await expect(painter.paintBox(box,8,8,2)).rejects.toThrow(/mountain.*incomplete/i);expect(attempts).toBe(1);
+    const retried=await painter.paintBox(box,8,8,2),clean=await new SatellitePainter(fileFetch as typeof fetch).paintBox(box,8,8,2);
+    expect(attempts).toBe(2);expect(retried).toEqual(clean);
+  });
+  it('rejects unavailable and same-sized corrupt published far height files, then paints exact complete data',async()=>{
+    const info=FAR_TERRAIN_TILES.tiles[0]!,lon=info.west+.375,lat=info.south+.25;expect(mountainTileAt(Math.floor(mountainColumn(lon))>>8,Math.floor(mountainRow(lat))>>8)).toBeUndefined();
+    let attempts=0;const fetcher=vi.fn(async(input:RequestInfo|URL)=>{const url=urlOf(input);if(url===info.url){
+      attempts++;if(attempts===1)return new Response(null,{status:503});
+      if(attempts===2){const bytes=await (await fileFetch(url)).arrayBuffer(),corrupt=new Uint8Array(bytes);corrupt[0]=corrupt[0]!^255;expect(bytes.byteLength).toBe(info.bytes);return new Response(bytes);}
+    }return fileFetch(url);});
+    const painter=new SatellitePainter(fetcher as typeof fetch),box=around(lon,lat);
+    await expect(painter.paintBox(box,8,8,2)).rejects.toThrow(/far.*incomplete/i);
+    await expect(painter.paintBox(box,8,8,2)).rejects.toThrow(/far.*incomplete/i);
+    const retried=await painter.paintBox(box,8,8,2),clean=await new SatellitePainter(fileFetch as typeof fetch).paintBox(box,8,8,2);
+    expect(attempts).toBe(3);expect(retried).toEqual(clean);
+  });
+  it('never caches a same-size far grid whose published checksum differs',async()=>{
+    const info=FAR_TERRAIN_TILES.tiles[0]!,fetcher=vi.fn(async()=>{const bytes=await (await fileFetch(info.url)).arrayBuffer(),corrupt=new Uint8Array(bytes);corrupt[0]=corrupt[0]!^255;return new Response(bytes);});
+    const painter=new SatellitePainter(fetcher as typeof fetch),read=Reflect.get(painter,'farGrid') as (descriptor:(typeof FAR_TERRAIN_TILES.tiles)[number])=>Promise<unknown>;
+    expect((await read.call(painter,info))===null).toBe(true);
+  });
+  it('still draws the supported coarse fallback on a browser without gzip decompression',async()=>{
+    const fetcher=vi.fn(async(input:RequestInfo|URL)=>fileFetch(urlOf(input)));vi.stubGlobal('DecompressionStream',undefined);
+    try{const image=await new SatellitePainter(fetcher as typeof fetch).paintBox(around(-122.5,49.4),8,8,2);
+      expect(image).toHaveLength(8*8*4);expect(image.every((value,index)=>index%4!==3||value===255)).toBe(true);expect(fetcher.mock.calls.some(([url])=>urlOf(url).includes('/art/mountain-tiles/'))).toBe(false);
+    }finally{vi.unstubAllGlobals();}
   });
 });
 
