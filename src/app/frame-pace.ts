@@ -34,9 +34,18 @@ export class FramePace {
   private refreshMs = NORMAL_REFRESH_MS;
   /** The shortest it has been: the screen's own refresh, also while the computer cannot keep up with it. */
   private screenMs: number | null = null;
+  private screenWidth = 0; private screenHeight = 0;
 
   /** One animation callback, `gapMs` after the last. */
-  observe(gapMs: number): void {
+  observe(gapMs: number, display?: Readonly<{ width: number; height: number }>): void {
+    // A real change of screen geometry permits a new estimate. Slower callbacks on an
+    // unchanged screen still indicate a busy computer, not a slower monitor.
+    if (display && display.width > 0 && display.height > 0) {
+      if (this.screenWidth && (display.width !== this.screenWidth || display.height !== this.screenHeight)) {
+        this.gaps.length = 0; this.sinceMeasured = 0; this.refreshMs = NORMAL_REFRESH_MS; this.screenMs = null;
+      }
+      this.screenWidth = display.width; this.screenHeight = display.height;
+    }
     // A gap this long is a pause or a hitch, not a refresh.
     if (!(gapMs > 2 && gapMs < 100)) return;
     this.gaps.push(gapMs); if (this.gaps.length > KEPT_REFRESHES) this.gaps.shift();
