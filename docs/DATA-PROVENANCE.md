@@ -1180,3 +1180,7 @@ continuation direction moves closer to the native source and no new pavement is
 drawn beyond the former built terminus. A pre-existing visual paint gap
 between that terminus and more distant painted residential roads remains
 a distinct issue; no full loop traversability is asserted.
+
+### Port Mann south collector outside concrete guardrail (2 January 2027)
+
+The unfiltered [BC MOT Guardrail Inventory](https://open.canada.ca/data/en/dataset/05f715cf-3fea-47f8-a2b2-c98362dc78f3) WFS query uses the same licensed layer as the mainline records but removes `HIGHWAY_NUMBER='1'`: `BBOX(GEOMETRY,-122.806,49.194,-122.790,49.205,'EPSG:4326')`, 46 records, original archived `assets/geodata/bc-mot-port-mann-collector-guardrails-source.geojson.gz` (raw SHA-256 `fd44a66c342e6570decdf0387e2881e38035bf9f1489d6091a7ded6f5085685c`). Record CHRIS 3213690 (anchor 3205045; highway number null), 294.2223 m, specifically Shoulder – Right, 690 mm NP New Style. Its reference centreline projects to local highway km 47.99542–48.28604 and collector r310 throughout. Use its actual generated outside shoulder, not the linked through-road centrelines; retain existing walls and prevent conflicting barrier faces in the merge. Unknown record types and other links are not inferred. No claim that the inventory exhaustively maps all barriers.

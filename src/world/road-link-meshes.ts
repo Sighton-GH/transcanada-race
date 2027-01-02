@@ -20,6 +20,7 @@ import type { WorldRoute } from './route';
 import { SurfaceSampler } from './surface-sampler';
 import { flatM } from './flat';
 import {cableSupportedSpanAt} from './highway-structures';
+import {collectorBarrierPart,PORT_COLLECTOR_BARRIER} from './port-collector-barrier';
 
 const PAINT_LIFT_M = .02, EDGE_HALF_M = .06, PARAPET_M = .85, PARAPET_WIDTH_M = .45;
 /** Lane lines: 3 m of paint every 12 m; the dotted line beside an exit or entry lane: 3 m every 6 m. */
@@ -357,7 +358,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
       for(let i=1;i<rows.length&&rails.length<MOST_RAILS;i++){
         if(!mine(i))continue;
         const a=rows[i-1],b=rows[i],u=bankOf(a,side),v=bankOf(b,side);
-        if(!u||!v||!needsBarrier(a.y-u.foot,b.y-v.foot,shoulder(a),shoulder(b))||!clear(a)||!clear(b))continue;
+        if(!u||!v||collectorBarrierPart(route.id,link,a,b,side)||!needsBarrier(a.y-u.foot,b.y-v.foot,shoulder(a),shoulder(b))||!clear(a)||!clear(b))continue;
         const edge=(r:LinkRow)=>linkPoint(r,side>0?r.right:r.left,0);
         rails.push({from:edge(a),to:edge(b),out:[b.nx*side,b.nz*side],a:section(a),b:section(b)});
       }
@@ -378,7 +379,24 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     });
     for (let i = 1; i < rows.length; i++) {
       const from = below[i - 1], to = below[i], a = rows[i - 1]!, row = rows[i]!;
-      if (from === undefined || to === undefined || !mine(i) || roadBeyond(route, link, a, side) || roadBeyond(route, link, row, side)) continue;
+      if(!mine(i))continue;
+      const mapped=collectorBarrierPart(route.id,link,a,row,side);
+      if((from===undefined||to===undefined)&&!mapped)continue;
+      if(roadBeyond(route,link,a,side)||roadBeyond(route,link,row,side))continue;
+      if(from===undefined||to===undefined){
+        if(mapped&&!heldAt(a,side)&&!heldAt(row,side)){
+          const section=(r:LinkRow):P3[]=>[[0,-.10],[PARAPET_WIDTH_M,-.10],[PARAPET_WIDTH_M,PORT_COLLECTOR_BARRIER.height],[0,PORT_COLLECTOR_BARRIER.height]].map(([o,h])=>linkPoint(r,r.right+o,h));
+          const x=section(a),y=section(row),at=(t:number)=>x.map((p,k)=>p.map((v,j)=>v+(y[k]![j]!-v)*t) as P3);
+          // The source run belongs solely to the outside shoulder, including
+          // the extra lane at the merge. Never create a wall in usable mainline pavement.
+          const clear=[mapped[0],(mapped[0]+mapped[1])/2,mapped[1]].every(t=>{
+            const ring=at(t),p=ring[0]!,q=ring[1]!,s=a.s+(row.s-a.s)*t;
+            return [p,q].every(v=>!onHighway(route,v[0],v[1],v[2],s)&&!linkPavementAt(route,v[0],v[2],s,.1).some(h=>h.plan!==link&&h.lane&&Math.abs(h.y-v[1])<1.5));
+          });
+          if(clear)beams.add(`mapped-collector${side}`,at(mapped[0]),at(mapped[1]),{bottom:true});
+        }
+        continue;
+      }
       const p = linkPoint(a, side > 0 ? a.right + .25 : a.left - .25), q = linkPoint(row, side > 0 ? row.right + .25 : row.left - .25);
       if ([0, .5, 1].some(t => linkPavementAt(route, p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, row.s, .3).some(h => h.plan !== link && h.y < p[1] - 2) || highwayUnder(route, p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, row) || onHighway(route, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, row.s))) continue; // It would stand in the road below, or across the highway it meets on a bridge.
       wall(beams, `side${side}`, linkPoint(a, side > 0 ? a.right : a.left), linkPoint(row, side > 0 ? row.right : row.left), [a.nx * side, a.nz * side], [row.nx * side, row.nz * side], [from, to]);
