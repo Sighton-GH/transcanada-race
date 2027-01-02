@@ -6,6 +6,10 @@
 
 
 
+## Roadside trees and collision visibility (2 January 2027; G06, G15, G16, G29)
+
+The Minimum/Low graphics budget could omit solid planted trees or fade their cards before the collision field had released their trunks. A dense streamed fixture with 225 mature trees within collision range failed on the previous 150-tree budget. The renderer now reserves a distance band around the player large enough for the physics refresh lag, the visual selection lag, and ordinary driving-camera separation; the configurable budget still selects the nearest trees outside that band. The distance fade cannot erase the protected band. No tree positions, shape assets or physics colliders changed. The synthetic world regression and source-backed probes are distinct; the three initial real locations did not reproduce an omitted collidable trunk on the previous build. Actual visual comparisons and the broader vehicle, terrain and forest LOD review remain open.
+
 ## Structure proximity lookup performance (1 January 2027; G16)
 
 Roadside tree/prop placement queried every overpass and portal/tower marker for each point, even when the structure lay far away. A conservative route-local spatial index supplies only nearby candidates; the exact old clearance predicate still runs, sparse routes and unusual margins use the exhaustive scan, and route-local cache ownership is unchanged. An independent before/after sample of 73,715 points across four real packages (roadside, actual structure edges, and margins outside the indexed range) produced zero result mismatches. Dense Hope lookups improved substantially in the CPU microbenchmark under concurrent workload; no representative hardware frame-rate claim is made. The regression test can force the exhaustive query and checks real overpasses, portals, boundary points and margin fallback. Corridor grading, tree placement and road-beyond tests remain intact.

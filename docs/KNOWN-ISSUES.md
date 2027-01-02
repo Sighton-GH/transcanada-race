@@ -2,6 +2,11 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Roadside visual artifacts and interchange transitions (2 January 2027; G03, G15, G23, G29)
+
+- The dense-planting budget failure is addressed by an essential visible-card reserve, not by removing physics collisions. Source-backed tests confirm protected trees at several locations; further screenshots, moving-camera LOD transitions, partial foliage silhouettes and hardware performance remain under audit.
+- Retaining-wall and barrier joins, unusual collector merge paint and neighboring terrain transitions remain open for exact source and rendered comparison. The north Port Mann grade correction alone is not a visual sign-off.
+
 ## Replay road readiness (1 January 2027; G16, G22)
 
 - The controller now holds replay playback time and frame updates while the road is not ready. Native visual/network acceptance and replay audio under a prolonged loading hold remain open.

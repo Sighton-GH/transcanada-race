@@ -12,6 +12,7 @@ import type {SurfaceMesh,WorldVisual} from '../src/render/world';
 import {partitionStreamedSurface} from '../src/render/mesh-geometry';
 import {GameRenderer} from '../src/render/renderer';
 import {QUALITY} from '../src/render/quality';
+import {PLANTED_RESERVE_M} from '../src/render/vegetation-selection';
 import {LocalFrame,geodesicDistance} from '../src/world/geodesy';
 import {assertJoinedStripWinding,buildRoadGeometry,buildRoadStrip} from '../src/world/road-surface';
 import {WorldRoute} from '../src/world/route';
@@ -463,6 +464,21 @@ it('G29 anchors Hope trees to resident terrain and retires them with their tile'
  release();world.dispose();
 });
 
+it('G06/G15/G29 keeps dense solid roadside planting visible even on Minimum',()=>{
+ const route=Object.assign(syntheticRoute(),{id:'nrn-bc-hope-offline-v1',endsAtHope:true});
+ const {world}=worldFixture(QUALITY.Minimum,'streamed',route);
+ const trees=Array.from({length:225},(_,i)=>({station:i%15*6,side:1 as const,offsetM:20,species:'douglas-fir' as const,speciesIndex:1,heightM:20,widthScale:1,yaw:0,x:i%15*6,y:3,z:20+Math.floor(i/15)*6}));
+ const positions=new Float32Array([0,3,-150,200,3,-150,0,3,150,200,3,150]);
+ const release=world.installStreamedSurface('dense-solid-trees','terrain',{positions,indices:new Uint32Array([0,2,1,1,2,3]),interval:[0,200],trees},[0,0,1,0,0,1,1,1],{x:0,y:0,z:0});
+ try{
+  for(const focus of [{x:0,z:0},{x:24,z:12},{x:75,z:60}]){
+   world.update(0,0,'summer',focus);
+   expect(world.forest.standing.map(t=>t.source)).toEqual(trees);
+   expect(world.forest.state.plantedReachM).toBe(0);
+  }
+ }finally{release();world.dispose();}
+});
+
 // Render-only inspection. No GPU frame timing or collision claims here.
 const hopeWorld=process.env.TCR_HOPE_TREE_CHECK;
 it.skipIf(!hopeWorld)('G29 checks the visible trees on every Hope terrain tile',async()=>{
@@ -479,7 +495,7 @@ it.skipIf(!hopeWorld)('G29 checks the visible trees on every Hope terrain tile',
  const tiles=JSON.parse(readFileSync(join(hopeWorld!,'stream-pilot/manifest.json'),'utf8')).tiles;
  expect(tiles).toHaveLength(78);
  const {world}=worldFixture(QUALITY.Minimum,'streamed',route,bootstrap);
- const terrain=new Map<string,{sampler:InstanceType<typeof SurfaceSampler>;x:number;y:number;z:number}>();
+ const terrain=new Map<string,{sampler:InstanceType<typeof SurfaceSampler>;x:number;y:number;z:number;trees:NonNullable<SurfaceMesh['trees']>}>();
  const noCollision={addSurface:()=>({}),removeSurface:()=>{}} as unknown as Parameters<typeof WorldStreamingPilot.install>[3];
  vi.stubGlobal('fetch',fetcher);
  let pilot:Awaited<ReturnType<typeof WorldStreamingPilot.install>>|undefined;
@@ -489,7 +505,7 @@ it.skipIf(!hopeWorld)('G29 checks the visible trees on every Hope terrain tile',
    useStreamedSurfaces:world.useStreamedSurfaces,
    installStreamedSurface(id,kind,mesh,uvs,anchor){
     const release=world.installStreamedSurface(id,kind,mesh,uvs,anchor);
-    if(kind==='terrain')terrain.set(id,{sampler:new SurfaceSampler([mesh]),...anchor!});
+    if(kind==='terrain')terrain.set(id,{sampler:new SurfaceSampler([mesh]),...anchor!,trees:mesh.trees??[]});
     return ()=>{release();if(kind==='terrain')terrain.delete(id);};
    },
   },new AbortController().signal,undefined,'handoff');
@@ -503,7 +519,11 @@ it.skipIf(!hopeWorld)('G29 checks the visible trees on every Hope terrain tile',
    const roots=world.forest.standing;
    expect(roots.length).toBe(world.treeCount);
    expect(roots.length).toBeGreaterThan(0);
-   expect(roots.length).toBeLessThanOrEqual(QUALITY.Minimum.trees);
+   const focus=route.sample(chainage),population=[...terrain.values()].flatMap(t=>t.trees.filter(tree=>!tree.grown)),reserved=population.filter(t=>Math.hypot(t.x-focus.x,t.z-focus.z)<=PLANTED_RESERVE_M);
+   const visible=new Set(roots.map(t=>t.source));
+   // The 25 m refresh lag may carry older distant selections, but never omit a trunk in collision range.
+   expect(population.filter(t=>Math.hypot(t.x-focus.x,t.z-focus.z)<=200).every(t=>visible.has(t))).toBe(true);
+   expect(roots.length).toBeLessThanOrEqual(Math.max(QUALITY.Minimum.trees,reserved.length));
    for(const tree of roots){
     const height=tree.y;
     let error=Infinity;

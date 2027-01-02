@@ -35,7 +35,7 @@ import {medianAt,oppositeAt} from '../world/medians';
 import {scannedSurface,groundUvMetres} from './surface-materials';
 import type {ScannedSurface} from './surface-materials';
 import type {TreeSpecies} from '../world/vegetation-spec';
-import {VegetationSelection} from './vegetation-selection';
+import {VegetationSelection,PLANTED_RESERVE_M,VEGETATION_REFRESH_M,plantedReach} from './vegetation-selection';
 import type {VegetationPosition} from './vegetation-selection';
 import {FOLIAGE_SPECIES,coastalTreeVariation,coordinateHash,paintFoliageVariant} from './coastal-foliage';
 import {farTreePictures} from './look/tree-pictures';
@@ -302,7 +302,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  /** Trees that fill the woods are drawn from Medium up (docs/SURROUNDINGS.md). */
  let grownTrees=profile.detail>1;
  const tileTrees=new Map<string,ReturnType<typeof makeTrees>>();
- let population=streamTrees?[]:makeTrees(),selection=new VegetationSelection(population);
+ let population=streamTrees?[]:makeTrees(),selection=new VegetationSelection(population,VEGETATION_REFRESH_M,streamTrees?PLANTED_RESERVE_M:0);
  let drawnTrees:readonly TreeInstance[]=[];
  let treeBudget=profile.trees,treeFocus:VegetationPosition=route.sample(0);
  const selectTrees=(focus:VegetationPosition,reset=false)=>{
@@ -314,14 +314,15 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   drawnTrees=selected.map(id=>population[id]!);
   // All of them, or those within the budget: then the last ones come in a little before the edge, for the choice holds while the car goes 25 m.
   let far=0;const all=drawnTrees.length>=population.length;if(!all)for(const t of drawnTrees)far=Math.max(far,(t.x-focus.x)**2+(t.z-focus.z)**2);far=Math.sqrt(far);
-  forest.setPlanted(drawnTrees.map(tree=>tree.drawn).filter((tree):tree is ForestTree=>!!tree),all?0:Math.max(40,far-36));lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
+  const reach=streamTrees?plantedReach(far):Math.max(40,far-36);
+  forest.setPlanted(drawnTrees.map(tree=>tree.drawn).filter((tree):tree is ForestTree=>!!tree),all?0:reach);lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
   // Cards stand in for the trees beyond the farthest detailed one; where all are drawn, none does: the same tree stood there twice, in two shapes.
-  cards?.setTrees(all?Infinity:far-36);
+  cards?.setTrees(all?Infinity:streamTrees?reach:far-36);
  };
  const refreshTileTrees=()=>{
   population=[];
   for(const trees of tileTrees.values())for(const tree of trees)if(grownTrees||!tree.grown)population.push(tree);
-  selection=new VegetationSelection(population);
+  selection=new VegetationSelection(population,VEGETATION_REFRESH_M,streamTrees?PLANTED_RESERVE_M:0);
   selectTrees(treeFocus,true);
  };
  /** The small parts of buildings: near only, and left out on Minimum. */

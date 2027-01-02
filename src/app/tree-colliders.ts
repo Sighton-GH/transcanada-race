@@ -1,7 +1,7 @@
 import {keepFalls} from '../race/surroundings';
 import {frameSupports,postBends,standWiresAgain} from '../world/roadside-damage';
 import { fallOn, fell, layDown, meetsTrunk, type InTheWay, type restingAngle } from './tree-landing';
-import { changedTrees, falls, fallHasPlace, fallPlaceDistance, FALL_POSITION_TOLERANCE_M, type Fall, type BreakableTree } from '../world/tree-fall';
+import { changedTrees, falls, fallHasPlace, fallPlaceDistance, FALL_POSITION_TOLERANCE_M, TREE_COLLIDER_RADIUS_M, TREE_COLLIDER_REFRESH_M, type Fall, type BreakableTree } from '../world/tree-fall';
 import type { VehicleState } from '../vehicles';
 import type { RigidBody } from '@dimforge/rapier3d-compat';
 /**
@@ -85,7 +85,7 @@ export class TreeColliderField {
    * @param refreshM the set is rebuilt after the player moves this far, so every trunk within
    *   radiusM - refreshM of the car is always solid.
    */
-  constructor(private readonly world: World, private readonly origin: Readonly<Vec3>, readonly radiusM = 180, readonly refreshM = 20) {}
+  constructor(private readonly world: World, private readonly origin: Readonly<Vec3>, readonly radiusM = TREE_COLLIDER_RADIUS_M, readonly refreshM = TREE_COLLIDER_REFRESH_M) {}
 
   /** What was knocked down on tiles that are gone: it lies there again when they come back in the same drive. */
   private readonly savedFalls=new Map<string,Map<number,Fall>>();

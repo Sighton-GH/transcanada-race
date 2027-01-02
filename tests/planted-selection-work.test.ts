@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { VegetationSelection } from '../src/render/vegetation-selection';
+import {TREE_COLLIDER_RADIUS_M,TREE_COLLIDER_REFRESH_M} from '../src/world/tree-fall';
+import { VegetationSelection, PLANTED_RESERVE_M, PLANTED_WHOLE, VEGETATION_REFRESH_M, PLANTED_CAMERA_MARGIN_M, plantedReach } from '../src/render/vegetation-selection';
 
 it('G16 skips distance ranking while all the trees fit, including after crossing a refresh boundary', () => {
   const points = Array.from({ length: 9000 }, (_, i) => ({ x: i, z: i % 3 }));
@@ -45,4 +46,15 @@ it('keeps exact source-order membership for large ordered, tied and clustered po
    before=selection.update(eye,budget)??before;expect(before).toEqual(expected);
   }
  }
+});
+
+it('G06/G15 protects dense collision-range trees without increasing the distant budget',()=>{
+ const close=Array.from({length:225},(_,i)=>({x:i%15*6,z:20+Math.floor(i/15)*6}));
+ const far=Array.from({length:200},(_,i)=>({x:1000+i,z:0}));
+ const selection=new VegetationSelection([...close,...far],VEGETATION_REFRESH_M,PLANTED_RESERVE_M);
+ expect(selection.update({x:0,z:0},150)).toEqual(close.map((_,i)=>i));
+ expect(selection.update({x:24,z:0},150)).toBeNull();
+ expect(selection.update({x:750,z:0},150)?.every(i=>i>=225)).toBe(true);
+ expect(selection.update({x:-2000,z:0},0)).toEqual([]);
+ expect(plantedReach(100)*PLANTED_WHOLE).toBeGreaterThanOrEqual(TREE_COLLIDER_RADIUS_M+TREE_COLLIDER_REFRESH_M+VEGETATION_REFRESH_M+PLANTED_CAMERA_MARGIN_M);
 });

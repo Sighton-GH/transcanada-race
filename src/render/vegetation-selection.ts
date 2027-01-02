@@ -1,3 +1,15 @@
+import {TREE_COLLIDER_RADIUS_M,TREE_COLLIDER_REFRESH_M} from '../world/tree-fall';
+/** Planted cards are opaque inside this share of their reach. */
+export const PLANTED_WHOLE=.84;
+
+/** The collision field can lag the car by its refresh distance. Keep its trees
+ * opaque even while the selection lags too, or a chase camera trails the car.
+ * Keep a further band of cards for the existing distance transition. */
+export const VEGETATION_REFRESH_M=25,PLANTED_CAMERA_MARGIN_M=40,PLANTED_FADE_MARGIN_M=36;
+export const PLANTED_MIN_REACH_M=Math.ceil((TREE_COLLIDER_RADIUS_M+TREE_COLLIDER_REFRESH_M+VEGETATION_REFRESH_M+PLANTED_CAMERA_MARGIN_M)/PLANTED_WHOLE);
+export const PLANTED_RESERVE_M=PLANTED_MIN_REACH_M+PLANTED_FADE_MARGIN_M;
+export const plantedReach=(farthestM:number):number=>Math.max(PLANTED_MIN_REACH_M,farthestM-PLANTED_FADE_MARGIN_M);
+
 /** Select one rank without sorting every resident tree. Three-way
  * partitioning handles identical distances; a bounded sort fallback
  * avoids pathological pivot work on unusual spatial populations. */
@@ -29,8 +41,8 @@ export class VegetationSelection {
  private focus:VegetationPosition|null=null;
  private requested=-1;
  private selected:readonly number[]=[];
- constructor(population:readonly VegetationPosition[],private readonly movementMetres=25){
-  if(!Number.isFinite(movementMetres)||movementMetres<=0)throw new Error('Invalid vegetation population or refresh distance');
+ constructor(population:readonly VegetationPosition[],private readonly movementMetres=VEGETATION_REFRESH_M,private readonly reserveMetres=0){
+  if(!Number.isFinite(movementMetres)||movementMetres<=0||!Number.isFinite(reserveMetres)||reserveMetres<0)throw new Error('Invalid vegetation population or refresh distance');
   // Take a snapshot once per tile change without making another object per tree.
   this.coordinates=new Float64Array(population.length*2);
   for(let i=0;i<population.length;i++){
@@ -44,15 +56,20 @@ export class VegetationSelection {
   if(!Number.isFinite(focus.x)||!Number.isFinite(focus.z)||!Number.isSafeInteger(count)||count<0)throw new Error('Invalid vegetation selection');
   if(this.focus&&this.requested===count&&Math.hypot(focus.x-this.focus.x,focus.z-this.focus.z)<this.movementMetres)return null;
   this.focus={x:focus.x,z:focus.z};this.requested=count;
-  const points=this.coordinates,size=points.length/2,wanted=Math.min(count,size);
+  const points=this.coordinates,size=points.length/2;let wanted=Math.min(count,size);
   // When every planted tree fits, moving the camera cannot change this set.
-  if(wanted===size||wanted===0){
+  if(wanted===size||wanted===0&&this.reserveMetres===0){
    if(wanted===this.selected.length)return null;
    const all:number[]=[];for(let i=0;i<wanted;i++)all.push(i);
    this.selected=Object.freeze(all);return this.selected;
   }
   const away=this.distances??=new Float64Array(size),ranked=this.ranked??=new Float64Array(size);
-  for(let i=0;i<size;i++)away[i]=Math.hypot(points[2*i]!-focus.x,points[2*i+1]!-focus.z);
+  let reserved=0;for(let i=0;i<size;i++){const d=away[i]=Math.hypot(points[2*i]!-focus.x,points[2*i+1]!-focus.z);if(d<=this.reserveMetres)reserved++;}
+  if(this.reserveMetres>0)wanted=Math.max(wanted,reserved);
+  if(wanted===0||wanted===size){
+   if(wanted===this.selected.length)return null;
+   this.selected=Object.freeze(Array.from({length:wanted},(_,i)=>i));return this.selected;
+  }
   // Everything nearer than the last tree that fits, then as many at exactly its distance as still fit, first come first.
   // Source order keeps the same tree at the same instance slot while membership
   // remains unchanged, even when its distance ranking changes.

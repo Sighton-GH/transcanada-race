@@ -1,5 +1,7 @@
 /** Shared by a planted tree, its fixed collider and the streamed instance.
  * No renderer or Rapier types are required by the break calculation. */
+/** Default physics activation and refresh distances for roadside trunks. */
+export const TREE_COLLIDER_RADIUS_M=180,TREE_COLLIDER_REFRESH_M=20;
 export interface BreakableTree {
   radiusM:number; heightM:number; fullHeightM?:number; speciesIndex:number;
   source?:object;

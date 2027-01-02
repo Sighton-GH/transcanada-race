@@ -20,6 +20,8 @@ import {TREE_SHEET,TREE_TABLE} from '../generated/trees';
 import {habitOf,type ForestSpecies} from '../../world/forest-mix';
 import {CLOSE_WHOLE} from './close-reach';
 import {bladesFrom} from './mirror-grass';
+import {PLANTED_WHOLE} from '../vegetation-selection';
+export {PLANTED_WHOLE} from '../vegetation-selection';
 
 /** What all trees are drawn with this frame. */
 export interface ForestState {
@@ -83,8 +85,6 @@ const cardVertex=(columns:number,rows:number,sway:string,reach:string,instanced=
  outTrSide=vec4(trRight.x*trMirror,trRight.z*trMirror,trUp,trFar/${reach});outTrPart=vec4(1.,1.,trOwn,0.);
 }
 `;
-/** Planted trees are all there within this share of the way they are drawn. */
-export const PLANTED_WHOLE=.84;
 /** Share of a reach over which one tree or tuft comes in: each at a distance of its own, so that few are ever half there, and none grows out of the ground. */
 const COMES_IN=.035;
 /** Gusts that pass over a stand, so that its trees do not all lean at once. */
