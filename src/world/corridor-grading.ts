@@ -13,6 +13,7 @@ import { ROAD_SURFACE_RISE_M, roadRows, rowPoint, type RoadMeshSample } from './
 import { SHOULDER_SURFACE_RISE_M } from './interchanges';
 import { railRunSteps, type RailRow } from './median-rails';
 import { threeValleyBarrierHeight } from './three-valley-barriers';
+import {portMannBarrierHeight} from './port-mann-guardrails';
 import { appendTunnelLining, type LiningRow, tunnelSpanAt, tunnelSpans } from './tunnel-lining';
 
 /** Mapped water can lower the finished ground by this many metres after
@@ -526,7 +527,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
       return input.medianPavement?.(row.chainage,edge[0],edge[2],4)===undefined?{edge,o:row.outLeft}:null;
     } },
     { count: 'outside', foot: (row, i) => {
-      const height=undividedAt(row.chainage)&&!row.bridgeEast ? threeValleyBarrierHeight(route.id,row.chainage,1) : undefined;
+      const height=!row.bridgeEast?(undividedAt(row.chainage)?threeValleyBarrierHeight(route.id,row.chainage,1):portMannBarrierHeight(route.id,row.chainage,1)):undefined;
       return !row.tunnel && (row.bridgeEast || ((height!==undefined || dropBeside[1]![i]! > GUARDRAIL_DROP_M) && !outsideOpen(row.chainage) && !atYard(route.id, row.chainage, 2))) && !open(row, 1) ? { edge: row.right, o: row.outRight, height } : null;
     } },
     // On two-way undivided road the left edge is an outside edge too: parapets on bridges, mapped barriers and guardrail on high fills.
@@ -537,7 +538,10 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     // Twin bridges: a parapet on the other deck's inside edge too, facing across the gap.
     { count: 'twin', foot: row => (!input.medianPavement || !row.opposite || input.medianPavement(row.chainage, oppositeInner(row)[0], oppositeInner(row)[2], 4) === undefined) && !row.tunnel && row.bridgeWest && wide(row) ? { edge: oppositeInner(row), o: row.outRight } : null },
     // The other carriageway's bridge deck has a parapet on its outside edge, as ours does.
-    { count: 'outside', foot: row => !row.tunnel && row.bridgeWest && !!row.opposite && !open(row, 0) ? { edge: outerLeft(row), o: row.outLeft } : null },
+    { count: 'outside', foot: row => {
+      const height=!row.bridgeWest?portMannBarrierHeight(route.id,row.chainage,-1):undefined;
+      return !row.tunnel && (row.bridgeWest||height!==undefined) && !!row.opposite && !open(row,0)?{edge:outerLeft(row),o:row.outLeft,height}:null;
+    } },
   ];
   type Profile = readonly (readonly [number, number, number])[];
   // End face of a run: the barrier's cross-section, both windings.
