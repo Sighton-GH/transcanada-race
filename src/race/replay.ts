@@ -491,6 +491,11 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
     if(target.loading!==undefined&&(vehicle.loading!==undefined||t>0))vehicle.loading=lerp(vehicle.loading??0,target.loading,t);
     if (vehicle.presentation && target.presentation) {
       for (const key of ['accelerationMps2', 'fuelL', 'batteryKwh', 'nitro', 'temperatureC', 'brakeTemperatureC'] as const) vehicle.presentation[key] = lerp(vehicle.presentation[key], target.presentation[key], t);
+      // Airbag inflation/sag and detached-part animation use the physical
+      // clock, not the replay cursor itself. Interpolate only one unchanged
+      // impact event, never across a repair, a new airbag or a clock reset.
+      const p=vehicle.presentation,q=target.presentation;
+      if(p.collapse&&q.collapse&&p.collapse.airbagS===q.collapse.airbagS&&p.impactClock!==undefined&&q.impactClock!==undefined&&q.impactClock>=p.impactClock)p.impactClock=lerp(p.impactClock,q.impactClock,t);
       if (vehicle.presentation.service.phase === target.presentation.service.phase) vehicle.presentation.service.phaseTimeS = lerp(vehicle.presentation.service.phaseTimeS, target.presentation.service.phaseTimeS, t);
       sampleTruck(vehicle.presentation.service, target.presentation.service, t, b.timeS - a.timeS);
     }
