@@ -131,6 +131,22 @@ When a settings slider kept focus behind a newly opened dialog, the controller's
 ## Scoped map-audit baseline acceptance (1 January 2027; G02, G23)
 
 An explicit `audit:map --accept --leg ...` used to remove known faults belonging to every other leg; accepting a partial distance interval could also clear a rounded 250 m bucket partly outside the inspected interval. The real CLI fixture reproduced both scope risks. Baseline acceptance now preserves unselected legs and partially covered buckets, while retiring fully inspected buckets. The production known-fault list was not changed. Eight focused CLI cases passed; detailed severity/count matching remains open.
+## Fraser Canyon high tributary bank (1 January 2027; G02, G03, G16)
+
+The mapped steep tributary at km 225.835 had an 82.22 m unsupported water
+edge because high-bank procedural gorge excavation lowered terrain to the
+main river datum despite the native hillside survey. Verified 1 m bare-earth
+source points confirm the high bank; a local, feathered native-height cap now
+limits the generator's downward adjustment in the exact source crop without
+raising terrain, moving the mapped stream or changing road geometry. Other
+parts of the gorge keep their normal carving logic.
+
+- Exact bounded 223–229 km map audit: 17 known rows before, 16 after, zero
+  fresh; only the target hanging-water report removed and target water deficit
+  improved. Water mapped sample hits 262801→262804 over 266996. Neighboring
+  known hanging-water defects still remain. The full map and release gate
+  are not implied by this focused result.
+
 ## Cache Creek southern far-hillside fallback and ownership (1 January 2027; G02, G03, G16)
 
 - Verified the same native 30 m MRDEM source against both final streamed

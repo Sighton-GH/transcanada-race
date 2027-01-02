@@ -918,3 +918,25 @@ fades at its outer 240 m, at 450–550 m from the nearest source highway station
 and north of the verified southern hillside. Detailed corridor survey and
 unchanged package manifests remain in place. This is a correction of the fallback
 terrain representation, not surveyed road geometry or a change of save datum.
+
+### Fraser Canyon tributary bank at race km 225.835 (1 January 2027)
+
+The mapped steep tributary (OpenStreetMap way 202843672 v2) enters the
+Fraser gorge about 86 m left of the highway. The native 1 m NRCan HRDEM bare
+earth data gives a bank elevation of about 154 m WGS84 ellipsoidal here, while
+the procedural high-bank gorge cut lowered the bank to about 77 m. This left an
+unsupported 82 m water edge. The raw highway package's sampled ground is near
+161 m; it is the later high-bank cut, not the original survey or road, at fault.
+The FWA nearest mapped line is displaced from the OSM tributary; no name,
+culvert or surveyed water stage is inferred.
+
+The retained 97 × 97 native source pixels in
+`assets/geodata/fraser-tributary-bank/hrdem-1m-crop.f32` are licensed NRCan
+CanElevation HRDEM mosaic, EPSG3979 and CGVD2013. Exact source ETag, block range
+and SHA, crop window/hash, CGG2013a transformation and open licence are in
+`source.json`. `python3 tools/geodata/compile_fraser_tributary_bank.py` makes
+a 4 m sampled vertex guard. The guard caps the amount of procedural gorge-bank
+excavation against native source heights, with a 16 m perimeter fade and normal
+creek-bed allowance. It never raises ground or supplies a water level. No road
+coordinates, raw route or terrain package, source stream path, save edition, or
+river-crossing datum is changed.

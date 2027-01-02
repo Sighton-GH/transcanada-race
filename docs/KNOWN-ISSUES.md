@@ -38,6 +38,14 @@
 - The inactive settings slider adjustment is fixed in the audit candidate and covered by a menu-poll regression. A native controller and browser scene acceptance check remain outstanding.
 - The already-connected controller startup timer also has a focused regression fix. Actual hardware controller coverage remains open.
 - Controller handoff no longer inherits another controller’s held button state in focused and isolated Chromium simulated-input checks.
+## Fraser tributary, focused source-backed repair (1 January 2027; G02, G03, G16)
+
+The previously recorded 82.22 m hanging water edge at km 225.835 is no longer
+reported in the exact 223–229 km bounded map audit after the native HRDEM bank
+excavation cap. The remaining 16 flags include other creek hanging edges at
+223.375, 228.253 and 228.705; these have not been resolved. Do not retire known
+fault buckets without the complete independent audit and release process.
+
 ## Cache Creek far hillside, residual join faults (1 January 2027; G02, G03, G16)
 
 The targeted common native-30 m fallback and boundary correction greatly reduce

@@ -1,0 +1,59 @@
+{
+  "url": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-dtm.tif",
+  "etag": "\"6af5ce3ffc6d44efff8a6c179cca19b3-487\"",
+  "transform": [
+    1.0,
+    0,
+    -2000000.0,
+    0,
+    -1.0,
+    500000.0
+  ],
+  "tileRow": 45,
+  "tileCol": 303,
+  "compressedOffset": 45792384031,
+  "compressedBytes": 1111285,
+  "compressedSha": "f981f2330b8b65de99d83a232d153d3a99badd3d661d5d872284e61e11221610",
+  "sha256": "31eb5ca1da02427dc1879b3c9dd465f00f687c439e9e0d25e08c4298cbc3877b",
+  "countValid": 262144,
+  "geokeys": {
+    "1024": 1,
+    "1025": 1,
+    "2054": 9102,
+    "3072": 3979,
+    "3076": 9001
+  },
+  "conversion": {
+    "model": "CGG2013a NAD83(CSRS)v6 geoid undulation",
+    "source": "https://cdn.proj.org/ca_nrc_CGG2013an83.tif",
+    "sourceSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+    "sourceRasterScaleApplied": 0.001,
+    "sourceRasterOffsetApplied": 0.0,
+    "license": "https://open.canada.ca/en/open-government-licence-canada",
+    "method": "Apply GeoTIFF band scale/offset before bilinear geoid undulation N; NAD83 ellipsoidal h = CGVD2013 orthometric H + N; published NAD83(CSRS) to WGS84 (2) 3D Helmert",
+    "horizontalTransformationAccuracyMetres": 1,
+    "epochLimitation": "NRN generic NAD83(CSRS) source does not identify coordinate epoch; no sub-metre surveying claim"
+  },
+  "cropBlockWindow": [
+    246,
+    239,
+    343,
+    336
+  ],
+  "cropGlobalWindow": [
+    23286,
+    155375,
+    23383,
+    155472
+  ],
+  "cropSha256": "cdfe6cfbcbf8350ab5597d9ad64c97274da764e75678f0fb6542c2cce0ecbcd0",
+  "cropShape": [
+    97,
+    97
+  ],
+  "encoding": "row-major little-endian float32 CGVD2013 orthometric metres",
+  "sourceRasterCRS": "EPSG:3979",
+  "licence": "https://open.canada.ca/en/open-government-licence-canada",
+  "attribution": "Natural Resources Canada CanElevation High Resolution Digital Elevation Model 1 m bare earth DTM. Contains information licensed under the Open Government Licence \u2013 Canada.",
+  "mappedStream": "OpenStreetMap way 202843672 v2 (ODbL), source comparison only; do not use proprietary imagery."
+}
