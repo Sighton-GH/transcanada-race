@@ -155,6 +155,15 @@ describe('safe progress and recovery persistence',()=>{
   await expect(h.call('change',{target:input})).rejects.toThrow(/world position/);
   expect(h.store.save).not.toHaveBeenCalled();expect(h.game.vehicle.position).toEqual(h.route.sample(0));
  });
+ it('rejects a standalone Hope import with inconsistent coordinates before frame migration can conceal them',async()=>{
+  const h=runtime(),source=snapshotFor(h.route);
+  h.set('race',{sections:[{world:{route:h.route,manifest:manifestFor(h.route)}}]});
+  source.globalPosition.lat+=.1;
+  const input=document.createElement('input');input.type='file';input.id='import-save';
+  Object.defineProperty(input,'files',{value:[new File([await encodeSave(source)],'legacy-bad-position.json',{type:'application/json'})]});
+  await expect(h.call('change',{target:input})).rejects.toThrow(/world position/);
+  expect(h.store.save).not.toHaveBeenCalled();
+ });
  it('does not replace the stored drive before fixed-world restore validation succeeds',async()=>{
   const h=runtime(),source=snapshotFor(h.route),previous=h.call<GameSnapshot<VehicleState>>('snapshot');
   h.set('movingHandoff',false);h.set('saved',previous);
