@@ -31,7 +31,7 @@
     "members": 58,
     "outerRings": 1,
     "innerRings": 5,
-    "evidence": "Nine odd-crossing rows match the complete pinned Shuswap Lake relation: all 752 non-rim old vertices within 0.44m of the source shoreline (simplified projected ring). Exact matching endpoints assemble one outer and five closed inner rings. Restore only the verified fingerprinted incomplete rows; retain unrelated water rows and existing source islands. The 388 source-road stations previously classified wet on odd bands are all outside the complete source lake. Clipped source-area comparison retains 99.627–99.994% overlap and 13.9345 km² of the 13.9353 km² valid source area within formerly odd bands.",
+    "evidence": "Nine odd-crossing rows match the complete pinned Shuswap Lake relation: all 752 non-rim old vertices within 0.44m of the source shoreline (simplified projected ring). Exact matching endpoints assemble one outer and five closed inner rings. Restore only the verified fingerprinted incomplete rows; retain unrelated water rows and existing source islands. The 388 source-road stations previously classified wet on odd bands are all outside the complete source lake. Clipped source-area comparison retains 99.627\u201399.994% overlap and 13.9345 km\u00b2 of the 13.9353 km\u00b2 valid source area within formerly odd bands.",
     "replace": {
       "2,1": "315c04e44740bf579031c178e504ce54ee503addc3aac5b5088291b7a8b13626",
       "5,-2": "e5218b6e9b6b3d6ab980980288843ff15c46866d588ddb689eb29c3e31d5c351",
@@ -42,6 +42,25 @@
       "2,2": "18d4076323bfd6dfa1895b463ca7242f693fefaf88cab0561062949692b7f7ec",
       "3,1": "e7f2680ca5b262831c5c616492e41957e850fb0dc41df02cec29c52d332bb42f",
       "5,2": "ebdc08ed32f6b3618e92ba3440dc4f00457a0c788f20b778d427825e9a1e78a2"
+    }
+  },
+  {
+    "routeId": "hwy1-revelstoke-golden-dev-v1",
+    "sectionId": "revelstoke-golden",
+    "relationId": 10693231,
+    "source": "https://www.openstreetmap.org/relation/10693231",
+    "sourceFile": "assets/geodata/osm-roadside/hwy1-revelstoke-golden/raw/chunk-019.json.gz",
+    "sourceSha256": "8b1f7c20654a83567602946ae9eb28b94651ed880d18a7f4e86f786771ed5613",
+    "members": 131,
+    "outerRings": 1,
+    "innerRings": 91,
+    "evidence": "Five incomplete rows match all 806 unique old non-rim vertices (818 recorded, including repeated vertices) to within 0.485m of the simplified projected complete source river banks. Complete pinned relation comprises 131 exact way geometries, one closed outer ring and 91 closed inner rings. Replace only these five source-fingerprinted incomplete rows; preserve unrelated land, true river and all mapped islands. A 0.5m full-ring scanline comparison finds zero legitimate source river area in the five formerly odd bands; all 39 old ambiguous highway stations are dry, at least 1110.68m from complete source water. The fitted source clipping has 99.65\u201399.86% cell area IoU. No stage change or visible restoration is claimed from source topology alone.",
+    "replace": {
+      "3,4": "7e4284bfc04b2d595b1e64fcc3ddf4f8c74f212011bfed2fff15c232bac25d13",
+      "5,2": "e66dc5ae8bfd0bb163ce46a06d45e7a79c283d476db66a9453dcf5aa82811f6a",
+      "4,3": "e0c9488dfcced64022d7d93fd208d4a4783500557c6e6d0585306bdd89c1d04d",
+      "7,-2": "557bc7d4ff39b39f4f00ff08173dd32a153a110d027c2c2b262b6bc8c7fe2afd",
+      "2,4": "7e8c40f0924b024f5b4859db2a83ef00349a0955c4c7719b3d299072a79075d5"
     }
   }
 ]
