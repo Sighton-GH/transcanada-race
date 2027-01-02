@@ -138,6 +138,11 @@ html.touch .hud .resources i{top:calc(15px*var(--text-scale,1));height:4px}
 /* The limiter, cruise and performance show while they are on. */
 html.touch .hud .speed-controls{flex-wrap:wrap;margin-top:4px;font-size:calc(12px*var(--text-scale,1));line-height:1.2;gap:2px 10px;white-space:nowrap}
 @media (max-height:599px) and (min-aspect-ratio:1/1){
+  /* Keeping the story's dismiss button at 44 px takes 10 px off its text, so the last line wraps one line lower and
+     reaches the steering pad on a screen this short. The card gives up its right padding and its inner gap, and the
+     column closes up a little, so the words stay whole and the card ends well above the pad (measured at 844x390). */
+  html.touch .hud .story{padding-right:0;gap:0}
+  html.touch .hud .hud-left{gap:2px}
   /* The corner map never grows past the room above the steering pad. */
   html.touch .hud .map-card{max-height:calc(100dvh - var(--edge-t) - var(--edge-b) - var(--pedal-h) - 26px - 10px);overflow:hidden}
   html.touch .replay-overlay .dialog{max-height:72dvh}
