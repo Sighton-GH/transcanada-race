@@ -177,6 +177,7 @@ describe('safe progress and recovery persistence',()=>{
    expect(h.game.campaign.elapsedS).toBe(0);expect(h.store.save).toHaveBeenCalledOnce();
    expect(h.store.save.mock.calls[0]![0].campaign.elapsedS).toBe(0);
    expect(h.store.save.mock.calls[0]![0].recovery?.campaign.elapsedS).toBe(0);
+   expect(document.querySelector('#toast')?.textContent).toMatch(/last checkpoint/);
   }finally{h.set('movingHandoff',false);}
  });
  it('leaves the safe recovery snapshot unchanged when saving manual progress and tolerates a save write failure',async()=>{
