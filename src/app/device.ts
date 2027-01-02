@@ -41,19 +41,42 @@ export async function toggleFullscreen(doc:Document=document):Promise<'entered'|
 interface WakeLockHandle {released?:boolean;release():Promise<void>;addEventListener?(type:'release',listener:()=>void):void;}
 /** Keeps the screen on while the car is moving (watch mode has no touches to do it). Silent where unsupported. */
 export class DriveWakeLock {
-  private handle:WakeLockHandle|null=null;private wanted=false;private asking=false;
+  private handle:WakeLockHandle|null=null;private wanted=false;private asking=false;private returning=false;
+  private adopt(handle:WakeLockHandle){this.handle=handle;handle.addEventListener?.('release',()=>{if(this.handle===handle)this.handle=null;});}
+  private async returnHandle(handle:WakeLockHandle,alreadyAdopted:boolean):Promise<boolean>{
+    this.returning=true;
+    try{await handle.release();return true;}catch{
+      if(handle.released===true)return true;
+      // Restore the unresolved lease before clearing the transition guard, so even a simultaneous
+      // resume microtask cannot request a second lock while the first may still be held.
+      if(alreadyAdopted)this.handle=handle;else this.adopt(handle);
+      return false;
+    }finally{this.returning=false;}
+  }
   async set(on:boolean):Promise<void> {
     this.wanted=on;
-    if(!on){const held=this.handle;this.handle=null;await held?.release().catch(()=>undefined);return;}
+    if(!on){
+      const held=this.handle;this.handle=null;if(!held)return;
+      const released=await this.returnHandle(held,true);
+      // Keep a lease whose release failed so disposal can retry it, instead of requesting a second one.
+      if(!released)return;
+      if(this.wanted)void this.set(true);
+      return;
+    }
     const api=(navigator as Navigator&{wakeLock?:{request(type:'screen'):Promise<WakeLockHandle>}}).wakeLock;
-    if(!api||this.handle||this.asking)return;
-    this.asking=true;
+    if(!api||this.handle||this.asking||this.returning)return;
+    this.asking=true;let returned=false;
     try{
       const handle=await api.request('screen');
       // Paused while the browser was answering: give it straight back.
-      if(!this.wanted){await handle.release().catch(()=>undefined);return;}
-      this.handle=handle;handle.addEventListener?.('release',()=>{if(this.handle===handle)this.handle=null;});
+      if(!this.wanted){returned=await this.returnHandle(handle,false);return;}
+      this.adopt(handle);
     }catch{/* low battery or not allowed: the drive goes on */}
-    finally{this.asking=false;}
+    finally{
+      this.asking=false;
+      // Resuming while that late grant was being returned could not start another request then.
+      // Retry only after a successful release, never in a loop after request denial.
+      if(returned&&this.wanted&&!this.handle)void this.set(true);
+    }
   }
 }

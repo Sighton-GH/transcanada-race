@@ -141,6 +141,44 @@ describe('phones and tablets',()=>{
   const lock=new DriveWakeLock(),asked=lock.set(true);await lock.set(false);grant({release});await asked;expect(release).toHaveBeenCalledOnce();
   Reflect.deleteProperty(navigator,'wakeLock');await lock.set(true);
  });
+ it('reacquires the wake lock if driving resumes while a late granted lock is being returned',async()=>{
+  let grant:(handle:unknown)=>void=()=>undefined,finishRelease:()=>void=()=>undefined;
+  const release=vi.fn(()=>new Promise<void>(resolve=>{finishRelease=resolve;})),newRelease=vi.fn(async()=>undefined);
+  const request=vi.fn().mockImplementationOnce(()=>new Promise(resolve=>{grant=resolve;})).mockResolvedValueOnce({release:newRelease});
+  const before=Object.getOwnPropertyDescriptor(navigator,'wakeLock');Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request}});
+  const lock=new DriveWakeLock();
+  try{
+   const asking=lock.set(true);await lock.set(false);grant({release});
+   await Promise.resolve();expect(release).toHaveBeenCalledOnce();
+   await lock.set(true);expect(request).toHaveBeenCalledOnce();
+   finishRelease();await asking;await Promise.resolve();
+   expect(request).toHaveBeenCalledTimes(2);
+   await lock.set(false);expect(newRelease).toHaveBeenCalledOnce();
+  }finally{finishRelease();await lock.set(false);if(before)Object.defineProperty(navigator,'wakeLock',before);else Reflect.deleteProperty(navigator,'wakeLock');}
+ });
+ it('does not request another wake lock while a previously held lease is still being released',async()=>{
+  let finishRelease:()=>void=()=>undefined;const release=vi.fn(()=>new Promise<void>(resolve=>{finishRelease=resolve;})),newRelease=vi.fn(async()=>undefined);
+  const request=vi.fn().mockResolvedValueOnce({release}).mockResolvedValueOnce({release:newRelease});
+  const before=Object.getOwnPropertyDescriptor(navigator,'wakeLock');Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request}});
+  const lock=new DriveWakeLock();
+  try{
+   await lock.set(true);const pausing=lock.set(false);expect(release).toHaveBeenCalledOnce();
+   await lock.set(true);expect(request).toHaveBeenCalledOnce();
+   finishRelease();await pausing;await Promise.resolve();expect(request).toHaveBeenCalledTimes(2);
+   await lock.set(false);expect(newRelease).toHaveBeenCalledOnce();
+  }finally{finishRelease();await lock.set(false);if(before)Object.defineProperty(navigator,'wakeLock',before);else Reflect.deleteProperty(navigator,'wakeLock');}
+ });
+ it('does not automatically retry a denied wake lock or duplicate a lease whose release failed',async()=>{
+  const release=vi.fn().mockRejectedValueOnce(new Error('release refused')).mockResolvedValueOnce(undefined),request=vi.fn().mockRejectedValueOnce(new Error('permission denied')).mockResolvedValueOnce({release});
+  const before=Object.getOwnPropertyDescriptor(navigator,'wakeLock');Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request}});
+  const lock=new DriveWakeLock();
+  try{
+   await lock.set(true);await Promise.resolve();expect(request).toHaveBeenCalledOnce();
+   await lock.set(true);expect(request).toHaveBeenCalledTimes(2);await lock.set(false);expect(release).toHaveBeenCalledOnce();
+   await lock.set(true);expect(request).toHaveBeenCalledTimes(2);
+   await lock.set(false);expect(release).toHaveBeenCalledTimes(2);
+  }finally{await lock.set(false);if(before)Object.defineProperty(navigator,'wakeLock',before);else Reflect.deleteProperty(navigator,'wakeLock');}
+ });
  it('adds touch settings and help to the dialogs once',()=>{
   document.documentElement.classList.add('touch');
   document.body.innerHTML='<div class="settings-grid"><section></section></div><div class="bindings-grid"></div>';
