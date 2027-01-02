@@ -12,7 +12,7 @@ import { dirname } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { WorldStreamingPilot, type PilotSection } from '../src/app/world-streaming-pilot';
 import type { SurfaceMesh } from '../src/render/world';
-import { loadRaceWorld, type RaceWorld } from '../src/world/race-world';
+import { loadRaceWorldWithTerrains, type RaceWorld } from '../src/world/race-world';
 import { SurfaceSampler } from '../src/world/surface-sampler';
 import type { Vec3 } from '../src/world/geodesy';
 import { raceWorldFetch } from './support/race-world-fetch';
@@ -24,12 +24,12 @@ const MARGIN_M = 2;
 function pilotSections(race: RaceWorld): PilotSection[] {
   return race.sections.map(section => ({ route: section.world.route, startM: section.startM, endM: section.endM, offsetM: section.offsetM,
     routeSha256: section.world.manifest.route.sha256, terrainSha256: section.world.manifest.terrain!.sha256, fetch: section.fetch, servedAt: section.leg.servedAt,
-    grading: { waterLevelLocal: section.world.terrain.waterLevelLocal, ground: (x: number, z: number) => section.world.terrain.sampleHeight(x, z) } }));
+    grading: { get waterLevelLocal() { return section.world.terrain?.waterLevelLocal; }, ground: (x: number, z: number) => section.world.terrain?.sampleHeight(x, z) } }));
 }
 
 it.skipIf(range.length !== 2 || !range.every(Number.isFinite))('no building stands on the road, shoulder or a structure on the joined route', { timeout: 6 * 3600_000 }, async () => {
   vi.stubGlobal('fetch', raceWorldFetch());
-  const race = await loadRaceWorld(raceWorldFetch());
+  const race = await loadRaceWorldWithTerrains(raceWorldFetch());
   const { route, manifest } = race;
   const surfaces = new Map<string, Partial<Record<string, SurfaceMesh>> & { anchor?: Vec3 }>();
   const order: string[] = [];

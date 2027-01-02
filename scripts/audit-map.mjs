@@ -11,7 +11,7 @@ const {values:{leg,trial='',from='0',to='Infinity',all=false,strict=false,accept
 if(strict&&accept)throw Error('Strict audit cannot accept known faults');
 const selected=packages.find(p=>p.id===leg||p.routeId===leg||p.world.split('/').at(-2)===leg);
 Object.assign(m.trials,m.select('?try='+trial));
-const race=await m.loadRaceWorld(fetcher);
+const race=await m.loadRaceWorldWithTerrains(fetcher);
 async function inspect(sec){
   const route=sec.world.route, faults=[];
   function report(s,lateral,fault,size,cause,id){

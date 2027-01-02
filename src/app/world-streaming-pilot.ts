@@ -1020,7 +1020,7 @@ export class WorldStreamingPilot {
         };
         return stage;
       };
-      const readHere = sectionTiles ? sectionTileReader(sectionTiles, localTiles) : undefined;
+      const readHere = sectionTiles ? sectionTileReader(sectionTiles, localTiles, sections) : undefined;
       // The page knows the whole route's rows, the worker has the pavement: the lines are planned here and laid there.
       const askWorkshop = (tile: { readonly id: string; readonly startChainage: number; readonly endChainage: number }, stop: AbortSignal) => {
         const interval = [tile.startChainage, tile.endChainage] as const, lines = workshop?.ready ? rendererRef.current?.planStreamedRoadMarkings?.(interval, ROUTE_ORIGIN) : undefined;

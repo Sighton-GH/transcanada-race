@@ -16,7 +16,7 @@ import { stoppingCollisionSpan, streamingDemand } from '../src/app/swept-collisi
 import { WorldStreamingPilot, type PilotSection } from '../src/app/world-streaming-pilot';
 import { createVehicleState } from '../src/vehicles';
 import { localVerticalAt } from '../src/world/race-vertical';
-import { loadRaceWorld, type RaceWorld } from '../src/world/race-world';
+import { loadRaceWorldWithTerrains, type RaceWorld } from '../src/world/race-world';
 import { frameAt } from '../src/world/interchanges';
 import { innerEdge, linkPlans, type LinkPlan, type P3 } from '../src/world/road-links';
 import { linkPath, model, nearest, pursue } from './support/link-driver';
@@ -30,7 +30,7 @@ const SPEED_MPS = 13;
 function pilotSections(race: RaceWorld): PilotSection[] {
   return race.sections.map(section => ({ route: section.world.route, startM: section.startM, endM: section.endM, offsetM: section.offsetM,
     routeSha256: section.world.manifest.route.sha256, terrainSha256: section.world.manifest.terrain!.sha256, fetch: section.fetch, servedAt: section.leg.servedAt,
-    grading: { waterLevelLocal: section.world.terrain.waterLevelLocal, ground: (x: number, z: number) => section.world.terrain.sampleHeight(x, z) } }));
+    grading: { get waterLevelLocal() { return section.world.terrain?.waterLevelLocal; }, ground: (x: number, z: number) => section.world.terrain?.sampleHeight(x, z) } }));
 }
 
 // A fresh Rapier world drives each link. Release its entire coverage before
@@ -106,7 +106,7 @@ async function drive(installer: RampInstaller, race: RaceWorld, path: readonly P
 
 it('G03/G19/G22 drives mapped ramps and crossroads of the race road without leaving the pavement', { timeout: 4 * 3600_000 }, async () => {
   vi.stubGlobal('fetch', raceWorldFetch());
-  const race = await loadRaceWorld(raceWorldFetch()), jobs: Array<{ name: string; path: P3[]; around: number }> = [];
+  const race = await loadRaceWorldWithTerrains(raceWorldFetch()), jobs: Array<{ name: string; path: P3[]; around: number }> = [];
   for (const section of race.sections) {
     const route = section.world.route, move = route.frame.transformTo(race.route.frame);
     // Include the adjacent passing lanes when sweeping a median interchange.

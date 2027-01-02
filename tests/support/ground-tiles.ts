@@ -3,7 +3,7 @@ import { afterAll } from 'vitest';
 import { WorldStreamingPilot, type PilotSection } from '../../src/app/world-streaming-pilot';
 import type { SurfaceMesh } from '../../src/render/world';
 import type { Vec3 } from '../../src/world/geodesy';
-import { loadRaceWorld, type RaceWorld } from '../../src/world/race-world';
+import { loadRaceWorldWithTerrains, type RaceWorld, type RaceWorldWithTerrains } from '../../src/world/race-world';
 import { raceWorldFetch } from './race-world-fetch';
 
 export interface DrawnSurface { kind: string; positions: Float32Array; indices: Uint32Array; uvs?: readonly number[]; blocks?: readonly [number, number] }
@@ -11,12 +11,12 @@ export interface DrawnTile { id: string; interval: readonly [number, number]; an
 
 export function pilotSections(race: RaceWorld): PilotSection[] {
   return race.sections.map(section => ({ route: section.world.route, startM: section.startM, endM: section.endM, offsetM: section.offsetM,
-    routeSha256: section.world.manifest.route.sha256, terrainSha256: section.world.manifest.terrain!.sha256, fetch: section.fetch, servedAt: section.leg.servedAt,
-    grading: { waterLevelLocal: section.world.terrain.waterLevelLocal, ground: (x: number, z: number) => section.world.terrain.sampleHeight(x, z) } }));
+    routeSha256: section.world.manifest.route.sha256, terrainSha256: section.world.manifest.terrain!.sha256, fetch: section.fetch, servedAt: section.leg.servedAt, terrainReady: section.terrainReady,
+    grading: { get waterLevelLocal() { return section.world.terrain?.waterLevelLocal; }, ground: (x: number, z: number) => section.world.terrain?.sampleHeight(x, z) } }));
 }
 
-let world: Promise<RaceWorld> | undefined;
-export const raceWorld = (): Promise<RaceWorld> => world ??= loadRaceWorld(raceWorldFetch());
+let world: Promise<RaceWorldWithTerrains> | undefined;
+export const raceWorld = (): Promise<RaceWorld> => world ??= loadRaceWorldWithTerrains(raceWorldFetch());
 
 type CollisionObserver = (surface: { positions: Float32Array; indices: Uint32Array }, terrain: boolean) => void;
 

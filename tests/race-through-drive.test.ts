@@ -5,7 +5,7 @@ import { PhysicsWorld } from '../src/app/physics-world';
 import { stoppingCollisionSpan, streamingDemand } from '../src/app/swept-collision-span';
 import { WorldStreamingPilot, type PilotSection } from '../src/app/world-streaming-pilot';
 import { createVehicleState, getVehicleDefinition, VEHICLE_FIXED_DT as dt, type VehicleState } from '../src/vehicles';
-import { loadRaceWorld, type RaceWorld } from '../src/world/race-world';
+import { loadRaceWorldWithTerrains, type RaceWorld } from '../src/world/race-world';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 import type { WorldRoute } from '../src/world/route';
 import { raceWorldFetch } from './support/race-world-fetch';
@@ -26,7 +26,7 @@ const model = getVehicleDefinition('atlas-v16');
 export function pilotSections(race: RaceWorld): PilotSection[] {
   return race.sections.map(section => ({ route: section.world.route, startM: section.startM, endM: section.endM, offsetM: section.offsetM,
     routeSha256: section.world.manifest.route.sha256, terrainSha256: section.world.manifest.terrain!.sha256, fetch: section.fetch, servedAt: section.leg.servedAt,
-    grading: { waterLevelLocal: section.world.terrain.waterLevelLocal, ground: (x: number, z: number) => section.world.terrain.sampleHeight(x, z) } }));
+    grading: { get waterLevelLocal() { return section.world.terrain?.waterLevelLocal; }, ground: (x: number, z: number) => section.world.terrain?.sampleHeight(x, z) } }));
 }
 
 /** Test driver: route following plus anticipation of abrupt grade changes and tight bends. */
@@ -56,7 +56,7 @@ function driver(route: WorldRoute) {
 
 it.skipIf(!span)('G02/G03/G06/G19 streams the joined race route across its section joins without impacts', async () => {
   const fetched: string[] = [];
-  const race = await loadRaceWorld(raceWorldFetch(fetched));
+  const race = await loadRaceWorldWithTerrains(raceWorldFetch(fetched));
   const { route, manifest } = race;
   const [fromText, toText] = (span ?? '').split(':');
   const fromM = Math.max(0, Number(fromText) || 0), toM = Math.min(route.length - 40, Number(toText) || route.length - 40);
