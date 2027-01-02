@@ -22,8 +22,25 @@ function soon<T>(work:Promise<T>,signal?:AbortSignal,timeout=LOOKUP_MS):Promise<
   });
   return Promise.race([work,stopped]).finally(()=>{clearTimeout(timer);if(cancelled)signal?.removeEventListener('abort',cancelled);});
 }
+function cancelBody(response?:Response):void{void response?.body?.cancel().catch(()=>undefined);}
+/** Cache.match cannot be aborted. Dispose of its response if the caller has already left. */
+async function cacheHit(cache:Cache,key:string,signal?:AbortSignal){
+  let abandoned=false,received:Response|undefined;
+  const work=Promise.resolve(cache.match(key)).then(hit=>{received=hit;if(abandoned)cancelBody(hit);return hit;});
+  try{const hit=await soon(work,signal);signal?.throwIfAborted();return hit;}
+  catch(error){abandoned=true;cancelBody(received);throw error;}
+}
+/** Bound the actual cache stream as well as the caller's wait. */
+async function checkedHit(response:Response,road:Road,signal?:AbortSignal){
+  const controller=new AbortController(),cancel=()=>controller.abort(signal?.reason);
+  signal?.addEventListener('abort',cancel,{once:true});if(signal?.aborted)cancel();
+  try{return await soon(checked(response,road,controller.signal),signal);}
+  catch(error){controller.abort(error);throw error;}
+  finally{signal?.removeEventListener('abort',cancel);}
+}
 async function checked(response:Response,road:Road,signal?:AbortSignal){
-  if(!response.ok||!response.body)throw new Error(`National package unavailable (${response.status}): ${road.id}`);
+  if(signal?.aborted){cancelBody(response);signal.throwIfAborted();}
+  if(!response.ok||!response.body){cancelBody(response);throw new Error(`National package unavailable (${response.status}): ${road.id}`);}
   const data=await readBoundedBytes(response.body,road.bytes,signal);
   if(await sha256(data.buffer)!==road.sha256)throw new Error(`National compressed checksum mismatch: ${road.id}`);
   return data;
@@ -37,10 +54,9 @@ export async function roadBytes(road:Road,load:()=>Promise<Response>,signal?:Abo
     try{
       cache=await soon(caches.open(name),signal);
       signal?.throwIfAborted();
-      const hit=await soon(cache.match(url(road)),signal);
-      signal?.throwIfAborted();
+      const hit=await cacheHit(cache,url(road),signal);
       if(hit){
-        try{return await soon(checked(hit,road,signal),signal);}
+        try{return await checkedHit(hit,road,signal);}
         catch{signal?.throwIfAborted();await soon(Promise.resolve(cache.delete(url(road))),signal);}
       }
     }catch{

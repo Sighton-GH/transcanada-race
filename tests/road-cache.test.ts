@@ -105,3 +105,28 @@ it('does not open storage for a road request that was cancelled before it began'
   await expect(roadBytes(tile,async()=>new Response(data),controller.signal,'download')).rejects.toThrow('Cancelled by driver');
   expect(open).not.toHaveBeenCalled();
 });
+it('cancels a stalled verified cache body before using the healthy network fallback',async()=>{
+ const data=new Uint8Array([7,2]),tile={id:'stalled-cache-body',bytes:2,sha256:await sha256(data.buffer)},cancel=vi.fn(),cached=new Response(new ReadableStream({pull:()=>new Promise(()=>undefined),cancel})),remove=vi.fn(async()=>true),load=vi.fn(async()=>new Response(data));
+ vi.stubGlobal('caches',{open:async()=>({match:async()=>cached,delete:remove,put:vi.fn()})});vi.useFakeTimers();
+ try{const read=roadBytes(tile,load,undefined,'drive');await vi.advanceTimersByTimeAsync(1600);expect(await read).toEqual(data);expect(cancel).toHaveBeenCalledOnce();expect(remove).toHaveBeenCalledOnce();expect(load).toHaveBeenCalledOnce();}
+ finally{vi.useRealTimers();}
+});
+it('releases a cache response that arrives after a stale lookup has already fallen back to the network',async()=>{
+ const data=new Uint8Array([2,7]),tile={id:'late-cache-body',bytes:2,sha256:await sha256(data.buffer)},cancel=vi.fn(),cached=new Response(new ReadableStream({cancel}));let arrive:(response:Response)=>void=()=>undefined;
+ const hit=new Promise<Response>(resolve=>{arrive=resolve;});vi.stubGlobal('caches',{open:async()=>({match:()=>hit,put:vi.fn()})});vi.useFakeTimers();
+ try{const read=roadBytes(tile,async()=>new Response(data),undefined,'drive');await vi.advanceTimersByTimeAsync(1600);expect(await read).toEqual(data);arrive(cached);await Promise.resolve();await Promise.resolve();expect(cancel).toHaveBeenCalledOnce();}
+ finally{arrive(cached);vi.useRealTimers();}
+});
+it('releases unavailable road response bodies without waiting for the body cancellation to finish',async()=>{
+ const tile={id:'unavailable',bytes:1,sha256:'0'.repeat(64)},cancel=vi.fn(()=>new Promise<void>(()=>undefined)),response=new Response(new ReadableStream({cancel}),{status:503});
+ await expect(roadBytes(tile,async()=>response)).rejects.toThrow('National package unavailable (503)');expect(cancel).toHaveBeenCalledOnce();
+});
+it('does not retain a response body that arrives after its road load was cancelled',async()=>{
+ const tile={id:'cancelled-body',bytes:1,sha256:'0'.repeat(64)},cancel=vi.fn(),response=new Response(new ReadableStream({cancel})),controller=new AbortController();let arrive:(response:Response)=>void=()=>undefined;
+ const read=roadBytes(tile,()=>new Promise(resolve=>{arrive=resolve;}),controller.signal);controller.abort();arrive(response);await expect(read).rejects.toMatchObject({name:'AbortError'});expect(cancel).toHaveBeenCalledOnce();
+});
+it('cancels an active cache body with its driver and does not start a replacement network load',async()=>{
+ const controller=new AbortController(),tile={id:'stop-cache-read',bytes:1,sha256:'0'.repeat(64)},cancel=vi.fn(),hit=new Response(new ReadableStream({pull:()=>new Promise(()=>undefined),cancel})),load=vi.fn();
+ vi.stubGlobal('caches',{open:async()=>({match:async()=>hit})});const read=roadBytes(tile,load,controller.signal,'download');void read.catch(()=>undefined);
+ await vi.waitFor(()=>expect(hit.body!.locked).toBe(true));controller.abort(new Error('Driver cancelled'));await expect(read).rejects.toThrow('Driver cancelled');expect(cancel).toHaveBeenCalledOnce();expect(load).not.toHaveBeenCalled();
+});
