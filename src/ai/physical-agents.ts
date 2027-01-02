@@ -836,10 +836,12 @@ export class PhysicalAgentCoordinator {
       if(guarded){
         const width=trafficRoad(this.route,binding.progressM,binding.direction).width;
         const edge=Math.max(0,(width-def.widthM)*.5-.2);
-        const centre=this.route.twoWayAt(binding.progressM)?Math.min(edge,def.widthM*.5+.12):-edge;
+        // The line between the directions is off the middle of the road where one side has a lane more. A rig that is sent
+        // across it, round a shut lane or a wreck, may go there: held back, it stood before the cones for good.
+        const inner=this.route.twoWayAt(binding.progressM)?twoWayLaneCentres(width,eastHasExtra(this.route,binding.progressM)).centreLineM+binding.direction*(def.widthM*.5+.12):-binding.direction*edge;
         const bounds=this.rigBounds;
-        bounds[0]=laneLimitsM?.[0]??(binding.direction>0?centre:-edge);
-        bounds[1]=laneLimitsM?.[1]??(binding.direction>0?edge:-centre);
+        bounds[0]=laneLimitsM?.[0]??(binding.direction>0?clamp(Math.min(inner,laneOffsetM),-edge,edge):-edge);
+        bounds[1]=laneLimitsM?.[1]??(binding.direction>0?edge:clamp(Math.max(inner,laneOffsetM),-edge,edge));
         const a=bounds[0],b=bounds[1];
         const sweep=sweptLane(this.route,binding.progressM,binding.direction,def,state,laneOffsetM,bounds,this.swept);
         const margin=Math.min(Math.abs(b-a)*.5,trailerMargin(state.steeringAngleRad,def.wheelbaseM,def.lengthM));

@@ -350,6 +350,17 @@ Candidate on `dot/comprehensive-bug-audit`, based on live `0be57f4a44dd799fa4022
 - Release runner exposed false success: failed browser, play, snow or diagnostics steps were ignored and a final grep could return zero. All required statuses now accumulate, evidence still runs where possible, preview startup and exact clean candidate are checked. Standalone browser driver checks the served manifest and treats console/page errors as failures; it closes the browser on errors. Mocked command/browser fixtures reproduce original false-success and confirm thirteen focused checks pass. Actual full release run remains pending.
 - Focused verification: `node node_modules/vitest/vitest.mjs run --maxWorkers=1 tests/controls-input.test.ts tests/storage-connection.test.ts tests/traffic-density.test.ts`: **40/40 passed**. Full exact-candidate verify and browser checks remain pending. No deployment.
 
+## The maps show the land from above (G08, G12, G16, G17)
+
+- **Both maps were a yellow line on a dark ground.** The towns, side roads and borders had never loaded: `loadMinimapData` used the reader for world packages, which refuses any address outside
+  `/world/`, and the map lies under `/map/`; the error was swallowed. It has its own reader now and says so when it fails. The "Entering" signs, which need the same data, come with it.
+- **Land, water, hills, fields, streets and roofs under both maps**, painted in a worker from the mountain tiles, the far land and the land cells (`docs/MINIMAP.md`). New downloads: 170 KiB for the
+  whole road when a drive starts, then 5 to 15 KiB a square; closer squares use files the drive reads anyway.
+- **The Freeplay map zooms smoothly** from the whole road to 160 m round the pin (900 m before), draws every point of the road close up, and the slider steps 1 km, 100 m or 20 m with the zoom.
+- **The corner map draws less than it would have:** land and roads go into a picture of their own that is turned and moved, and painted anew about every 800 m.
+- Seen in drawings of the real map code, not yet in a browser. A square takes 45 to 110 ms from the mountain tiles and up to 1.1 s the first time from the land cells, in the worker (software, slow computer).
+- `tests/satellite-map.test.ts`, `tests/race-and-freeplay-menus.test.ts`, `tests/browser/highway-map.spec.ts`.
+
 ## A save file that opened onto a road standing still (G16)
 
 A save opened through Import save could stay on the road with its clock standing still and no menu, when the graphics card took over 10 seconds to finish the first picture (seen once in a software drawing check; the live version has it too). It now opens the pause menu, which says what happened, and Continue driving goes on. Test: `tests/import-save-late-graphics.test.ts`.

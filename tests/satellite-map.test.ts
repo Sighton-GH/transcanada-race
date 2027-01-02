@@ -1,0 +1,91 @@
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from 'vitest';
+import { check, fileFetch, sectionOrigins } from '../scripts/satellite-map.mjs';
+import { RACE_LEGS, RACE_SECTIONS } from '../src/race/legs';
+import { HIGHWAY_1_MAP } from '../src/ui/generated/highway-1-map';
+import { LEVEL_0_PICTURES, OVERVIEW_PICTURE, SECTION_ORIGINS } from '../src/ui/generated/satellite-map';
+import { sliderStepKm } from '../src/ui/highway-map';
+import { loadMinimapData, MapPlane } from '../src/ui/minimap-data';
+import { CLOSEST_LEVEL, GRID, LEVEL_0_M, levelFor, tileBox, tileKey, tilesIn, type SatelliteTile } from '../src/ui/satellite-grid';
+import { Minimap } from '../src/ui/minimap';
+import { SatelliteMap, type SatelliteAnswer, type SatelliteRequest, type SatelliteWorker } from '../src/ui/satellite-map';
+import { known, SatellitePainter } from '../src/ui/satellite-paint';
+import { LocalFrame } from '../src/world/geodesy';
+
+const tileAt = (lon: number, lat: number, level: number): SatelliteTile => ({ level, column: Math.floor((lon - GRID.west) / GRID.lon * 2 ** level), row: Math.floor((GRID.north - lat) / GRID.lat * 2 ** level) });
+
+describe('the land from above', () => {
+  it('has its pictures, painted from the tiles the game ships, and reaches past both ends of the road', () => {
+    expect(check()).toEqual([]); expect(Object.keys(LEVEL_0_PICTURES)).toHaveLength(GRID.columns * GRID.rows); expect(OVERVIEW_PICTURE.bytes).toBeLessThan(300 * 1024);
+    expect(SECTION_ORIGINS).toEqual(sectionOrigins()); expect(Object.keys(SECTION_ORIGINS).sort()).toEqual(RACE_LEGS.map(leg => leg.routeId).sort());
+    expect(known(-123.27, 49.37)).toBe(1); expect(known(-115.57, 51.18)).toBe(1); expect(known(-116, 48)).toBe(0);
+  });
+  it('divides into squares half the size at each level, the nearest to the middle first', () => {
+    const box = tileBox({ level: 2, column: 5, row: 3 }); expect(tileAt((box.west + box.east) / 2, (box.north + box.south) / 2, 2)).toEqual({ level: 2, column: 5, row: 3 });
+    expect(tilesIn(box, 3).map(tileKey)).toEqual(expect.arrayContaining(['3/10/6', '3/11/6', '3/10/7', '3/11/7']));
+    const wide = tilesIn({ west: -122, east: -119.8, south: 49.3, north: 50.9 }, 1); expect(wide[0]).toEqual(tileAt(-120.9, 50.1, 1)); expect(wide.length).toBeGreaterThan(10);
+    expect(tilesIn({ west: -140, east: -130, south: 49, north: 50 }, 3)).toEqual([]);
+    expect(levelFor(LEVEL_0_M)).toBe(0); expect(levelFor(LEVEL_0_M / 8)).toBe(3); expect(levelFor(.1)).toBe(CLOSEST_LEVEL); expect(levelFor(5000)).toBe(0);
+  });
+  it('shows water blue, dry hills like straw, woods green and snow white, where they are', async () => {
+    const painter = new SatellitePainter(fileFetch as typeof fetch);
+    const middle = async (lon: number, lat: number, level: number) => { const d = .0006, px = await painter.paintBox({ west: lon - d, east: lon + d, south: lat - d, north: lat + d }, 8, 8, level), mean = [0, 0, 0]; for (let k = 0; k < 64; k++) for (let c = 0; c < 3; c++) mean[c]! += px[k * 4 + c]! / 64; return mean as [number, number, number]; };
+    const sea = await middle(-123.35, 49.28, 2), lake = await middle(-120.65, 50.74, 2), dry = await middle(-121.3, 50.72, 2), wood = await middle(-122.5, 49.4, 2);
+    expect(sea[2]).toBeGreaterThan(sea[0] + 15); expect(lake[2]).toBeGreaterThan(lake[0] + 15); expect(dry[0]).toBeGreaterThan(dry[2] + 20); expect(wood[1]).toBeGreaterThan(wood[2]); expect(wood[1]).toBeGreaterThan(wood[0]);
+  });
+  it('lays the land cells where the road is: the Fraser under Port Mann is water close up as well', async () => {
+    const painter = new SatellitePainter(fileFetch as typeof fetch), px = await painter.paintBox({ west: -122.816, east: -122.81, south: 49.2205, north: 49.2235 }, 16, 16, 5); let blue = 0;
+    for (let k = 0; k < 256; k++) if (px[k * 4 + 2]! > px[k * 4]! + 15) blue++; expect(blue).toBeGreaterThan(128);
+    // The plan of a section and the grid agree: its own origin comes out at nought.
+    for (const section of RACE_SECTIONS) { const origin = SECTION_ORIGINS[section.leg.routeId]!, p = new LocalFrame(origin).toLocal(origin); expect(Math.hypot(p.x, p.z)).toBeLessThan(1e-6); }
+  });
+});
+
+describe('the picture under the maps', () => {
+  const plane = new MapPlane(-118.7, 50.4), box = { west: -121.5, east: -121.3, south: 50.7, north: 50.8 };
+  const pen = () => { const drawn: unknown[] = []; return { drawn, ctx: { save() {}, restore() {}, translate() {}, scale() {}, drawImage: (picture: unknown) => drawn.push(picture) } as unknown as CanvasRenderingContext2D }; };
+  const make = (kept = 96) => {
+    const sent: SatelliteRequest[] = [], worker: SatelliteWorker = { onmessage: null, onerror: null, postMessage: m => { sent.push(m); }, terminate: vi.fn() }; let now = 0;
+    const closed = vi.fn(), map = new SatelliteMap(1920, kept, () => worker, () => now);
+    const answer = (ok = true) => { const request = sent.shift()!, picture = ok ? { tile: request.tile, close: closed } : null; worker.onmessage!({ data: { id: request.id, picture } } as unknown as MessageEvent<SatelliteAnswer>); return request; };
+    return { sent, worker, map, answer, closed, pass: (ms: number) => { now += ms; } };
+  };
+  it('starts with the whole road, asks for two squares at most at a time, and draws what it has', () => {
+    const { sent, map, answer } = make(), changed = vi.fn(); map.changed = changed; const first = pen(); map.draw(first.ctx, plane, box, 20);
+    expect(first.drawn).toHaveLength(0); expect(sent[0]!.tile).toBeNull(); expect(sent.length).toBe(2); expect(map.ready).toBe(false);
+    answer(); expect(map.ready).toBe(true); expect(changed).toHaveBeenCalledOnce();
+    for (let n = 0; n < 200 && sent.length; n++) { expect(sent.length).toBeLessThanOrEqual(2); map.draw(pen().ctx, plane, box, 20); if (sent.length) answer(); }
+    const last = pen(); map.draw(last.ctx, plane, box, 20); expect(sent).toHaveLength(0); expect(last.drawn.length).toBe(1 + tilesIn(box, 4).length + tilesIn(box, 2).length);
+  });
+  it('asks for nothing more than the whole road while all of it shows', () => { const { sent, map } = make(); map.draw(pen().ctx, plane, { west: -124, east: -115, south: 48.9, north: 51.9 }, 700); expect(sent).toHaveLength(1); });
+  it('leaves a square that failed alone for a while, and closes the pictures it drops', () => {
+    const { sent, map, answer, pass, closed } = make(2), draw = () => map.draw(pen().ctx, plane, { west: -121.41, east: -121.4, south: 50.6, north: 50.605 }, 200);
+    draw(); answer(); while (sent.length) answer(false); draw(); expect(sent).toHaveLength(0); pass(21_000); draw(); expect(sent).toHaveLength(1); answer(); expect(map.held).toBe(1);
+    for (const west of [-120, -119, -118]) { map.draw(pen().ctx, plane, { west, east: west + .01, south: 50.6, north: 50.605 }, 200); answer(); } expect(map.held).toBe(2); expect(closed).toHaveBeenCalledTimes(2);
+    map.dispose(); expect(closed).toHaveBeenCalledTimes(5); draw(); expect(sent).toHaveLength(0);
+  });
+  it('paints every square of a view once, also where the view takes more squares than are kept, and lets go of them afterwards', () => {
+    const { sent, map, answer } = make(6), view = { west: -121.6, east: -121.2, south: 50.45, north: 50.7 }, draw = () => map.draw(pen().ctx, plane, view, 60), asked: string[] = [];
+    for (let look = 0; look < 40; look++) { draw(); while (sent.length) { asked.push(JSON.stringify(sent[0]!.tile)); answer(); } }
+    expect(asked.length).toBeGreaterThan(7); expect(new Set(asked).size).toBe(asked.length); expect(map.held).toBe(asked.length - 1);
+    for (let look = 0; look < 3; look++) { map.draw(pen().ctx, plane, { west: -118.01, east: -118, south: 50.6, north: 50.605 }, 200); while (sent.length) answer(); } expect(map.held).toBe(6);
+  });
+  it('stays out of the way where there is no worker', () => { const map = new SatelliteMap(640, 8, () => null), { ctx, drawn } = pen(); map.draw(ctx, plane, box, 20); map.draw(ctx, plane, box, 20); expect(drawn).toHaveLength(0); expect(map.ready).toBe(false); map.dispose(); });
+});
+
+it('G08 reads the map data from where it is published: towns, side roads and town signs', async () => {
+  const data = await loadMinimapData(HIGHWAY_1_MAP, fileFetch as typeof fetch); expect(data.areas.length).toBe(HIGHWAY_1_MAP.counts.areas); expect(data.areaAt(data.plane.x(-122.97), data.plane.y(49.247))?.name).toBe('Burnaby');
+  await expect(loadMinimapData({ ...HIGHWAY_1_MAP, sha256: '0'.repeat(64) }, fileFetch as typeof fetch)).rejects.toThrow('published sum');
+  await expect(loadMinimapData({ ...HIGHWAY_1_MAP, url: 'https://example.com/map.json' }, fileFetch as typeof fetch)).rejects.toThrow('address');
+});
+it('steps the slider finer the closer the map is', () => { expect([300_000, 20_000, 900].map(sliderStepKm)).toEqual([1, .1, .02]); });
+it('G16 paints the land under the corner map only now and then, not with every picture', () => {
+  const pen = (drawn: string[]) => new Proxy({ measureText: () => ({ width: 10 }) } as Record<string, unknown>, { get: (own, key) => key in own ? own[key as string] : (...args: unknown[]) => { drawn.push(String(key)); void args; } }) as unknown as CanvasRenderingContext2D;
+  const front: string[] = [], behind: string[] = [], layer = { width: 0, height: 0, getContext: () => pen(behind) }, painted = vi.fn(); let now = 0;
+  const map = new Minimap({ width: 220, height: 220, getContext: () => pen(front) }, { path: () => ({ moveTo() {}, lineTo() {}, closePath() {} }) as unknown as Path2D, layer: () => layer, now: () => now });
+  const ground = { changed: null as (() => void) | null, ready: true, draw: painted }; map.setGround(ground as unknown as SatelliteMap); map.setRoute([{ lon: -122.9, lat: 49.2, chainage: 0 }, { lon: -122.5, lat: 49.2, chainage: 30_000 }]);
+  const drive = (km: number, heading = 1.5) => { now += 33; map.draw({ lon: -122.9 + km / 72.8, lat: 49.2, heading, speedMps: 28, progressM: 0, markers: [], zoom: 'near', dt: .033 }); };
+  for (let n = 0; n < 300; n++) drive(n * .001, n / 50); expect(painted).toHaveBeenCalledOnce(); expect(layer.width).toBeGreaterThan(440); expect(front.filter(call => call === 'drawImage')).toHaveLength(300);
+  for (let n = 0; n < 100; n++) drive(.3 + n * .05); const along = painted.mock.calls.length; expect(along).toBeGreaterThan(1); expect(along).toBeLessThan(12);
+  for (let n = 0; n < 20; n++) { ground.changed!(); drive(5.3); } expect(painted.mock.calls.length - along).toBeLessThanOrEqual(2);
+});

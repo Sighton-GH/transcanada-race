@@ -8,12 +8,15 @@ import { drive, placeAt, realGame, rendererStub } from './support/real-game';
  * G01/G02/G28: the route is driven end to end by itself: Freeplay with autodrive, live traffic, roadworks and crash scenes, in the
  * whole game on streamed road. A place where the drive stops, where it leaves the road or where the car is lost fails.
  *
- * Every run tries a few kilometres. The weekly check on GitHub (.github/workflows/weekly.yml) does the whole route in parts, with
+ * Every run tries a few kilometres, and the places where a longer drive once ended: off the road at km 208.5, 563.3 and 820.4, and
+ * for good behind a boat trailer that would not go round the cones at km 589.0. The weekly check on GitHub (.github/workflows/weekly.yml) does the whole route in parts, with
  * another number for traffic and scenes each week:
  *   TCR_WHOLE_ROUTE=100000:220000 TCR_SEED=7 npx vitest run tests/whole-route.test.ts
  * TCR_WHOLE_ROUTE_OUT names a file for the figures.
  */
-const [FROM, TO] = (process.env.TCR_WHOLE_ROUTE ?? '398000:402000').split(':').map(Number) as [number, number], seed = Number(process.env.TCR_SEED ?? 20261227) >>> 0;
+const SPAN = process.env.TCR_WHOLE_ROUTE?.split(':').map(Number) as [number, number] | undefined, LONG_S = SPAN ? 10_800_000 : 180_000;
+const DRIVES: ReadonlyArray<readonly [number, number, number]> = SPAN ? [[...SPAN, Number(process.env.TCR_SEED ?? 20261227) >>> 0]] : [
+  [398000, 402000, 20261227], [206500, 209500, 1], [562000, 565000, 1], [585000, 590000, 2], [819500, 821500, 1]];
 /** Seconds of driving in which a drive that goes on has to get this far. */
 const STILL_S = 90, STILL_M = 60;
 const mocks = vi.hoisted(() => ({ create: vi.fn() }));
@@ -26,7 +29,7 @@ beforeEach(async () => {
 }, 240_000);
 afterEach(() => vi.restoreAllMocks());
 
-it(`drives itself from km ${FROM / 1000} to km ${TO / 1000}`, async () => {
+it.each(DRIVES)('drives itself from %i m to %i m, traffic and scenes of %i', async (FROM, TO, seed) => {
   const random = vi.spyOn(crypto, 'getRandomValues').mockImplementation((a: any) => { a.fill(seed); return a; });
   game.ui.startOptions(game.vehicle);
   for (const [id, value] of [['#start-mode', 'free-drive'], ['#start-rivals', 'off'], ['#start-difficulty', 'off']] as const) { const select = document.querySelector<HTMLSelectElement>(id)!; select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); }
@@ -49,4 +52,4 @@ it(`drives itself from km ${FROM / 1000} to km ${TO / 1000}`, async () => {
   const seconds = game.campaign.elapsedS - began, row = { from: FROM, to: TO, seed, reachedM: Math.round(game.campaign.progressM), seconds: Math.round(seconds), meanKmh: Math.round((game.campaign.progressM - from) / seconds * 3.6), trouble };
   if (process.env.TCR_WHOLE_ROUTE_OUT) writeFileSync(process.env.TCR_WHOLE_ROUTE_OUT, JSON.stringify(row, null, 1) + '\n');
   expect(made.errors).toEqual([]); expect(trouble).toEqual([]); expect(game.campaign.progressM).toBeGreaterThanOrEqual(end - 1);
-}, process.env.TCR_WHOLE_ROUTE ? 10_800_000 : 120_000);
+}, LONG_S);

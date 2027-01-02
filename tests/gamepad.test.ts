@@ -158,4 +158,10 @@ describe('G08 menus from a controller', () => {
     expect(adjustControl(list, 1)).toBe(true); expect(list.value).toBe('Two'); expect(adjustControl(list, 1)).toBe(true); expect(list.value).toBe('Two');
     expect(adjustControl(document.body, 1)).toBe(false); expect(seen.at(-1)).toBe('Two');
   });
+  it('G17 zooms a map with the shoulder buttons and the triggers, again while one is held', () => {
+    vi.useFakeTimers(); document.body.innerHTML = '<div id="menu"><button>Go</button></div>';
+    const zooms: number[] = [], menu = new GamepadMenu({ root: () => document.querySelector('#menu'), back() {}, start() {}, zoom: d => zooms.push(d) });
+    connect(pad({}, { 5: 1 })); menu.poll(0); menu.poll(50); expect(zooms).toEqual([1]); menu.poll(400); expect(zooms).toEqual([1, 1]);
+    connect(pad({}, { 6: 1 })); menu.poll(450); expect(zooms).toEqual([1, 1, -1]); menu.dispose();
+  });
 });

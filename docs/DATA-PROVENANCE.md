@@ -4,6 +4,11 @@
 
 The game contains no Google Maps, Google Earth, Street View or commercial game assets. It uses no paid APIs or runtime government-service proxy. Geographic downloads are offline preprocessing inputs. The browser uses checked, same-origin immutable packages.
 
+### Land from above on the maps
+
+`scripts/satellite-map.mjs build` paints `public/map/land-*.webp` from the far terrain and the mountain tiles described below, with the code the game paints closer squares with
+(`src/ui/satellite-paint.ts`). No outside imagery is used. The generated module holds the sum of both lists of tiles, and the tests fail when they change.
+
 ### Far terrain (distant mountains)
 
 `scripts/far-terrain.mjs fetch` downloads zoom-9 Terrain Tiles (terrarium PNG, AWS Open Data) around every leg of the drive present in `assets/geodata` (Horseshoe Bay to Banff) into `artifacts/temp/far-terrain/`; `build` resamples them bilinearly into 0.75° x 0.5° tiles of 0.006° x 0.004° Int16 samples (metres above sea level, sea and lakes clamped to -2 m), keeping each tile that comes within 115 km of the route, in `public/art/far-terrain/`, and writes their hashes and the attribution to `src/render/generated/far-terrain.ts`. In Canada these tiles come from the Canadian Digital Elevation Model (Natural Resources Canada): contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada); south of 49 N from USGS 3DEP; SRTM courtesy of NASA. The game converts sea-level heights to the route's ellipsoidal frame with the median difference along the route itself (about -17 m, the geoid). The tiles are only drawn beyond the streamed corridor and are not used for driving or collision.

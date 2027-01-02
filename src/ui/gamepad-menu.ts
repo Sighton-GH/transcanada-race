@@ -1,6 +1,6 @@
 /**
  * Menus and dialogs from a controller: D-pad or left stick moves the focus, A presses, B goes back,
- * Start pauses and resumes. Driving itself stays in src/app/input.ts. Runs only while a controller
+ * Start pauses and resumes, and the shoulder buttons and triggers zoom a map. Driving itself stays in src/app/input.ts. Runs only while a controller
  * is connected.
  */
 import { connectedGamepad } from '../app/gamepad';
@@ -64,11 +64,13 @@ export interface GamepadMenuHost {
   back(): void;
   /** Start: pause while driving, resume from the pause menu. */
   start(): void;
+  /** Shoulder buttons and triggers: right closer, left wider. */
+  zoom?(direction: 1 | -1): void;
 }
 const REPEAT_FIRST_MS = 380, REPEAT_MS = 130, POLL_MS = 50;
 
 export class GamepadMenu {
-  private padIndex = -1; private padId: string | null = null; private timer = 0; private held = new Set<string>(); private repeatAt = 0; private readonly abort = new AbortController();
+  private padIndex = -1; private padId: string | null = null; private timer = 0; private held = new Set<string>(); private repeatAt = 0; private zoomAt = 0; private readonly abort = new AbortController();
   constructor(private readonly host: GamepadMenuHost) {
     window.addEventListener('gamepadconnected', () => this.startPolling(), { signal: this.abort.signal });
     window.addEventListener('gamepaddisconnected', () => { if (!this.pad()) this.stop(); }, { signal: this.abort.signal });
@@ -84,7 +86,7 @@ export class GamepadMenu {
   private pad(): Gamepad | null {
     const pad = connectedGamepad(this.padIndex), index = pad?.index ?? -1, id = pad?.id ?? null;
     // Button edges and repeat timing belong to the selected physical device.
-    if (index !== this.padIndex || id !== this.padId) { this.held.clear(); this.repeatAt = 0; }
+    if (index !== this.padIndex || id !== this.padId) { this.held.clear(); this.repeatAt = 0; this.zoomAt = 0; }
     this.padIndex = index; this.padId = id; return pad;
   }
   private stop() { clearInterval(this.timer); this.timer = 0; this.held.clear(); }
@@ -97,14 +99,18 @@ export class GamepadMenu {
     const pressed = (i: number) => !!pad.buttons[i]?.pressed, x = pad.axes[0] ?? 0, y = pad.axes[1] ?? 0, down = new Set<string>();
     if (pressed(0)) down.add('press'); if (pressed(1)) down.add('back'); if (pressed(9)) down.add('start');
     if (pressed(12) || y < -.6) down.add('up'); else if (pressed(13) || y > .6) down.add('down'); else if (pressed(14) || x < -.6) down.add('left'); else if (pressed(15) || x > .6) down.add('right');
+    if (pressed(5) || pressed(7)) down.add('closer'); else if (pressed(4) || pressed(6)) down.add('wider');
     const fresh = (name: string) => down.has(name) && !this.held.has(name), root = this.host.root();
     const direction = (['up', 'down', 'left', 'right'] as const).find(name => down.has(name));
     const move = direction && (fresh(direction) || now >= this.repeatAt) ? direction : null;
     if (move) this.repeatAt = now + (fresh(move) ? REPEAT_FIRST_MS : REPEAT_MS);
+    const zoom = (['closer', 'wider'] as const).find(name => down.has(name)), zooms = zoom && (fresh(zoom) || now >= this.zoomAt) ? zoom : null;
+    if (zooms) this.zoomAt = now + (fresh(zooms) ? REPEAT_FIRST_MS : REPEAT_MS);
     const start = fresh('start'), press = fresh('press'), back = fresh('back');
     this.held = down;
     if (start) { this.host.start(); return; }
     if (!root) return;
+    if (zooms) this.host.zoom?.(zooms === 'closer' ? 1 : -1);
     // Focus can remain on a setting behind a newly opened modal. Only the
     // active menu may consume adjustment inputs, just as for button presses.
     if (move && !((move === 'left' || move === 'right') && adjustControl(activeControl(root), move === 'left' ? -1 : 1))) moveFocus(root, move);
