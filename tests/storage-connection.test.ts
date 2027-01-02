@@ -33,6 +33,16 @@ it('never writes over a drive another tab has saved since, unless told to', asyn
   // The drive that was replaced on purpose is still the backup.
   const live = f.data.get('current'); f.data.set('current', 'broken'); expect((await two.load())!.snapshot.campaign.elapsedS).toBe(300); f.data.set('current', live);
 });
+it('does not acknowledge the current save if a read is abandoned during decoding', async () => {
+  const f = new FakeIDB(); vi.stubGlobal('indexedDB', f); const one = new BrowserSaveStore(), two = new BrowserSaveStore();
+  await one.load(); await two.save(snap(200)); let current = true;
+  expect(await one.load({}, snapshot => { current = false; return snapshot; }, () => current)).toBeNull();
+  await expect(one.save(snap(10), { keepOthers: true })).rejects.toMatchObject({ code: 'conflict' });
+  expect((await two.load())!.snapshot.campaign.elapsedS).toBe(200);
+  // A later intentional read can safely acknowledge and continue the other drive.
+  expect((await one.load())!.snapshot.campaign.elapsedS).toBe(200); await one.save(snap(210), { keepOthers: true });
+  expect((await two.load())!.snapshot.campaign.elapsedS).toBe(210);
+});
 it('preserves an existing drive if another tab could not read storage during startup', async () => {
   const f = new FakeIDB(); vi.stubGlobal('indexedDB', f);
   const owner = new BrowserSaveStore(), unseen = new BrowserSaveStore();

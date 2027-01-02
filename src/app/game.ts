@@ -278,31 +278,32 @@ export class TransCanadaGame {
   startupMark?.('ready');
  }
  /** Reads the saved drive for Continue; false when there is none. */
- private async readSave():Promise<boolean>{
-  const result=await this.loadSave();if(!result)return false;
+ private async readSave(stillCurrent=()=>!this.abort.signal.aborted):Promise<boolean>{
+  const result=await this.loadSave(stillCurrent);if(!result||!stillCurrent())return false;
   this.saved=result.snapshot;this.otherSave=false;this.ui.setContinue(true);if(result.usedBackup)this.ui.toast('Recovered the previous valid save.');return true;
  }
  /** From the menu, where no drive of this tab's is at stake: takes up what another tab has saved since. */
  private lookForOtherSave(){if(this.ready&&!this.transitionBusy)void this.readOtherSave();}
- private async readOtherSave(){
-  if(this.mode!=='menu')return;
-  try{if(await this.store.changedElsewhere())await this.readSave();}catch(error){console.warn('The save could not be read again',error);}
+ private async readOtherSave(duringTransition=false){
+  const generation=this.lifecycle,stillCurrent=()=>!this.abort.signal.aborted&&this.mode==='menu'&&generation===this.lifecycle&&(duringTransition||!this.transitionBusy);
+  if(!stillCurrent())return;
+  try{if(await this.store.changedElsewhere()&&stillCurrent())await this.readSave(stillCurrent);}catch(error){if(stillCurrent())console.warn('The save could not be read again',error);}
  }
  /** The race's save, or else the separate Horseshoe Bay to Hope drive's save carried over to the one-stage race. */
- private async loadSave():Promise<{snapshot:GameSnapshot<VehicleState>;usedBackup:boolean}|null>{
+ private async loadSave(stillCurrent:()=>boolean):Promise<{snapshot:GameSnapshot<VehicleState>;usedBackup:boolean}|null>{
   // A save this world cannot use counts as a bad one, so the store tries the backup.
   const usable=(snapshot:GameSnapshot<VehicleState>)=>{
    if(!validateVehicleState(snapshot.vehicle))throw new Error('Saved vehicle state is invalid');
    validateRestoreWorld(snapshot,this.route.frame);this.hopeFinish?.validateRestore(snapshot.campaign,snapshot.vehicle);
    return snapshot;
   };
-  if(!this.race)return this.store.load({datasetId:this.route.id,routeHash:this.manifest.route.sha256},usable);
-  const hashes=this.race.routeHashes,own=await this.store.load({datasetId:this.route.id},snapshot=>usable(adoptRouteHash(snapshot,hashes)));
-  if(own)return own;
+  if(!this.race)return this.store.load({datasetId:this.route.id,routeHash:this.manifest.route.sha256},usable,stillCurrent);
+  const hashes=this.race.routeHashes,own=await this.store.load({datasetId:this.route.id},snapshot=>usable(adoptRouteHash(snapshot,hashes)),stillCurrent);
+  if(own||!stillCurrent())return own;
   const hope=this.race.sections[0]!,legacy=new BrowserSaveStore<VehicleState>(HOPE_DRIVE_SAVE_STORE);
   try{
    const old=await legacy.load({datasetId:hope.world.route.id,routeHash:hope.world.manifest.route.sha256});
-   if(!old)return null;
+   if(!old||!stillCurrent())return null;
    validateRestoreWorld(old.snapshot,hope.world.route.frame);
    const snapshot=usable(migrateHopeSave(old.snapshot,hope.world.route,{route:this.route,routeHash:this.manifest.route.sha256}));
    this.ui.toast('Your Horseshoe Bay to Hope drive carries on in the one-stage race.');
@@ -1279,7 +1280,7 @@ export class TransCanadaGame {
    // The autopilot from the first metre, and from the pause menu (or the player back in its place).
    case 'begin-autopilot':await this.action('begin');if(this.mode==='driving')await this.setAutopilot(true);break;
    case 'resume-autopilot':if(this.mode!=='paused')break;await this.action('resume');if((this.mode as string)==='driving')await this.setAutopilot(!this.autopilotOn);break;
-   case 'continue':await this.readOtherSave();if(this.saved)await this.restore(this.saved,false,audioReady);break;
+   case 'continue':await this.readOtherSave(true);if(this.saved)await this.restore(this.saved,false,audioReady);break;
    case 'pause':if(this.mode==='driving')this.pause();else if(this.mode==='photo')await this.action('photo-exit');else if(this.mode==='replay')await this.action('replay-exit');else if(this.mode==='paused')await this.resume(audioReady);break;
    case 'resume':await this.resume(audioReady);break;
    case 'home':await this.returnHome();break;
@@ -1431,7 +1432,7 @@ export class TransCanadaGame {
   }
   if(target.id==='import-save'&&target instanceof HTMLInputElement&&target.files?.[0]){if(target.files[0].size>4*1024**2+1024)throw new Error('Save file exceeds 4 MiB');if(this.transitionBusy)return;this.transitionBusy=true;try{const snapshot=await this.decodeSaveFile(await target.files[0].text());validateRestoreWorld(snapshot,this.route.frame);if(await this.store.changedElsewhere()){
    // At the main menu no drive is at stake here: the other tab's is taken up as the saved one, and importing again replaces it.
-   if(this.mode==='menu'){await this.readOtherSave();if(this.ui.modal==='saves')this.ui.saves();throw new Error('Not imported yet: another tab has saved a drive since. Continue journey opens that one. To replace it, import the file again.');}
+   if(this.mode==='menu'){await this.readOtherSave(true);if(this.ui.modal==='saves')this.ui.saves();throw new Error('Not imported yet: another tab has saved a drive since. Continue journey opens that one. To replace it, import the file again.');}
    this.otherSave=true;this.showPause();throw new Error('Not imported: another tab has saved a drive since. Choose first which one to keep.');}let restoredRecovery=false;
    await this.restore(snapshot,false,undefined,restored=>{restoredRecovery=restored!==snapshot;return this.keepImported(restored);});if(!this.unfinished&&!restoredRecovery)this.ui.toast('Imported saved drive.');}catch(error){
    // The drive is open but could not start, as when the graphics card answers too late: the pause menu says so and goes on from there. A word in passing left the car standing on the road.

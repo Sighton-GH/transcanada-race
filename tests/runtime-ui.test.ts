@@ -13,6 +13,8 @@ import { decodeReplayFile, MAX_REPLAY_FILE_BYTES } from '../src/race/replay-file
 import { Blob as NodeBlob } from 'node:buffer';
 import { VEHICLES, createVehicleState } from '../src/vehicles';
 import { encodeSave, decodeSave, SaveError } from '../src/storage/save';
+import { BrowserSaveStore } from '../src/storage/browser-store';
+import { FakeIDB } from './support/fake-storage';
 import type { GameSnapshot } from '../src/storage/save';
 import type { VehicleState } from '../src/vehicles';
 import { defaultSettings } from '../src/app/settings';
@@ -1079,6 +1081,26 @@ describe('two tabs and one saved drive',()=>{
   drive(h,60);h.game.pause();await h.call('action','home');
   expect(h.get('mode')).toBe('paused');expect(document.querySelector('[data-action="save-here"]')).not.toBeNull();expect(box.current).toBe(other);
   await h.call('action','home');expect(h.get('mode')).toBe('menu');expect(box.current).toBe(other);
+ });
+ it('never acknowledges another tab’s save from a menu read that finishes after a drive starts',async()=>{
+  const h=runtime();vi.stubGlobal('indexedDB',new FakeIDB());const store=new BrowserSaveStore<VehicleState>(),other=new BrowserSaveStore<VehicleState>(),original=h.call<GameSnapshot<VehicleState>>('snapshot');
+  h.set('store',store);h.set('mode','menu');h.set('saved',original);await store.save(original);
+  const newer=structuredClone(original);newer.campaign.elapsedS=500;newer.campaign.worldUtcMs=newer.campaign.startUtcMs+500_000;await other.save(newer);
+  const load=store.load.bind(store);let release:()=>void=()=>undefined;const gate=new Promise<void>(resolve=>{release=resolve;});
+  const deferred=vi.spyOn(store,'load').mockImplementationOnce(async(...args)=>{await gate;return load(...args);});
+  try{
+   const reading=h.call('readOtherSave');await vi.waitFor(()=>expect(deferred).toHaveBeenCalledOnce());
+   h.set('mode','driving');release();await reading;
+   await expect(store.save(original,{keepOthers:true})).rejects.toMatchObject({code:'conflict'});
+   expect(h.get('saved')).toBe(original);expect(await store.changedElsewhere()).toBe(true);
+   expect((await other.load())!.snapshot.campaign.elapsedS).toBe(500);
+  }finally{release();other.close();}
+ });
+ it('does not begin reading another tab’s save if the menu drive transition already started',async()=>{
+  const h=runtime();h.set('mode','menu');let release:(changed:boolean)=>void=()=>undefined;
+  h.store.changedElsewhere.mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  const load=vi.fn(async()=>null);Object.assign(h.store,{load});
+  const reading=h.call('readOtherSave');h.set('transitionBusy',true);release(true);await reading;expect(load).not.toHaveBeenCalled();
  });
  it('continues from the menu with what another tab has saved since',async()=>{
   const h=runtime(),box=shared(h);h.set('running',true);simulationTimerControl();await h.call('action','save');h.set('mode','menu');

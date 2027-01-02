@@ -60,20 +60,25 @@ export class BrowserSaveStore<TVehicle = unknown> {
       tx.onerror = () => reject(storageError(tx.error)); tx.onabort = () => reject(storageError(tx.error));
     });
   }
-  /** `accept` brings a save up to date for this world, or throws when it cannot be used here: the backup is tried then too. */
-  async load(compatibility: SaveCompatibility = {}, accept: (snapshot: GameSnapshot<TVehicle>) => GameSnapshot<TVehicle> = snapshot => snapshot): Promise<{ snapshot: GameSnapshot<TVehicle>; usedBackup: boolean } | null> {
+  /** `accept` brings a save up to date for this world, or throws when it cannot be used here: the backup is tried then too.
+   * An abandoned menu read must not acknowledge an unseen save; only a still-current reader can permit later overwrites. */
+  async load(compatibility: SaveCompatibility = {}, accept: (snapshot: GameSnapshot<TVehicle>) => GameSnapshot<TVehicle> = snapshot => snapshot, stillCurrent: () => boolean = () => true): Promise<{ snapshot: GameSnapshot<TVehicle>; usedBackup: boolean } | null> {
     const pair = await this.pair();
-    this.known = pair.current;
-    if (pair.current === null && pair.backup === null) return null;
+    let refused: string | null = null;
+    const acknowledge = () => { if (!stillCurrent()) return false; this.known = pair.current; if (refused !== null) this.refused = refused; return true; };
+    if (!stillCurrent()) return null;
+    if (pair.current === null && pair.backup === null) { acknowledge(); return null; }
     let primaryError: unknown;
     if (pair.current !== null) {
-      try { return { snapshot: accept(await decodeSave<TVehicle>(pair.current, compatibility)), usedBackup: false }; }
-      catch (error) { primaryError = error; this.refused = pair.current; }
+      try { const snapshot = accept(await decodeSave<TVehicle>(pair.current, compatibility)); return acknowledge() ? { snapshot, usedBackup: false } : null; }
+      catch (error) { primaryError = error; refused = pair.current; }
     }
+    if (!stillCurrent()) return null;
     if (pair.backup !== null) {
-      try { return { snapshot: accept(await decodeSave<TVehicle>(pair.backup, compatibility)), usedBackup: true }; }
+      try { const snapshot = accept(await decodeSave<TVehicle>(pair.backup, compatibility)); return acknowledge() ? { snapshot, usedBackup: true } : null; }
       catch (error) { primaryError ??= error; }
     }
+    if (!acknowledge()) return null;
     throw storageError(primaryError ?? new SaveError('invalid', 'No usable save or backup was found'));
   }
   /** Another tab has saved since this one last read or wrote the save. */
