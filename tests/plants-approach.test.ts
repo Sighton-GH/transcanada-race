@@ -40,7 +40,7 @@ describe('a tree seen from far to near', () => {
     // The road approach starts after the same instanced material rehearsal as
     // the game. This test checks the steady-state geometry transition, not
     // the independently tested pending-atlas/shader startup transition.
-    const release=forest.rehearseNear(), rehearsed=scene.meshes.find(m=>m.name.startsWith('forest-near-'));
+    const release=forest.rehearseNear(), rehearsed=scene.meshes.find((m):m is Mesh=>m instanceof Mesh&&m.name.startsWith('forest-near-'));
     await vi.waitFor(()=>expect(rehearsed?.isReady(true,true)).toBe(true)); release?.();
     const drawn = Math.floor(list.length / FILL_STRIDE * Math.round(FOREST_LEVELS[detail]!.fill * FILL_PARTS) / FILL_PARTS), trees = Array.from({ length: drawn }, (_, i) => fillTree(list, i, ground));
     const eye = new Vector3(0, 3, -120), origin = { x: 0, y: 0, z: 0 }, look = () => forest.update(eye, origin, { x: 0, y: 0, z: eye.z + 8 }, false, 0, .3, { x: .3, y: .8, z: .2 });
