@@ -16,6 +16,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { ChaseFollow } from '../src/render/chase-camera';
 import { MouseLook } from '../src/render/mouse-look';
 import { GameRenderer } from '../src/render/renderer';
+import { TransCanadaGame } from '../src/app/game';
 import { ArrivalFrameGate } from '../src/ui/photo-options';
 import { EyeAdaptation } from '../src/render/look/exposure';
 import { RouteClockCache } from '../src/world/time-zones';
@@ -380,4 +381,11 @@ describe('WebGPU warmup queue completion',()=>{
     const {h,complete,done}=prepareQueue(),mark=vi.fn(),ready=h.renderer.warmup(undefined,mark);await vi.advanceTimersByTimeAsync(100);expect(done).toHaveBeenCalledOnce();const timers=vi.getTimerCount();expect(timers).toBeGreaterThan(0);
     complete();await ready;expect(mark).toHaveBeenCalledWith('warmup:queue-done');expect(vi.getTimerCount()).toBeLessThan(timers);
   });
+});
+
+it.each(['paused','photo'] as const)('continues drawing the %s view when Auto cannot stop a running drive for preparation',mode=>{
+  const h=fixture();Object.assign(h.renderer,{settings:{...defaultSettings(),quality:'Auto'},adaptive:{tier:4,prepared:1,needsWhole:()=>true,sample:()=>1},autoTier:4,preparedTier:1,rememberedAtS:Infinity,memoryWatch:{short:()=>false},load:{take:()=>null,submitted:vi.fn()},autoFloor:()=>1,mode:mode==='photo'?'photo':'chase'});
+  const game=Object.assign(Object.create(TransCanadaGame.prototype),{renderer:h.renderer,mode,running:true,ready:true,clock:{paused:true},campaign:{paused:true},profileBusy:false,settingLevel:false});
+  (Reflect.get(game,'followLevel') as ()=>void).call(game);const warmup=vi.spyOn(h.renderer,'warmup');
+  expect(h.renderer.render(80)).toBe(true);expect(h.draw).toHaveBeenCalledOnce();expect(warmup).not.toHaveBeenCalled();
 });

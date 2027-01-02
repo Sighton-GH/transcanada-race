@@ -1007,7 +1007,7 @@ export class TransCanadaGame {
  /** Automatic changes its graphics level by itself while driving (GameRenderer.render). */
  private followLevel(){
   this.renderer.onLevelChange=()=>{this.levelChanged=true;this.stopLog.note('Automatic changed the graphics level');};
-  this.renderer.onLevelNeeded=()=>{void this.stopForLevel().catch(error=>this.fail(error));};
+  this.renderer.onLevelNeeded=()=>{if(this.settingLevel||!this.presentationLive())return false;void this.stopForLevel().catch(error=>this.fail(error));return true;};
  }
  private settingLevel=false;
  /** Too slow to drive on: the clock stands still, with a word on why, until the lighter level is ready to draw. */

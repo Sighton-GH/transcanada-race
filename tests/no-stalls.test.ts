@@ -32,14 +32,14 @@ it('keeps everything that shaders are built for when Auto changes its step in a 
  }
 });
 
-type Level={render(ms:number):unknown;setLevelWhileDriving:()=>void;setQuality:()=>void;onLevelChange:()=>void;onLevelNeeded:()=>void;adaptive:AdaptiveQuality};
+type Level={render(ms:number):unknown;setLevelWhileDriving:()=>void;setQuality:()=>void;onLevelChange:()=>void;onLevelNeeded:()=>boolean;adaptive:AdaptiveQuality};
 vi.stubGlobal('devicePixelRatio',1);
 const context=new Proxy({},{get:()=>()=>undefined,set:()=>true});vi.stubGlobal('OffscreenCanvas',class{constructor(readonly width:number,readonly height:number){}getContext(){return context;}});
 const renderer=(tier:number,preparedTier:number)=>{
  const adaptive=new AdaptiveQuality();adaptive.tier=tier;adaptive.sample=()=>1;
  const made=Object.create(GameRenderer.prototype) as Level;
  Object.assign(made,{settings:{quality:'Auto',targetFps:0,renderDistanceM:0},mode:'chase',adaptive,preparedTier,autoTier:preparedTier,lastScale:1,rememberedAtS:Infinity,memoryWatch:{short:()=>false},load:{take:()=>null,submitted:()=>undefined},
-  setQuality:vi.fn(),onLevelChange:vi.fn(),onLevelNeeded:vi.fn(),drawFrame:vi.fn(),engine:{},frameQueue:null});
+  setQuality:vi.fn(),onLevelChange:vi.fn(),onLevelNeeded:vi.fn(()=>true),drawFrame:vi.fn(),engine:{},frameQueue:null});
  made.setLevelWhileDriving=vi.fn(()=>{throw new Error('drawn');});
  return made;
 };
