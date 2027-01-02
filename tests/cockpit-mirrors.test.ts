@@ -723,3 +723,33 @@ it('uses only recorded water contact for replay spray and wetness, never the pau
  h.renderer.inWater=false;h.renderer.setReplayFrame({...dry,waterContact:true});expect(picture()).toEqual(live);expect(h.renderer.inWater).toBe(false);
  h.renderer.setReplayFrame(dry);expect(picture()).toEqual({wetness:0,spray:[]});h.renderer.setReplayFrame(null);expect(picture()).toEqual({wetness:0,spray:[]});
 });
+
+it('records and redraws the actual roadside police observer without a stale live figure',async()=>{
+ const {ArrivalFrameGate}=await import('../src/ui/photo-options');const {EyeAdaptation}=await import('../src/render/look/exposure');
+ const {WorldActorManager}=await import('../src/ai/world-actors');const {ReplayRecorder,importReplay,sampleReplay}=await import('../src/race/replay');
+ const h=rendererFixture(),police=createVehicleState('police-sedan',{x:2,y:1,z:15}),root=new TransformNode('police-sedan-rig',h.scene);
+ const context=new Proxy({}, {get:(_,key)=>key==='measureText'?()=>({width:10}):()=>undefined,set:()=>true});
+ h.engine.createCanvas=(width,height)=>({width,height,getContext:()=>context,remove(){}}) as unknown as ReturnType<NullEngine['createCanvas']>;
+ const visual={root,update:vi.fn(),setWeather:vi.fn(),setLights:vi.fn(),setEmergency:vi.fn()};
+ const actor={id:'police',kind:'police',model:'police-sedan',vehicle:police,boardingS:1.8,lightPhaseS:0,emergencyLights:false};
+ const manager=Object.create(WorldActorManager.prototype);Object.assign(manager,{visible:new Map([[actor.id,actor]]),campaign:h.campaign});
+ Object.assign(h.renderer,{eye:new EyeAdaptation(),arrival:new ArrivalFrameGate(),people:{update:vi.fn(),recordedCrews:()=>new Map()},worldActors:{ground:new Map([[actor.id,actor]]),helicopter:null},npc:new Map([[actor.id,visual]]),npcDetail:new Map()});
+ h.admit(true);h.renderer.setCamera('chase');
+ const picture=()=>{h.renderer.update(h.state,h.campaign,0);expect(h.renderer.render(16)).toBe(true);const m=h.scene.getMeshByName('speed-observer');return m?{p:m.position.asArray(),yaw:m.rotation.y,parent:m.parent?.name}:null;};
+ const live=picture();expect(live).not.toBeNull();expect(live?.parent).toBe(root.name);
+ actor.boardingS=1.35;const liveMiddle=picture();expect(liveMiddle).not.toEqual(live);actor.boardingS=1.8;expect(picture()).toEqual(live);
+ const legacyRecord=manager.replayVehicles()[0];delete legacyRecord.speedObserverS;
+ const frame={timeS:0,worldUtcMs:h.campaign.worldUtcMs,progressM:0,vehicles:[legacyRecord],weather:h.campaign.weather,events:[]};
+ h.renderer.setReplayFrame(frame);expect(picture()).toBeNull(); // same car ID, not its live observer
+ const recorder=new ReplayRecorder('fixture','hash');expect(recorder.record({...frame,vehicles:manager.replayVehicles()})).toBe(true);
+ actor.boardingS=.9;expect(recorder.record({...frame,timeS:.9,worldUtcMs:frame.worldUtcMs+900,vehicles:manager.replayVehicles()})).toBe(true);
+ actor.boardingS=0;expect(recorder.record({...frame,timeS:1.8,worldUtcMs:frame.worldUtcMs+1800,vehicles:manager.replayVehicles()})).toBe(true);
+ const replay=importReplay(recorder.export(),'fixture','hash');expect(replay.frames[0]!.vehicles[0]!.speedObserverS).toBe(1.8);expect(replay.frames[2]!.vehicles[0]).not.toHaveProperty('speedObserverS');
+ h.renderer.setReplayFrame(sampleReplay(replay,0));expect(picture()).toEqual(live);
+ h.renderer.setReplayFrame(sampleReplay(replay,.45));expect(picture()).toEqual(liveMiddle);
+ h.renderer.setReplayFrame(sampleReplay(replay,1.8));expect(picture()).toBeNull();
+ h.renderer.setReplayFrame(sampleReplay(replay,0));expect(picture()).toEqual(live);
+ h.renderer.setReplayFrame(null);expect(picture()).toBeNull(); // restores live actor's completed boarding
+ for(const invalid of [-.1,2.1,null,'1',{}]){const bad=structuredClone(replay);Object.assign(bad.frames[0]!.vehicles[0]!,{speedObserverS:invalid});expect(()=>importReplay(JSON.stringify(bad),'fixture','hash')).toThrow(/speed observer/);}
+ const bad=structuredClone(replay);bad.frames[0]!.vehicles[0]!.actorKind='civilian';expect(()=>importReplay(JSON.stringify(bad),'fixture','hash')).toThrow(/speed observer/);
+});

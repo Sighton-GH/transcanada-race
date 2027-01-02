@@ -50,6 +50,8 @@ export interface ReplayVehicle {
   destroyed?: boolean;
   velocity?: Vec3; sound?: ReplayVehicleSound;
   actorKind?: 'civilian' | 'police'; model?: WorldActorModel; emergencyLights?: boolean; lightPhaseS?: number;
+  /** Visible roadside speed observer's actual remaining boarding time. */
+  speedObserverS?: number;
   /** Visible crash-recovery equipment; absent in older recordings and ordinary traffic. */
   recovery?: RecoveryCue;
   /** False when the response lamps remain on but the siren is silent. Older recordings use lamp state. */
@@ -279,6 +281,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     if (vehicle.hazards !== undefined && typeof vehicle.hazards !== 'boolean') throw new Error('Invalid replay hazard lights');
     if (vehicle.hurt !== undefined) validateDamage(vehicle.hurt, vehicle);
     if (vehicle.actorKind !== undefined && !['civilian','police'].includes(vehicle.actorKind)) throw new Error('Invalid replay actor kind');
+    if (vehicle.speedObserverS !== undefined && (vehicle.id==='player'||vehicle.actorKind!=='police'||getVehicleDefinition(vehicle.carId).emergencyRole!=='police'||!within(vehicle.speedObserverS,0,2))) throw new Error('Invalid replay speed observer');
     if (vehicle.model !== undefined && !isActorModel(vehicle.model)) throw new Error('Invalid replay actor model');
     if (vehicle.siren !== undefined && typeof vehicle.siren !== 'boolean') throw new Error('Invalid replay siren state');
     if ((vehicle.emergencyLights !== undefined && typeof vehicle.emergencyLights !== 'boolean') || (vehicle.lightPhaseS !== undefined && (!Number.isFinite(vehicle.lightPhaseS) || vehicle.lightPhaseS < 0 || vehicle.lightPhaseS > 1))) throw new Error('Invalid replay emergency lights');
@@ -473,6 +476,7 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
       const duration=b.timeS-a.timeS,raw=target.lightPhaseS-vehicle.lightPhaseS,delta=raw+Math.round(duration-raw);
       if(delta>=0&&Math.abs(delta-duration)<=.0003)vehicle.lightPhaseS=(vehicle.lightPhaseS+delta*t)%1;
     }
+    if(vehicle.speedObserverS!==undefined)vehicle.speedObserverS=lerp(vehicle.speedObserverS,target.speedObserverS??0,t);
     if(vehicle.recovery?.screenFraction!==undefined&&target.recovery?.screenFraction!==undefined)vehicle.recovery.screenFraction=lerp(vehicle.recovery.screenFraction,target.recovery.screenFraction,t);
     if(vehicle.recovery?.anchorOffset&&target.recovery?.anchorOffset)for(const key of ['x','z'] as const)vehicle.recovery.anchorOffset[key]=lerp(vehicle.recovery.anchorOffset[key],target.recovery.anchorOffset[key],t);
     // Brief recordings omit closed doors. Their renderer also treats absence
