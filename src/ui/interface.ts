@@ -16,7 +16,7 @@ import {nitroGauge,type NitroDriverInput} from './nitro-gauge';
 import {heldBack,slowReason} from './slow-reason';
 import {getStandings,formatMoney,isRace} from '../race';
 import type {CampaignState,CountdownCue} from '../race';
-import {GamepadMenu,moveFocus,FOCUSABLE,type FocusDirection} from './gamepad-menu';
+import {GamepadMenu,moveFocus,focusableControls,type FocusDirection} from './gamepad-menu';
 import {HOPE_SCORING_CHAINAGE_M,type WorldRoute,type WorldManifest} from '../world/route';
 import {RouteClockCache} from '../world/time-zones';
 import {HOPE_HIGHWAY_1_OSM_ROADSIDE} from '../world/generated/hope-highway-1-osm-roadside';
@@ -137,7 +137,9 @@ export class GameUI {
   const fullscreen=this.app.querySelector<HTMLElement>('#fullscreen-button')!;document.addEventListener('fullscreenchange',()=>{fullscreen.textContent=document.fullscreenElement?'Leave full screen':'Full screen';},{signal:this.abort.signal});
   // The keys along the bottom come up with the mouse and step back once it rests.
   this.app.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&!this.hud.hidden)this.wake(AWAKE_MS);},{signal:this.abort.signal,passive:true});
-  this.overlay.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const items=[...this.overlay.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(item=>item.tabIndex>=0);if(!items.length)return;const first=items[0]!,last=items[items.length-1]!;if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}},{signal:this.abort.signal});
+  this.overlay.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const items=focusableControls(this.overlay);if(!items.length)return;const first=items[0]!,last=items[items.length-1]!,active=document.activeElement;
+   if(!items.some(item=>item===active)){e.preventDefault();(e.shiftKey?last:first).focus();}
+   else if(e.shiftKey&&active===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&active===last){e.preventDefault();first.focus();}},{signal:this.abort.signal});
  }
  /** The autopilot is watched from another window: the controller belongs to whatever the player does there. */
  unattended:()=>boolean=()=>false;

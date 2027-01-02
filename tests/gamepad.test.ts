@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pickGamepad, triggerValue } from '../src/app/gamepad';
 import { InputController } from '../src/app/input';
 import { defaultSettings } from '../src/app/settings';
-import { GamepadMenu, adjustControl, nextFocus, type FocusBox } from '../src/ui/gamepad-menu';
+import { GamepadMenu, adjustControl, moveFocus, nextFocus, type FocusBox } from '../src/ui/gamepad-menu';
 
 type Button = { value: number; pressed: boolean };
 const button = (value = 0): Button => ({ value, pressed: value > .5 });
@@ -47,6 +47,13 @@ describe('G08 menus from a controller', () => {
     expect(nextFocus(from, boxes, 'down')).toBe(0); expect(nextFocus(from, boxes, 'right')).toBe(2);
     expect(nextFocus(from, boxes, 'up')).toBe(-1); expect(nextFocus(from, boxes, 'left')).toBe(-1);
     expect(nextFocus(box(0, 60), [from], 'up')).toBe(0);
+  });
+  it('does not move controller focus to programmatic-only or hidden controls', () => {
+    document.body.innerHTML='<div id="menu"><button tabindex="-1">Programmatic only</button><section hidden><button>Hidden</button></section><button id="first">First</button></div>';
+    const root=document.querySelector<HTMLElement>('#menu')!,first=root.querySelector<HTMLButtonElement>('#first')!;
+    for(const button of root.querySelectorAll('button'))vi.spyOn(button,'getClientRects').mockReturnValue([box(0,0)] as unknown as DOMRectList);
+    expect(moveFocus(root,'down')).toBe(true);expect(document.activeElement).toBe(first);
+    vi.restoreAllMocks();
   });
   it('presses, goes back and pauses once per press, and does nothing in a menu while driving', () => {
     vi.useFakeTimers();

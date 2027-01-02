@@ -637,6 +637,21 @@ describe('menu DOM behavior',()=>{
   expect(document.querySelector<HTMLElement>('#menu')!.inert).toBe(true);ui.closeModal();
   expect(document.querySelector<HTMLElement>('#menu')!.inert).toBe(false);expect(document.activeElement).toBe(trigger);ui.dispose();
  });
+ it('wraps modal Tab focus around visible controls, not hidden panel descendants',()=>{
+  const ui=new GameUI(vi.fn()),trigger=document.querySelector<HTMLButtonElement>('[data-action="settings"]')!;trigger.focus();
+  try{
+   ui.pause('Test dialog',{canResume:true,canRestore:false,canSave:false});
+   const overlay=document.querySelector<HTMLElement>('#overlay')!;
+   overlay.innerHTML='<section hidden><button id="hidden-first">Hidden first</button></section><button id="visible-first">First</button><button tabindex="-1">Programmatic only</button><button id="visible-last">Last</button><section hidden><button id="hidden-last">Hidden last</button></section>';
+   const first=overlay.querySelector<HTMLButtonElement>('#visible-first')!,last=overlay.querySelector<HTMLButtonElement>('#visible-last')!;
+   for(const button of overlay.querySelectorAll('button'))vi.spyOn(button,'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+   last.focus();const forward=new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true});last.dispatchEvent(forward);
+   expect(forward.defaultPrevented).toBe(true);expect(document.activeElement).toBe(first);
+   const back=new KeyboardEvent('keydown',{key:'Tab',shiftKey:true,bubbles:true,cancelable:true});first.dispatchEvent(back);
+   expect(back.defaultPrevented).toBe(true);expect(document.activeElement).toBe(last);
+   ui.closeModal();expect(document.activeElement).toBe(trigger);
+  }finally{ui.dispose();}
+ });
  it('reflects remapped driving shortcuts and clears replay-specific styling when another dialog opens',()=>{
   const ui=new GameUI(vi.fn()),settings=defaultSettings();settings.bindings.camera='KeyB';ui.updateBindings(settings);
   expect(document.querySelector('[data-action="camera"] kbd')!.textContent).toBe('B');

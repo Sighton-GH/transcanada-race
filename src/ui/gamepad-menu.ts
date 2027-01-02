@@ -26,12 +26,16 @@ export function nextFocus(from: FocusBox, boxes: readonly FocusBox[], direction:
 
 export const FOCUSABLE = 'button:not([disabled]),input:not([disabled]),select:not([disabled],[tabindex="-1"]),a[href]';
 const visible = (element: HTMLElement) => element.getClientRects().length > 0;
+/** The same real, tabbable controls for keyboard focus traps and controller navigation. */
+export function focusableControls(root: HTMLElement): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(item => item.tabIndex >= 0 && !item.closest('[hidden],[inert],[aria-hidden="true"]') && visible(item));
+}
 
 /** Moves the focus inside `root`; the first control when nothing there has it. */
 export function moveFocus(root: HTMLElement, direction: FocusDirection): boolean {
-  const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(visible); if (!items.length) return false;
+  const items = focusableControls(root); if (!items.length) return false;
   const active = document.activeElement as HTMLElement | null;
-  if (!active || !root.contains(active)) { items[0]!.focus(); return true; }
+  if (!active || !items.includes(active)) { items[0]!.focus(); return true; }
   const others = items.filter(item => item !== active), found = nextFocus(active.getBoundingClientRect(), others.map(item => item.getBoundingClientRect()), direction);
   if (found < 0) return false;
   others[found]!.focus(); others[found]!.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
