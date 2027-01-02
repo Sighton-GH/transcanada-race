@@ -11,6 +11,16 @@ it('regenerates the Highway 1 retaining records exactly',()=>{
   expect(readFileSync(output,'utf8')).toBe(compile());
 },30000);
 
+it('emits each exact provincial wall observation only once while keeping its span',()=>{
+  const witnesses=[
+    ['hwy1-hope-cache-creek-dev-v1','04945',154008,154026],
+    ['hwy1-revelstoke-golden-dev-v1','04412',36460,36482],
+  ] as const;
+  for(const [id,number,from,to] of witnesses){
+    expect(walls[id]?.filter(w=>w.id===number&&w.from===from&&w.to===to&&w.side===1&&!w.above)).toHaveLength(1);
+  }
+});
+
 describe('retaining walls on each actual route',()=>{
   let race:Awaited<ReturnType<typeof raceWorld>>;
   // Cold world-package loading is an independent streaming setup, not

@@ -8,11 +8,17 @@ export const output='src/world/generated/highway-walls.ts';
 export function compile(){
   const result={},east=inventory(), west=JSON.parse(gunzipSync(readFileSync(SOURCE)));
   for (const [i,route] of [hopeRoute(),...routes()].entries()){
-    const project=routeProjector(route,180), walls=[];
+    const project=routeProjector(route,180), walls=[], seen=new Set();
     for(const {properties:p,geometry:g} of (i?east:west).features){
       if(p.BMIS_STRUCTURE_TYPE!=='RWALL'||p.HIGHWAY_NUMBER!=='1') continue;
       const position=p.CROSS_SECTION_POSITION;
       if(!/^(Above|Below) (Left|Right|Both)$/.test(position)) continue;
+      // The pinned inventory repeats some physical lines verbatim. Keep all
+      // original observations, but do not emit the same wall mesh twice.
+      // Do not conflate separate lines merely because their chainages agree.
+      const identity=JSON.stringify([p.BMIS_STRUCTURE_NUMBER,p.BMIS_STRUCTURE_NAME,position,p.FEATURE_LENGTH_M,g.coordinates]);
+      if(seen.has(identity))continue;
+      seen.add(identity);
       const ends=[g.coordinates[0],g.coordinates.at(-1)].map(([lon,lat])=>project({lat,lon}));
       if(ends.some(e=>!e||e.distance>85))continue;
       const [a,b]=ends, direction=b.chainage>a.chainage?1:-1;

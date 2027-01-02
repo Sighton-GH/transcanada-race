@@ -1444,14 +1444,6 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
       "above": false
     },
     {
-      "id": "04945",
-      "name": "TRANS CANADA/PAULOS #2",
-      "from": 154008,
-      "to": 154026,
-      "side": 1,
-      "above": false
-    },
-    {
       "id": "04946",
       "name": "TRANS CANADA/MARTEL #1 WALL",
       "from": 155555,
@@ -1832,14 +1824,6 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
       "name": "ALBERT CANYON HILL WEST WALL",
       "from": 36312,
       "to": 36328,
-      "side": 1,
-      "above": false
-    },
-    {
-      "id": "04412",
-      "name": "ALBERT CANYON HILL EAST WALL",
-      "from": 36460,
-      "to": 36482,
       "side": 1,
       "above": false
     },
