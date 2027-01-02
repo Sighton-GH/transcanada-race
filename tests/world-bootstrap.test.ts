@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { loadWorld } from '../src/world/load-world';
+import { loadShellTerrain, loadWorld, loadWorldShell } from '../src/world/load-world';
 import { sha256 } from '../src/world/route';
 import type { WorldManifest } from '../src/world/route';
 import type { TerrainPackage } from '../src/world/terrain';
@@ -80,6 +80,10 @@ describe('G02.05/G03.02/G18.05 production world bootstrap', () => {
     const server = serveWorld({ ...files, manifestBytes: jsonBytes(manifest), terrainBytes: mixedTerrainBytes });
     await expect(loadWorld(server.fetcher)).rejects.toThrow(/frame mismatch/);
     expect(server.requests.filter(url => url === '/world/route-manifest.json')).toHaveLength(1);
+    const deferred = serveWorld({ ...files, manifestBytes: jsonBytes(manifest), terrainBytes: mixedTerrainBytes });
+    const shell = await loadWorldShell(deferred.fetcher);
+    expect(deferred.requests).not.toContain(manifest.terrain!.url);
+    await expect(loadShellTerrain(shell, deferred.fetcher)).rejects.toThrow(/frame mismatch/);
   });
 
   it('rejects a valid route package bound to the wrong manifest route identity', async () => {

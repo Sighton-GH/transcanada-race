@@ -21,11 +21,11 @@ import {joinedId} from './generated/region-ends';
 import type { RaceSection } from '../race/legs';
 import { RACE_FRAME_ORIGIN, RACE_SECTIONS, legWorldFetch } from '../race/legs';
 import { LocalFrame, type Geodetic, type Quaternion, type Vec3 } from './geodesy';
-import { loadWorld, loadWorldShell, type LoadedWorld, type WorldShell } from './load-world';
+import { loadShellTerrain, loadWorld, loadWorldShell, type LoadedWorld, type WorldShell } from './load-world';
 import { WorldRoute, type RouteCoordinate, type RoutePackage, type WorldManifest, type WorldRouteSection } from './route';
 import { JOIN_BLEND_M, joinOffset, registerJoinedRoute, type JoinBend } from './route-sections';
 import { stallLimited, withRetries } from './steady-fetch';
-import { TerrainGrid, loadWorldTerrain } from './terrain';
+import { TerrainGrid } from './terrain';
 
 /** Id of the joined race route (and of its saves and replays). */
 export const RACE_ROUTE_ID = joinedId;
@@ -198,7 +198,7 @@ export async function loadRaceWorld(fetcher: typeof fetch = (input, init) => fet
     const world = packageWorld as SectionWorld;
     let terrain: Promise<TerrainGrid> | undefined;
     // The first section's terrain came with its package; the rest fetch theirs once, on the first ask.
-    const terrainReady = () => (terrain ??= world.terrain ? Promise.resolve(world.terrain) : withRetries(() => loadWorldTerrain(stallLimited(sectionFetch), world.manifest, 'hope-preview')).then(grid => {
+    const terrainReady = () => (terrain ??= world.terrain ? Promise.resolve(world.terrain) : withRetries(() => loadShellTerrain(world, stallLimited(sectionFetch), 'hope-preview')).then(grid => {
       world.terrain = grid;
       return grid;
     }).catch(error => {
@@ -206,7 +206,7 @@ export async function loadRaceWorld(fetcher: typeof fetch = (input, init) => fet
       terrain = undefined;
       throw error;
     }));
-    if (world.chapterIndex) throw new Error(`The ${section.leg.title} section cannot be a release chapter of the race route`);
+    if (world.manifest.chapterIndex || world.chapterIndex) throw new Error(`The ${section.leg.title} section cannot be a release chapter of the race route`);
     if (world.route.id !== section.leg.routeId) throw new Error(`The ${section.leg.title} section loaded ${world.route.id}, not ${section.leg.routeId}`);
     if (Math.abs((world.route.data.nationalChainageOffsetMetres ?? 0) - section.leg.nationalChainageOffsetM) > 1e-6) throw new Error(`The ${section.leg.title} section is not at its national chainage`);
     if (world.route.length < section.endM - section.offsetM - .01) throw new Error(`The ${section.leg.title} section ends before the next one starts`);

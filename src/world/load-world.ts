@@ -51,7 +51,7 @@ export interface WorldShell { manifest: WorldManifest; route: WorldRoute }
  * first fetch it when their first tile is installed (src/world/race-world.ts).
  */
 export async function loadWorldShell(fetcher: typeof fetch = fetch, development?: DevelopmentWorld): Promise<WorldShell> {
-  const manifest = await loadWorldManifest(fetcher, development);
+  const manifest = withObservedAttribution(await loadWorldManifest(fetcher, development));
   const route = await loadWorldRoute(fetcher, manifest, development);
   if (route.id !== manifest.route.id) throw new Error('World route identity mismatch');
   if (!Number.isFinite(manifest.totalLength) || !Number.isFinite(route.length)) throw new Error('Non-finite world bootstrap value');
@@ -59,9 +59,19 @@ export async function loadWorldShell(fetcher: typeof fetch = fetch, development?
   return { manifest, route };
 }
 
+/** Keep the same route/terrain integrity checks for an independently loaded shell. */
+export async function loadShellTerrain(shell: WorldShell, fetcher: typeof fetch = fetch, development?: DevelopmentWorld): Promise<TerrainGrid> {
+  const terrain = await loadWorldTerrain(fetcher, shell.manifest, development);
+  validateWorldBootstrap(shell.manifest, shell.route, terrain);
+  return terrain;
+}
+
+function withObservedAttribution(source: WorldManifest): WorldManifest {
+  return source.route.id === PHASE4_OBSERVED_ROUTE ? {...source, attribution: [...source.attribution, PHASE4_OBSERVED_ATTRIBUTION]} : source;
+}
+
 export async function loadWorld(fetcher: typeof fetch = fetch, development?: DevelopmentWorld): Promise<LoadedWorld> {
-  const source = await loadWorldManifest(fetcher, development);
-  const manifest=source.route.id===PHASE4_OBSERVED_ROUTE?{...source,attribution:[...source.attribution,PHASE4_OBSERVED_ATTRIBUTION]}:source;
+  const manifest = withObservedAttribution(await loadWorldManifest(fetcher, development));
   const [route, terrain] = await Promise.all([loadWorldRoute(fetcher, manifest, development), loadWorldTerrain(fetcher, manifest, development)]);
   validateWorldBootstrap(manifest, route, terrain);
   if (!manifest.chapterIndex) return { manifest, route, terrain };
