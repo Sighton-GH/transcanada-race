@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { check, fileFetch, sectionOrigins } from '../scripts/satellite-map.mjs';
-import { RACE_LEGS, RACE_SECTIONS } from '../src/race/legs';
+import { legWorldFetch, RACE_LEGS, RACE_SECTIONS } from '../src/race/legs';
 import { HIGHWAY_1_MAP } from '../src/ui/generated/highway-1-map';
 import { LEVEL_0_PICTURES, OVERVIEW_PICTURE, SECTION_ORIGINS } from '../src/ui/generated/satellite-map';
 import { sliderStepKm } from '../src/ui/highway-map';
@@ -11,6 +11,8 @@ import { Minimap } from '../src/ui/minimap';
 import { SatelliteMap, type SatelliteAnswer, type SatelliteRequest, type SatelliteWorker } from '../src/ui/satellite-map';
 import { known, SatellitePainter } from '../src/ui/satellite-paint';
 import { LocalFrame } from '../src/world/geodesy';
+import { LandCells } from '../src/world/land-cells';
+import { LAND_CELLS } from '../src/world/generated/land-cells';
 
 const tileAt = (lon: number, lat: number, level: number): SatelliteTile => ({ level, column: Math.floor((lon - GRID.west) / GRID.lon * 2 ** level), row: Math.floor((GRID.north - lat) / GRID.lat * 2 ** level) });
 
@@ -38,6 +40,52 @@ describe('the land from above', () => {
     for (let k = 0; k < 256; k++) if (px[k * 4 + 2]! > px[k * 4]! + 15) blue++; expect(blue).toBeGreaterThan(128);
     // The plan of a section and the grid agree: its own origin comes out at nought.
     for (const section of RACE_SECTIONS) { const origin = SECTION_ORIGINS[section.leg.routeId]!, p = new LocalFrame(origin).toLocal(origin); expect(Math.hypot(p.x, p.z)).toBeLessThan(1e-6); }
+  });
+});
+
+describe('published land source retry in satellite painting',()=>{
+  type PaintedPiece={colour:Uint8Array;wet:Uint8Array;px:number};
+  const leg=RACE_LEGS[0]!,source='cell-0_0-'+LAND_CELLS[leg.routeId]!['0,0']![0].slice(0,12)+'.json';
+  const read=(painter:SatellitePainter,cells:LandCells)=> (Reflect.get(painter,'piece') as (cells:LandCells,section:number,size:number,i:number,j:number,level:number)=>Promise<PaintedPiece|null>).call(painter,cells,0,1,0,0,6);
+  function sourceFixture(){
+    let attempts=0;const fetcher=vi.fn(async(input:RequestInfo|URL)=>{const url=typeof input==='string'?input:input instanceof URL?input.pathname:input.url;
+      if(url.endsWith(source)&&++attempts===1)return new Response(null,{status:503});return fileFetch(url);
+    });
+    const healthy=legWorldFetch(leg,fileFetch as typeof fetch),cells=new LandCells(leg.routeId,legWorldFetch(leg,fetcher as typeof fetch)),painter=new SatellitePainter();
+    return {painter,cells,healthy,attempts:()=>attempts,fetcher};
+  }
+  it('does not cache a partly read published land piece, retries just the failed source, and matches a clean complete paint',async()=>{
+    const {painter,cells,healthy,attempts,fetcher}=sourceFixture();
+    await expect(read(painter,cells)).rejects.toThrow(/land.*incomplete/i);expect(attempts()).toBe(1);
+    const initiallyAsked=fetcher.mock.calls.length,complete=await read(painter,cells),clean=await read(new SatellitePainter(),new LandCells(leg.routeId,healthy));
+    expect(complete).not.toBeNull();expect(clean).not.toBeNull();expect(attempts()).toBe(2);expect(fetcher.mock.calls.length).toBe(initiallyAsked+1);
+    expect(complete!.colour).toEqual(clean!.colour);expect(complete!.wet).toEqual(clean!.wet);expect(complete!.colour.some((value,index)=>index%4===3&&value>0)).toBe(true);
+    expect(await read(painter,cells)).toBe(complete);expect(attempts()).toBe(2);
+  });
+  it('does not let an old failed piece remove a replacement for its key after cache eviction',async()=>{
+    const painter=new SatellitePainter();type Result=Awaited<ReturnType<LandCells['aroundWithStatus']>>;
+    let first:(result:Result)=>void=()=>undefined,second:(result:Result)=>void=()=>undefined,asked=0;
+    const old=new Promise<Result>(resolve=>{first=resolve;}),replacement=new Promise<Result>(resolve=>{second=resolve;});
+    const cells={routeId:'fixture',aroundWithStatus:async(x0:number)=>x0===-32?(++asked===1?old:replacement):{cells:[],complete:true},has:()=>false} as unknown as LandCells;
+    const request=(i:number)=>(Reflect.get(painter,'piece') as (cells:LandCells,section:number,size:number,i:number,j:number,level:number)=>Promise<PaintedPiece|null>).call(painter,cells,0,1,i,0,6);
+    const initial=request(0),others=Array.from({length:49},(_,index)=>request(index+1)),newer=request(0),cache=Reflect.get(painter,'pieces') as Map<string,Promise<PaintedPiece|null>>;
+    try{ first({cells:[],complete:false});await expect(initial).rejects.toThrow(/incomplete/i);
+      expect(cache.get('0:1:0,0')).toBe(newer);expect(request(0)).toBe(newer);
+      second({cells:[],complete:true});expect(await newer).toBeNull();await Promise.all(others);expect(cache.has('0:1:0,0')).toBe(false);
+    }finally{first({cells:[],complete:false});second({cells:[],complete:true});}
+  });
+  it('sends a null worker picture for a failed published source and transfers a real complete picture on retry',async()=>{
+    const {painter,cells,attempts}=sourceFixture(),scope={onmessage:null as ((event:MessageEvent<SatelliteRequest>)=>void)|null,postMessage:vi.fn()};
+    const bitmap={close:vi.fn()} as unknown as ImageBitmap,makeBitmap=vi.fn(async()=>bitmap);
+    const paint=vi.spyOn(SatellitePainter.prototype,'paint').mockImplementation(async()=>{const piece=await read(painter,cells);return new Uint8ClampedArray(piece!.colour);});
+    vi.stubGlobal('self',scope);vi.stubGlobal('createImageBitmap',makeBitmap);
+    try{
+      await import('../src/app/satellite.worker');
+      const tile={level:6,column:1,row:1};scope.onmessage!({data:{id:1,tile,width:640}} as MessageEvent<SatelliteRequest>);
+      await vi.waitFor(()=>expect(scope.postMessage).toHaveBeenCalledWith({id:1,picture:null},[]));expect(makeBitmap).not.toHaveBeenCalled();expect(attempts()).toBe(1);
+      scope.onmessage!({data:{id:2,tile,width:640}} as MessageEvent<SatelliteRequest>);
+      await vi.waitFor(()=>expect(scope.postMessage).toHaveBeenCalledWith({id:2,picture:bitmap},[bitmap]));expect(makeBitmap).toHaveBeenCalledOnce();expect(attempts()).toBe(2);
+    }finally{paint.mockRestore();vi.unstubAllGlobals();}
   });
 });
 

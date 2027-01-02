@@ -196,8 +196,11 @@ export class SatellitePainter {
   }
   private piece(cells: LandCells, section: number, size: number, i: number, j: number, level: number): Promise<Piece | null> {
     const key = `${section}:${size}:${i},${j}`, had = this.pieces.get(key); if (had) { this.pieces.delete(key); this.pieces.set(key, had); return had; }
-    const side = SQUARE_M * size, made = (async () => {
-      const open = await cells.around(i * side - 32, j * side - 32, (i + 1) * side + 32, (j + 1) * side + 32); if (!open.length) { this.pieces.delete(key); return null; }
+    const side = SQUARE_M * size, made: Promise<Piece | null> = (async () => {
+      const { cells: open, complete } = await cells.aroundWithStatus(i * side - 32, j * side - 32, (i + 1) * side + 32, (j + 1) * side + 32);
+      // A missing indexed source is not blank land. Keep the coarser map under this square until a complete retry.
+      if (!complete) throw new Error(`Satellite land source incomplete for ${cells.routeId}, piece ${size}/${i}/${j}`);
+      if (!open.length) return null;
       const { colour, colourPx: px, classes, detail } = paintSquare(open, size, i, j, MAP_PX.small), wet = new Uint8Array(px * px);
       for (let k = 0; k < px * px; k++) {
         const o = k * 4, paved = detail[o]! > 127; wet[k] = detail[o + 1]! > 127 ? 1 : 0;
@@ -211,7 +214,14 @@ export class SatellitePainter {
       if (level >= ROOFS_FROM_LEVEL) roofs(colour, px, side / px, i * side, j * side, open);
       const none = (a: number, b: number) => !cells.has((i + a) * side, (j + b) * side, (i + a + 1) * side - 1, (j + b + 1) * side - 1);
       return { open: [none(-1, 0), none(1, 0), none(0, -1), none(0, 1)] as const, colour, wet, px };
-    })();
+    })().then(result => {
+      if (!result && this.pieces.get(key) === made) this.pieces.delete(key);
+      return result;
+    }, error => {
+      // An evicted, older painting must not remove a newer in-flight request for the same square.
+      if (this.pieces.get(key) === made) this.pieces.delete(key);
+      throw error;
+    });
     this.pieces.set(key, made); for (const old of this.pieces.keys()) { if (this.pieces.size <= PIECES_KEPT) break; this.pieces.delete(old); }
     return made;
   }
