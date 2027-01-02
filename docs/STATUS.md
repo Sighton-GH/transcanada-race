@@ -11,6 +11,10 @@
 
 
 
+## Clipped c35 side-road junction faces (2 January 2027; G02, G03, G16, G23)
+
+The c35 connector near km428.035 had two exposed pavement edges forming a narrow overlap along 6.65 m, plus an inverted 0.0013 m² triangle. The final junction needle-collapse pass could move a shared apex across its adjacent valid face. It now rejects just those collapsing moves that reverse a valid incident face, leaving the earlier seam-snap and elevation passes intact. Replaying a captured clipped production mesh removes the exposed pair, reduces the inverted residual below 2e-7 m², and leaves six probes on the former upper pavement at exactly the same heights (one surface instead of two). The same replay at the large Horseshoe Bay startup junction leaves its 21 pre-existing exposed pairs and largest inverted area unchanged; total inverted area slightly decreases and skinny faces decrease 406 to 403. No road alignment, source survey, or audit threshold changes. The independent fixture preserves the source corners/UVs (OSM-derived c35, tile029). The Abbey Road skinny triangles remain an audit warning, not missing lane coverage. Hardware visual acceptance and the complete route's junction audit remain open.
+
 ## Highway retaining wall tile ownership (2 January 2027; G03, G16, G23)
 
 Highway-side retaining walls used to restart their 5 m sample sequence inside each streamed interval. A wall section spanning a non-grid tile boundary then belonged to neither neighboring tile. The generator now assigns each whole section to the interval containing its midpoint, the same ownership rule as the other road-link meshes. Tests deliberately repartition 18 existing mapped wall sections across five route legs: all 54 cap probes used to be missing, and now each has exactly one owning tile and agrees with the unpartitioned height within 0.05 m. The current packaged tile boundaries do not reproduce this particular gap; the test protects changed or subdivided streaming partitions. This is not a blanket visual sign-off of wall shape, merging lanes, or local terrain.

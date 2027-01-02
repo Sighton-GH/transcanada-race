@@ -6,6 +6,10 @@
 
 - A checksum-valid save with a finite angular velocity beyond float32 range entered Rapier as Infinity. Now: invalid player/rival spin is rejected before restoring or writing the snapshot. Actual Rapier boundary regression and ordinary/legacy spin tests pass on the local correction; browser and full candidate validation remain pending. No migration of valid saves is required.
 
+## Peripheral road junction tessellation (2 January 2027; G03, G16, G23)
+
+- The c35 mouth near km428.035 has a constrained generator repair for its verified exposed-edge overlap; Abbey Road's nearby 17 mm altitude triangle was upward-facing and uniquely supported, not a missing roadway. Skinny triangle diagnostics remain enabled. Other mapped junctions, including the startup junction's pre-existing exposed pairs, still need review; do not infer hardware visual acceptance from triangle probes alone.
+
 ## Roadside visual artifacts and interchange transitions (2 January 2027; G03, G15, G23, G29)
 
 - The dense-planting budget failure is addressed by an essential visible-card reserve, not by removing physics collisions. Source-backed tests confirm protected trees at several locations; further screenshots, moving-camera LOD transitions, partial foliage silhouettes and hardware performance remain under audit.

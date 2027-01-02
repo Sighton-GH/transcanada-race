@@ -75,3 +75,38 @@ it('does not drape a ribbon across an unsupported strip between its two edges',(
  const paint=junctionPaint([{colour:'white',rows:[0,4].map(v=>({left:[v,0,1.35],right:[v,0,1.65],v}))}],pavement);
  expect(paint).toEqual([]);
 });
+
+import c35Input from './fixtures/c35-stitch-input.json';
+import {pavementGaps} from '../scripts/audit-pavement-edges';
+it('stitches the mapped c35 junction without folding a shared corner into the adjacent road',()=>{
+ // Clipped production junction input, 4m window at the c35 road mouth near
+ // km428.035 (OSM-derived link c35, Cache Creek–Kamloops, tile029). The longer
+ // edges extend outside the window; all source vertices and UVs are retained.
+ const parts=c35Input.map(s=>({mesh:{positions:Float32Array.from(s.mesh.positions),indices:Uint32Array.from(s.mesh.indices)},uvs:s.uvs}));
+ stitchPlan(parts);
+ expect(pavementGaps(parts.map(({mesh})=>({mesh,offset:{x:0,y:0,z:0}}))).count).toBe(0);
+ const {positions:p,indices}=parts[2].mesh;
+ // Plan area, not an audit threshold: at Float32 tile coordinates a
+ // collinear residual is <1e-6 m²; before the repair the flipped face was
+ // 0.001326 m² and overlaid an adjacent face.
+ for(let i=0;i<indices.length;i+=3){
+  const [a,b,c]=Array.from(indices.subarray(i,i+3),v=>v*3);
+  expect((p[b]-p[a])*(p[c+2]-p[a+2])-(p[b+2]-p[a+2])*(p[c]-p[a])).toBeLessThan(2e-6);
+ }
+ // The former seam was covered by two different heights. Check six interior
+ // probes spread over its length: one actual rendered triangle at each probe,
+ // at the former upper pavement height, not merely a missing audit warning.
+ const a=[-940.5475463867,130.5946350098],b=[-946.752685546875,132.9954223633],q=[-940.4288330078,130.5874938965];
+ const oldTop=[218.9010954954,218.9225919490,218.9584193716,218.9942467943,219.0152999030,219.0208101740];
+ for(const [i,t] of [.1,.25,.5,.75,.9,.99].entries()){
+  const x=b[0]+t*((a[0]+q[0])/2-b[0]),z=b[1]+t*((a[1]+q[1])/2-b[1]),hits:number[]=[];
+  for(const {mesh:{positions,indices}} of parts)for(let k=0;k<indices.length;k+=3){
+   const [a,b,c]=Array.from(indices.subarray(k,k+3),v=>v*3);
+   const ux=positions[b]-positions[a],uz=positions[b+2]-positions[a+2],vx=positions[c]-positions[a],vz=positions[c+2]-positions[a+2],dx=x-positions[a],dz=z-positions[a+2],area=ux*vz-uz*vx;
+   if(Math.abs(area)<1e-8)continue;
+   const u=(dx*vz-dz*vx)/area,v=(ux*dz-uz*dx)/area;
+   if(Math.min(u,v,1-u-v)>=-1e-8)hits.push(positions[a+1]+u*(positions[b+1]-positions[a+1])+v*(positions[c+1]-positions[a+1]));
+  }
+  expect(hits).toHaveLength(1);expect(hits[0]).toBeCloseTo(oldTop[i],4);
+ }
+});

@@ -88,6 +88,22 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,/** The verges a
   // Collapse a needle onto its longest edge by moving its shared apex.
   // The edge pass inserts that apex into the opposite face too.
   const pinned=new Set(references.slice(0,-1).flat()),side=references.at(-1)!,faces=parts.at(-1)!.mesh.indices;
+  // A clipped junction corner can be shared by several pieces. Collapsing
+  // one needle must not push its apex through a neighbouring valid face and
+  // fold that face back over the road (the c35 junction near km428).
+  const incident=new Map<Corner,Array<readonly [Corner,Corner,Corner]>>();
+  for(let i=0;i<faces.length;i+=3){
+    const tri=[side[faces[i]],side[faces[i+1]],side[faces[i+2]]] as const;
+    if(tri[0]===tri[1]||tri[1]===tri[2]||tri[2]===tri[0])continue;
+    for(const c of tri){const list=incident.get(c);if(list)list.push(tri);else incident.set(c,[tri]);}
+  }
+  const area=([a,b,c]:readonly [Corner,Corner,Corner])=>(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
+  const place=(c:Corner,x:number,z:number)=>{
+    const before=incident.get(c)??[],areas=before.map(area),oldX=c.x,oldZ=c.z;
+    c.x=x;c.z=z;
+    if(before.some((tri,i)=>Math.abs(areas[i])>1e-7&&area(tri)*Math.sign(areas[i])< -1e-7)){c.x=oldX;c.z=oldZ;return false;}
+    return true;
+  };
   // Snap the side to exposed host edges, never to arbitrary internal diagonals.
   const exposed=new Map<number,[Corner,Corner]>(),stride=corners.length;
   // Side roads end on one another as well: the last part counts its own edges too.
@@ -137,7 +153,8 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,/** The verges a
       if(L<width*width)continue;
       const t=((c.x-a.x)*dx+(c.z-a.z)*dz)/L;
       if(t<=0||t>=1||Math.hypot(c.x-a.x-t*dx,c.z-a.z-t*dz)>=width)continue;
-      c.x=a.x+t*dx;c.z=a.z+t*dz;c.y=a.y+t*(b.y-a.y);
+      if(!place(c,a.x+t*dx,a.z+t*dz))continue;
+      c.y=a.y+t*(b.y-a.y);
       pinned.add(c);break;
     }
   }
