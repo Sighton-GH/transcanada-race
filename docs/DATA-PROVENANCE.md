@@ -1093,3 +1093,23 @@ Absolute deck/creek datum and source alignment remain separate open
 verification matters; these observations are not used to invent a
 surveyed underside. The source map's narrow stream passes near the
 fitted span; rendered flow directly beneath the path was not established.
+
+### Kamloops Pacific Way exit ramp pavement material
+
+OSM way 42115380 v4 (`highway=motorway_link`, `oneway=yes`,
+`destination:street=Pacific Way`, `surface=asphalt`) is the retained
+source for r15 of group 367-77557, with rounded retained endpoints
+50.653659, -120.369848 and 50.653086, -120.373608. OpenStreetMap
+contributors, ODbL; read-only source receipt
+`https://api.openstreetmap.org/api/0.6/map?bbox=-120.37513760054784%2C50.65070201608844%2C-120.37013760054785%2C50.65570201608843`,
+response SHA-256 `fc757a7c4ba8e2606424b657c4e7c61c9871c078c5d2eac74f2c4916cd7493aa`.
+At roughly link distance 206–221 m the asphalt generator previously
+subtracted pavement where it met existing gravel. The resulting physical
+surface was present but classified as shoulder. The generator now transfers
+only existing triangles whose vertices, edge midpoints and centre are
+within the source-confirmed fitted lane at its grade. It retains exactly
+one physical triangle, with asphalt UVs and road collision material, not a
+second overlaid mesh. The scope is guarded by the exact mapped link and
+source endpoints. Gravel verges and independent ramp profile corrections
+are not modified. This is material correction, not a surveyed real-world
+width, grade, lane geometry or posted-speed claim.

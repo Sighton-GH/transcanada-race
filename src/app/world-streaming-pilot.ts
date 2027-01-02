@@ -26,6 +26,7 @@ import { corridorGradingSteps, corridorStrips, fitUv, reshapeCarriageway, routeU
 import { corridorGroundSteps, groundAcross, roadAcross, type CorridorGroundInput, type GroundNeighbour } from '../world/corridor-ground';
 import { buildInterchangeTile, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
 import { buildLinkTile } from '../world/road-link-meshes';
+import { mappedLaneMaterial } from '../world/road-link-material';
 import { bankRails, type BankRail } from '../world/bank-rails';
 import { hasRoadLinks, linkEdgeBreaks, linkOpenings, linkPavementAt, linkPlans, lowerRoadBeside } from '../world/road-links';
 import { buildStructureTile, type OverpassApproach } from '../world/highway-structures';
@@ -384,6 +385,21 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   yield;
   const berth = tile.startChainage === 0 ? ferryBasin(route, anchor, terrain.mesh.positions) : undefined;
   addAprons([road, shoulder], terrain, interchangeStructure ? [interchangeStructure] : [], runsOn(route, anchor, interval));
+  const material = mappedLaneMaterial(route, anchor, interval, { ...shoulder.mesh, uvs: [...shoulder.uvs] });
+  if (material) {
+    const before = surfaceAccounting(shoulder.mesh.positions.length, shoulder.mesh.indices.length, shoulder.uvs.length).totalBytes;
+    shoulder.mesh = { ...shoulder.mesh, indices: material.gravel.indices };
+    shoulder.accountedBytes += surfaceAccounting(shoulder.mesh.positions.length, shoulder.mesh.indices.length, shoulder.uvs.length).totalBytes - before;
+    const base = road.mesh.positions.length / 3;
+    const positions = new Float32Array(road.mesh.positions.length + material.asphalt.positions.length);
+    positions.set(road.mesh.positions); positions.set(material.asphalt.positions, road.mesh.positions.length);
+    const indices = new Uint32Array(road.mesh.indices.length + material.asphalt.indices.length);
+    indices.set(road.mesh.indices); indices.set(Array.from(material.asphalt.indices, i => i + base), road.mesh.indices.length);
+    const old = surfaceAccounting(road.mesh.positions.length, road.mesh.indices.length, road.uvs.length).totalBytes;
+    road.mesh = { ...road.mesh, positions, indices };
+    road.uvs = [...road.uvs, ...material.asphalt.uvs];
+    road.accountedBytes += surfaceAccounting(positions.length, indices.length, road.uvs.length).totalBytes - old;
+  }
   mark?.('aprons:end');
   yield;
   // Bridge concrete (main-line decks, piers and abutments; interchange decks, piers and
