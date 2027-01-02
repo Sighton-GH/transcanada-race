@@ -13,7 +13,7 @@ import {supplementWaterRelations} from '../scripts/surroundings/water-relation-s
 
 const routeId='hwy1-kamloops-salmon-arm-dev-v1',dir='assets/geodata/hwy1-kamloops-salmon-arm/world',sha=(s:unknown)=>createHash('sha256').update(JSON.stringify(s)).digest('hex');
 const records=JSON.parse(readFileSync('tools/surroundings/water-relation-supplements.json','utf8'));
-const record=records.find((r:{relationId:number})=>r.relationId===2903415);
+const record=records.find((r:{relationId:number;routeId:string})=>r.relationId===2903415&&r.routeId===routeId);
 const wet:Record<string,readonly[number,number]>={'2,1':[10331.5821,7639.4274],'5,-2':[24252.286,-6530.4676],'5,-3':[24593.563,-8207.8095],'3,2':[15959.1689,8370.0536],'1,1':[8155.0952,7173.3511],'4,2':[19559.175,12273.1128],'2,2':[10564.5886,8349.455],'3,1':[14336,7608.7546],'5,2':[22528,12266]};
 const dryIslands:Record<string,readonly[number,number]>={'2,1':[8405.4427,7734.8514],'4,2':[18760.2651,9627.9794]};
 function areaWater(cell:LandCell,index:number){return outline(new LandUse(new Map(),[new OpenCell({...cell,land:[cell.land[index]!],rivers:[]})]));}
