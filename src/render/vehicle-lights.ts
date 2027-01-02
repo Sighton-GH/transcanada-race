@@ -9,6 +9,8 @@ export function headlampBeam(view:{/** Height of the sun, -1 to 1 (sine of its a
  if(view.tunnel)return 1;
  const dusk=Math.max(0,Math.min(1,(.14-view.sunHeight)/.08));return Math.max(dusk,view.fog>.35||view.precipitation>.45?1:0);
 }
+/** The same visible brake threshold for mesh lamps, pools and replay recording. */
+export const brakeLampsOn=(state:Readonly<Pick<VehicleState,'accelerationMps2'>>,player=false):boolean=>state.accelerationMps2<(player?-.8:-.5);
 /** Lamps of one car: beams as everybody's, and both signals flashing on a wreck. */
 export function lightsOf(state:Readonly<Pick<VehicleState,'destroyed'>>,beam:number,timeS:number,/** The side a driver signals, where that is known. */turn:'none'|'left'|'right'='none',hazards=false):CarLights{const on=timeS%.9<.45,wreck=!!state.destroyed;return{beam:wreck?0:beam,left:on&&(wreck||hazards||turn==='left'),right:on&&(wreck||hazards||turn==='right')};}
 /**

@@ -187,3 +187,22 @@ it('clears the cracks from the glass once the car is repaired, on the player\'s 
   scene.dispose();
  }
 });
+
+it('replays the actual traffic brake lamp at the same acceleration threshold as live rendering',async()=>{
+ const {briefRecord,replayVehicleState}=await import('../src/render/replay-vehicle');
+ const {ReplayRecorder,importReplay,sampleReplay}=await import('../src/race/replay');const {createCampaign}=await import('../src/race/campaign');
+ const engine=new NullEngine(),scene=new Scene(engine),def=getVehicleDefinition('traffic-sedan'),state=createVehicleState(def);
+ const live=createActorVisual(scene,def),replayed=createActorVisual(scene,def),liveGlow=vi.spyOn(live.skin,'glow'),replayGlow=vi.spyOn(replayed.skin,'glow');
+ const campaign=createCampaign({carId:'atlas-v16',vehicleIds:['atlas-v16'],seed:42}),recorder=new ReplayRecorder('fixture','hash');
+ const accelerations=[-.49,-.5,-.51,-.6,-.79,-.8,-.81,0];
+ try{
+  accelerations.forEach((a,i)=>{state.accelerationMps2=a;const base={id:'traffic',carId:def.id,x:0,y:1,z:0,heading:0,speedMps:10,steer:0,wheelAngle:0,damage:0};expect(recorder.record({timeS:i,worldUtcMs:campaign.worldUtcMs+i*1000,progressM:0,weather:campaign.weather,events:[],vehicles:[briefRecord(base,state)]})).toBe(true);});
+  const data=importReplay(recorder.export(),'fixture','hash');
+  for(const [i,a] of accelerations.entries()){
+   state.accelerationMps2=a;const replay=replayVehicleState(sampleReplay(data,i)!.vehicles[0]!);
+   for(const [car,s] of [[live,state],[replayed,replay]] as const){car.update(s,s.accelerationMps2<-.5);car.setLights!({beam:0,left:false,right:false,tail:.5});}
+   const light=(car:typeof live,spy:typeof liveGlow)=>spy.mock.calls.filter(call=>call[0]===car.skin.column('brake-light')).at(-1)?.slice(1);
+   expect.soft(light(replayed,replayGlow),String(a)).toEqual(light(live,liveGlow));
+  }
+ }finally{live.dispose();replayed.dispose();engine.dispose();}
+});

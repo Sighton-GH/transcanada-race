@@ -1,4 +1,5 @@
 import { damageTotalsCar } from '../vehicles/totalled';
+import {brakeLampsOn} from './vehicle-lights';
 import { restoreWheelSound } from '../race/replay-wheel-sound';
 import { readRoadFilm, recordRoadFilm } from '../race/replay-road-film';
 import { replayDestruction } from '../race/replay-destruction';
@@ -22,7 +23,7 @@ export function briefRecord(recorded: ReplayVehicle, vehicle: VehicleState, resp
   const brief: ReplayVehicle = { ...recorded,
     ...(recorded.emergencyLights&&!responseSirenAllowed(responseCrew,vehicle.speedMps)?{siren:false}:{}),
     ...(vehicle.loading?{loading:vehicle.loading}:{}),...(vehicle.rearOpen?{rearOpen:vehicle.rearOpen}:{}),
-    ...(vehicle.doorAngle?{doorAngle:vehicle.doorAngle}:{}),...(vehicle.outside?{outside:true}:{}), ...(vehicle.trailerPoses?{trailerPoses:vehicle.trailerPoses.slice()}:{}), ...(vehicle.hitches?{hitches:vehicle.hitches.slice()}:{}), braking: vehicle.accelerationMps2 < -.8, ...(whole ? {} : { hurt: structuredClone(vehicle.damage) }) }; delete brief.wheels; delete brief.destroyed; delete brief.film; Object.assign(brief,replayDestruction(vehicle),recordRoadFilm(vehicle.film)); return brief;
+    ...(vehicle.doorAngle?{doorAngle:vehicle.doorAngle}:{}),...(vehicle.outside?{outside:true}:{}), ...(vehicle.trailerPoses?{trailerPoses:vehicle.trailerPoses.slice()}:{}), ...(vehicle.hitches?{hitches:vehicle.hitches.slice()}:{}), braking: brakeLampsOn(vehicle), ...(whole ? {} : { hurt: structuredClone(vehicle.damage) }) }; delete brief.wheels; delete brief.destroyed; delete brief.film; Object.assign(brief,replayDestruction(vehicle),recordRoadFilm(vehicle.film)); return brief;
 }
 
 /** Recorded state or deterministic legacy defaults; never the live paused car. */
