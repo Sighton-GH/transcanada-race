@@ -123,7 +123,10 @@ export class NightLights {
    cars.length=used;
   cars.sort((a,b)=>(a.car.player?-1:a.distance)-(b.car.player?-1:b.distance));
   }else cars.length=0;
-  let heads=0;const most=Math.max(1,level.lamps-(s.street>0?level.street:0));
+  // The aircraft's Babylon light is disabled: this shared lamp is the only
+  // pool its visible searchlight cone throws onto the road. Keep one slot for
+  // it in crowded traffic (the street allowance may already leave room).
+  let heads=0;const most=Math.max(1,Math.min(level.lamps-(s.beam?1:0),level.lamps-(s.street>0?level.street:0)));
   if(active)for(const {car:c,distance:d} of cars){
    const on=c.wrecked?0:s.headlights,headX=c.head?.across??c.halfWidthM*.72,headY=c.head?.up??.62,tailX=c.tail?.across??c.halfWidthM*.7,tailY=c.tail?.up??.72,two=c.player&&s.detail>=3;
    if(on>.02){
