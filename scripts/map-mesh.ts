@@ -143,7 +143,13 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
   for(const f of fightingFaces(triangles(tile),{nearM:.002,leastM2:.1,cellM:6}))
     fault(anchor.x+f.at[0],anchor.z+f.at[2],'coplanar area',f.areaM2,f.names.join(' / '));
 }
-export async function inspectMeshes(race:RaceWorld,from:number,to:number,report:Report){
+/** The section owns the tile only if their intervals overlap by length.
+ * A neighbour touching the section endpoint is still needed for seam comparisons,
+ * but must not have its own diagnostics emitted under the wrong section ID. */
+export function ownsAuditTile(interval:readonly [number,number],section:{startM:number;endM:number}):boolean{
+  return Math.min(interval[1],section.endM)>Math.max(interval[0],section.startM);
+}
+export async function inspectMeshes(race:RaceWorld,from:number,to:number,report:Report,section:{startM:number;endM:number}){
   waterAudit.on=true;
   const reader=await collector(race),seen=new Set<string>(),intervals:(readonly [number,number])[]=[];
   try{
@@ -158,7 +164,7 @@ export async function inspectMeshes(race:RaceWorld,from:number,to:number,report:
       }
       const tiles=[...reader.tiles.values()];
       for(const tile of tiles){
-        if(tile.interval[1]<start||tile.interval[0]>Math.min(to,start+8000)||seen.has(tile.id))continue;
+        if(!ownsAuditTile(tile.interval,section)||tile.interval[1]<start||tile.interval[0]>Math.min(to,start+8000)||seen.has(tile.id))continue;
         seen.add(tile.id);intervals.push([tile.interval[0],tile.interval[1]]);inspectTile(race,tile,tiles,report);
       }
     }

@@ -131,6 +131,21 @@ When a settings slider kept focus behind a newly opened dialog, the controller's
 ## Scoped map-audit baseline acceptance (1 January 2027; G02, G23)
 
 An explicit `audit:map --accept --leg ...` used to remove known faults belonging to every other leg; accepting a partial distance interval could also clear a rounded 250 m bucket partly outside the inspected interval. The real CLI fixture reproduced both scope risks. Baseline acceptance now preserves unselected legs and partially covered buckets, while retiring fully inspected buckets. The production known-fault list was not changed. Eight focused CLI cases passed; detailed severity/count matching remains open.
+## Map audit reports one owning section per mesh tile (1 January 2027; G02, G03, G16, G21)
+
+- At the Cache Creek package join (km 364.129), the diagnostic inspected a
+  tile again as the touching neighbour of the next package and labelled its
+  faults with that package's ID. The bounded 362–367 km audit emitted 36 rows,
+  but 16 were duplicate rows with the wrong section ID.
+- Restrict audited tile ownership to positive overlap with the current section;
+  retain touching neighbours as inputs to seam comparisons. All 20 genuine
+  rows remain byte-equivalent except for removal of the incorrect copies.
+  The two-metre water-coverage report is byte-identical. No baseline acceptance,
+  game source, terrain, collision, routes or save changes were made.
+- `tests/map-audit-section.test.ts` checks both sides of a shared endpoint,
+  invalid empty intervals and valid interior and end tiles. The exact bounded
+  map audit still reports 20 known defects. No release or visual pass is implied.
+
 ## Water-course offline diagnostic restored (1 January 2027; G02, G03, G19, G21)
 
 - The source-only water audit stopped with an undefined road-sample directory. Its

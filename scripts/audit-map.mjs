@@ -41,7 +41,7 @@ async function inspect(sec){
     }
   }
   inspectLand(route,packages.find(p=>p.routeId===route.id).world,m.courseAt(route.id),report);
-  await m.inspectMeshes(race,Math.max(sec.startM,1000*Number(from)),Math.min(sec.endM,1000*Number(to)),(s,d,k,v,c,id)=>report(s-sec.offsetM,d,k,v,c,id));
+  await m.inspectMeshes(race,Math.max(sec.startM,1000*Number(from)),Math.min(sec.endM,1000*Number(to)),(s,d,k,v,c,id)=>report(s-sec.offsetM,d,k,v,c,id),sec);
   return faults;
 }
 const sections=race.sections.filter(s=>(!leg||selected?.routeId===s.world.route.id)&&s.endM>=1000*Number(from)&&s.startM<=1000*Number(to));

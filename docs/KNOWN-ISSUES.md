@@ -38,6 +38,19 @@
 - The inactive settings slider adjustment is fixed in the audit candidate and covered by a menu-poll regression. A native controller and browser scene acceptance check remain outstanding.
 - The already-connected controller startup timer also has a focused regression fix. Actual hardware controller coverage remains open.
 - Controller handoff no longer inherits another controller’s held button state in focused and isolated Chromium simulated-input checks.
+## Cache Creek package boundary (1 January 2027; G02, G03, G16)
+
+The bounded 362–367 km map diagnostic now attributes each streamed tile to its
+owning package while still comparing it with its neighbours. It reports 20 known
+fault rows rather than 36 (16 incorrect duplicate attributions). Actual terrain,
+water and pavement remain unchanged: the two join-adjacent tiles still have 162
+and 115 doubled-ground probes, and exposed terrain edge lengths of about 662 m
+and 31 m respectively. These are total edge lengths, not cliff heights. The known
+water seam is about 0.466 m and the pavement boundary mismatch about 0.098 m.
+The Minimum-preset near-road and overhead views do not establish distant terrain
+acceptance or both-direction driving at this join. Do not remove known-fault
+buckets or claim the seam repaired on the strength of the diagnostic correction.
+
 ## Water-course diagnostic candidates (1 January 2027; G02, G03, G19)
 
 The offline diagnostic now executes rather than aborting. All-seven-package source
