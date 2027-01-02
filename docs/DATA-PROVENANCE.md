@@ -1037,3 +1037,35 @@ mapped water outline, or assigned water level is changed. This is a
 bare-earth terrain correction, not a surveyed water stage, complete creek
 reconstruction, or guarantee that the remaining steep rendered water
 facets are physically accurate.
+
+### Lytton Railway Underpass, BC 12 Main Street
+
+The south access road is mapped in OpenStreetMap way 30689314 (version 10,
+Main Street / BC 12) and the two grade-separated railway bridge lines in
+ways 62209438 (version 10) and 1347252583 (version 1), ODbL. The BC Ministry
+of Transportation and Transit Linear Highway Inventory (July 2023,
+Highway 12 distance 0.58 km) identifies the CPR Main Line Railway Underpass
+structure 2177. The public [Commercial Vehicle Routing Tool](https://twm.th.gov.bc.ca/?c=cvrt)
+was inspected January 2, 2027 UTC: Location ID 436, Lytton Railway Underpass,
+network segment 1780072, east lane vertical restriction 5.16 m, west lane
+5.25 m, horizontal restriction 10.37 m. These are published clearances,
+not an absolute survey of the rail level or actual girder thickness.
+The nearby NRCan geodetic levelling marker 89C123 confirms an approximate
+CGVD2013 elevation of 208.432 m beside the road; its coordinates are map
+scaled and the marker is not the road surface itself.
+
+The local modeled rail deck is adjusted in the rail scene generator from
+the existing fitted Main Street pavement and these published clearances,
+retaining the existing modeled 2.3 m girder depth. Both mapped track
+centre lines and the road's surface geometry are retained. Approaches
+are modeled at a bounded gentle grade and faded towards the pre-existing
+ground; they are not surveyed rail profiles. Existing modeled support dimensions are reused at source-mapped bridge
+endpoints where they safely clear the road. Piers are excluded from the
+opening and the invisible extra downward collision allowance is removed
+only on these source-mapped bridge pieces, not on other rail bridges.
+The source bridge is qualitatively confirmed in Google Street View (May
+2026, 55 BC-12, Lytton); no imagery or geometry derived from that imagery
+is used in the game. Native detailed DTM/DSM coverage could not be
+validated at the site; the 30 m source is useful for broad terrain but
+cannot determine the opening. The modeled vertical clearance is derived
+from the official published source, not an invented absolute elevation.
