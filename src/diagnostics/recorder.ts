@@ -48,6 +48,7 @@ export class Recorder {
   private observer?:PerformanceObserver;
   private nextFlush=0;
   private volatile=false;
+  private readonly eventSink=(name:string,value?:unknown)=>this.event(name,value);
   constructor(private signal:AbortSignal,private notify:(message:string)=>void){
     let enabled=false;
     try{enabled=localStorage.getItem(key)==='1';}catch{/* Private browsing. */}
@@ -60,17 +61,24 @@ export class Recorder {
     window.addEventListener('error',e=>this.event('error',e.lineno),{signal});
     window.addEventListener('unhandledrejection',()=>this.event('rejection'),{signal});
     window.addEventListener('pagehide',()=>this.flush(),{signal});
-    signal.addEventListener('abort',()=>{this.stop();this.worker?.terminate();});
+    signal.addEventListener('abort',()=>{const worker=this.worker;try{this.stop();}finally{if(worker)this.retire(worker);}},{once:true});
   }
   markProblem(){
     if(this.active)this.mark=true
     else this.notify('Turn on recording in Settings to mark a problem.')
   }
+  private retire(worker:Worker){
+    if(this.worker!==worker)return;this.worker=undefined;worker.onmessage=worker.onerror=null;
+    try{worker.terminate();}catch{/* The browser has already retired it. */}
+  }
   private open(){
+    if(this.signal.aborted)return;
     if(this.worker)return this.worker;
     try{
       const worker=new Worker(new URL('./journal.worker.ts',import.meta.url),{type:'module',name:'diagnostics'});
+      this.volatile=false;
       worker.onmessage=({data})=>{
+        if(this.worker!==worker||this.signal.aborted)return;
         if(data==='volatile'){this.volatile=true;this.show();return;}
         const link=document.createElement('a');
         link.download='drive-diagnostics.json';
@@ -78,7 +86,7 @@ export class Recorder {
         link.click();
         setTimeout(()=>URL.revokeObjectURL(link.href),30000);
       };
-      worker.onerror=()=>{this.stop();this.worker=undefined;this.notify('Diagnostics worker unavailable.');};
+      worker.onerror=()=>{if(this.worker!==worker||this.signal.aborted)return;this.retire(worker);this.stop(false);this.notify('Diagnostics worker unavailable.');};
       return this.worker=worker;
     }catch{this.notify('Diagnostics worker unavailable.');}
   }
@@ -86,7 +94,7 @@ export class Recorder {
     if(this.badge)this.badge.textContent=this.volatile?'● REC · memory only':'● REC · F8';
   }
   toggle(on:boolean){
-    if(on===this.active)return;
+    if(this.signal.aborted||on===this.active)return;
     if(on&&!this.open())return;
     try{localStorage.setItem(key,on?'1':'0');}catch{this.notify('Recording choice lasts for this tab only.');}
     if(!on){this.stop();return;}
@@ -95,7 +103,7 @@ export class Recorder {
     this.badge=document.createElement('aside');
     this.badge.style.cssText='position:fixed;right:0;top:0;z-index:9999;background:#240911dd;color:white;padding:1px 8px 2px;font:12px/14px monospace;pointer-events:none';
     this.show();document.body.append(this.badge);
-    events.record=(name,value)=>this.event(name,value);
+    events.record=this.eventSink;
     this.event('start',{browser:navigator.userAgent,screen:[screen.width,screen.height,devicePixelRatio]});
     if(typeof PerformanceObserver!=='undefined'){
       this.observer=new PerformanceObserver(list=>{
@@ -106,11 +114,11 @@ export class Recorder {
       this.observer.observe({type:'resource'});
     }
   }
-  private stop(){
-    this.flush();this.active=false;this.badge?.remove();this.observer?.disconnect();
+  private stop(flush=true){
+    if(flush)this.flush();else this.used=0;this.active=false;this.badge?.remove();this.observer?.disconnect();
     this.detach?.();this.engine=undefined;this.detach=undefined;
     this.rows=new Float64Array(0);this.previous=this.pressed=0;this.mark=false;this.context='';this.nextFlush=this.shaders=0;
-    delete events.record;
+    if(events.record===this.eventSink)delete events.record;
   }
   event(event:string,value?:unknown){
     if(this.active)this.worker?.postMessage({at:Date.now(),event,value});
