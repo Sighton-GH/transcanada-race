@@ -24,5 +24,11 @@ export class EyeAdaptation {
   if(this.value===null||!(dtS>=0)||dtS>2)return this.value=wanted;
   const rate=wanted<this.value?1.65:.68;return this.value*=Math.pow(wanted/this.value,1-Math.exp(-rate*dtS));
  }
+ /** The live campaign stays paused during playback; its pause must not
+  * make the recorded camera snap exposure every frame. The recorded clock
+  * still resets adaptation on a backward or long seek through step(). */
+ stepFrame(wanted:number,dtS:number,livePaused:boolean,replaying:boolean):number{
+  return this.step(wanted,livePaused&&!replaying?99:dtS);
+ }
  reset():void{this.value=null;}
 }

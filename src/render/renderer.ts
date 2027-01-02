@@ -612,7 +612,7 @@ export class GameRenderer {
    const bore=tunnelLightAt(this.bores,pos.x,pos.y,pos.z),murk=w.kind==='clear'?0:Math.max(w.fog,w.intensity*.8);this.shelter=bore.open;this.daylight=outside;this.post.setLight(a.sunLight,a.skyLight,bore.open);this.brightness.headlights=headlightNeed(outside,murk,bore.open);this.brightness.street=streetNeed(outside);
    // The eye takes in the road ahead: its own headlights at night, the lamps in a tunnel.
    const onGround=outside*bore.open*(1+1.7*this.whiteness)+bore.lamps+this.brightness.headlights*.05,wanted=eyeExposure(onGround),dt=campaign.elapsedS-this.lastExposureS;this.lastExposureS=campaign.elapsedS;this.lampStepS=leapt||!(dt>=0)?Infinity:dt;
-   setExposure(this.scene.imageProcessingConfiguration,this.eye.step(wanted,dt<0||campaign.paused?99:dt));
+   setExposure(this.scene.imageProcessingConfiguration,this.eye.stepFrame(wanted,dt,campaign.paused,!!this.replayFrame));
    // A frame drawn between restoring a drive and preparing it takes the leap first, and only a slice of the new sky: preparing owes the rest.
    if(leapt)this.skyOwed=true;
    if(this.skyOwed&&this.warming&&this.scene.environmentTexture){this.skyOwed=false;this.atmosphere.leapEnvironment(Math.min(64,this.reflectionSize));}else this.refreshEnvironment(false);}
