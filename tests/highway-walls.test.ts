@@ -4,6 +4,7 @@ import { beforeAll, describe, expect,it } from 'vitest';
 import { compile,output } from '../scripts/highway-walls.mjs';
 import { walls } from '../src/world/generated/highway-walls';
 import { buildWalls } from '../src/world/highway-walls';
+import { highwaySide } from '../src/world/road-links';
 import { MeshBuilder } from '../src/world/interchanges';
 import { raceWorld } from './support/ground-tiles';
 
@@ -33,9 +34,15 @@ describe('retaining walls on each actual route',()=>{
     let built=0;
     for(const w of records){
       const anchor=route.sample(w.from),mesh=new MeshBuilder(anchor);
-      buildWalls(route,w.from,w.from+2,mesh,()=>anchor.y);
+      // Flat relative to each highway carriageway, not the eastbound
+      // centreline: the source-backed west road may lie metres lower.
+      const flat=(x:number,z:number)=>{
+        const at=route.project(x,z,w.from,120),s=at.chainage;
+        return at.lateral<0&&route.hasOppositeCarriageway(s)?highwaySide(route,s,-1).height:at.sample.y;
+      };
+      buildWalls(route,w.from,w.from+2,mesh,flat);
       expect(mesh.indices.length,`${id}/${w.id} flat ground`).toBe(0);
-      buildWalls(route,w.from,w.from+2,mesh,()=>anchor.y+(w.above?6:-6));
+      buildWalls(route,w.from,w.from+2,mesh,(x,z)=>flat(x,z)+(w.above?6:-6));
       if(mesh.indices.length)built++;
     }
     // Hope alone retains the original >10 nonvacuity guarantee,
