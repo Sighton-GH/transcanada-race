@@ -1,0 +1,62 @@
+{
+  "url": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-dtm.tif",
+  "etag": "\"6af5ce3ffc6d44efff8a6c179cca19b3-487\"",
+  "transform": [
+    1.0,
+    0,
+    -2000000.0,
+    0,
+    -1.0,
+    500000.0
+  ],
+  "blocks": [
+    {
+      "row": 40,
+      "col": 307,
+      "compressedOffset": 44169711063,
+      "compressedBytes": 1007212,
+      "compressedSha": "87f71f472896843741e4b6fe00800cebaf6c34a537bfbc56e89389162443047d",
+      "sha256": "21ea7e55fa457226b0999a95c8a07271b23f920f6b79465d6df2e39e4706df0e"
+    },
+    {
+      "row": 41,
+      "col": 307,
+      "compressedOffset": 44483291334,
+      "compressedBytes": 1112254,
+      "compressedSha": "3f691cd738744a1d16368d6fbf7a8390f66486e1fe4e2598363555dc719c586d",
+      "sha256": "a9b610d72ba39701f70a14d3bf682ca2231f16877d3dc6eeebefc36d2421b5ad"
+    }
+  ],
+  "geokeys": {
+    "1024": 1,
+    "1025": 1,
+    "2054": 9102,
+    "3072": 3979,
+    "3076": 9001
+  },
+  "cropGlobalWindow": [
+    20949,
+    157550,
+    21038,
+    157601
+  ],
+  "cropShape": [
+    89,
+    51
+  ],
+  "cropSha256": "f359acdc0c05427c41ba6e72e4110028998961003e2ab6fea74a41f0eaba76b1",
+  "conversion": {
+    "model": "CGG2013a NAD83(CSRS)v6 geoid undulation",
+    "source": "https://cdn.proj.org/ca_nrc_CGG2013an83.tif",
+    "sourceSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+    "sourceRasterScaleApplied": 0.001,
+    "sourceRasterOffsetApplied": 0.0,
+    "license": "https://open.canada.ca/en/open-government-licence-canada",
+    "method": "Apply GeoTIFF band scale/offset before bilinear geoid undulation N; NAD83 ellipsoidal h = CGVD2013 orthometric H + N; published NAD83(CSRS) to WGS84 (2) 3D Helmert",
+    "horizontalTransformationAccuracyMetres": 1,
+    "epochLimitation": "NRN generic NAD83(CSRS) source does not identify coordinate epoch; no sub-metre surveying claim"
+  },
+  "licence": "Open Government Licence \u2013 Canada (CanElevation HRDEM 1m DTM)",
+  "osm": "Petch Creek way202852209 version3",
+  "fwa": "Petch Creek blue line key356262650"
+}

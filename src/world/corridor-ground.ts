@@ -38,6 +38,7 @@ import { fraserWestBankSampler } from './fraser-west-bank-sampler';
 import { newAftonFarGroundSampler } from './new-afton-far-ground';
 import { harperWetlandGroundSampler } from './harper-wetland-ground';
 import { fraser232Survey } from './fraser-232-tributary';
+import { petchCreekGround } from './petch-creek-ground';
 import type { WorldRoute } from './route';
 import { portalHalfWidth, PORTAL_BOX_M, PORTAL_MARGIN_M, PORTAL_TOP_M, TUNNEL_CROWN_M, tunnelSpans } from './tunnel-lining';
 import { flatM } from './flat';
@@ -364,7 +365,8 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
     // The grid is as fine beside a stretch on walls as beside any other.
     for (const set of [bodies, layout]) set.chain(chain.rows, chain.deck ? DECK | FLAT_START | FLAT_END : chain.held && set === bodies ? CAP : SUPPORT | CAP, chain.drop);
   }
-  const naturalAt = (x: number, z: number) => natural.at(x, z)?.height;
+  const petch=route.id==='hwy1-hope-cache-creek-dev-v1'&&start<59000&&end>58500?petchCreekGround(route):undefined;
+  const naturalAt = (x: number, z: number) => { const height=natural.at(x, z)?.height; return height===undefined?undefined:petch?.(x,z,height)??height; };
   const approaches = new Map<string, OverpassApproach>(), plans = overpassPlans(route).filter(p => nearTile(p.ox, p.oz, 700));
   for (const plan of plans) {
     const approach = overpassApproaches(plan, naturalAt);
@@ -536,7 +538,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   const stats = { cells: polygons.length, shared, raised: 0, lowered: 0, joined: 0 };
   for (let v = 0; v < count; v++) {
     if (v % 1024 === 0) yield;
-    const x = vi[v]! * UNIT_M, z = vj[v]! * UNIT_M, r = bodies.at(x, z), drawn = natural.at(x, z)?.height, survey = drawn === undefined ? undefined : drawn + shiftAt(x, z), land = survey ?? (r.foot < Infinity ? r.foot : road.find(x, z).y - 2);
+    const x = vi[v]! * UNIT_M, z = vj[v]! * UNIT_M, r = bodies.at(x, z), drawn = naturalAt(x, z), survey = drawn === undefined ? undefined : drawn + shiftAt(x, z), land = survey ?? (r.foot < Infinity ? r.foot : road.find(x, z).y - 2);
     // Far up a valley side, past everything surveyed, the ground stops.
     if (survey === undefined && road.find(x, z).distance > GROUND_REACH_M) unknown[v] = 1;
     if (r.foot < Infinity) { height[v] = Math.max(Math.min(r.foot, r.hardCap, r.low), Math.min(r.cover, r.hardCap)); firm[v] = 1; continue; }

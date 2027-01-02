@@ -1014,3 +1014,26 @@ under Open Government Licence – Canada; 1 m coverage not validated.
 
 ## Fraser Canyon unnamed tributary near km232.332 (Jan 1 2027)
 Retained 65×65 original HRDEM 1 m bare-earth crop in assets/geodata/fraser-232-tributary, source and SHA receipt adjacent. NRCan CanElevation, Open Government Licence – Canada. The 1 m source and MRDEM30 independently indicate the small unnamed channel and bank lie far above the main Fraser datum here. Source OSM way 202852228 v2 (ODbL) and provincial Freshwater Atlas reach 701221631 identify the tributary, not an assigned water level. Compile with tools/geodata/compile_fraser_232_tributary.py; source-specific callback supplements only missing detailed terrain and caps mistaken high-bank lowering toward the much lower main river. Feathered at the crop boundary, no change to mapped water outlines, highway or rail alignment. Source sample/actual map receipts and remaining local flow flags in the WR015 handoff.
+
+### Petch Creek upstream terrain (Fraser Canyon, km 230.07–230.145)
+
+The Petch Creek reach beside Highway 1 is mapped in OpenStreetMap
+[way 202852209](https://www.openstreetmap.org/way/202852209) version 3
+(NRCan-CanVec-10.0; ODbL) and British Columbia Freshwater Atlas stream
+network blue line key 356262650 (Open Government Licence – British Columbia).
+A local 89×51 native CanElevation HRDEM 1 m DTM crop is retained in
+`assets/geodata/petch-creek-ground/` (Open Government Licence – Canada).
+Its source manifest records the object ETag, exact source pixel window and
+compressed-block/pixel hashes and CGVD2013→WGS84 conversion. The crop is
+compiled every second pixel by `tools/geodata/compile_petch_creek_ground.py`.
+The pre-existing rendered ground at ten sampled source sites was
+6.7–8.8 m above the native ground; the underlying old raw triangles
+were also elevated. The bounded
+replacement is applied in the corridor terrain generator, feathered over
+12 m at its edge and kept outside 12 m of the mapped highway centreline,
+with full weight only beyond 24 m. Normal road formation and inland-water
+construction still follow; no highway, track, culvert or rail alignment,
+mapped water outline, or assigned water level is changed. This is a
+bare-earth terrain correction, not a surveyed water stage, complete creek
+reconstruction, or guarantee that the remaining steep rendered water
+facets are physically accurate.
