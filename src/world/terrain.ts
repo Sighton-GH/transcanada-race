@@ -1,6 +1,7 @@
 import { fetchVerifiedJson, loadWorldManifest, validateWorldManifest } from './route';
 import type { DevelopmentWorld, WorldManifest } from './route';
 import { assertGeodetic } from './geodesy';
+import { cacheCreekJoinSampler } from './cache-creek-join-sampler';
 import type { Geodetic } from './geodesy';
 export interface TerrainPackage {
   schemaVersion: 1;
@@ -28,6 +29,7 @@ export class TerrainGrid {
   readonly rows: number;
   readonly waterLevelLocal: number;
   private readonly corridorGround = new Map<string, number>();
+  private readonly joinGround?: (x: number, z: number, base: number) => number;
   constructor(readonly data: TerrainPackage) {
     const columns = data.columns, rows = data.rows;
     if (data.schemaVersion !== 1 || !Number.isInteger(columns) || !Number.isInteger(rows) || columns < 2 || rows < 2 || columns > 1024 || rows > 1024) throw new Error('Invalid terrain package');
@@ -37,6 +39,7 @@ export class TerrainGrid {
     const validSpacing = Array.isArray(data.renderGridSpacingMetres) && data.renderGridSpacingMetres.length === 2 && denseFiniteElements(data.renderGridSpacingMetres) && data.renderGridSpacingMetres[0]! > 0 && data.renderGridSpacingMetres[1]! > 0;
     if (!validPositions || !Number.isFinite(data.waterLevelLocal) || !validNativeResolution || !validSpacing) throw new Error('Invalid terrain package');
     assertGeodetic(data.origin);
+    this.joinGround = cacheCreekJoinSampler(data.id, data.sourceId, data.origin);
     this.columns = columns; this.rows = rows; this.positions = positions; this.waterLevelLocal = data.waterLevelLocal;
     if (data.corridorGround !== undefined) {
       const ground = data.corridorGround;
@@ -70,7 +73,7 @@ export class TerrainGrid {
         const a = (j * this.columns + i) * 3, b = a + 3, c = a + this.columns * 3, d = c + 3;
         // Triangles (a,c,b) and (b,c,d), the same diagonal used by the terrain builder.
         const y = this.triangleHeight(x, z, a, c, b) ?? this.triangleHeight(x, z, b, c, d);
-        if (y !== undefined) return y;
+        if (y !== undefined) return this.joinGround?.(x, z, y) ?? y;
       }
     }
     return undefined;

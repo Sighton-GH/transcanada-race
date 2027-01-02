@@ -38,6 +38,19 @@
 - The inactive settings slider adjustment is fixed in the audit candidate and covered by a menu-poll regression. A native controller and browser scene acceptance check remain outstanding.
 - The already-connected controller startup timer also has a focused regression fix. Actual hardware controller coverage remains open.
 - Controller handoff no longer inherits another controller’s held button state in focused and isolated Chromium simulated-input checks.
+## Cache Creek far hillside, residual join faults (1 January 2027; G02, G03, G16)
+
+The targeted common native-30 m fallback and boundary correction greatly reduce
+the verified far overlap height separation. The full 362–367 km audit still
+reports 20 known faults. Existing exposed ground edge length totals decrease
+from 693.23 to 680.56 m, but the lengths redistribute (outgoing 662.44 to 510.93 m;
+incoming 30.78 to 169.63 m). Low doubled-ground counts increase (162+115 to
+238+130), partly because the diagnostic only counts gaps between 0.1 and 6 m.
+The exact bounded grid shows 125 fewer overlapping samples with unchanged outer
+rim coverage. Do not interpret this as complete seam closure; inspect and repair
+residual low overlapping/edge geometry and confirm other traversal and hardware
+acceptance. The full-height water and pavement seam flags remain unchanged.
+
 ## Cache Creek package boundary (1 January 2027; G02, G03, G16)
 
 The bounded 362–367 km map diagnostic now attributes each streamed tile to its

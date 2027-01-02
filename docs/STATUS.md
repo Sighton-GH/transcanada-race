@@ -131,6 +131,24 @@ When a settings slider kept focus behind a newly opened dialog, the controller's
 ## Scoped map-audit baseline acceptance (1 January 2027; G02, G23)
 
 An explicit `audit:map --accept --leg ...` used to remove known faults belonging to every other leg; accepting a partial distance interval could also clear a rounded 250 m bucket partly outside the inspected interval. The real CLI fixture reproduced both scope risks. Baseline acceptance now preserves unselected legs and partially covered buckets, while retiring fully inspected buckets. The production known-fault list was not changed. Eight focused CLI cases passed; detailed severity/count matching remains open.
+## Cache Creek southern far-hillside fallback and ownership (1 January 2027; G02, G03, G16)
+
+- Verified the same native 30 m MRDEM source against both final streamed
+  terrain sheets and raw package meshes. At the worst overlap point, neither
+  package's detailed strip covers it; their independently sampled 500 m fallback
+  grids cause a 41.11 m height separation. The nearest-road boundary also
+  excludes the shared transverse line on the inside of the bend.
+- The reproducible bounded MRDEM crop now supplies the southern far hillside
+  in both frames, with a smooth feather preserving the near-road survey. A
+  local physical join rule assigns the far hillside to the shared line at the
+  Cache Creek pair only. No road, route, package hash, or save data changed.
+- On the same 7,245 mesh probe coordinates, overlaps 155 to 30, at distances
+  at least 600 m from the nominal sample route 113 to 23, far maximum separation
+  41.11 to 1.25 m. The one unsupported outer-rim sample is unchanged. The
+  362–367 km map check retains 20 known rows, no new flags. Near-road Cache
+  Creek ground-surface test passes. Existing lower-height overlaps and open
+  edge distribution are not all mended: see known issues and the handoff.
+
 ## Map audit reports one owning section per mesh tile (1 January 2027; G02, G03, G16, G21)
 
 - At the Cache Creek package join (km 364.129), the diagnostic inspected a

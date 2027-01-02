@@ -1,0 +1,62 @@
+{
+  "url": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif",
+  "etag": "\"1bf055857edce86b1311967c8d88395e-9997\"",
+  "transform": [
+    30.0,
+    0,
+    -2500020.0,
+    0,
+    -30.0,
+    4000020.0
+  ],
+  "shape": [
+    166668,
+    185220
+  ],
+  "tileRow": 222,
+  "tileCol": 46,
+  "tileIndex": 80410,
+  "compressedOffset": 67087972152,
+  "compressedBytes": 1120834,
+  "compressedSha": "0dffa7d7a4e94ea0375ee10d0ddfd68532bf0dedb1b2cb69fd4a0d335a91423a",
+  "sha256": "713d268b312fbc7f725963883c4a49ab2307ae5aeb794be3bf98c2dbc4c621d2",
+  "geokeys": {
+    "1024": 1,
+    "1025": 1,
+    "2054": 9102,
+    "3072": 3979,
+    "3076": 9001
+  },
+  "centerValue": 481.1631164550781,
+  "nodata": -32767,
+  "cropBlockWindow": [
+    410,
+    59,
+    487,
+    136
+  ],
+  "cropGlobalWindow": [
+    114074,
+    23611,
+    114151,
+    23688
+  ],
+  "cropSha256": "2be4175ef6619ec2ce6b98edadca97976e59a10f648aa765672d164a487f2e9a",
+  "cropShape": [
+    77,
+    77
+  ],
+  "encoding": "row-major little endian float32 CGVD2013 orthometric metres",
+  "licence": "https://open.canada.ca/en/open-government-licence-canada",
+  "attribution": "Natural Resources Canada, CanElevation MRDEM 30 m DTM. In part produced using Copernicus WorldDEM-30 \u00a9 DLR e.V. 2010\u20132014 and \u00a9 Airbus Defence and Space GmbH 2014\u20132018, provided under COPERNICUS by the European Union and ESA; all rights reserved.",
+  "sourceRasterCRS": "EPSG:3979 NAD83(CSRS) / Canada Atlas Lambert",
+  "sourceVerticalDatum": "CGVD2013 orthometric metres",
+  "verticalConversion": {
+    "source": "https://cdn.proj.org/ca_nrc_CGG2013an83.tif",
+    "sha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+    "implementation": "tools/geodata/vertical.py",
+    "approximateHorizontalAccuracyMetres": 1
+  },
+  "acquiredUTC": "2027-01-01",
+  "sourceCorrectionRegion": "Far southern hillside at Cache Creek package join, feathered 450\u2013550 m away from nearest source highway station and south of 50.8075 degrees; zero weight at raster crop perimeter."
+}

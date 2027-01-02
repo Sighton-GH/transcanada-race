@@ -898,3 +898,23 @@ The full westbound compiler also regenerated unrelated centimetre-level values. 
 ### Port Mann south approaches – provincial concrete guardrails
 
 The pinned [BC MOT Guardrail inventory](https://open.canada.ca/data/en/dataset/05f715cf-3fea-47f8-a2b2-c98362dc78f3) (Open Government Licence – British Columbia) response is archived in `assets/geodata/bc-mot-port-mann-guardrails-source.geojson.gz`; 19 records were returned from WFS 2.0 `pub:WHSE_IMAGERY_AND_BASE_MAPS.MOT_GUARDRAILS_SP` using CQL `HIGHWAY_NUMBER='1' AND BBOX(GEOMETRY,-122.840,49.194,-122.789,49.233,'EPSG:4326')`, count 1000, output application/json, EPSG:4326. Gzip SHA-256 `33ecc273ba8d1f27565dbcfad3fa485b060a2d44c80c6aae02ff3dd6ac9dc1ce`; raw SHA-256 `9fdb62bc147d2ad2dbf45768880df13c367ff3b17838847f42c61c6b150f9ed1`. The geometry is referenced to the directional carriageway, not the physical barrier edge. The source endpoints were projected to the corrected route station and assigned to east/west by proximity to their respective centres. Concrete right-shoulder records use the stated 690 or 810 mm height. The eastbound record 3213659 spans two anchor sections and includes the short 3213660 record; contiguous 3213661 pieces are combined. Westbound 3213707 is a distinct outside shoulder run. Other/unknown types, internal median records, and unlisted intervals do not establish an additional outside concrete barrier. Existing merge and yard opening exclusions take precedence so that a barrier never extends across a usable connection.
+### Cache Creek package-join ground fallback (1 January 2027)
+
+A bounded southern hillside was compared at real geographic coordinates with the
+same NRCan MRDEM 30 m DTM used by both compiled legs. The independently spaced
+500 m whole-leg grids extrapolate significantly different heights where neither
+raw road-strip terrain mesh has coverage. The retained 77 × 77 native-pixel crop
+`assets/geodata/cache-creek-join-ground/mrdem-30-crop.f32` is row-major little-endian
+CGVD2013 metres from raster tile row222/column46 (source ETag and range, original
+block digest, exact crop window and checksum in `source.json`). It is licensed
+under Open Government Licence – Canada; source attribution retained. Provincial
+LiDAR index returned no intersecting DEM tiles; the federal HRDEM block at the
+join was nodata. No finer source resolution is claimed.
+
+`python3 tools/geodata/compile_cache_creek_join.py` regenerates the localized
+patch using the existing CGG2013a conversion and published route station samples.
+Both package frames query the same geographical native-point triangles. The patch
+fades at its outer 240 m, at 450–550 m from the nearest source highway station,
+and north of the verified southern hillside. Detailed corridor survey and
+unchanged package manifests remain in place. This is a correction of the fallback
+terrain representation, not surveyed road geometry or a change of save datum.

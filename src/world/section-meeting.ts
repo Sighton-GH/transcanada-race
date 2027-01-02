@@ -36,6 +36,12 @@ const smooth = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u 
 export function sectionMeeting(a: Section, b: Section, own: Section, tilesM: readonly number[] = []): SectionMeeting {
   const sharedM = Math.min(SHARED_M, ...tilesM), fadeM = sharedM * FADE;
   const mine = own === a, at = b.startM, end = a.route.sample(at - a.offsetM), ux = Math.sin(end.heading), uz = Math.cos(end.heading), y = own.route.sample(at - own.offsetM).y;
+  // On the inside hillside of the Cache Creek bend the nearest highway point
+  // can be over a kilometre before the join, even on the shared transverse
+  // boundary itself. The native 30 m crop covers this bounded far hillside in
+  // both frames; give it one shared boundary instead of two independently
+  // owned sheets. Leave the near-road formation and other sections unchanged.
+  const cacheCreek = a.route.id === 'hwy1-hope-cache-creek-dev-v1' && b.route.id === 'hwy1-cache-creek-kamloops-dev-v1';
   const aToB = a.route.frame.transformTo(b.route.frame), bToA = b.route.frame.transformTo(a.route.frame), bend = sectionJoinBend(a.route, at - a.offsetM, b.route, at - b.offsetM), localAt = at - b.offsetM;
   /** How far the start of the second section is moved onto the end of the first, at a place in its own frame. */
   const moved = (x: number, z: number) => { const p = b.route.project(x, z, localAt + JOIN_BLEND_M / 2, JOIN_BLEND_M + 1500), into = p.chainage - localAt; return into < JOIN_BLEND_M ? joinOffset(bend, { x, z }, into, p.lateral, p.sample.heading) : undefined; };
@@ -54,6 +60,8 @@ export function sectionMeeting(a: Section, b: Section, own: Section, tilesM: rea
   /** Along whichever of the two roads is nearer, each counted only on its own side of the join. The background worker knows no joined road. */
   const measured = (x: number, z: number) => {
     const { inA, inB } = both(x, z), endA = at - a.offsetM, start = b.route.sample(localAt);
+    const ahead = (inA.x-end.x)*ux + (inA.z-end.z)*uz, aside=(inA.x-end.x)*uz-(inA.z-end.z)*ux;
+    if(cacheCreek && aside>500 && aside<875 && Math.abs(ahead)<sharedM) return ahead;
     const back = a.route.project(inA.x, inA.z, endA, 3000), on = b.route.project(inB.x, inB.z, localAt, 3000);
     const before = back.chainage <= endA ? back.distance : Math.hypot(inA.x - end.x, inA.z - end.z), after = on.chainage >= localAt ? on.distance : Math.hypot(inB.x - start.x, inB.z - start.z);
     return before <= after ? Math.min(0, back.chainage - endA) : Math.max(0, on.chainage - localAt);
