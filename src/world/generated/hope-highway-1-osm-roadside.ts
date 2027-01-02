@@ -17,7 +17,7 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   "bytes": 3691588
  },
  "counts": {
-  "overrides": 463,
+  "overrides": 462,
   "waterRows": 3363,
   "buildings": 13720
  },
@@ -437,13 +437,6 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 46600,
-   "toM": 46800,
-   "side": -1,
-   "profile": "open-grass",
-   "osmClass": "grass"
-  },
-  {
-   "fromM": 46800,
    "toM": 47000,
    "side": -1,
    "profile": "riparian-woodland",
