@@ -14,7 +14,7 @@ import {settleVerges} from '../world/verge-clearance';
 import {hangWires,roadsidePosts,signPosts} from '../world/roadside-damage';
 import { fillTileForest } from '../render/look/forest-fill';
 import { vergeStrips } from '../render/look/verge-strips';
-import { NationalStreamingCoordinator } from '../world/national-streaming';
+import { NationalStreamingCoordinator, isPassingFailure } from '../world/national-streaming';
 import type { NationalDemand, NationalInstallationContext, NationalInstaller, NationalOccupiedSpan, NationalReadiness, NationalStagedTile, NationalStreamingOptions } from '../world/national-streaming';
 import { CHAPTER_SOURCE_BUDGET, HANDOFF_RETENTION_METRES, parseNationalManifest, type NationalManifest } from '../world/national-data';
 import type { NationalTileData, NationalTileDescriptor, PilotSurfaceKind } from '../world/national-data';
@@ -580,18 +580,32 @@ function layBankRails(route: WorldRoute, leases: PilotSurfaceLease[], use: LandU
 
 /** Longest a road tile waits for the scenery that stands on it: the road matters more, and goes on without. */
 const SCENERY_WAIT_MS = 12_000;
+/** Keep optional scenery requests from repeatedly delaying tile preparation during an outage. */
+const SCENERY_RETRY_MS = 30_000;
 /**
- * The OpenStreetMap roadside file of a route (water and buildings beside the road), or
- * null when the route has none or it cannot be read. Scenery only: a failure leaves the
- * modelled planting and no buildings, and is reported once.
+ * One lazy, shared OpenStreetMap roadside load per route/section. Cache success and
+ * permanent package failures, but allow later tiles to retry a passing outage.
+ * Tiles prepared without scenery stay valid until they are ordinarily rebuilt.
  */
-export async function roadsideFor(route: WorldRoute, worldFetch: typeof fetch): Promise<OsmRoadside | null> {
+export function lazyRoadsideFor(route: WorldRoute, worldFetch: typeof fetch): () => Promise<OsmRoadside | null> {
   const index = OSM_ROADSIDE_BY_ROUTE[route.id];
-  if (!index?.available || (route.id === HOPE_HIGHWAY_1_OSM_ROADSIDE.routeId && !route.endsAtHope)) return null;
-  try { return await loadOsmRoadside(index, stallLimited(worldFetch, SCENERY_WAIT_MS)); } catch (error) {
-    console.warn('OpenStreetMap roadside file unavailable; drawing the modelled planting without buildings', error);
-    return null;
-  }
+  if (!index?.available || (route.id === HOPE_HIGHWAY_1_OSM_ROADSIDE.routeId && !route.endsAtHope)) return () => Promise.resolve(null);
+  let started: Promise<OsmRoadside | null> | undefined, retryAfter = Infinity, warned = false;
+  return () => {
+    if (!started || performance.now() >= retryAfter) {
+      // A new request owns the cache until it settles; adjacent tiles share it.
+      retryAfter = Infinity;
+      started = loadOsmRoadside(index, stallLimited(worldFetch, SCENERY_WAIT_MS)).catch(error => {
+        if (isPassingFailure(error)) retryAfter = performance.now() + SCENERY_RETRY_MS;
+        if (!warned) {
+          warned = true;
+          console.warn('OpenStreetMap roadside file unavailable; drawing the modelled planting without buildings', error);
+        }
+        return null;
+      });
+    }
+    return started;
+  };
 }
 
 /**
@@ -824,9 +838,10 @@ export class WorldStreamingPilot {
       const counts: InstallationCounts = { peakInstalledTiles: 0 };
       const meshOrigins = new Map<string, Geodetic>();
       const rendererRef: { current: PilotRenderer | null } = { current: renderer };
-      const roadside = roadsideFor(route, worldFetch);
+      // Scenery only: each file is fetched when the first tile of its section needs it.
+      const roadsideNow = lazyRoadsideFor(route, worldFetch);
       // A joined race route reads each section's roadside file from that section's folder.
-      const sectionRoadside = new Map((sections ?? []).map(section => [section, roadsideFor(section.route, section.fetch)] as const));
+      const sectionRoadside = new Map((sections ?? []).map(section => [section, lazyRoadsideFor(section.route, section.fetch)] as const));
       const sectionLand = new Map((sections ?? []).map(section => [section, new LandUseMap(new LandCells(section.route.id, stallLimited(section.fetch, SCENERY_WAIT_MS)))] as const));
       let workshop: TileWorkshop | null = null;
       const releaseGround = (id:string, ground: GroundNeighbour | undefined, lineSheet: LineSheet | undefined) => () => {
@@ -1078,7 +1093,7 @@ export class WorldStreamingPilot {
             const ground = leases.find(l => l.kind === 'terrain');
             const scenery = sceneryFor(ownRoute.id);
             if (ground) ground.mesh = { ...ground.mesh, groundCover: groundCoverGroups(scenery, ownRoute, ground.mesh.positions, ground.mesh.indices, ground.anchor, [local.startChainage, local.endChainage]) };
-            const osm = await withoutWaiting(sectionRoadside.get(section) ?? Promise.resolve(null), SCENERY_WAIT_MS);
+            const osm = await withoutWaiting(sectionRoadside.get(section)?.() ?? Promise.resolve(null), SCENERY_WAIT_MS);
             assertActive(signal);
             assertActive(context.signal);
             // The mapped land: keeps the trees off fields, streets and water, and grows what stands beyond them.
@@ -1152,7 +1167,7 @@ export class WorldStreamingPilot {
               lease.accountedBytes = lease.kind === 'building' || lease.kind === 'roof' ? buildingAccounting(lease.mesh, lease.mesh.facades ?? []) : surfaceAccounting(lease.mesh.positions.length, lease.mesh.indices.length, lease.uvs.length).totalBytes;
             }
           } else {
-            const osm = await roadside;
+            const osm = await roadsideNow();
             assertActive(signal);
             layBankRails(route, leases, null);
             assertActive(context.signal);
