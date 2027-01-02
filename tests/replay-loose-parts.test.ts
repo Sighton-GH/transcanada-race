@@ -41,3 +41,22 @@ it('interpolates actual loose wheel poses from Rapier without dragging a repaire
   expect(sampleReplay(newlyDetached,.05)!.vehicles[0]!.presentation!.damage.loose!.slice(0,7)).toEqual(Array(7).fill(0));
  }finally{actorVisual.dispose();playerVisual.dispose();engine.dispose();physics.dispose();}
 });
+
+it('rejects malformed released-parts poses before the renderer or recorder can consume them',()=>{
+ const def=getVehicleDefinition('atlas-v16'),state=createVehicleState(def),campaign=createCampaign({carId:def.id,vehicleIds:[def.id],seed:42});state.damage.structure=.9;state.damage.wheels.frontLeft=1;state.damage.loose=Array(42).fill(0);state.damage.loose[6]=1;
+ const base:ReplayVehicle={id:'player',carId:def.id,x:0,y:1,z:0,heading:0,speedMps:0,steer:0,wheelAngle:0,damage:0,presentation:captureVehiclePresentation(state)};
+ const frame={timeS:0,worldUtcMs:campaign.worldUtcMs,progressM:0,weather:campaign.weather,events:[],vehicles:[base]};
+ const recorder=new ReplayRecorder('fixture','hash');expect(recorder.record(frame)).toBe(true);
+ const data=recorder.snapshot();
+ for(const [index,value] of [[0,1e100],[1,-1e100],[6,1e100],[3,10]] as const){
+  for(const brief of [false,true]){
+   const bad=structuredClone(data);const recorded=bad.frames[0]!.vehicles[0]!;
+   if(brief){recorded.id='traffic';recorded.hurt=recorded.presentation!.damage;delete recorded.presentation;}
+   const damage=recorded.presentation?.damage??recorded.hurt!;damage.loose![index]=value;
+   expect.soft(()=>importReplay(JSON.stringify(bad),'fixture','hash')).toThrow(/loose part poses/);
+   const fresh=new ReplayRecorder('fixture','hash');expect.soft(()=>fresh.record(bad.frames[0]!)).toThrow(/loose part poses/);expect(fresh.snapshot().frames).toHaveLength(0);
+  }
+ }
+ // Legit physical unit and inactive zero slots, including old recordings, survive.
+ expect(importReplay(recorder.export(),'fixture','hash')).toEqual(data);
+});

@@ -322,7 +322,17 @@ function validateDamage(d: DamageState, vehicle: ReplayVehicle): void {
     if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error('Invalid replay component damage');
   }
   if(!validFlats(d))throw new Error("Invalid replay punctures");
-  if(d.loose!==undefined&&(!Array.isArray(d.loose)||d.loose.length!==42||!d.loose.every(Number.isFinite)))throw new Error("Invalid loose part poses");
+  if(d.loose!==undefined){
+    if(!Array.isArray(d.loose)||d.loose.length!==42||!d.loose.every(Number.isFinite))throw new Error("Invalid loose part poses");
+    // Rapier supplies six world positions and unit quaternions. A zero turn
+    // is the dormant slot: accepting enormous finite numbers or a non-unit
+    // active turn can overflow the renderer's float32 world matrices.
+    for(let k=0;k<42;k+=7){
+      const a=d.loose,n=Math.hypot(a[k+3],a[k+4],a[k+5],a[k+6]);
+      for(let i=0;i<3;i++)if(!within(a[k+i],-REPLAY_NUMERIC_LIMITS.positionM,REPLAY_NUMERIC_LIMITS.positionM))throw new Error("Invalid loose part poses");
+      if(n!==0&&Math.abs(n-1)>.01)throw new Error("Invalid loose part poses");
+    }
+  }
   if(d.dents!==undefined&&(!Array.isArray(d.dents)||d.dents.length!==46||!d.dents.every(v=>Number.isFinite(v)&&v>=0&&v<=1)))throw new Error("Invalid replay contact grid");
   if (vehicle.damage !== d.body) throw new Error('Conflicting replay body damage');
 }
