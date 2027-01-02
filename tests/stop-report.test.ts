@@ -17,6 +17,13 @@ describe('what a freeze is put down to', () => {
   it('does not blame a short piece of work for a long freeze', () => {
     expect(freezeCause(freeze({ work: [{ ...draw, endMs: 1300, shaders: 3 }] })).known).toBe(false);
   });
+  it('does not blame a long task that ended just inside the measured freeze window',()=>{
+    const old={atMs:0,endMs:1100,what:WORK.draw,shaders:6};
+    // A 5000 ms task overlapping only the last 100 ms of this freeze.
+    const longer={atMs:-3900,endMs:1100,what:WORK.draw,shaders:12};
+    expect(freezeCause(freeze({work:[old,longer]})).known).toBe(false);
+    expect(freezeCause(freeze({work:[longer,draw]})).text).toBe('The game was busy drawing the picture for 3.3 seconds.');
+  });
   it('tells a sleeping computer, a resting tab and a picture that did not come from each other', () => {
     expect(freezeCause(freeze({ sleptMs: 60_000 })).text).toMatch(/asleep/);
     expect(freezeCause(freeze({ hidden: true })).text).toMatch(/background/);
@@ -36,6 +43,18 @@ describe('what is kept for it while driving', () => {
     const from = time.now; log.alive(from); time.pass(3000); shaders += 5; log.did(WORK.draw, from, time.now); time.pass(5); log.alive(time.now);
     const found = log.freeze(from, time.now, 'raf-interval'); expect(found.work).toEqual([{ atMs: from, endMs: from + 3000, what: WORK.draw, shaders: 5 }]); expect(found.shaders).toBe(5); expect(found.blockedMs).toBe(3005); expect(freezeCause(found).text).toMatch(/5 new graphics programs/);
     expect(log.lines(time.now).join('\n')).toMatch(/drawing the picture 3000 ms with 5 shaders built \(0\.0 s before\)/);
+  });
+  it('counts only the part of a browser long task that overlaps this freeze',()=>{
+    class ReportedTasks {
+      static supportedEntryTypes=['longtask'];
+      observe(){}
+      takeRecords(){return [{startTime:0,duration:1100}] as PerformanceEntry[];}
+      disconnect(){}
+    }
+    vi.stubGlobal('PerformanceObserver',ReportedTasks);
+    const log=new StopLog(()=>0);
+    const result=log.freeze(1000,4400,'raf-interval');
+    expect(result.longTaskMs).toBe(100);
   });
   it('knows a page that went on without a picture from one that slept', () => {
     const time = clock(), log = new StopLog(() => 0); log.start(time.now); const from = time.now; for (let i = 0; i < 130; i++) { time.pass(16); log.alive(time.now); } expect(log.freeze(from, time.now, 'timer-presentation-age')).toMatchObject({ blockedMs: 0, sleptMs: 0 });

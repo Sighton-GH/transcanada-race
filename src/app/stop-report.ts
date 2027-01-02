@@ -67,7 +67,7 @@ export class StopLog {
   if(this.observer)this.took(this.observer.takeRecords());
   const within=this.gaps.filter(gap=>overlap(fromMs,toMs,gap.fromMs,gap.toMs)>0),tasks=this.tasks.filter(task=>overlap(fromMs,toMs,task.atMs,task.atMs+task.ms)>0),work=this.work.filter(item=>overlap(fromMs,toMs,item.atMs,item.endMs)>0),built=this.shaders()-this.shadersThen;
   return {fromMs,toMs,source,work,blockedMs:within.reduce((sum,gap)=>sum+overlap(fromMs,toMs,gap.fromMs,gap.toMs),0),sleptMs:within.reduce((sum,gap)=>sum+gap.sleptMs,0),
-   hidden:this.hiddenAt!==null&&this.hiddenAt<toMs||overlap(fromMs,toMs,this.hiddenFrom,this.hiddenTo)>0,longTaskMs:this.observer?Math.max(0,...tasks.map(task=>task.ms)):null,
+   hidden:this.hiddenAt!==null&&this.hiddenAt<toMs||overlap(fromMs,toMs,this.hiddenFrom,this.hiddenTo)>0,longTaskMs:this.observer?Math.max(0,...tasks.map(task=>overlap(fromMs,toMs,task.atMs,task.atMs+task.ms))):null,
    shaders:work.reduce((sum,item)=>sum+item.shaders,built)};
  }
  /** The last things that happened and the last long pieces of work, as seen from `nowMs`. */
@@ -86,10 +86,12 @@ export function freezeCause(freeze:Freeze):{text:string;known:boolean;graphics:b
  if(ms<0)return said('The computer’s clock jumped back.');
  if(freeze.sleptMs>1000)return said('The computer was asleep, or its clock was changed.');
  if(freeze.hidden)return said('The browser had put this tab to rest in the background.');
- const longest=freeze.work.reduce<LongWork|null>((most,item)=>!most||item.endMs-item.atMs>most.endMs-most.atMs?item:most,null),took=longest?longest.endMs-longest.atMs:0;
+ const inFreeze=(item:LongWork)=>overlap(freeze.fromMs,freeze.toMs,item.atMs,item.endMs);
+ const longest=freeze.work.reduce<LongWork|null>((most,item)=>!most||inFreeze(item)>inFreeze(most)?item:most,null),took=longest?inFreeze(longest):0;
  if(longest&&took>=ms/2){
-  if(longest.shaders>0)return said(`The game was busy ${longest.what} for ${spoken(took)}. It built ${longest.shaders} new graphics programs (shaders) in that time, which is the likely cause.`,true);
-  return said(`The game was busy ${longest.what} for ${spoken(took)}.`,longest.what===WORK.draw);
+  const partly=took<longest.endMs-longest.atMs;
+  if(longest.shaders>0&&!partly)return said(`The game was busy ${longest.what} for ${spoken(took)}. It built ${longest.shaders} new graphics programs (shaders) in that time, which is the likely cause.`,true);
+  return said(`The game was busy ${longest.what} for ${spoken(took)}${partly?' of the freeze':''}.`,longest.what===WORK.draw);
  }
  // The timer went on all the while, so the game could work: it was the picture that did not come.
  if(freeze.blockedMs<ms/4)return said('The game itself kept running, but the browser asked for no new picture. The graphics card, its driver or the browser did not answer in time.',true);
