@@ -1,4 +1,4 @@
-import {recoveryCue,type RecoveryCue} from '../race/recovery-visuals';
+import {recoveryCableLength,recoveryCue,recoveryTowLength,type RecoveryCue} from '../race/recovery-visuals';
 import type {ReplayFrame,ReplayVehicle} from '../race/replay';
 import {getVehicleDefinition} from '../vehicles';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
@@ -68,19 +68,25 @@ export function winches(scene:Scene){
     m.position.set(p.x-origin.x,s.base-origin.y+s.height/2,p.z-origin.z);
     m.rotation.y=v.heading;m.scaling.set(Math.max(d.widthM,d.heightM)+.5,s.height,d.lengthM+.65);
    }
+   // Historical files still decode, but stale offsets or endpoints separated
+   // by a geometry migration cannot stretch meshes across the landscape.
    if(cue.anchorOffset&&used<cables.length){
-    const {x,z}=cue.anchorOffset,c=Math.cos(v.heading),sn=Math.sin(v.heading);
-    const a={x:p.x+c*x+sn*z,z:p.z-sn*x+c*z},b=p,m=cables[used++];
-    m.position.set((a.x+b.x)*.5-origin.x,b.y-origin.y-.25,(a.z+b.z)*.5-origin.z);
-    m.rotation.set(0,Math.atan2(b.x-a.x,b.z-a.z),0);
-    m.scaling.z=Math.hypot(b.x-a.x,b.z-a.z);m.setEnabled(true);
+    const {x,z}=cue.anchorOffset,length=recoveryCableLength(x,z);
+    if(length!==undefined){
+     const c=Math.cos(v.heading),sn=Math.sin(v.heading),a={x:p.x+c*x+sn*z,z:p.z-sn*x+c*z},b=p,m=cables[used++];
+     m.position.set((a.x+b.x)*.5-origin.x,b.y-origin.y-.25,(a.z+b.z)*.5-origin.z);
+     m.rotation.set(0,Math.atan2(b.x-a.x,b.z-a.z),0);
+     m.scaling.z=length;m.setEnabled(true);
+    }
    }
    if(target&&used<cables.length){
-    const a=p,b=target,m=cables[used++];
-    const x=b.x-a.x,y=b.y-a.y+.55,z=b.z-a.z;
-    m.position.set((a.x+b.x)*.5-origin.x,(a.y+b.y)*.5-origin.y-.275,(a.z+b.z)*.5-origin.z);
-    m.rotation.set(-Math.atan2(y,Math.hypot(x,z)),Math.atan2(x,z),0);
-    m.scaling.z=Math.hypot(x,y,z);m.setEnabled(true);
+    const a=p,b=target,length=recoveryTowLength(a,b);
+    if(length!==undefined){
+     const x=b.x-a.x,y=b.y-a.y+.55,z=b.z-a.z,m=cables[used++];
+     m.position.set((a.x+b.x)*.5-origin.x,(a.y+b.y)*.5-origin.y-.275,(a.z+b.z)*.5-origin.z);
+     m.rotation.set(-Math.atan2(y,Math.hypot(x,z)),Math.atan2(x,z),0);
+     m.scaling.z=length;m.setEnabled(true);
+    }
    }
   };
   if(replay)for(const v of replay.vehicles){
