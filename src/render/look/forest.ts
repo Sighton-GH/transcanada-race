@@ -33,6 +33,7 @@ import {Verge} from './verge';
 import {fallRevision,falls,landFalls,leanCard,tilt,type Fall} from '../../world/tree-fall';
 import {CloseTrees} from './close-trees';
 import {CLOSE_WHOLE} from './close-reach';
+import {PLANTED_WHOLE} from '../vegetation-selection';
 import type {SolidLand} from '../../world/solid-land';
 
 /** Where a tile lies: its longitude and latitude, and what to add to a height in the route's frame for metres above the sea. */
@@ -589,7 +590,12 @@ export class Forest {
   // `d` is how near a tree can come, by its own measure of far (nearReachOf), before the next choice: whatever can come within reach by then gets its model now.
   const {goX,goZ}=this.at!,ahead=goX||goZ?CHOOSE_M+STEP_AT_MOST_M:0,near:{t:ForestTree;d:number}[]=[],shadow=sunY>.03?level.shadowM:0,within=level.nearM*CHANGE_ENDS,cast=this.casting;cast.count=0;
   const look=(trees:readonly ForestTree[],castM=shadow)=>{for(const t of trees){const dx=t.x-x,dz=t.z-z,d=dx*dx+dz*dz;if(within>0&&d<(within*2+CHOOSE_M*2)**2){const on=clamp(dx*goX+dz*goZ,0,ahead),e=(Math.hypot(dx-goX*on,dz-goZ*on)-ASIDE_M)/nearReachOf(TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M);if(e<within)near.push({t,d:e});}if(d<castM*castM&&t.heightM>1.2&&(!this.leaning.has(t)||this.grounded.has(t)))cast.add(t,d,castM);}};
-  look(this.plantedTrees);
+  // A selected tree can already be wholly faded out of the planted-card
+  // budget. Like close-tree shadows, stop its shade before that visual edge,
+  // retaining enough margin for the camera's next selection.
+  const plantedReach=this.state.plantedReachM;
+  const plantedShadow=plantedReach>0?Math.min(shadow,plantedReach*PLANTED_WHOLE,Math.max(0,plantedReach-CHOOSE_M-ASIDE_M)):shadow;
+  look(this.plantedTrees,plantedShadow);
   // Whole batches out of reach of both lists are left out unread; the order of the rest stays, for the sort's ties.
   const radius=Math.max(shadow,within>0?within*2+CHOOSE_M*2:0);
   for(const tile of this.tiles.values())for(const part of tile.parts)if(withinReach(part.bounds,x,z,radius))look(part.trees);
