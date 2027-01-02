@@ -51,9 +51,12 @@ interface Waiting { /** What has come of the tile so far. */ readonly surfaces: 
 
 /** A worker that has not answered a request for this long is given up. */
 const SILENT_MS = 30_000;
+/** Opening reads all package headers; allow longer than an individual tile. */
+const OPENING_MS = 90_000;
 
 export class TileWorkshop {
   private state: 'opening' | 'ready' | 'broken' = 'opening';
+  private readonly openingTimer: ReturnType<typeof setTimeout>;
   private readonly waiting = new Map<number, Waiting>();
   private nextId = 1;
   /** Tiles the page prepared itself, by the request that told the worker. */
@@ -62,7 +65,7 @@ export class TileWorkshop {
   constructor(private readonly port: WorkshopPort, lengthM: number) {
     port.onmessage = event => {
       const reply = event.data;
-      if (reply.type === 'ready') { if (this.state === 'opening') this.state = 'ready'; } else if (reply.type === 'broken') this.fail(reply.message);
+      if (reply.type === 'ready') { if (this.state === 'opening') { clearTimeout(this.openingTimer); this.state = 'ready'; } } else if (reply.type === 'broken') this.fail(reply.message);
       else {
         const waiting = this.waiting.get(reply.id); if (!waiting) return;
         if (reply.type === 'part') { unpack(waiting.surfaces, reply.parcel); return; }
@@ -71,7 +74,9 @@ export class TileWorkshop {
       }
     };
     port.onerror = event => { this.fail(event.message || 'The worker stopped'); };
-    port.postMessage({ type: 'open', lengthM, pack3 });
+    this.openingTimer = setTimeout(() => this.fail('no opening acknowledgement'), OPENING_MS);
+    try { port.postMessage({ type: 'open', lengthM, pack3 }); }
+    catch (error) { this.fail(String(error)); }
   }
   /** Null where workers are unavailable or the device has little memory to spare for a second copy of the road data. */
   static start(lengthM: number): TileWorkshop | null {
@@ -146,6 +151,7 @@ export class TileWorkshop {
   private fail(message: string): void {
     if (this.state === 'broken') return;
     this.state = 'broken';
+    clearTimeout(this.openingTimer); this.standing.clear();
     console.warn(`The road tile worker stopped (${message}); tiles are prepared on the page`);
     this.port.terminate();
     for (const entry of [...this.waiting.values()]) entry.settle(null);
@@ -153,6 +159,7 @@ export class TileWorkshop {
   dispose(): void {
     if (this.state === 'broken') return;
     this.state = 'broken';
+    clearTimeout(this.openingTimer); this.standing.clear();
     this.port.terminate();
     for (const entry of [...this.waiting.values()]) entry.settle(null);
   }
