@@ -37,6 +37,7 @@ import { ferryLot } from './ferry-terminal';
 import { servicePavement } from './service-pavement';
 import { flatM } from './flat';
 import type {SourceLaneTransfer} from './lane-survey';
+import {ir17RoadGround} from './ir17-road-ground';
 
 export type LinkCarriageway = 'with' | 'against';
 export type LinkKind = 'ramp' | 'road' | 'path' | 'rail';
@@ -719,6 +720,8 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec, shar
     const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, p = locate(route, x, z, a.s + (b.s - a.s) * t, 60);
     centre.push({ x, z, ground: a.ground + (b.ground - a.ground) * t, s: p.s, d: p.d,sourceU:a.sourceU!==undefined&&b.sourceU!==undefined?a.sourceU+(b.sourceU-a.sourceU)*t:undefined }); at.push(u);
   }
+  const surveyed=ir17RoadGround(route,spec,centre);
+  if(surveyed)centre.forEach((p,k)=>{p.ground=surveyed[k]!;});
   for (let k = 0; k <= count; k++) {
     const p = centre[k]!, a = centre[Math.max(0, k - 1)]!, b = centre[Math.min(count, k + 1)]!, l = flatM(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / l, tz = (b.z - a.z) / l;
     const shoulders = isRamp ? [LEFT_SHOULDER_M, RIGHT_SHOULDER_M] : spec.kind === 'road' ? [ROAD_SHOULDER_M, ROAD_SHOULDER_M] : [.3, .3];

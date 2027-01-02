@@ -1142,3 +1142,41 @@ materials, shop signs or exact overhang dimensions.
 
 Two formerly coarse far-bank areas 414–479 m from the highway reported hanging water of 3.947 m and 11.131 m (tiles 025/026). The pinned CanElevation MRDEM 30 m terrain source is the same verified row 229, column 42 tile used in the earlier Fraser gorge correction. The 33×36 native float32 crop, full source tile compressed/decoded SHA-256, byte range, ETag, geoid conversion, independent 21-point comparison and bounded feather windows are retained in `assets/geodata/fraser-228-bank/source.json`. The original source is licensed under the Open Government Licence – Canada; no survey-grade precision is claimed. Rebuild `src/world/generated/fraser-228-bank.ts` with `python tools/geodata/compile_fraser_228_bank.py` using the documented geoid; the generated output was verified byte-identical. `NaturalGround` applies this native supplement only to the coarse fallback inside the windows, leaving existing detailed terrain triangles and the source road/water outlines unchanged. This is not a surveyed water level or an independent stream-flow reconstruction.
 **Cape Horn / Port Mann north bank water relation (January 2027 audit).** A source-matched render at 49.2289959, −122.8320572 showed broad false water over the dry industrial interchange and rail/street ground. The original OSM area extract contains a partial Fraser River polygon in eight land cells; 141 of 155 interior dry probes were falsely classified as exact water-sheet hits although the land painter rejected the incomplete scanlines. The shared water outline now rejects odd total intersections, just as the ground painter does, keeping ordinary closed rings and island holes unchanged. The real river is retained through `water-relation-supplements.json`: OSM relation [6597561](https://www.openstreetmap.org/relation/6597561), from the existing pinned Overpass response `hope-highway-1/raw/chunk-007.json.gz` (ODbL), contains all 37 way members. Their endpoints form one complete outer ring and 18 inner rings. All 948 interior vertices of the eight replaced rows match those source banks within 4 m (maximum approximately 1 m); the generator validates the source digest, stitches exact endpoints, and replaces only the fingerprinted area rows before terrain fitting. Native terrain inputs, mapped street and rail geometry, buildings, unrelated water source features and the highway alignment are unchanged; the generated ground no longer receives the spurious flood carving. True Fraser navigation channel probes and mapped inner island 133897806 retain their water/dry classification. This corrects incomplete source geometry and its scanline interpretation, not a measured new shoreline.
+
+### IR 17 Road ground profile, Lytton
+
+IR 17 Road at the Highway 1 junction uses OSM way 42006693 (version 3,
+residential, two lanes) and its unpaved continuation 42006728 (version 2);
+the opposite Transition Road is way 42006733 (version 3, unpaved). All are
+attributed to OpenStreetMap contributors under ODbL. Natural Resources
+Canada CanElevation HRDEM Mosaic **2_4** DTM contains valid native 1 m
+observations on all 22 fitted centreline locations. The immutable source
+ETag is 3d6982efcf1c8c28b111e8128e67796d-569. The native data block,
+bilinear interpolation, CGVD2013 to WGS84 height conversion, source
+license and exact samples are recorded in
+src/world/generated/ir17-road-ground.json. The prior fitted road
+profile differed by up to 2.32 m relative to this source.
+
+The fitter's ground targets now use these actual native observations only
+when the current mapped road, fitted row count and positions still match.
+The existing constraints retain the highway and Transition Road mouth
+heights, without moving the actual highway or making a speculative
+junction cut. The source is bare earth, not a certified engineering
+survey; generic vertical datum and horizontal uncertainty remain. Google
+Maps imagery was used only for qualitative confirmation of the broad
+connected access and terrain context; no proprietary imagery or geometry
+was copied. The adjacent wider residential road continuation, surface
+material and full highway-height survey remain separate scope.
+
+A linked terrain crop around the built road's distal end is also retained
+from the same native DTM, global pixel window rows 474973–475054 and
+columns 166676–166739. The road-only trial lowered the built road toward
+its actual source but made the adjacent coarse terrain tie steeper. The
+crop compiler tools/geodata/compile_ir17_terminus_ground.py converts
+every second native pixel to WGS84 heights; the corridor ground sampler
+smoothly feathers its boundary while existing pavement formation runs
+normally. The rendered ground sampled from the terminus for 20 m in the mapped
+continuation direction moves closer to the native source and no new pavement is
+drawn beyond the former built terminus. A pre-existing visual paint gap
+between that terminus and more distant painted residential roads remains
+a distinct issue; no full loop traversability is asserted.

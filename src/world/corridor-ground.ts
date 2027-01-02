@@ -39,6 +39,7 @@ import { newAftonFarGroundSampler } from './new-afton-far-ground';
 import { harperWetlandGroundSampler } from './harper-wetland-ground';
 import { fraser232Survey } from './fraser-232-tributary';
 import { petchCreekGround } from './petch-creek-ground';
+import { ir17TerminusGround } from './ir17-terminus-ground';
 import type { WorldRoute } from './route';
 import { portalHalfWidth, PORTAL_BOX_M, PORTAL_MARGIN_M, PORTAL_TOP_M, TUNNEL_CROWN_M, tunnelSpans } from './tunnel-lining';
 import { flatM } from './flat';
@@ -367,7 +368,8 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
     for (const set of [bodies, layout]) set.chain(chain.rows, chain.deck ? DECK | FLAT_START | FLAT_END : chain.held && set === bodies ? CAP : SUPPORT | CAP, chain.drop);
   }
   const petch=route.id==='hwy1-hope-cache-creek-dev-v1'&&start<59000&&end>58500?petchCreekGround(route):undefined;
-  const naturalAt = (x: number, z: number) => { const height=natural.at(x, z)?.height; return height===undefined?undefined:petch?.(x,z,height)??height; };
+  const ir17=route.id==='hwy1-hope-cache-creek-dev-v1'&&start<108400&&end>107500?ir17TerminusGround(route):undefined;
+  const naturalAt = (x: number, z: number) => { const height=natural.at(x, z)?.height; return height===undefined?undefined:petch?.(x,z,height)??ir17?.(x,z,height)??height; };
   const approaches = new Map<string, OverpassApproach>(), plans = overpassPlans(route).filter(p => nearTile(p.ox, p.oz, 700));
   for (const plan of plans) {
     const approach = overpassApproaches(plan, naturalAt);

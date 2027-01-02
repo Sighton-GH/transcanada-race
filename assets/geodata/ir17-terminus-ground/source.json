@@ -1,0 +1,53 @@
+{
+  "url": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_4-mosaic-1m-dtm.tif",
+  "etag": "\"3d6982efcf1c8c28b111e8128e67796d-569\"",
+  "transform": [
+    1.0,
+    0,
+    -2000000.0,
+    0,
+    -1.0,
+    1000000.0
+  ],
+  "blocks": [
+    {
+      "row": 927,
+      "col": 325,
+      "compressedOffset": 144122411487,
+      "compressedBytes": 1077485,
+      "compressedSha": "0670bcd0e84179abf99939e0ecffc414f537b7e1343f5ae7e7733e304b881154",
+      "sha256": "cfd55555f39a14be0eefbf9bb302f6a89c77e02515f83f332463aa1eeb986e07"
+    }
+  ],
+  "geokeys": {
+    "1024": 1,
+    "1025": 1,
+    "2054": 9102,
+    "3072": 3979,
+    "3076": 9001
+  },
+  "cropGlobalWindow": [
+    474973,
+    166676,
+    475055,
+    166740
+  ],
+  "cropShape": [
+    82,
+    64
+  ],
+  "cropSha256": "77c88e7a9541cf80bda6516ee9cdbbda5ea61dc82e537466a05d7b5678c6327a",
+  "conversion": {
+    "model": "CGG2013a NAD83(CSRS)v6 geoid undulation",
+    "source": "https://cdn.proj.org/ca_nrc_CGG2013an83.tif",
+    "sourceSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+    "sourceRasterScaleApplied": 0.001,
+    "sourceRasterOffsetApplied": 0.0,
+    "license": "https://open.canada.ca/en/open-government-licence-canada",
+    "method": "Apply GeoTIFF band scale/offset before bilinear geoid undulation N; NAD83 ellipsoidal h = CGVD2013 orthometric H + N; published NAD83(CSRS) to WGS84 (2) 3D Helmert",
+    "horizontalTransformationAccuracyMetres": 1,
+    "epochLimitation": "NRN generic NAD83(CSRS) source does not identify coordinate epoch; no sub-metre surveying claim"
+  },
+  "licence": "Open Government Licence \u2013 Canada (CanElevation HRDEM 1m DTM)",
+  "osm": "IR 17 Road OSM ways42006693 v3,42006728 v2,42006589 v2"
+}

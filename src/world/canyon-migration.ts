@@ -1,3 +1,4 @@
+import {migrateIr17SavedPose,migrateIr17RecordedPoses} from './ir17-pose-migration';
 import {migratePortLanesPose} from './port-lanes-migration';
 import {migratePortNorthCollectorPose} from './port-collector-north-migration';
 import {migratePortCollectorPose} from './port-collector-migration';
@@ -73,6 +74,9 @@ function move(
   version?: number,
   traffic?: WorldGroundActor | 'replay',
 ) {
+  // IR17 needs original file provenance, so its v16 stage runs after the
+  // previous per-pose versions, below, rather than using the v15 road line.
+  if(version===16)return;
   if(version===15){migratePortLanesPose(route,progress,position,pose,traffic==='replay'?undefined:traffic,player||traffic&&traffic!=='replay'?85:1500);return;}
   if(version===14){migratePortNorthCollectorPose(route,progress,position,pose,player||traffic&&traffic!=='replay'?85:1500);return;}
   if(version===13){migratePortCollectorPose(route,progress,position,pose,traffic==='replay'?undefined:traffic,player||traffic&&traffic!=='replay'?85:1500);return;}
@@ -182,6 +186,9 @@ export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleS
       for(const rival of item.campaign.rivals){move(route,rival.progressM,rival.vehicle.position,rival.vehicle,false,version);if(version===undefined||version===1){migratePortMannPose(route,rival.progressM,rival.vehicle.position,rival.vehicle);migratePacificRampPose(route,rival.progressM,rival.vehicle.position,rival.vehicle);migratePortCollectorPose(route,rival.progressM,rival.vehicle.position,rival.vehicle);migratePortNorthCollectorPose(route,rival.progressM,rival.vehicle.position,rival.vehicle);migratePortLanesPose(route,rival.progressM,rival.vehicle.position,rival.vehicle);}}
       for(const actor of item.campaign.worldActors?.ground??[]){move(route,actor.progressM,actor.vehicle.position,actor.vehicle,false,version,actor);if(version===undefined||version===1){migratePortMannPose(route,actor.progressM,actor.vehicle.position,actor.vehicle,actor);migratePacificRampPose(route,actor.progressM,actor.vehicle.position,actor.vehicle);migratePortCollectorPose(route,actor.progressM,actor.vehicle.position,actor.vehicle,actor);migratePortNorthCollectorPose(route,actor.progressM,actor.vehicle.position,actor.vehicle);migratePortLanesPose(route,actor.progressM,actor.vehicle.position,actor.vehicle,actor);}}
     }
+    migrateIr17SavedPose(route,item.vehicle.position,item.vehicle,item.canyonVersion,item.sourceRevision);
+    for(const rival of item.campaign.rivals)migrateIr17SavedPose(route,rival.vehicle.position,rival.vehicle,item.canyonVersion,item.sourceRevision);
+    for(const actor of item.campaign.worldActors?.ground??[])migrateIr17SavedPose(route,actor.vehicle.position,actor.vehicle,item.canyonVersion,item.sourceRevision);
     const p=item.vehicle.position;
     if((item.canyonVersion!==2&&item.canyonVersion!==3&&item.canyonVersion!==4&&item.canyonVersion!==5&&item.canyonVersion!==6&&item.canyonVersion!==7&&item.canyonVersion!==8&&item.canyonVersion!==9&&item.canyonVersion!==10&&item.canyonVersion!==11&&item.canyonVersion!==12&&item.canyonVersion!==13&&item.canyonVersion!==14)||p.x!==priorPosition.x||p.y!==priorPosition.y||p.z!==priorPosition.z)item.globalPosition = route.frame.toGlobal(p);
     item.canyonVersion = ROAD_GEOMETRY_VERSION;
@@ -196,6 +203,7 @@ export function migrateCanyonReplay(route: WorldRoute, replay: ReplayData, sourc
   for (const frame of replay.frames) {
     for (const car of frame.vehicles)for(const version of migrationVersions(replay.canyonVersion)){move(route,frame.progressM,car,car,car.id==='player',version,car.actorKind?'replay':undefined);if(version===undefined||version===1){migratePortMannPose(route,frame.progressM,car,car,undefined,car.id==='player'?85:1500);migratePacificRampPose(route,frame.progressM,car,car,car.id==='player'?85:1500);migratePortCollectorPose(route,frame.progressM,car,car,undefined,car.id==='player'?85:1500);migratePortNorthCollectorPose(route,frame.progressM,car,car,car.id==='player'?85:1500);migratePortLanesPose(route,frame.progressM,car,car,undefined,car.id==='player'?85:1500);}}
   }
+  migrateIr17RecordedPoses(route,replay,replay.canyonVersion,replay.sourceRevision);
   replay.canyonVersion = ROAD_GEOMETRY_VERSION;
   if(sourceRevision)replay.sourceRevision=sourceRevision;else delete replay.sourceRevision;
 }
