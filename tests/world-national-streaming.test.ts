@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { WorldStreamingPilot } from '../src/app/world-streaming-pilot';
+import {TileWorkshop,type WorkshopPort,type WorkshopReply} from '../src/app/tile-workshop';
 import { createVehicleState, getVehicleDefinition, IDLE_INPUT } from '../src/vehicles';
 import { LocalFrame, rebaseKinematics } from '../src/world/geodesy';
 import type { Quaternion, Vec3 } from '../src/world/geodesy';
@@ -1109,4 +1110,12 @@ describe('road memory on a live drive with the field spread out', () => {
     await expect(manager.prepareCoverage(demand(), undefined, true)).rejects.toThrow(/took too long/);
     expect(manager.pendingOperationCount).toBe(0);
   });
+});
+
+it('retries a silent tile-worker read on the page when the national attempt deadline expires first',async()=>{
+ const f=fixture(2),port={postMessage:vi.fn(),terminate:vi.fn(),onmessage:null,onerror:null} as unknown as WorkshopPort,workshop=new TileWorkshop(port,2000),fallback=vi.fn(async(id:string)=>f.tiles.find(tile=>tile.id===id)!);
+ port.onmessage!({data:{type:'ready'}} as MessageEvent<WorkshopReply>);
+ const manager=coordinator(f,{readTimeoutMs:25,retryDelaysMs:[1],readTile:async(descriptor,_manifest,_url,options)=>await workshop.read(descriptor.id,options.signal)??fallback(descriptor.id)});
+ try{expect((await manager.prepareCoverage(demand())).ready).toBe(true);expect(fallback).toHaveBeenCalledExactlyOnceWith('synthetic-0');expect(port.terminate).toHaveBeenCalledOnce();expect(workshop.ready).toBe(false);expect(manager.pendingOperationCount).toBe(0);expect(manager.installedIds).toEqual(['synthetic-0']);}
+ finally{workshop.dispose();}
 });

@@ -180,3 +180,10 @@ it('releases all pending tile operations even if terminating a broken worker its
   expect(()=>port.onerror!({message:'Device lost'} as ErrorEvent)).not.toThrow();expect(await read).toBeNull();expect(await prepare).toBeNull();expect(workshop.diagnostics).toMatchObject({state:'broken',waiting:0});}
  finally{workshop.dispose();}
 });
+
+it('keeps a healthy worker after ordinary supersession of a read but retires it after its caller deadline',async()=>{
+ const port=fakePort(),workshop=new TileWorkshop(port,1000);
+ try{say(port,{type:'ready'});const old=new AbortController(),first=workshop.read('old',old.signal);old.abort();await expect(first).rejects.toMatchObject({name:'AbortError'});expect(workshop.ready).toBe(true);
+  const time=new AbortController(),late=workshop.read('late',time.signal);time.abort(new DOMException('Road download timed out','TimeoutError'));await expect(late).rejects.toMatchObject({name:'AbortError'});expect(workshop.ready).toBe(false);expect(port.terminate).toHaveBeenCalledOnce();expect(await workshop.read('next',new AbortController().signal)).toBeNull();}
+ finally{workshop.dispose();}
+});

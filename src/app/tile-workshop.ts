@@ -143,7 +143,9 @@ export class TileWorkshop {
       const finish = () => { clearTimeout(timer); clearTimeout(absoluteTimer); signal.removeEventListener('abort', cancel); this.waiting.delete(id); };
       const cancel = () => {
         finish();
-        this.control({ type: 'release', id });
+        // The coordinator's read deadline is shorter than the worker's silence watchdog. Repeated expired reads must not keep reusing a silent worker.
+        if(type==='read'&&(signal.reason as {name?:string}|undefined)?.name==='TimeoutError')this.fail('a road source read exceeded its attempt deadline');
+        else this.control({ type: 'release', id });
         reject(new DOMException('Tile preparation cancelled', 'AbortError'));
       };
       progress();

@@ -443,7 +443,7 @@ export class NationalStreamingCoordinator {
     try {
       if (limit === undefined) return await reading;
       const timeout = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => { reject(new DOMException(`Road tile download took too long: ${descriptor.id}`, 'TimeoutError')); attempt.abort(); }, limit);
+        timer = setTimeout(() => { const error=new DOMException(`Road tile download took too long: ${descriptor.id}`, 'TimeoutError');reject(error);attempt.abort(error); }, limit);
       });
       reading.catch(() => undefined);
       return await Promise.race([reading, timeout]);
