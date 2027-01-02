@@ -126,5 +126,20 @@
     },
     "source": "https://www.openstreetmap.org/relation/6796077",
     "evidence": "Schkam Lake (Lake of the Woods) cell1,-20 raw and fitted row12 matches all 24 unique old non-rim vertices to within 0.4553m of the complete pinned simplified projected shoreline. Five complete ways form one closed outer ring, no inner rings. The three open pieces incorrectly reject 128.5m of odd scanline bands; 0.5m source-plan comparison recovers 34740.84 of34743.12m² legitimate water in those bands (99.9934%, buffered-cell area IoU99.90796%). Adjacent cell2,-20 already even; source correction reduces overlap disagreement from8235.25 to20.5m² and does not change adjacent water or the unrelated Fraser River row11. No stage change or surveyed height inferred."
+  },
+  {
+    "routeId": "hwy1-cache-creek-kamloops-dev-v1",
+    "sectionId": "cache-creek-kamloops",
+    "relationId": 1343703,
+    "source": "https://www.openstreetmap.org/relation/1343703",
+    "sourceFile": "assets/geodata/osm-roadside/hwy1-cache-creek-kamloops/raw/chunk-005.json.gz",
+    "sourceSha256": "dd9dbd465f985afeefb8d9cc056fef2b1e100a0daf4f18f8adf46a90b024be67",
+    "members": 17,
+    "outerRings": 1,
+    "innerRings": 6,
+    "replace": {
+      "-4,-1": "359d28a691a966e80b14c49324b168f398ab788e711e0280fa91105b92074e19"
+    },
+    "evidence": "One incomplete raw row24 of Cache Creek–Kamloops cell−4,−1 (fitted row26) matches all157 non-rim vertices within0.334751m of complete source. Exact endpoint stitching assembles17 ways into one outer and six inner rings, clipped target five rings retains mapped islands. 0.5m source-plane scan restores60661.63 of60730.38m² genuine water in formerly odd bands; buffered-cell IoU99.82348%. Adjacent east cell−3,−1 remains unchanged; overlap disagreement/source13.75/18.0m² and common true water12070.25m² unchanged. No stage correction or surveyed elevation inferred."
   }
 ]
