@@ -1069,3 +1069,27 @@ is used in the game. Native detailed DTM/DSM coverage could not be
 validated at the site; the 30 m source is useful for broad terrain but
 cannot determine the opening. The modeled vertical clearance is derived
 from the official published source, not an invented absolute elevation.
+
+### North Vancouver Keith Creek short footbridge (Sea to Sky Trail)
+
+The source OSM footway bridge way 915973912 v1 (`bridge=yes`, `layer=1`,
+`surface=unpaved`, bicycle and foot access) has endpoint coordinates
+49.3135919, -123.0339887 and 49.3136558, -123.0339080, approximately
+9.20 m apart. Keith Creek is recorded in OSM ways 398440529 v1,
+398440533 v1 and 398440534 v4. The existing p22 source-defined interval
+is 31–40 m on the mapped trail (`nrn-bc-hope-offline-v1`, group
+21-21337). OpenStreetMap contributors, ODbL; live read-only source
+receipt `https://api.openstreetmap.org/api/0.6/map?bbox=-123.03490303704443%2C49.3126362271651%2C-123.03290303704442%2C49.314636227165096`,
+response SHA-256 `a2cf37adc03d197d08ab63eebd97c9131793248a81257023789ba62da6d14826`.
+The normal five-metre fitted rows previously contained just one bridge
+station and could draw no suspended span. Split the already fitted
+path at the two existing converted source boundaries, without
+extending the bridge, changing its fitted road profile, or inventing
+a new crossing. This restores the modeled span rather than surveying
+its deck height or material. NRCan HRDEM 1 m DTM 2_3 observations
+(native CGVD2013 converted to ellipsoidal height) indicate the existing
+fitted path is several metres too low; DSM is obscured by vegetation.
+Absolute deck/creek datum and source alignment remain separate open
+verification matters; these observations are not used to invent a
+surveyed underside. The source map's narrow stream passes near the
+fitted span; rendered flow directly beneath the path was not established.

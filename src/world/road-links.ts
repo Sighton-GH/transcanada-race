@@ -1379,7 +1379,26 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
   }
   for(const p of links)if(p.spec.kind==="road"||p.spec.kind==="ramp")
     bridgeHollows(p.rows,byId.get(p.spec.id)!.path.map(q=>q.ground),row=>onHighwayBank(route,row)||crossesService(route,row));
+  for(const p of links)if(p.spec.kind==='path'&&p.spec.bridges?.some(([a,b])=>b-a<=2*ROW_M+1))completeShortFootbridge(p.rows,byId.get(p.spec.id)!.bridges);
   return { spec: group, links, fromM: Math.min(group.fromM, ...links.map(l => l.fromM)), toM: Math.max(group.toM, ...links.map(l => l.toM)) };
+}
+
+/** Preserve the explicit source boundaries of a footbridge that has too few
+ * stations for a suspended slab. Split the already fitted path (including its
+ * height) rather than re-solving the neighbouring roads or lengthening it. */
+function completeShortFootbridge(rows:LinkRow[],bridges:readonly (readonly [number,number])[]):void{
+  for(const [from,to] of bridges){
+    if(from<=0||to>=rows.at(-1)!.u||to-from>2*ROW_M+1||to<=from||rows.filter(r=>r.bridge&&r.u>=from-.01&&r.u<=to+.01).length>=2)continue;
+    for(const u of [from,to]){
+      const near=rows.findIndex(r=>Math.abs(r.u-u)<.01);
+      if(near>=0){rows[near]!.bridge=true;continue;}
+      const i=rows.findIndex(r=>r.u>u);if(i<1)continue;
+      const a=rows[i-1]!,b=rows[i]!,f=(u-a.u)/(b.u-a.u),mix=(x:number,y:number)=>x+(y-x)*f;
+      if(a.hideAll||b.hideAll||a.beside||b.beside)continue; // not an isolated footpath
+      const nx=mix(a.nx,b.nx),nz=mix(a.nz,b.nz);
+      rows.splice(i,0,{u,x:mix(a.x,b.x),z:mix(a.z,b.z),y:mix(a.y,b.y),nx,nz,tilt:mix(a.tilt,b.tilt),left:mix(a.left,b.left),right:mix(a.right,b.right),laneLeft:mix(a.laneLeft,b.laneLeft),laneRight:mix(a.laneRight,b.laneRight),s:mix(a.s,b.s),bridge:true,beside:false,hideLeft:a.hideLeft&&b.hideLeft,hideRight:a.hideRight&&b.hideRight,hideAll:false});
+    }
+  }
 }
 
 /** The highway's own bank and what stands on it reach this far from its pavement, metres. */
