@@ -163,23 +163,21 @@ export class TileWorkshop {
         // Release its timeout and abort listener, just as for a real reply.
         finish();
         events.record?.('failed',[tileId,performance.now()-started]);
-        reject(error);
+        // A read request has no transferable geometry to clone. Its transport failed, not the road source.
+        if(type==='read'){this.fail(String(error));resolve(null);}else reject(error);
       }
     });
   }
   private fail(message: string): void {
     if (this.state === 'broken') return;
-    this.state = 'broken';
-    clearTimeout(this.openingTimer); this.standing.clear();
     console.warn(`The road tile worker stopped (${message}); tiles are prepared on the page`);
-    this.port.terminate();
-    for (const entry of [...this.waiting.values()]) entry.settle(null);
+    this.dispose();
   }
   dispose(): void {
     if (this.state === 'broken') return;
     this.state = 'broken';
     clearTimeout(this.openingTimer); this.standing.clear();
-    this.port.terminate();
+    try{this.port.terminate();}catch(error){console.warn('Road tile worker termination failed',error);}
     for (const entry of [...this.waiting.values()]) entry.settle(null);
   }
 }

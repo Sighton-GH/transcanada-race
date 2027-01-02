@@ -165,3 +165,18 @@ it('still stops a worker that goes silent after a partial tile response', async 
     expect(workshop.diagnostics.state).toBe('broken');
   } finally { workshop.dispose(); vi.useRealTimers(); }
 });
+
+it('falls back to page reading when the worker transport cannot send a simple read request',async()=>{
+ const port=fakePort(),workshop=new TileWorkshop(port,1000);
+ try{say(port,{type:'ready'});const preparing=workshop.prepare('other',new AbortController().signal);vi.mocked(port.postMessage).mockImplementationOnce(()=>{throw new DOMException('Worker stopped','InvalidStateError');});
+  await expect(workshop.read('road',new AbortController().signal)).resolves.toBeNull();expect(await preparing).toBeNull();expect(port.terminate).toHaveBeenCalledOnce();expect(workshop.diagnostics).toMatchObject({state:'broken',waiting:0});
+  const sent=vi.mocked(port.postMessage).mock.calls.length;expect(await workshop.read('next',new AbortController().signal)).toBeNull();expect(vi.mocked(port.postMessage).mock.calls).toHaveLength(sent);}
+ finally{workshop.dispose();}
+});
+
+it('releases all pending tile operations even if terminating a broken worker itself throws',async()=>{
+ const port=fakePort(),workshop=new TileWorkshop(port,1000);
+ try{say(port,{type:'ready'});const read=workshop.read('road',new AbortController().signal),prepare=workshop.prepare('next',new AbortController().signal);vi.mocked(port.terminate).mockImplementationOnce(()=>{throw new Error('already gone');});
+  expect(()=>port.onerror!({message:'Device lost'} as ErrorEvent)).not.toThrow();expect(await read).toBeNull();expect(await prepare).toBeNull();expect(workshop.diagnostics).toMatchObject({state:'broken',waiting:0});}
+ finally{workshop.dispose();}
+});
