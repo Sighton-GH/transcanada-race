@@ -155,7 +155,7 @@ export class GameRenderer {
  private readonly frameQueue:WebGLFrameQueue|null;
  /** The graphics card and engine Auto quality remembers its level for, and how busy a frame keeps this computer. */
  private readonly autoDevice:string;private readonly load:FrameLoad;private rememberedAtS=0;
- private pendingVisualUpdate:{state:VehicleState;campaign:CampaignState}|null=null;private disposed=false;
+ private pendingVisualUpdate:{state:VehicleState;campaign:CampaignState}|null=null;private disposed=false;private disposeFailure:AggregateError|null=null;
  private playerDefinition:VehicleDefinition;/** 0 simple cars, 1 (Medium) full shapes with solid glass in traffic, 2 all. */private carTier=2;/** The detail the other cars are built at: while driving it follows Auto's level a moment later. */private carDetail=2;/** How far off the other cars keep their small parts (ActorDetail). */private carReach=1;private playerSimple=false;
  private crashEffects:CrashEffects|null=null;private crashView:CrashView|null=null;
  private readonly preparationAbort=new AbortController();
@@ -763,6 +763,22 @@ export class GameRenderer {
  /** Collision bodies within drawing range of the player that have no visible car (should be 0). */
  undrawnBodies(){if(this.replayFrame)return 0;const p=this.player.root.position;let missing=0;for(const [id,state]of this.physicalStates){const dx=state.position.x-this.origin.x-p.x,dz=state.position.z-this.origin.z-p.z;if(Math.hypot(dx,dz)<=RIVAL_DRAW_RANGE_M-5&&!this.npc.get(id)?.root.isEnabled())missing++;}return missing;}
  diagnostics(){return {api:this.api,renderer:this.engine instanceof Engine?this.engine.getGlInfo():{renderer:'WebGPU adapter'},width:this.engine.getRenderWidth(),height:this.engine.getRenderHeight(),fps:this.engine.getFps(),meshes:this.scene.meshes.length,materials:this.scene.materials.length,npcs:this.npc.size,undrawnBodies:this.undrawnBodies(),preparedNpcs:this.preparedActorIds.size,aircraft:this.aircraft.size,activeMeshes:this.scene.getActiveMeshes().length,activeIndices:this.scene.getActiveIndices(),drawCalls:this.engine._drawCalls.current,drawCallsScope:'last-submitted-frame',scale:this.lastScale,upscaling:this.post.upscaling,autoTier:this.settings.quality==='Auto'?this.adaptive.tier:null,trees:this.world.treeCount,reflectionSize:this.reflectionSize,particles:this.weather.count,rain:this.weatherRain,warming:this.warming,profiling:this.profiling,frameQueue:this.frameQueue?.diagnostics(),drawTrace:this.traceSnapshot()};}
- dispose(){this.disposed=true;this.canvas.removeEventListener('contextmenu',this.watchContextMenu);this.stopLook();this.crashEffects?.dispose();this.crashEffects=null;this.preparationAbort.abort(new Error('Renderer preparation was cancelled by disposal.'));this.pendingVisualUpdate=null;this.captureRequested=false;this.observer.disconnect();this.frameQueue?.clear();this.shadow?.dispose();this.mirrors?.dispose();this.mirrors=null;this.player.dispose();for(const v of this.npc.values())v.dispose();for(const v of this.aircraft.values())v.dispose();this.aircraft.clear();this.visualStates.clear();this.roadScenes.dispose();this.weather.dispose();this.windscreen?.dispose();this.post.dispose();this.waterPicture?.dispose();this.atmosphere.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}
+ dispose(){
+  if(this.disposed){if(this.disposeFailure)throw this.disposeFailure;return;}
+  this.disposed=true;
+  const failures:unknown[]=[];const close=(operation:()=>void)=>{try{operation();}catch(error){failures.push(error);}};
+  close(()=>this.canvas.removeEventListener('contextmenu',this.watchContextMenu));close(()=>this.stopLook());
+  close(()=>this.crashEffects?.dispose());this.crashEffects=null;
+  close(()=>this.preparationAbort.abort(new Error('Renderer preparation was cancelled by disposal.')));this.pendingVisualUpdate=null;this.captureRequested=false;
+  close(()=>this.observer.disconnect());close(()=>this.frameQueue?.clear());close(()=>this.shadow?.dispose());
+  close(()=>this.mirrors?.dispose());this.mirrors=null;close(()=>this.player.dispose());
+  for(const v of this.npc.values())close(()=>v.dispose());for(const v of this.aircraft.values())close(()=>v.dispose());
+  this.npc.clear();this.aircraft.clear();this.visualStates.clear();
+  close(()=>this.roadScenes.dispose());close(()=>this.weather.dispose());close(()=>this.windscreen?.dispose());close(()=>this.post.dispose());
+  close(()=>this.waterPicture?.dispose());close(()=>this.atmosphere.dispose());close(()=>this.world.dispose());
+  // Even a failed resource-specific release cannot be allowed to keep the old graphics device alive.
+  close(()=>this.scene.dispose());close(()=>this.engine.dispose());
+  if(failures.length){this.disposeFailure=new AggregateError(failures,`Renderer teardown incomplete: ${String(failures[0])}`);throw this.disposeFailure;}
+ }
 }
 const EMPTY_LOADS=[] as const;

@@ -512,6 +512,20 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   release();expect(disposeWorld).toHaveBeenCalledTimes(2);
  });
 
+ it('attempts every renderer teardown once even when independent resources throw',()=>{
+  const renderer=Object.create(GameRenderer.prototype) as GameRenderer,early=new Error('injected effects cleanup'),late=new Error('injected world cleanup');
+  const crash=vi.fn(()=>{throw early;}),world=vi.fn(()=>{throw late;}),scene=vi.fn(),engine=vi.fn(),player=vi.fn(),npc=vi.fn(),aircraft=vi.fn(),stop=vi.fn(),observer=vi.fn(),input=vi.fn();
+  const preparationAbort=new AbortController();
+  Object.assign(renderer,{canvas:{removeEventListener:input},stopLook:stop,crashEffects:{dispose:crash},preparationAbort,observer:{disconnect:observer},player:{dispose:player},npc:new Map([['car',{dispose:npc}]]),aircraft:new Map([['heli',{dispose:aircraft}]]),visualStates:new Map(),roadScenes:{dispose:vi.fn()},weather:{dispose:vi.fn()},post:{dispose:vi.fn()},atmosphere:{dispose:vi.fn()},world:{dispose:world},scene:{dispose:scene},engine:{dispose:engine}});
+  let failure:unknown;try{renderer.dispose();}catch(error){failure=error;}
+  expect(failure).toBeInstanceOf(AggregateError);expect((failure as AggregateError).errors).toEqual([early,late]);
+  expect(preparationAbort.signal.aborted).toBe(true);
+  for(const call of [crash,world,scene,engine,player,npc,aircraft,stop,observer,input])expect(call).toHaveBeenCalledOnce();
+  // A closed graphics device cannot be safely disposed again. Retain its original failure.
+  let repeated:unknown;try{renderer.dispose();}catch(error){repeated=error;}expect(repeated).toBe(failure);
+  for(const call of [crash,world,scene,engine,player,npc,aircraft,stop,observer,input])expect(call).toHaveBeenCalledOnce();
+ });
+
  it('delegates renderer streaming calls without constructing a browser renderer',()=>{
   const renderer=Object.create(GameRenderer.prototype) as GameRenderer,tile=tileSurface(900),disposeWorld=vi.fn();
   const world={
