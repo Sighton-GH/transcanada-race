@@ -146,7 +146,7 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
       const error = target - vehicle.speedMps;
       const throttle = clamp(error * .35, 0, style.throttle);
       const brake = clamp(-error * .35, 0, 1);
-      const beforeDistance = vehicle.distanceM;
+      const alongM = vehicle.speedMps * step;
       const resource = def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const;
       let share=0;
       for(const ahead of rivals)if(ahead.lane===rival.lane&&ahead.status==='racing')share=Math.max(share,wakeShare(ahead.progressM-rival.progressM,0,vehicle.speedMps));
@@ -155,8 +155,9 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
         grip,
         service: rival.status === 'servicing' ? { partnerPresent: true, resource, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined,
       }, step);
-      const distance = Math.min(Math.max(0, vehicle.distanceM - beforeDistance), Math.max(0, end - rival.progressM));
-      rival.progressM += distance;
+      // The odometer includes backward and lateral travel. Race progress is
+      // signed travel along the planned road, not total tyre distance.
+      rival.progressM = clamp(rival.progressM + alongM, 0, end);
       finishRivalService(rival);
     }
     rival.speedMps = vehicle.speedMps;

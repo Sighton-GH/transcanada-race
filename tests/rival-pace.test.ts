@@ -113,3 +113,18 @@ it('does not refuel a far rival at a station it already missed', () => {
   expect(v.service.phase).toBe('idle');
   expect(r.status).toBe('racing');
 });
+
+
+it('keeps backward travel and lateral skid out of forward rival progress', () => {
+  const route: RouteMetadata = { id: 'signed-progress-fixture', hash: 'x', lengthM: 20000, availableLengthM: 20000, complete: true, progressIsContinuous: true, roadSpeedMps: ROAD };
+  const [back, slide] = createRivals(['atlas-v16']);
+  for (const r of [back!, slide!]) { r.status = 'racing'; r.progressM = 500; }
+  back!.vehicle.speedMps = -10;
+  slide!.vehicle.speedMps = 0; slide!.vehicle.lateralSpeedMps = 12;
+  const dt = 1 / 120;
+  stepRivals([back!, slide!], dt, 1, route, 1);
+  expect(back!.progressM).toBeCloseTo(500 - 10 * dt, 8);
+  expect(back!.vehicle.distanceM).toBeGreaterThan(0);
+  expect(slide!.progressM).toBeCloseTo(500, 8);
+  expect(slide!.vehicle.distanceM).toBeGreaterThan(0);
+});
