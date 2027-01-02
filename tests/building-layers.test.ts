@@ -1,8 +1,7 @@
 import {describe,expect,it} from 'vitest';
-import {readFileSync} from 'node:fs';
+import {loadHopeRoadsideFixture} from './support/hope-roadside-fixture';
 import {LocalFrame} from '../src/world/geodesy';
 import {LIT,OPENING} from '../src/world/facade-layers';
-import type {OsmRoadsideData} from '../src/world/osm-roadside';
 import {facadeSteps} from '../src/world/building-shapes';
 import {footprintShape,insideRing,type BuildingKind} from '../src/world/building-kinds';
 import type {FacadeMesh} from '../src/world/facade-mesh';
@@ -53,7 +52,7 @@ it.each(['plain','bent','flush'])('closes the entire mapped canopy underside wit
  expectCanopyUnderside(building('canopy','fixture',outline,.27,.7));
 });
 it('fits the lit underside exactly to the real concave OSM canopy w913352820',()=>{
- const data=JSON.parse(readFileSync('assets/geodata/hope-drive/world/osm-roadside/hope-highway-1-dd647e8f577d5a1b.json','utf8')) as OsmRoadsideData;
+ const data=loadHopeRoadsideFixture();
  const record=data.buildings.find(b=>b[0]==='w913352820')!;expect(record[4]?.split('/')[0]).toBe('canopy');
  const flat=record[3],frame=new LocalFrame({lon:flat[0]!,lat:flat[1]!,height:0}),ring=Array.from({length:flat.length/2},(_,i)=>{
   const p=frame.toLocal({lon:flat[2*i]!,lat:flat[2*i+1]!,height:0});return {x:p.x,z:p.z};

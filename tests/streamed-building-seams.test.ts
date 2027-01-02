@@ -1,7 +1,7 @@
-import {readFileSync} from 'node:fs';
+import {loadHopeRoadsideFixture} from './support/hope-roadside-fixture';
 import {it,expect} from 'vitest';
 import {drawnTiles,raceWorld} from './support/ground-tiles';
-import {OsmRoadside,type OsmRoadsideData} from '../src/world/osm-roadside';
+import {OsmRoadside} from '../src/world/osm-roadside';
 import {footprintOf} from '../src/world/roadside-buildings';
 import {SurfaceSampler} from '../src/world/surface-sampler';
 import {insideRing} from '../src/world/building-kinds';
@@ -11,7 +11,7 @@ const IDS=['n08f77ecd7f4f','nd8d2920ee35b','n832d74332521','n62b8ea49c4fa','n921
 const orders=[{name:'west to east',ranges:[[10980,11030],[83580,83625]] as const},{name:'east to west',ranges:[[83625,83625],[83580,83580],[11030,11030],[10980,10980]] as const}];
 it.each(orders)('retains and grounds all seven actual seam houses when approaching $name',async({ranges})=>{
  const race=await raceWorld(),own=race.sections[0]!.world.route;
- const data=JSON.parse(readFileSync('assets/geodata/hope-drive/world/osm-roadside/hope-highway-1-dd647e8f577d5a1b.json','utf8')) as OsmRoadsideData;
+ const data=loadHopeRoadsideFixture();
  const osm=new OsmRoadside({...data,buildings:data.buildings.filter(b=>IDS.includes(b[0]))}),buildings=osm.buildingsIn(0,own.length);
  expect(buildings).toHaveLength(IDS.length);
  const {tiles}=await drawnTiles(ranges);
