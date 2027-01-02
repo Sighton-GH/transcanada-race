@@ -189,9 +189,19 @@ export class GameAudio {
     if(!this.context||!this.running||this.context.state!=='running')return;
     const c=this.context,time=c.currentTime,s=this.settings,reduced=s.reducedAudio,inside=frame.cockpit?.6:1,speedMps=Math.abs(frame.speedMps),speed=Math.min(1.5,speedMps/90),rpm=Math.max(300,frame.rpm),load=Math.max(0,Math.min(1,frame.throttle));
     if(frame.scrape)this.rub(frame.scrape,frame.cockpit);
-    const dt=Math.max(0,Math.min(.2,time-this.lastControl));
-    if(scene?.cut||this.lastControl<0){
-      this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.settled=0;
+    const cut=!!scene?.cut||this.lastControl<0;
+    const dt=cut?0:Math.max(0,Math.min(.2,time-this.lastControl));
+    if(cut){
+      this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.settled=0;this.slipTime=0;this.stripPhase=time;
+      // A seek is not a continuation of the earlier pedal/gear event. Do not
+      // clear the impact voice here: physics may have just emitted a valid
+      // new-scene collision before this first control update.
+      for(const key of ['bov','pop','shift']){
+        const voice=this.voices[key]!;
+        voice.gain.gain.cancelScheduledValues(time);voice.gain.gain.setValueAtTime(0,time);
+        voice.filter?.frequency.cancelScheduledValues(time);
+      }
+      const dip=this.engineMixGain.gain;dip.cancelScheduledValues(time);dip.setValueAtTime(1,time);
     }
     const stable=Math.abs(speedMps-this.previousSpeed)<.55*dt+.001&&Math.abs(load-this.previousThrottle)<.05;
     this.settled+=((stable?1:0)-this.settled)*(1-Math.exp(-dt/(stable?2.1:.09)));
@@ -381,7 +391,7 @@ export class GameAudio {
     parameter.cancelScheduledValues(time);parameter.setTargetAtTime(sound.gain,time,.04);parameter.setTargetAtTime(0,time+.12,.09);
   }
   async pause():Promise<void>{
-    this.generation++;this.wantRunning=false;this.running=false;this.playbackHeld=false;this.lastControl=-1;this.bridge=undefined;this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.musicNext=0;this.lastUpdate=null;
+    this.generation++;this.wantRunning=false;this.running=false;this.playbackHeld=false;this.lastControl=-1;this.bridge=undefined;this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.slipTime=0;this.stripPhase=0;this.impactUntil=0;this.nextCall=0;this.musicNext=0;this.lastUpdate=null;
     if(!this.context)return;const time=this.context.currentTime;
     this.master.gain.cancelScheduledValues(time);this.master.gain.setValueAtTime(0,time);
     for(const parameter of [...Object.values(this.voices).map(voice=>voice.gain.gain),...this.envelopes]){parameter.cancelScheduledValues(time);parameter.setValueAtTime(0,time);}

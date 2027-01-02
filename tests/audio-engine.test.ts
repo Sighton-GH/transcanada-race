@@ -146,3 +146,52 @@ it('rubs along a barrier as long as it is told so, louder with speed, and never 
   c.currentTime=6;audio.playImpact(20,'left',false);audio.update({...frame,scrape});expect(rubs()).toBe(1);
   c.currentTime=8;audio.update({...frame,scrape});expect(rubs()).toBe(2);await audio.dispose();
 });
+
+it('does not carry future skid decay into a replay cut or resume, while continuous sliding still fades',async()=>{
+ const c=new ContextDouble(),audio=new GameAudio({...defaultSettings(),reducedAudio:false},()=>c.asContext());
+ const gain=()=>((Reflect.get(audio,'voices') as Record<string,{gain:NodeDouble}>).squeal.gain.gain.value);
+ const skid={...frame,slip:1,rain:0,cockpit:false};
+ await audio.unlock();
+ audio.update(skid,{...scene(0,[]),cut:true});
+ const peak=gain();expect.soft(peak).toBeCloseTo(.085,7);
+ for(let i=1;i<=60;i++){c.currentTime=i*.1;audio.update(skid,scene(i*.1,[]));}
+ expect.soft(gain()/peak).toBeCloseTo(Math.exp(-2.4*6),7);
+ c.currentTime=6.1;audio.update(skid,{...scene(0,[]),cut:true});
+ expect.soft(gain()).toBeCloseTo(.085,7);
+ for(let i=1;i<=30;i++){c.currentTime=6.1+i*.1;audio.update(skid,scene(i*.1,[]));}
+ expect.soft(gain()).toBeLessThan(.001);
+ await audio.pause();await audio.unlock();audio.update(skid,scene(0,[]));
+ expect(gain()).toBeCloseTo(.085,7);
+ await audio.dispose();
+});
+it('cancels old throttle, shift and pop schedules at a scene cut without erasing a legitimate new crash',async()=>{
+ const c=new ContextDouble(),audio=new GameAudio({...defaultSettings(),reducedAudio:false},()=>c.asContext());await audio.unlock();
+ const voices=Reflect.get(audio,'voices') as Record<string,{gain:NodeDouble}>;
+ const power={...frame,rpm:6500,throttle:.9,turbo:.8,crackle:true,gear:2};
+ audio.update(power,scene(0,[]));c.currentTime=.1;
+ audio.update({...power,throttle:0,gear:3},scene(.1,[]));
+ for(const key of ['bov','pop','shift'])expect(voices[key].gain.gain.events.some(e=>e.value>0)).toBe(true);
+ c.currentTime=.12;audio.playImpact(20,'front',false);
+ const impactEvents=[...voices.impact.gain.gain.events];
+ audio.update({...power,gear:6},{...scene(10,[]),cut:true});
+ for(const key of ['bov','pop','shift']){
+  const events=voices[key].gain.gain.events.filter(e=>e.time===.12);
+  expect.soft(events.some(e=>e.kind==='cancel')).toBe(true);
+  expect.soft(events.at(-1)?.value).toBe(0);
+ }
+ expect(voices.impact.gain.gain.events).toEqual(impactEvents);
+ const mix=Reflect.get(audio,'engineMixGain') as NodeDouble;
+ expect(mix.gain.value).toBe(1);
+ await audio.dispose();
+});
+it('does not let a paused previous crash suppress scraping in a different replay scene',async()=>{
+ const {scrapeSound}=await import('../src/audio/impact');
+ const c=new ContextDouble(),audio=new GameAudio({...defaultSettings(),reducedAudio:false},()=>c.asContext());await audio.unlock();
+ c.currentTime=2;audio.playImpact(20,'front',false);await audio.pause();await audio.unlock();
+ const scrape={slideMps:30,pushMps2:20},gain=scrapeSound(30,20,{cockpit:false,reducedAudio:false})!.gain;
+ const impact=(Reflect.get(audio,'voices') as Record<string,{gain:NodeDouble}>).impact.gain.gain;
+ const before=impact.events.length;
+ audio.update({...frame,scrape},{...scene(0,[]),cut:true});
+ expect(impact.events.slice(before).some(e=>e.kind==='target'&&e.value===gain)).toBe(true);
+ await audio.dispose();
+});
