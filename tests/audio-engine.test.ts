@@ -116,6 +116,13 @@ describe('bounded procedural audio scheduling and lifecycle (mock graph)',()=>{
   c.resume.mockRejectedValueOnce(new Error('Not allowed'));await expect(audio.unlock()).rejects.toThrow('Not allowed');suspend();await pausing;
   expect(c.resume).toHaveBeenCalledTimes(2);expect(c.state).toBe('suspended');expect(audio.diagnostics().running).toBe(false);await audio.dispose();
  });
+ it('keeps a newer unlock running when an old cancelled unlock resolves late',async()=>{
+  const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());let resume:()=>void=()=>undefined;
+  c.resume.mockImplementationOnce(()=>new Promise<void>(resolve=>{resume=()=>{c.state='running';resolve();};}));
+  const old=audio.unlock();await audio.pause();await audio.unlock();c.suspend.mockClear();
+  resume();await old;expect(c.state).toBe('running');expect(audio.diagnostics().running).toBe(true);expect(c.suspend).not.toHaveBeenCalled();
+  audio.update(frame,scene(0,[actor('active')]));expect(audio.diagnostics().spatialIds).toEqual(['active']);await audio.dispose();
+ });
  it('resets reused rotor playback rate and does not create a gear transient on a replay cut',async()=>{
   const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());await audio.unlock();
   const moving={...actor('moving-car'),velocity:{x:-40,y:0,z:-40}};audio.update({...frame,gear:2},scene(0,[moving]));

@@ -991,6 +991,15 @@ describe('runtime audio integration without browser sound acceptance',()=>{
   const h=runtime();recordDrive(h);await h.call('action','replay');let unlock:()=>void=()=>undefined;mocks.audioUnlock.mockImplementationOnce(()=>new Promise<void>(resolve=>{unlock=resolve;}));
   const pending=h.call('action','replay-play');window.dispatchEvent(new Event('blur'));unlock();await pending;expect(h.get('replayPlaying')).toBe(false);expect(mocks.audioPause).toHaveBeenCalled();
  });
+ it('keeps the newer replay Play action audible after an older unlock resolves late',async()=>{
+  const h=runtime();recordDrive(h);await h.call('action','replay');let unlock:()=>void=()=>undefined;
+  mocks.audioUnlock.mockImplementationOnce(()=>new Promise<void>(resolve=>{unlock=resolve;}));
+  const first=h.call('action','replay-play');expect(h.get('replayPlaying')).toBe(true);
+  await h.call('action','replay-play');expect(h.get('replayPlaying')).toBe(false);
+  await h.call('action','replay-play');expect(h.get('replayPlaying')).toBe(true);mocks.audioPause.mockClear();
+  unlock();await first;expect(h.get('replayPlaying')).toBe(true);expect(mocks.audioPause).not.toHaveBeenCalled();
+  await h.call('action','replay-play');expect(h.get('replayPlaying')).toBe(false);expect(mocks.audioPause).toHaveBeenCalledOnce();
+ });
  it('exposes and persists independent sound controls without modifying pursuit detection',async()=>{
   const h=runtime(),pursuit=structuredClone(h.game.campaign.pursuit);h.game.ui.settings(h.game.settings);
   for(const key of ['master','engine','vehicles','environment','music','ui','siren'])expect(document.querySelector(`[data-setting="${key}"]`)).not.toBeNull();
