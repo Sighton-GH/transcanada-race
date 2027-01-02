@@ -149,15 +149,18 @@ it('gives a tile that was prepared early out once, and lets go of the ones nobod
 });
 
 it('cuts one wall of a large town without going over the rest of it face by face',()=>{
- // 120,000 walls of which the blow touches one: the time is held against a plain copy of the same faces.
+ // 120,000 walls of which the blow touches one. Counted, not timed: the count is the same on every machine, where a
+ // ratio of the two timings read 2.5 on a quiet two-core box and 8.4 on the CI runner for this very code, so the
+ // timing could not tell a slow machine from a cut that walked the whole town.
  const n=120_000,points=new Float32Array(n*12),faces=new Uint32Array(n*6);
  for(let i=0;i<n;i++){points.set([i*7+50,0,40,i*7+54,0,40,i*7+54,3,40,i*7+50,3,40],i*12);faces.set([0,1,2,0,2,3].map(v=>v+i*4),i*6);}
  points.set([-3,-1,0,3,-1,0,3,3,0,-3,3,0]);
- const hole={x:0,y:1,z:0,nx:0,nz:1,width:1,height:1,depth:.5},timed=(run:()=>unknown)=>{const at=performance.now();run();return performance.now()-at;};
+ const hole={x:0,y:1,z:0,nx:0,nz:1,width:1,height:1,depth:.5};
  const cut=cutWall(points,faces,{x:0,y:0,z:0},hole)!;
  expect(cut.faces.slice(-6)).toEqual(faces.slice(-6));expect(cut.faces.length).toBeGreaterThan(faces.length);
- const copy=()=>{let sum=0;for(let j=0;j<faces.length;j++)sum+=points[faces[j]!*3]!;return sum;};
- // Turn about, the least of each: other tests on the same computer slow single turns down, not the least of many.
- let pass=Infinity,blow=Infinity;for(let i=0;i<60&&(i<9||blow/pass>=6);i++){pass=Math.min(pass,timed(copy));blow=Math.min(blow,timed(()=>cutWall(points,faces,{x:0,y:0,z:0},hole)));}
- expect(blow/pass).toBeLessThan(6);
+ // keep is asked once per corner of every face that gets past the cheap plane test, so its calls say exactly how many
+ // faces the cut went over: 2 of the 240,000 here, which is 6 calls. Face by face it is 720,000 calls, measured by
+ // taking the early-out away. 30 leaves room for a couple more faces at the seam and still fails a cut that walks.
+ let examined=0;cutWall(points,faces,{x:0,y:0,z:0},hole,[],()=>{examined++;return false;});
+ expect(examined).toBeLessThanOrEqual(30);
 });

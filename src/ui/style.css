@@ -598,7 +598,8 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
    least important lines so no two of them run under each other. */
 @media (max-height:440px){
   html:not(.touch) .hud.watching #toast.watch-hint{display:none}
-  html:not(.touch) .hud #toast{max-height:calc(2 * 1.35em + 18px);overflow:hidden}
+  /* Two whole lines and the top padding, with the bottom padding given up: the column here reaches the watch banner. */
+  html:not(.touch) .hud #toast{max-height:calc(2 * 1.35em + 10px);overflow:hidden}
   html:not(.touch) .hud .map-card>div{display:none}
   html:not(.touch) .hud .watch-banner .watch-more{display:none}
 }
