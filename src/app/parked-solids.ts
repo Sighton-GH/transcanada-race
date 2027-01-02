@@ -28,12 +28,12 @@ export class ParkedField {
   nowS = 0;
   constructor(private readonly physics: PhysicsWorld) {}
   addTile(id: string, cars: readonly ParkedCar[], route: WorldRoute): void { this.removeTile(id); this.route = route; this.tiles.set(id, cars); this.steps = REFRESH_STEPS; }
-  removeTile(id: string): void { if (!this.tiles.delete(id)) return; for (const [key, one] of this.active) if (key.startsWith(id + ':')) this.drop(key, one); }
+  removeTile(id: string): void { if (!this.tiles.delete(id)) return; for (const [key, one] of this.active) if (key.startsWith(id + ':')) this.drop(key, one); this.steps=REFRESH_STEPS; }
   get count(): number { return this.active.size; }
 
   /** Once a step, before the solver. */
   simulate(): void {
-    if (!this.tiles.size && !this.active.size) return;
+    if (!this.tiles.size && !this.active.size && !struckCars.size) return;
     if (++this.steps >= REFRESH_STEPS) { this.steps = 0; this.refresh(this.physics.carsNear()); }
     if (!this.active.size) return;
     let moving = 0; for (const { body } of this.active.values()) if (body.moving) moving++;
@@ -58,16 +58,25 @@ export class ParkedField {
   }
   private refresh(cars: readonly PlanOfCar[]): void {
     this.near.length = 0;
-    for (const list of this.tiles.values()) for (const car of list) for (let n = 0; n < cars.length; n++) {
-      const at = cars[n]!, reach = n ? OTHERS_M + at.halfLengthM : PLAYER_M; if ((car.x - at.x) ** 2 + (car.z - at.z) ** 2 < reach * reach) { this.near.push(car); break; }
-    }
+    const consider=(car:ParkedCar,position:Readonly<{x:number;z:number}>)=>{
+      for(let n=0;n<cars.length;n++){
+        const at=cars[n]!,reach=n?OTHERS_M+at.halfLengthM:PLAYER_M;
+        if((position.x-at.x)**2+(position.z-at.z)**2<reach*reach){this.near.push(car);break;}
+      }
+    };
+    // A wreck belongs to its current position, not the parking bay's streamed tile. Keep it
+    // solid where the renderer draws it, even after the tile that originally owned it leaves.
+    for(const entry of struckCars.values())if(entry.track.length)consider(entry.car,entry.pose);
+    for(const list of this.tiles.values())for(const car of list)if(!struckCars.get(car.id)?.track.length)consider(car,car);
     for (const car of this.near) {
       const known = this.active.get(car.id); if (known) { known.seen = true; continue; }
-      const kind = PARKED_KINDS[car.kind]!, half = { x: kind.wideM / 2, y: kind.highM / 2, z: kind.longM / 2 };
-      // What a car already stands in, in a save from before, lets it go first.
-      if (cars.some(at => standsIn(at, { at: car, halfLength: half.z, halfWidth: half.x, turn: Math.PI / 2 - car.heading }))) continue;
+      const kind = PARKED_KINDS[car.kind]!, half = { x: kind.wideM / 2, y: kind.highM / 2, z: kind.longM / 2 },before=struckCars.get(car.id),pose=before?.track.length?before.pose:undefined;
+      // What a car already stands in, in a save from before, lets it go first. Use the wreck's
+      // new footprint for this check, while keeping the original bay's key for SceneBody restoration.
+      const q=pose?.turn,heading=q?Math.atan2(2*(q.x*q.z+q.y*q.w),1-2*(q.x*q.x+q.y*q.y)):car.heading;
+      if (cars.some(at => standsIn(at, { at: pose??car, halfLength: half.z, halfWidth: half.x, turn: Math.PI / 2 - heading }))) continue;
       const middleM = half.y, s = this.route.project(car.x, car.z).chainage, item: SceneItem = { model: { kind: 'car', body: 'sedan', hit: 'none', crush: 0, paint: 0 } as SceneItem['model'], s, lateralM: 0, turnRad: 0, seed: seedOf(car.id) };
-      const def = getVehicleDefinition(kind.def), state = createVehicleState(def, { x: car.x, y: car.y, z: car.z }), before = struckCars.get(car.id); if (before) state.damage = before.damage;
+      const def = getVehicleDefinition(kind.def), state = createVehicleState(def, { x: car.x, y: car.y, z: car.z }); if (before) state.damage = before.damage;
       const blow = (change: Vec3): void => {
         const across = Math.abs(change.x) * kind.longM / kind.wideM > Math.abs(change.z) * 1.6, side = across ? change.x > 0 ? 'left' : 'right' : change.z > 0 ? 'rear' : 'front', dv = Math.hypot(change.x, change.z); if (dv < .8) return;
         const increment = blowDamage(dv); dentBody(state, { at: this.touching(one), side, dv, increment }); applyCollision(state, { deltaVMps: dv, side, increment }); this.struck(one).hits++;
