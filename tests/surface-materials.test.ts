@@ -90,11 +90,20 @@ describe('source-preserving surface materials',()=>{
    for(const kind of ['diffuse','normal','arm'] as const){
     const source=asset.maps[kind],body=readFileSync('public'+runtime[kind]);
     expect(body.length).toBe(source.bytes);expect(createHash('sha256').update(body).digest('hex')).toBe(source.sha256);
-    expect(createHash('md5').update(body).digest('hex')).toBe(source.sourceMd5);
-    expect(runtime[kind]).toMatch(new RegExp(`^/art/materials/${asset.id}-${kind}-${source.sha256.slice(0,16)}\\.jpg$`));maps++;
+    // A map shipped as downloaded is the CC0 bytes exactly. A re-encoded one is this game's own picture: the source
+    // it came from is still recorded, was checked against the API's md5 at acquisition, and is never smaller than
+    // what ships - nothing is allowed to grow on the way here.
+    const unchanged=source.transformation.startsWith('None');
+    if(unchanged)expect(createHash('md5').update(body).digest('hex')).toBe(source.sourceMd5);
+    else expect(body.length).toBeLessThan(source.sourceBytes);
+    expect(source.sourceMd5).toMatch(/^[0-9a-f]{32}$/);expect(source.sourceSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(runtime[kind]).toMatch(new RegExp(`^/art/materials/${asset.id}-${kind}-${source.sha256.slice(0,16)}\\.${unchanged?'jpg':'webp'}$`));maps++;
    }
   }
   expect(maps).toBe(9);
+  // 7.2 MB of source JPEG, shipped as 3.25 MB: a change that quietly puts the weight back must fail here.
+  const shipped=register.assets.reduce((total:number,asset:{maps:Record<string,{bytes:number}>})=>total+Object.values(asset.maps).reduce((sum,map)=>sum+map.bytes,0),0);
+  expect(shipped).toBeLessThan(3_300_000);
  });
  it('keeps physical texture width and data-map colour spaces through quality changes',()=>{
   const engine=new NullEngine(),scene=new Scene(engine);engines.push(engine);

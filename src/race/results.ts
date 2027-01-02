@@ -71,7 +71,8 @@ export function formatRaceResult(summary: RaceResultSummary): string {
     summary.damagePercent !== null ? `Damage ${summary.damagePercent}%` : null,
     `Collisions ${summary.collisions}`,
     `Retries ${summary.retries}`,
-    `Earned ${formatMoney(summary.earned)}, spent ${formatMoney(summary.spent)}`,
+    `Earned ${formatMoney(summary.earned)}`,
+    `Spent ${formatMoney(summary.spent)}`,
   ];
   return parts.filter((part): part is string => part !== null).join(' • ');
 }

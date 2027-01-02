@@ -20,7 +20,7 @@ const CAST: ReadonlyArray<readonly [string, string, string, string, RivalTraits]
   ['ava-desrosiers', 'Ava Desrosiers', 'A designer fascinated by the places between the familiar destinations.', '#c3d887', { pace: .85, caution: .91, efficiency: .9, consistency: .92 }],
   ['theo-north', 'Theo North', 'A veteran test driver who measures success by bringing a car home intact.', '#839bba', { pace: .87, caution: .98, efficiency: .97, consistency: .99 }],
   ['leila-stone', 'Leila Stone', 'A bold competitor rebuilding trust after an earlier race went wrong.', '#df9db7', { pace: .95, caution: .8, efficiency: .85, consistency: .88 }],
-  ['owen-sato', 'Owen Sato', 'A tire specialist with a gift for finding rhythm when conditions change.', '#b4d2cb', { pace: .89, caution: .92, efficiency: .93, consistency: .95 }],
+  ['owen-sato', 'Owen Sato', 'A tyre specialist with a gift for finding rhythm when conditions change.', '#b4d2cb', { pace: .89, caution: .92, efficiency: .93, consistency: .95 }],
   ['celia-brooks', 'Celia Brooks', 'The organizer, racing beside the people whose stories made this journey possible.', '#e1bd83', { pace: .88, caution: .9, efficiency: .94, consistency: .97 }],
 ];
 export const RIVAL_HISTORY_LIMIT = 64;

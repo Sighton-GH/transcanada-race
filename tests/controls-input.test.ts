@@ -172,6 +172,27 @@ describe('smooth keyboard steering',()=>{
   key('keyup','KeyA');key('keydown','KeyD');
   expect(h.input.sample(DT).steer).toBeGreaterThan(0);
  });
+ it('lets a finger take the screen back from a controller button that is still held',()=>{
+  // A worn trigger or a pad resting on a button reports pressed for ever. Before, that kept hiding the on-screen
+  // controls on every frame, so a phone player could never get them back; only a fresh press should take the screen.
+  const pad={connected:true,mapping:'standard',index:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+  Object.defineProperty(navigator,'getGamepads',{configurable:true,writable:true,value:()=>[pad]});
+  const h=create(),show=vi.fn();
+  const touch={active:true,drive:{steer:0,left:false,right:false,throttle:0,brake:0,nitro:false,handbrake:false,hold:false},show};
+  h.input.touch=touch;
+  pad.buttons[0]!.pressed=true;
+  h.input.sample(DT);
+  expect(show).toHaveBeenCalledWith(false);
+  show.mockClear();
+  // The finger brings them back while the button is still down: they stay, frame after frame.
+  touch.active=true;
+  h.input.sample(DT);h.input.sample(DT);h.input.sample(DT);
+  expect(show).not.toHaveBeenCalled();
+  // Let go and press again: that is a fresh press, and it takes the screen.
+  pad.buttons[0]!.pressed=false;h.input.sample(DT);
+  pad.buttons[0]!.pressed=true;h.input.sample(DT);
+  expect(show).toHaveBeenCalledWith(false);
+ });
  it('follows a thumbstick through a light filter and a response curve',()=>{
   let x=0;Object.defineProperty(navigator,'getGamepads',{configurable:true,writable:true,value:()=>[{connected:true,axes:[x],buttons:[]}]});
   const h=create({...defaultSettings(),deadzone:0});

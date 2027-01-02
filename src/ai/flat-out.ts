@@ -266,21 +266,6 @@ export class FlatOutDriver {
       const pull = make().fill(clamp((GRID_M / Math.max(12, speed * DRIVE.rejoinS)) ** 4, 2e-6, .2));
       smoothOffsets(n, bend, low, high, wish, pull, offset, Math.min(held, n), 14);
     }
-    // A move across the road at speed is a shallow S: its curvature is held to what the tyres can do there
-    // (v^2 * curvature <= bendShare * grip), so a dodge at 370 km/h does not ask for 6 g and slide off the road.
-    const kMax = DRIVE.acrossShare * across(speed) * DRIVE.acrossBendShare / Math.max(1, speed * speed), bendMax = kMax * GRID_M * GRID_M;
-    for (let pass = 0; pass < 8; pass++) {
-      let worst = 0;
-      for (let i = Math.max(1, held); i < n - 1; i++) {
-        // Measured from the road's own line: a step in its centre is not a bend the tyres must hold, a dodge is.
-        // Only a real move across the road (half a metre or more off the line) is held back; a squeeze past a car at
-        // speed is a few centimetres and stays as sharp as the driver can make it.
-        if (Math.abs(offset[i]! - wish[i]!) < 1.2) continue;
-        const d = (offset[i + 1]! - wish[i + 1]!) - 2 * (offset[i]! - wish[i]!) + (offset[i - 1]! - wish[i - 1]!), over = Math.abs(d) - bendMax;
-        if (over > 0) { offset[i]! += Math.sign(d) * over * .5; worst = Math.max(worst, over); }
-      }
-      if (worst < 1e-3) break;
-    }
     const plan: Plan = { first, n, offset, x: make(), z: make(), nx, nz, heading: make(), curvature: make(), speed: make() };
     for (let i = 0; i < n; i++) { plan.x[i] = x[i]! + nx[i]! * offset[i]!; plan.z[i] = z[i]! + nz[i]! * offset[i]!; }
     for (let i = 0; i < n; i++) {

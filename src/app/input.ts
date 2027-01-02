@@ -105,6 +105,8 @@ export class InputController {
   }
   clear(keepHeld=false){if(keepHeld)return;this.brakePointer=false;this.keys.clear();this.steering=0;this.fullHeldS=0;this.turnYawRate=0;}
   private padIndex=-1;
+  /** The controller was asking for something last frame, so only a fresh press takes the screen back from a thumb. */
+  private padActive=false;
   private held(action:Action,alternate=''):boolean {
     const code=this.settings.bindings[action];
     if(this.keys.has(code)||(alternate!==''&&this.keys.has(alternate)))return true;
@@ -125,7 +127,11 @@ export class InputController {
       const analog=Math.abs(raw)<=dz?0:Math.sign(raw)*(Math.abs(raw)-dz)/(1-dz);
       if(Math.abs(analog)>Math.abs(axis)){axis=stickResponse(analog)*(this.settings.invertSteering?-1:1);analogSteer=true;}
       throttle=Math.max(throttle,triggerValue(pad,7));brake=Math.max(brake,triggerValue(pad,6));nitro ||= !!pad.buttons?.[0]?.pressed;handbrake ||= !!pad.buttons?.[1]?.pressed;
-      if(this.touch?.active&&(Math.abs(analog)>.3||pad.buttons?.some(b=>b?.pressed)))this.touch.show(false);
+      // A press that is already held must not keep taking the screen back: a controller resting on a button, or a worn
+      // trigger that reports pressed, would otherwise hide the on-screen controls for good with no way to bring them back.
+      const padActive=Math.abs(analog)>.3||!!pad.buttons?.some(b=>b?.pressed);
+      if(this.touch?.active&&padActive&&!this.padActive)this.touch.show(false);
+      this.padActive=padActive;
     }
     // Fingers: the steering pad answers as a thumbstick does, the arrow buttons as keys do.
     let hold=false;

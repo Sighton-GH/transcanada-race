@@ -98,7 +98,9 @@ export class NightLights {
   const level=LAMP_LEVELS[Math.max(0,Math.min(LAMP_LEVELS.length-1,Math.round(s.detail)))]!,{eye}=s,lamps:Lamp[]=[],glows:Glow[]=[],away=(x:number,y:number,z:number)=>Math.hypot(x-eye.x,y-eye.y,z-eye.z);
   const at=(c:LitCar,ahead:number,across:number,up:number)=>({x:c.x+c.forward[0]*ahead+c.right[0]*across+c.up[0]*up,y:c.y+c.forward[1]*ahead+c.right[1]*across+c.up[1]*up,z:c.z+c.forward[2]*ahead+c.right[2]*across+c.up[2]*up});
   const cars=[...s.cars].sort((a,b)=>(a.player?-1:away(a.x,a.y,a.z))-(b.player?-1:away(b.x,b.y,b.z)));
-  let heads=0;const most=Math.max(1,level.lamps-(s.street>0?level.street:0));
+  // A street lamp only holds a slot back where the lamps are actually drawn: below POSTS_FROM none is ever pushed, and the
+  // slot it held went to no one, so the last car in range drove with its lamps out.
+  let heads=0;const most=Math.max(1,level.lamps-(s.street>0&&s.detail>=POSTS_FROM?level.street:0));
   if(s.headlights>.02||cars.some(c=>c.beaconS!==undefined))for(const c of cars){
    const d=away(c.x,c.y,c.z),on=c.wrecked?0:s.headlights,headX=c.head?.across??c.halfWidthM*.72,headY=c.head?.up??.62,tailX=c.tail?.across??c.halfWidthM*.7,tailY=c.tail?.up??.72,two=c.player&&s.detail>=3;
    if(on>.02){

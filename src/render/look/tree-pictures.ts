@@ -2,7 +2,8 @@
  * The grown trees as plain pictures on a clear ground, for whatever draws woods beyond the forest's reach (FOREST_REACH_M in
  * forest-fill.ts): the same trees near and far, so nothing changes kind where the one ends and the other begins.
  */
-import {TREE_FILES,TREE_SHEET,TREE_TABLE} from '../generated/trees';
+import {TREE_SHEET,TREE_TABLE} from '../generated/trees';
+import {treeSheetUrl} from './tree-sheets';
 
 export interface Pixels {readonly data:Uint8ClampedArray|Uint8Array;readonly width:number;readonly height:number}
 /** The sheet keeps dark leaves brighter than they are (pack_trees.py). */
@@ -17,6 +18,7 @@ export function treePixels(colour:Pixels,shape:Pixels,model:number,view:0|1=0):P
 export async function farTreePictures(count:number):Promise<HTMLCanvasElement[]>{
  const canvas=(w:number,h:number)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
  const read=async(url:string):Promise<Pixels>=>{const image=new Image();image.src=url;await image.decode();const c=canvas(image.width,image.height),x=c.getContext('2d',{willReadFrequently:true});if(!x)throw new Error('Canvas 2D is required for the tree pictures');x.drawImage(image,0,0);return x.getImageData(0,0,c.width,c.height);};
- const [colour,shape]=await Promise.all([read(TREE_FILES['half-far-colour'].url),read(TREE_FILES['half-far-shape'].url)]);
+ const [colourUrl,shapeUrl]=await Promise.all([treeSheetUrl('half-far-colour'),treeSheetUrl('half-far-shape')]);
+ const [colour,shape]=await Promise.all([read(colourUrl),read(shapeUrl)]);
  return Array.from({length:Math.min(count,TREE_TABLE.length)},(_,i)=>{const p=treePixels(colour,shape,i),c=canvas(p.width,p.height),x=c.getContext('2d')!,image=x.createImageData(p.width,p.height);image.data.set(p.data);x.putImageData(image,0,0);return c;});
 }

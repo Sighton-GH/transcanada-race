@@ -427,12 +427,17 @@ export class GameRenderer {
    startupMark?.('warmup:frames-ready');
    // The authoritative clock stays paused until the command-stream fence
    // actually signals. Chromium's finish() is only a flush, not this barrier.
-   if(this.api==='WebGL 2'){const gl=this.canvas.getContext('webgl2');if(!gl)throw new Error('WebGL context disappeared during preparation.');
+   // The menu does not wait for the command-stream fence: nothing is driving yet, and the drive's own warmup fences
+   // again before its clock starts, so waiting here only delays the menu by however long the first picture takes
+   // (2.6 s on a software renderer, up to the 10 s cap on a very slow one).
+   if(this.api==='WebGL 2'){
+    if(this.mode!=='menu'){const gl=this.canvas.getContext('webgl2');if(!gl)throw new Error('WebGL context disappeared during preparation.');
     // The wait itself only yields; it is the readback nudge that would hold the page inside one call (16.4 s on
     // SwiftShader, 17-33 s in WebKit at Medium), so the nudge stays off here. A fence that never signals no longer
     // stops the start: the frame queue bounds what is in flight and the drive's guard rides out a late first picture.
     const fence=await waitForWebGLCompletion(gl,assertLive,10000,{throwOnTimeout:false});
     startupMark?.(fence.signal==='timed-out'?'warmup:fence-timed-out':'warmup:fence-ready');this.frameQueue?.clear();}
+   }
    // The same on WebGPU. Without it the clock started while the graphics card still had seconds of work, and the first picture came late enough to stop the drive.
    else{const done=gpuDone(this.engine);if(done)await Promise.race([done(),new Promise(resolve=>setTimeout(resolve,GPU_WAIT_MS))]);assertLive();startupMark?.('warmup:queue-done');}
   });

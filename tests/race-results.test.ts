@@ -17,7 +17,10 @@ describe('race result summary', () => {
     expect(summary.distanceKm).toBeCloseTo(171.4, 6);
     expect(summary.peakSpeedKmh).toBeCloseTo(288, 6);
     const text = formatRaceResult(summary);
-    for (const part of ['Place 3/16', 'Time 1:02:03.46', 'Distance 171.4 km', 'Top speed 288 km/h', 'Energy used 813 MJ', 'Damage 18%', 'Collisions 2', 'Retries 1', 'Earned $12,345, spent $678']) expect(text).toContain(part);
+    for (const part of ['Place 3/16', 'Time 1:02:03.46', 'Distance 171.4 km', 'Top speed 288 km/h', 'Energy used 813 MJ', 'Damage 18%', 'Collisions 2', 'Retries 1', 'Earned $12,345', 'Spent $678']) expect(text).toContain(part);
+    // One figure a row: the paused result table splits each fact at the first number it finds, so a fact that
+    // carries two of them gives the second one no label of its own.
+    for (const part of text.split(' • ')) expect(part.match(/\$/g)?.length ?? 0, part).toBeLessThanOrEqual(1);
   });
 
   it('counts a destroyed car as full damage and omits damage when no car is supplied', () => {
@@ -30,12 +33,15 @@ describe('race result summary', () => {
 
   it('reports the wallet totals the drive earned and spent, and zero for a save that has no wallet', () => {
     const fresh = createCampaign(options);
-    expect(formatRaceResult(summariseRace(fresh))).toContain('Earned $0, spent $0');
+    expect(formatRaceResult(summariseRace(fresh))).toContain('Earned $0');
+    expect(formatRaceResult(summariseRace(fresh))).toContain('Spent $0');
     const legacy = createCampaign(options); delete legacy.wallet;
-    expect(formatRaceResult(summariseRace(legacy))).toContain('Earned $0, spent $0');
+    expect(formatRaceResult(summariseRace(legacy))).toContain('Earned $0');
+    expect(formatRaceResult(summariseRace(legacy))).toContain('Spent $0');
     legacy.wallet = { credits: 1_380, earned: 1_500.9, spent: 120, repairs: 1, cleanM: 0 };
     const text = formatRaceResult(summariseRace(legacy));
-    expect(text).toContain('Earned $1,500, spent $120');
+    expect(text).toContain('Earned $1,500');
+    expect(text).toContain('Spent $120');
     expect(text).not.toMatch(/Earned .*spent .*Earned/);
   });
 
@@ -53,7 +59,8 @@ describe('race result summary', () => {
     Object.assign(state.wallet!, { earned: Number.NaN, spent: -5 });
     const text = formatRaceResult(summariseRace(state, { damage: { structure: Number.NaN }, destroyed: false }));
     expect(text).not.toMatch(/NaN|Infinity|-\d/);
-    expect(text).toContain('Earned $0, spent $0');
+    expect(text).toContain('Earned $0');
+    expect(text).toContain('Spent $0');
     expect(formatRaceTime(-3)).toBe('0:00.00');
     expect(formatRaceTime(3599.999)).toBe('1:00:00.00');
     expect(formatRaceTime(59.996)).toBe('1:00.00');

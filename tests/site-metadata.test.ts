@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LIVE_SITE, PAGES, buildOrigin, headTags, robotsTxt, siteOrigin, sitemapXml } from '../scripts/site-metadata.mjs';
 import { externalRuntimeReferences } from '../scripts/runtime-references.mjs';
@@ -64,6 +64,17 @@ describe('the pages the build ships', () => {
     for (const file of files) {
       expect(readFileSync(file, 'utf8'), file).toContain('rel="icon" href="/icons/icon-192.png"');
     }
+  });
+  it('points only at files the build actually ships', () => {
+    for (const page of files) {
+      const html = readFileSync(page, 'utf8');
+      for (const [, path] of html.matchAll(/(?:href|src)="(\/[^"]+)"/g)) {
+        if (path!.startsWith('/src/') || path!.startsWith('/assets/') || path === '/about' || path === '/') continue;
+        expect(existsSync(`public${path}`), `${page} links ${path}`).toBe(true);
+      }
+    }
+    const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8')) as { icons: { src: string }[] };
+    for (const icon of manifest.icons) expect(existsSync(`public${icon.src}`), `manifest icon ${icon.src}`).toBe(true);
   });
   it('lets every page be installed to a home screen', () => {
     for (const file of files) {

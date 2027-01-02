@@ -255,7 +255,7 @@ vec4 slLampRay(int i,vec3 p){
    // A headlight: a sharp upper edge, the strongest light far down the road and little of it right before the car.
    // Brightest straight ahead, and further to the right than to the left, where the others come from.
    float shoulder=l.x*dir.z-l.z*dir.x;power=power*(.46+1.25*exp(-39.*shoulder*shoulder)+.32*smoothstep(.02,.23,shoulder));
-   float rise=-l.y-dir.y;float drop=max(0.,-rise)/.026;power=power*mix(1.,.05,smoothstep(-.012,.02,rise))*(1.+4.*smoothstep(.975,1.,along))/(1.+drop*drop);
+   float rise=-l.y-dir.y;float drop=max(0.,-rise)/.026;power=power*mix(1.,.05,smoothstep(-.012,.02,rise))*(1.+3.*smoothstep(.94,1.,along))/(1.+drop*drop);
   }
  }
  return vec4(l,power);

@@ -5,8 +5,8 @@ import { carAt } from './jump';
 import type { CampaignState } from './types';
 
 /** A bore the car has to be driven out of: a tunnel, but not a snowshed, whose gallery is open
- * at both ends (the Tupper sheds at Rogers Pass). The 10 km checkpoint at km 200 falls inside
- * the China Bar tunnel, so a restart there used to leave the car in the bore. */
+ * at both ends (the Tupper sheds at Rogers Pass). The 10 km checkpoint at km 200 falls inside the
+ * Saddle Rock tunnel (km 199.912-200.056), so a restart there used to leave the car in the bore. */
 const inBore = (route: GridRoute, m: number) => route.sample(m).structure === 'tunnel' && !rogersShedCorridor(route.id ?? '', m);
 
 /** Work on the restored copy. Back up before a closure, a tunnel bore or a fast approaching

@@ -17,7 +17,6 @@ import type { GameSnapshot } from '../src/storage/save';
 import type { VehicleState } from '../src/vehicles';
 import { defaultSettings } from '../src/app/settings';
 import {repairPriceText} from '../src/app/service-bill';
-import {NO_CHARGER_AHEAD} from '../src/app/fuel-stop';
 import type { FixedClock } from '../src/app/timing';
 import type { RouteMetadata } from '../src/race/types';
 import { RACE_SECTIONS } from '../src/race/legs';
@@ -125,7 +124,8 @@ it('shows money in the pause list and what the drive earned and spent on the res
  game.ui.hudUpdate(game.vehicle,game.campaign,false,2000);
  game.ui.pause(`Hope preview complete at Douglas Street, km 154.000 • ${formatRaceResult(summariseRace(game.campaign,game.vehicle))}.`,{arrived:true,canResume:false,canRestore:true,canSave:false});
  expect(document.querySelector('#dialog-title')!.textContent).toBe('Welcome to Hope.');
- expect(rows()).toContainEqual(['Earned','$4,240, spent $120']);
+ expect(rows()).toContainEqual(['Earned','$4,240']);
+    expect(rows()).toContainEqual(['Spent','$120']);
  expect(rows()).toContainEqual(['Place','1/16']);
 });
 it.each([{complete:false,status:'coverage-end',mode:'paused'},{complete:true,status:'racing',mode:'driving'}])(
@@ -237,13 +237,6 @@ describe('lifecycle and reachable interactions',()=>{
   h.set('running',true);h.set('lastRender',10);h.renderer.render.mockReturnValueOnce(false);h.call<void>('tick',1000);
   expect(h.get('lastRender')).toBe(10);expect(h.get('metrics')).toEqual([]);
   h.renderer.render.mockReturnValueOnce(true);h.call<void>('tick',1017);expect(h.get('lastRender')).toBe(1017);h.set('running',false);
- });
- it('tells an electric car at a stop with no charger to call the charging truck, in the words the HUD uses',async()=>{
-  const h=runtime();
-  h.set('fuelStop',{stations:[{}],station:()=>({id:'stop'}),hint:()=>NO_CHARGER_AHEAD});
-  h.game.vehicle.service.resource='electric';
-  await h.call('action','station-service');
-  expect(document.querySelector('#toast')!.textContent).toBe('This stop has no charger for this car. Call the charging truck with the Support key.');
  });
  it('has a reachable stationary replenishment action with compatibility and location checks',async()=>{
   const h=runtime();expect(document.querySelector('[data-action="station-service"]')).not.toBeNull();h.game.vehicle.fuelL*=.5;

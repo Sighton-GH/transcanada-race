@@ -5,11 +5,14 @@ import { GameUI, sliderText } from '../src/ui/interface';
 import { choiceField, choose, syncChoices } from '../src/ui/choices';
 import { routeStrip } from '../src/ui/route-strip';
 import { addTouchSettings } from '../src/ui/touch-settings';
+import { PAGE } from '../src/ui/page';
 import { defaultSettings, type Settings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
 import { RACE_SECTIONS } from '../src/race/legs';
 import { CAR_OUTLINES } from '../src/ui/car-outlines';
 import { VEHICLES, createVehicleState } from '../src/vehicles';
+import { createRivals } from '../src/ai/rivals';
+import { NPC_VEHICLES } from '../src/vehicles/npc-definitions';
 import type { WorldManifest } from '../src/world/route';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -32,6 +35,12 @@ describe('finding things', () => {
     // A licence's own name keeps its spelling.
     expect(text).toContain('Open Database License (ODbL)');
   });
+  it('spells the wheel part as tyre in the cast and the traffic notes, as it does everywhere the player reads it', () => {
+    const written = [...createRivals([VEHICLES[0]!.id]).map(rival => rival.bio),
+      ...NPC_VEHICLES.flatMap(vehicle => [vehicle.description, vehicle.notes])].join(' ');
+    expect(written).toMatch(/\btyres?\b/);
+    expect(written).not.toMatch(/\btires?\b|\bbehavior\b/);
+  });
   it('keeps every setting, each in one section with a plain name', () => {
     const settings = defaultSettings(); ui.settings(settings); addTouchSettings(settings);
     const shown = all('[data-setting]').map(field => field.dataset.setting!);
@@ -45,9 +54,11 @@ describe('finding things', () => {
   it('says what a saved diagnostics file holds before a player shares it', () => {
     ui.settings(defaultSettings());
     const note = $('#diagnostics-note').textContent!;
-    expect(note).toContain('settings and key bindings');
-    expect(note).toContain('browser and screen details');
+    expect(note).toContain('records your browser');
+    expect(note).toContain('every setting in this menu');
+    expect(note).toContain('any pictures you marked');
     expect(note).toContain('It stays on this device until you share it');
+    expect(note).toContain('before you post it anywhere');
   });
   it('shows one section at a time, comes back to the last one, and never lists more than ten things in it', () => {
     const open = () => all('[data-panel]').filter(panel => !panel.hidden).map(panel => panel.dataset.panel);
@@ -89,6 +100,18 @@ describe('finding things', () => {
     ui.pause();
     for (const action of ['resume', 'resume-autopilot', 'save', 'restart', 'station-service', 'photo', 'replay', 'settings', 'controls', 'fullscreen', 'home', 'export']) expect(all(`#overlay [data-action="${action}"]`), action).toHaveLength(1);
     expect($('#import-save')).not.toBeNull(); expect($('#import-replay')).not.toBeNull(); expect($('#pause-speed')).not.toBeNull();
+  });
+  it('keeps deleting saved drives with the saved drive, not in the graphics settings', () => {
+    ui.settings(defaultSettings());
+    expect(all('.dialog [data-action="delete-saves"]')).toHaveLength(0);
+    ui.saves();
+    const deletes = all('.dialog [data-action="delete-saves"]');
+    expect(deletes).toHaveLength(1);
+    expect(deletes[0]!.textContent).toBe('Delete');
+    expect(deletes[0]!.querySelector('.icon')).not.toBeNull();
+    // The dialog says what goes and what stays, beside the button that does it.
+    expect($('.dialog').textContent).toContain('Deletes every saved drive in this browser, and nothing else. Your settings and recorded diagnostics stay. There is no undo.');
+    expect($('.dialog h3')!.textContent).toBe('Delete saved drives');
   });
   it('reaches the saved drive from the main menu, where nothing can be exported before there is one', () => {
     $('[data-action="saves"]').click(); expect(actions).toEqual([]); expect(ui.modal).toBe('saves');
@@ -255,5 +278,13 @@ describe('the loading card', () => {
     expect(line.querySelector<HTMLElement>('i')!.style.transform).toContain('0.33');
     ui.loading('Loading the road near Hope…');
     expect(line.classList.contains('measured')).toBe(false); expect(line.hasAttribute('aria-valuenow')).toBe(false);
+  });
+});
+
+describe('the main menu copy', () => {
+  it('says the saved drive row can delete as well as export and import', () => {
+    // The row's small print is the only place the menu says what the dialog holds.
+    expect(PAGE).toContain('Export, import or delete');
+    expect(PAGE).not.toContain('Export or import a file');
   });
 });

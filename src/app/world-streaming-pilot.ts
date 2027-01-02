@@ -610,16 +610,19 @@ async function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLeas
   const terrain = leases.find(lease => lease.kind === 'terrain');
   if (!osm || !terrain?.mesh.interval || !vegetationForRoute(route)) return [];
   // A metro tile holds several hundred footprints: hand the frame back every PREPARATION_SLICE_MS.
-  let sliceStart = slice ? performance.now() : 0;
+  let sliceStart = slice ? performance.now() : 0, lastAt = sliceStart, handBackMs = 0, workMs = 0;
   const run = async <T>(steps: Generator<void, T, void>): Promise<T> => {
     let step = steps.next();
     while (!step.done) {
-      if (slice && performance.now() - sliceStart >= PREPARATION_SLICE_MS) {
+      const now = performance.now();
+      workMs += now - lastAt; lastAt = now;
+      if (slice && now - sliceStart >= PREPARATION_SLICE_MS && handBackFrame(handBackMs, workMs)) {
         await yieldForPresentation(slice.tileSignal);
         assertActive(slice.signal);
         assertActive(slice.tileSignal);
-        sliceStart = performance.now();
-      }
+        handBackMs += performance.now() - now;
+        sliceStart = performance.now(); lastAt = sliceStart; workMs = 0;
+      } else if (slice && now - sliceStart >= PREPARATION_SLICE_MS) { sliceStart = now; workMs = 0; }
       step = steps.next();
     }
     return step.value;
@@ -704,13 +707,19 @@ export function roadMemory(device: { deviceMemory?: number; maxTouchPoints?: num
 type InstallArguments = [route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode?: PilotCoverageMode, chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading, worldFetch?: typeof fetch, sections?: readonly PilotSection[], startWorkshop?: () => TileWorkshop | null];
 /** Call between small pieces of work: it lets the screen draw once `sliceMs` have gone into them. */
 function paced(sliceMs: number, ...signals: AbortSignal[]): () => Promise<void> {
-  let sliceStart = performance.now();
+  let sliceStart = performance.now(), lastAt = sliceStart, handBackMs = 0, workMs = 0;
   return async () => {
     for(const signal of signals)if(signal.aborted)assertActive(signal);
-    if (performance.now() - sliceStart < sliceMs) return;
+    const now = performance.now();
+    workMs += now - lastAt; lastAt = now;
+    if (now - sliceStart < sliceMs) return;
+    // Staging a tile hands the frame back all the way through; on a device whose frames cost more than the work they
+    // interrupt, that turns a few hundred milliseconds of work into tens of seconds of waiting. Stop paying for them.
+    if (!handBackFrame(handBackMs, workMs)) { sliceStart = now; workMs = 0; return; }
     await yieldForPresentation(signals[0]!, 1);
     signals.forEach(assertActive);
-    sliceStart = performance.now();
+    handBackMs += performance.now() - now;
+    sliceStart = performance.now(); lastAt = sliceStart; workMs = 0;
   };
 }
 const ROUTE_ORIGIN: Readonly<Vec3> = { x: 0, y: 0, z: 0 };

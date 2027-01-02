@@ -19,7 +19,7 @@ export function flatSurface(scene:Scene,name:string,albedo:Readonly<{r:number;g:
  const minimumMaterial=new StandardMaterial(`${name}-minimum-lit-diffuse`,scene);
  minimumMaterial.diffuseColor=material.albedoColor;minimumMaterial.specularColor=Color3.Black();lightPlainly(minimumMaterial,roughness<.3);
  let disposed=false;
- return {material,minimumMaterial,textures:[],setDetail:()=>{},dispose:()=>{if(disposed)return;disposed=true;material.dispose();minimumMaterial.dispose();}};
+ return {material,minimumMaterial,textures:[],missing:[],setDetail:()=>{},dispose:()=>{if(disposed)return;disposed=true;material.dispose();minimumMaterial.dispose();}};
 }
 
 export function concreteBarrierSurface(scene:Scene):ScannedSurface {

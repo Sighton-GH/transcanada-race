@@ -14,7 +14,7 @@ A bounded diagnostic trace also records clock/physics, visual update, audio, dra
 
 ## Scanned surface increment
 
-The subsequent surface implementation replaces generated random asphalt/terrain colour noise with unchanged CC0 diffuse, OpenGL normal and packed occlusion/roughness/metalness scans. Nine content-hashed local JPEG files total 7,213,677 bytes. `ASSET-LICENSES.md` records authors, primary asset pages, published physical widths and acquisition terms; `assets/art-source/material-register.json` binds every byte to its upstream and local hashes.
+The subsequent surface implementation replaces generated random asphalt/terrain colour noise with unchanged CC0 diffuse, OpenGL normal and packed occlusion/roughness/metalness scans. Nine content-hashed local files, re-encoded to WebP q90, total 3,246,799 bytes from 7,213,677 bytes of source JPEG. `ASSET-LICENSES.md` records authors, primary asset pages, published physical widths and acquisition terms; `assets/art-source/material-register.json` binds every byte to its upstream and local hashes.
 
 Road UVs retain their existing three-metre unit and are converted to the scan's 2.1-metre width. Terrain's 600-metre UV unit converts to the two-metre forest-floor width. The shoulder uses world-projected metre coordinates with the three-metre aggregate scan, so bends and width changes do not stretch it arbitrarily. Vertex positions, road chainage, triangle coverage and collider arrays are unchanged. The generic material scans do not verify Canadian land-cover placement, surveyed shoulder widths or regional visual completeness.
 

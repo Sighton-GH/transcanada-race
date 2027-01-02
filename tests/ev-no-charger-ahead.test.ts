@@ -17,6 +17,12 @@ describe('the next stop that sells this car’s energy', () => {
     expect(NO_CHARGER_AHEAD).toMatch(/CHARGING TRUCK/);
     expect(NO_CHARGER_AHEAD).not.toMatch(/\$/);
   });
+  it('is not at a stop that sells no charge, so it is told to pull in where it can charge', () => {
+    // station() asks for the car's own energy, so a fuel-only stop is not a stop for an electric car at all: the
+    // player is told to pull in somewhere that sells a charge instead of being offered a fill that cannot happen.
+    const stop = new FuelStop(stations);
+    expect(stop.station(car('electric'), { chainage: 10_000, lateral: 0, sample: { width: 10 } as never })).toBeNull();
+  });
   it('still shows the charger it can reach', () => {
     const stop = new FuelStop(stations);
     expect(stop.hint(car('electric'), 10_000)).toMatch(/^CHARGER 50 KM · BOTH$/);
