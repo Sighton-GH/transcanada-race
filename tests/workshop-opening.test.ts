@@ -43,3 +43,17 @@ it('terminates a worker whose initial message throws synchronously', async () =>
     expect(port.terminate).toHaveBeenCalledOnce();
   } finally { workshop.dispose(); vi.useRealTimers(); }
 });
+
+it('cleans up a failed tile send immediately rather than timing out a dead request later', async () => {
+  vi.useFakeTimers();
+  const port = fakePort(), workshop = new TileWorkshop(port, 1000);
+  try {
+    port.onmessage!({ data: { type: 'ready' } } as MessageEvent<WorkshopReply>);
+    vi.mocked(port.postMessage).mockImplementationOnce(() => { throw new Error('Tile message could not be cloned'); });
+    expect(await workshop.prepare('bad', new AbortController().signal)).toBeNull();
+    expect(workshop.diagnostics.waiting).toBe(0);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(workshop.ready).toBe(true);
+    expect(port.terminate).not.toHaveBeenCalled();
+  } finally { workshop.dispose(); vi.useRealTimers(); }
+});

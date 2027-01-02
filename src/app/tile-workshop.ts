@@ -145,7 +145,15 @@ export class TileWorkshop {
           reject(reply.name === 'TypeError' ? new TypeError(reply.message) : reply.name === 'Error' ? new Error(reply.message) : new DOMException(reply.message, reply.name));
         } else resolve(reply);
       } });
-      this.port.postMessage({ type, id, tileId, ...(groundTier() === 2 ? {} : { detail: groundTier() }), ...(paint ? { paint } : {}) });
+      try {
+        this.port.postMessage({ type, id, tileId, ...(groundTier() === 2 ? {} : { detail: groundTier() }), ...(paint ? { paint } : {}) });
+      } catch (error) {
+        // A clone/transport error can occur before the worker sees any request.
+        // Release its timeout and abort listener, just as for a real reply.
+        finish();
+        events.record?.('failed',[tileId,performance.now()-started]);
+        reject(error);
+      }
     });
   }
   private fail(message: string): void {
