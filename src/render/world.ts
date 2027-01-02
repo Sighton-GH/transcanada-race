@@ -413,13 +413,17 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   return part.land?part:{...part,land:coords};
  }):parts;
  const streamedInstallations=new Map<string,{meshes:Mesh[];dispose:()=>void}>();
+ // Staging yields to the frame, so reserve its key before the first allocation, not only when the last slice completes.
+ const stagingInstallations=new Set<string>();
  // Tile meshes never move on their own: their matrices are worked out once, and again only when the origin moves.
  const still=new Set<Mesh>();
  const originMoved=()=>{snow.setRoot(root.position);hillside?.setRoot(root.position);root.computeWorldMatrix(true);for(const mesh of still)mesh.freezeWorldMatrix();};
  function* installSteps(staged:Mesh[]|null,id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings){
   if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');
   const key=`${id}:${kind}`;
-  if(streamedInstallations.has(key))throw new Error(`Streamed surface is already installed: ${key}`);
+  if(streamedInstallations.has(key)||stagingInstallations.has(key))throw new Error(`Streamed surface is already installed or being installed: ${key}`);
+  stagingInstallations.add(key);
+  try{
   let first=scene.meshes.length;
   // Only take ownership of meshes made during this synchronous slice.
   function* pause(){
@@ -600,6 +604,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   streamedInstallations.set(key,{meshes:installed,dispose});
   if(kind==='road')roadMeshes.push(...installed);
   return dispose;
+  }finally{stagingInstallations.delete(key);}
  };
 
  const installStreamedSurface:WorldVisual['installStreamedSurface']=(...args)=>{

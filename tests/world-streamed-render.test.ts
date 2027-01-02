@@ -417,6 +417,23 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   }finally{fail.mockRestore();retire.mockRestore();world.dispose();}
  });
 
+ it('does not admit a second renderer stage with the same tile key while the first is yielding',async()=>{
+  const {scene,world}=worldFixture(QUALITY.Minimum,'streamed');world.useStreamedSurfaces();
+  const {surface,uvs}=denseTileSurface(595);let enter:()=>void=()=>undefined,resume:()=>void=()=>undefined,firstTurn=true;
+  const entered=new Promise<void>(resolve=>{enter=resolve;}),held=new Promise<void>(resolve=>{resume=resolve;});
+  const first=world.stageParts(async()=>{if(firstTurn){firstTurn=false;enter();await held;}},'overlap-stage','road',surface,uvs);
+  await entered;
+  const second=await world.stageParts(async()=>{},'overlap-stage','road',surface,uvs).then(stage=>({stage,error:null}),error=>({stage:null,error:error as Error}));
+  resume();const staged=await first;
+  try{
+   expect(second.error?.message).toMatch(/already installed|already being installed/);
+   expect(second.stage).toBeNull();expect(installed(scene,'overlap-stage','road').length).toBeGreaterThan(1);
+   staged.dispose();
+   await expect(world.stageParts(async()=>{throw new Error('cancel stage');},'overlap-stage','road',surface,uvs)).rejects.toThrow('cancel stage');
+   const retry=world.installStreamedSurface('overlap-stage','road',surface,uvs);retry();
+  }finally{second.stage?.dispose();staged.dispose();world.dispose();}
+ });
+
  it('follows the shared scanned PBR and Minimum materials without owning them',()=>{
   const {scene,world}=worldFixture(QUALITY.Minimum);
   world.useStreamedSurfaces();
