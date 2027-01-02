@@ -255,8 +255,14 @@ export class NationalStreamingCoordinator {
   private get typicalInstalledBytes(): number { return Math.min(this.maximumInstalledBytesPerTile, this.largestInstalledBytes || this.maximumInstalledBytesPerTile); }
 
   /** Whether road beyond this demand, up to `untilM`, is already installed. */
-  installedBeyond(demand: NationalDemand, untilM: number): boolean {
-    const end = Math.max(...this.required(demand).map(tile => tile.endChainage));
+  installedBeyond(demand: NationalDemand, untilM: number, direction: 1|-1 = 1): boolean {
+    const required = this.required(demand);
+    if (!required.length) return false;
+    if (direction === -1) {
+      const start = Math.min(...required.map(tile => tile.startChainage));
+      return [...this.residents.values()].some(({ installed, descriptor }) => !!installed && descriptor.endChainage <= start + 1e-6 && descriptor.endChainage >= untilM);
+    }
+    const end = Math.max(...required.map(tile => tile.endChainage));
     return [...this.residents.values()].some(({ installed, descriptor }) => !!installed && descriptor.startChainage >= end - 1e-6 && descriptor.startChainage <= untilM);
   }
 

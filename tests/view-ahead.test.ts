@@ -11,6 +11,15 @@ describe('G12 the road is loaded as far as it is drawn', () => {
     expect(reach(wide)).toBe(10_000); expect(wide.actorSpans![0]).toEqual(demand.actorSpans![0]);
     expect(reach(viewPrefetch(route, { ...demand, chainage: 95_000 }, 10_000, () => true))).toBe(60_000); // Stops at the end of the road.
   });
+  it('prefetches the visible road behind the route station when the car faces west', () => {
+    const west = viewPrefetch(route, demand, 10_000, () => true, -1);
+    expect(west.actorSpans).toEqual([...demand.actorSpans!, {startChainage:30_000,endChainage:40_000}]);
+    const nearStart = viewPrefetch(route, {...demand,chainage:500}, 10_000, () => true, -1);
+    expect(nearStart.actorSpans!.at(-1)).toEqual({startChainage:0,endChainage:500});
+    const limited = viewPrefetch(route,demand,10_000,d=>d.actorSpans!.at(-1)!.startChainage>=34_000,-1);
+    expect(limited.actorSpans!.at(-1)).toEqual({startChainage:34_400,endChainage:40_000});
+    expect(viewPrefetch(route,demand,10_000,()=>false,-1)).toBe(demand);
+  });
   it('is shortened a tile at a time where memory is short, down to what the drive itself needs', () => {
     expect(reach(viewPrefetch(route, demand, 10_000, d => reach(d) <= 6000))).toBe(10_000 - 2 * VIEW_STEP_M);
     expect(viewPrefetch(route, demand, 10_000, () => false)).toBe(demand);

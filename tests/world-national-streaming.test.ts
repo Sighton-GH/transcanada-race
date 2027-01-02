@@ -1099,6 +1099,9 @@ describe('road memory on a live drive with the field spread out', () => {
     expect(asked.at(-1)).toContain('/3.json'); expect(asked.join()).not.toContain('/4.json'); // One download ahead, not the whole view at once.
     expect(manager.installedBeyond(demand(500), 2500)).toBe(true); expect(manager.installedBeyond(view, 9000)).toBe(false);
     slow.resolve(); expect((await loading).ready).toBe(true); expect(installed.size).toBe(5);
+    expect(manager.installedBeyond(demand(4500),2500,-1)).toBe(true);
+    expect(manager.installedBeyond(demand(4500),4200,-1)).toBe(false);
+    expect(manager.installedBeyond(view,0,-1)).toBe(false);
   });
   it('gives up a download that stalls instead of waiting for ever', async () => {
     const { f, installer } = straight(4, 20 * MB);

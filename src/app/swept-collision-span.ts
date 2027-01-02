@@ -58,9 +58,10 @@ export const VIEW_STEP_M = 2200;
  * it gets there. It only ever adds to `demand`, which is what the drive needs, and gives way to it: where the whole
  * view does not fit in memory it is shortened by one tile at a time.
  */
-export function viewPrefetch(route: WorldRoute, demand: NationalDemand, viewM: number, fits: (request: NationalDemand) => boolean): NationalDemand {
+export function viewPrefetch(route: WorldRoute, demand: NationalDemand, viewM: number, fits: (request: NationalDemand) => boolean, direction: 1|-1 = 1): NationalDemand {
   for (let ahead = viewM; ahead > 0; ahead -= VIEW_STEP_M) {
-    const seen = { startChainage: demand.chainage, endChainage: Math.min(route.length, demand.chainage + ahead) };
+    const seen = direction === 1 ? { startChainage: demand.chainage, endChainage: Math.min(route.length, demand.chainage + ahead) }
+      : { startChainage: Math.max(0,demand.chainage-ahead), endChainage: demand.chainage };
     const wider = { ...demand, actorSpans: [...(demand.actorSpans ?? []), seen] };
     if (fits(wider)) return wider;
   }

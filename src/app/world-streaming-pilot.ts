@@ -1313,7 +1313,7 @@ export class WorldStreamingPilot {
 
   prepareCoverage(demand: NationalDemand, retainIfInstalled?: NationalDemand): Promise<NationalReadiness> { return this.coordinator.prepareCoverage(demand, retainIfInstalled, true); }
   fitsOccupied(demand: NationalDemand): boolean { return this.coordinator.fitsOccupied(demand); }
-  installedBeyond(demand: NationalDemand, untilM: number): boolean { return this.coordinator.installedBeyond(demand, untilM); }
+  installedBeyond(demand: NationalDemand, untilM: number, direction: 1|-1 = 1): boolean { return this.coordinator.installedBeyond(demand, untilM, direction); }
   resetCoverage(): void { this.coordinator.clear(); }
   /** Has the worker prepare road that the drive is about to go back to, while the picture still shows something else. An empty demand lets it go. */
   foresee(demand: NationalDemand | null): void {

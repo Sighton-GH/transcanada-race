@@ -470,7 +470,9 @@ export class TransCanadaGame {
   }
   const aheadDemand=limitPrefetchToPlayer(this.route,this.handoffDemand(bodies,grip,4),bodies,grip,span=>pilot.hasInstalledCollision(span));
   const viewM=this.renderer.viewDistanceM,fits=(request:NationalDemand)=>pilot.fitsOccupied(request);
-  let demand=this.hopeFinish?viewPrefetch(this.route,hopePreviewPrefetch(this.route,aheadDemand),viewM,fits):aheadDemand;
+  // View follows where the car faces, even when stationary or reversing.
+  const viewDirection=this.hopeFinish&&Math.cos(this.vehicle.heading-p.sample.heading)<0?-1:1;
+  let demand=this.hopeFinish?viewPrefetch(this.route,hopePreviewPrefetch(this.route,aheadDemand),viewM,fits,viewDirection):aheadDemand;
   // The player stands or drives slowly: the road that the cars, the police and the crews behind wait for, a kilometre back, comes too where it fits.
   const waiting=this.vehicle.speedMps<12?this.physicalAgents.waitingForRoad.slice(0,2):[];
   if(waiting.length&&demand.actorSpans){const wider={...demand,actorSpans:[...demand.actorSpans,...waiting.map(w=>this.roadFor(w.vehicle,w.progressM,grip,JOINING_ROAD_S))]};if(fits(wider))demand=wider;}
@@ -483,7 +485,7 @@ export class TransCanadaGame {
   const pending=this.handoffRequest;
   if(ahead.ready&&pending?.inFlight&&ahead.requiredTileIds.every(id=>pending.tileIds.includes(id)))return true;
   // The view was shortened for a car elsewhere on the road: keep what is installed ahead, or it would be fetched again a moment later.
-  if(ahead.ready&&pilot.installedBeyond(demand,p.chainage+viewM+VIEW_STEP_M))return true;
+  if(ahead.ready&&pilot.installedBeyond(demand,p.chainage+viewDirection*(viewM+VIEW_STEP_M),viewDirection))return true;
   this.requestedHandoff(pilot,demand,ahead,safeDemand);
   return true;
  }
