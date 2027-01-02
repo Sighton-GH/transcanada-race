@@ -35,7 +35,9 @@ export interface ReplayVehicle {
   braking?: boolean; hurt?: DamageState;
   velocity?: Vec3; sound?: ReplayVehicleSound;
   actorKind?: 'civilian' | 'police'; model?: WorldActorModel; emergencyLights?: boolean; lightPhaseS?: number;
-  /** Hazard lights: a driver at a crash scene. */
+  /** Ordinary turn signal. Absent in older recordings or when neither side is selected. */
+  indicator?: 'left' | 'right';
+  /** Hazard lights: a driver at a crash scene or queued at a road closure. */
   hazards?: boolean;
   wheels?: Partial<Record<WheelId, { angleRad: number; compressionM: number; angularSpeedRad: number }>>;
 }
@@ -214,6 +216,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     if (vehicle.paint !== undefined && (typeof vehicle.paint !== 'string' || !/^#[a-fA-F0-9]{6}$/.test(vehicle.paint))) throw new Error('Invalid replay paint');
     if (vehicle.presentation !== undefined) validatePresentation(vehicle.presentation, vehicle);
     if (vehicle.braking !== undefined && typeof vehicle.braking !== 'boolean') throw new Error('Invalid replay brake lights');
+    if (vehicle.indicator !== undefined && vehicle.indicator !== 'left' && vehicle.indicator !== 'right') throw new Error('Invalid replay indicator');
     if (vehicle.hazards !== undefined && typeof vehicle.hazards !== 'boolean') throw new Error('Invalid replay hazard lights');
     if (vehicle.hurt !== undefined) validateDamage(vehicle.hurt, vehicle);
     if (vehicle.actorKind !== undefined && !['civilian','police'].includes(vehicle.actorKind)) throw new Error('Invalid replay actor kind');
