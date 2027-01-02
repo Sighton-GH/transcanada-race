@@ -444,6 +444,7 @@ export class GameRenderer {
    }
    // On WebGPU a pipeline is built beside the page: the drive starts once nothing in view still waits for one.
    for(let i=0;i<2||i<PIPELINE_WAIT_FRAMES&&!this.engine.areAllEffectsReady();i++){this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}
+   if(this.api==='WebGPU'&&!this.engine.areAllEffectsReady())throw new Error('WebGPU rendering completion timed out while preparing draw pipelines.');
    startupMark?.('warmup:frames-ready');
    // The authoritative clock stays paused until the command-stream fence
    // actually signals. Chromium's finish() is only a flush, not this barrier.

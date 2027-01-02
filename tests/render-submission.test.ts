@@ -348,6 +348,16 @@ describe('WebGPU warmup queue completion',()=>{
     const receipt=new Promise<void>(resolve=>{complete=resolve;}),done=vi.fn(()=>receipt);Reflect.set(h.engine,'_device',{queue:{onSubmittedWorkDone:done}});
     return {h,complete,done};
   };
+  it('does not claim readiness when asynchronous WebGPU draw pipelines are still pending at the frame limit',async()=>{
+    const {h,complete,done}=prepareQueue(),mark=vi.fn();vi.spyOn(h.engine,'areAllEffectsReady').mockReturnValue(false);complete();
+    const ready=h.renderer.warmup(undefined,mark);void ready.catch(()=>undefined);await vi.advanceTimersByTimeAsync(10_000);
+    await expect(ready).rejects.toThrow(/rendering completion timed out/i);expect(mark).not.toHaveBeenCalledWith('warmup:frames-ready');expect(done).not.toHaveBeenCalled();
+  });
+  it('accepts draw pipelines completed on the final allowed WebGPU preparation frame',async()=>{
+    const {h,complete,done}=prepareQueue(),mark=vi.fn();vi.spyOn(h.engine,'areAllEffectsReady').mockImplementation(()=>h.draw.mock.calls.length>=601);complete();
+    const ready=h.renderer.warmup(undefined,mark);await vi.advanceTimersByTimeAsync(10_000);await expect(ready).resolves.toBeUndefined();
+    expect(h.draw).toHaveBeenCalledTimes(601);expect(mark).toHaveBeenCalledWith('warmup:frames-ready');expect(done).toHaveBeenCalledOnce();
+  });
   it('never marks a silent WebGPU command queue ready after its bounded preparation wait',async()=>{
     const {h,complete,done}=prepareQueue(),mark=vi.fn(),ready=h.renderer.warmup(undefined,mark);void ready.catch(()=>undefined);
     try{await vi.advanceTimersByTimeAsync(100);expect(done).toHaveBeenCalledOnce();expect(mark).not.toHaveBeenCalledWith('warmup:queue-done');
