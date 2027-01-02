@@ -410,7 +410,13 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
     if (vehicle.sound && target.sound) for (const key of ['rpm','load','slip','turbo'] as const) vehicle.sound[key]=lerp(vehicle.sound[key],target.sound[key],t);
     if(vehicle.recovery?.screenFraction!==undefined&&target.recovery?.screenFraction!==undefined)vehicle.recovery.screenFraction=lerp(vehicle.recovery.screenFraction,target.recovery.screenFraction,t);
     if(vehicle.recovery?.anchorOffset&&target.recovery?.anchorOffset)for(const key of ['x','z'] as const)vehicle.recovery.anchorOffset[key]=lerp(vehicle.recovery.anchorOffset[key],target.recovery.anchorOffset[key],t);
-    for(const key of ['rearOpen','loading','doorAngle'] as const)if(vehicle[key]!==undefined&&target[key]!==undefined)vehicle[key]=lerp(vehicle[key]!,target[key]!,t);
+    // Brief recordings omit closed doors. Their renderer also treats absence
+    // as zero, so smooth through those zero endpoints, not a 10Hz door snap.
+    for(const key of ['rearOpen','doorAngle'] as const){
+      const from=vehicle[key],to=target[key];
+      if(from!==undefined||to!==undefined&&t>0)vehicle[key]=lerp(from??0,to??0,t);
+    }
+    if(vehicle.loading!==undefined&&target.loading!==undefined)vehicle.loading=lerp(vehicle.loading,target.loading,t);
     if (vehicle.presentation && target.presentation) {
       for (const key of ['accelerationMps2', 'fuelL', 'batteryKwh', 'nitro', 'temperatureC', 'brakeTemperatureC'] as const) vehicle.presentation[key] = lerp(vehicle.presentation[key], target.presentation[key], t);
       if (vehicle.presentation.service.phase === target.presentation.service.phase) vehicle.presentation.service.phaseTimeS = lerp(vehicle.presentation.service.phaseTimeS, target.presentation.service.phaseTimeS, t);

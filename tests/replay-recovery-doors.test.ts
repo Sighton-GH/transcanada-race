@@ -1,0 +1,38 @@
+import {expect,it} from 'vitest';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine';
+import {Scene} from '@babylonjs/core/scene';
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
+import {createVehicleState,getVehicleDefinition} from '../src/vehicles';
+import {createCampaign} from '../src/race/campaign';
+import {ReplayRecorder,importReplay,sampleReplay,type ReplayVehicle} from '../src/race/replay';
+import {briefRecord,replayVehicleState} from '../src/render/replay-vehicle';
+import {poseEquipment} from '../src/render/road-vehicles';
+
+it('smoothly opens and closes recorded rescue doors across omitted zero poses',()=>{
+ const def=getVehicleDefinition('aid-ambulance'),v=createVehicleState(def);
+ const campaign=createCampaign({carId:'atlas-v16',vehicleIds:['atlas-v16'],seed:31}),recorder=new ReplayRecorder('fixture','hash');
+ const record=(t:number,door:number,rear:number)=>{
+  v.doorAngle=door;v.rearOpen=rear;
+  const base:ReplayVehicle={id:'medic',carId:v.definitionId,x:0,y:1,z:0,heading:0,speedMps:0,steer:0,wheelAngle:0,damage:0};
+  expect(recorder.record({timeS:t,worldUtcMs:campaign.worldUtcMs+t*1000,progressM:0,vehicles:[briefRecord(base,v)],weather:campaign.weather,events:[]})).toBe(true);
+ };
+ record(0,0,0);record(.2,.2,.4);record(.4,0,0);record(.6,0,0);
+ const replay=importReplay(recorder.export(),'fixture','hash');
+ expect(replay.frames[0]!.vehicles[0]).not.toHaveProperty('doorAngle');
+ expect(replay.frames[2]!.vehicles[0]).not.toHaveProperty('rearOpen');
+ const engine=new NullEngine(),scene=new Scene(engine);
+ try{
+  const left=new TransformNode('exit-door',scene),rear=new TransformNode('rescue-door',scene);
+  rear.position.x=-def.widthM/4;
+  const compare=(time:number,door:number,back:number)=>{
+   const rendered=replayVehicleState(sampleReplay(replay,time)!.vehicles[0]!);
+   poseEquipment([left,rear],rendered,def);
+   expect.soft(left.rotation.y).toBeCloseTo(door*1.12,7);
+   expect.soft(left.scaling.x).toBe(door*1.12>.01?1:.00001);
+   expect.soft(rear.rotation.y).toBeCloseTo(back*1.68,7);
+  };
+  compare(0,0,0);compare(.1,.1,.2);compare(.2,.2,.4);compare(.3,.1,.2);compare(.4,0,0);compare(.5,0,0);compare(.1,.1,.2);
+  const still=sampleReplay(replay,.5)!.vehicles[0]!;
+  expect(still).not.toHaveProperty('doorAngle');expect(still).not.toHaveProperty('rearOpen');
+ }finally{engine.dispose();}
+});
