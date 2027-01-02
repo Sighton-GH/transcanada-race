@@ -1232,6 +1232,39 @@ it('does not report an expected superseded replay download as a genuine road fai
  }finally{h.set('movingHandoff',false);}
 });
 
+it('backs off failed replay roads without blocking a different scrub target',async()=>{
+ const h=runtime(),clock=controlPerformanceNow(),warn=vi.spyOn(console,'warn').mockImplementation(()=>undefined);h.set('movingHandoff',true);
+ let ready=false;const coverage=(d:{chainage:number})=>({ready,requiredTileIds:[String(d.chainage)],generation:1,missingCollisionIds:[String(d.chainage)],blockers:{}});
+ const prepare=vi.fn(async(d:{chainage:number})=>{if(d.chainage===100)throw new Error('offline replay road');return coverage(d);});
+ h.set('streamingPilot',{fitsOccupied:()=>true,readiness:coverage,prepareCoverage:prepare,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn()});
+ try{
+  await h.call<Promise<void>>('loadReplayRoad',100,0);
+  for(let frame=0;frame<30;frame++)await h.call<Promise<void>>('loadReplayRoad',100,0);
+  expect(prepare).toHaveBeenCalledOnce();expect(warn).toHaveBeenCalledOnce();
+  clock.advance(1999);await h.call<Promise<void>>('loadReplayRoad',100,0);expect(prepare).toHaveBeenCalledOnce();
+  clock.advance(1);await h.call<Promise<void>>('loadReplayRoad',100,0);expect(prepare).toHaveBeenCalledTimes(2);
+  // A new scrub target bypasses the failed old tile's cooldown; an incomplete
+  // readiness result (not just a rejected network Promise) receives its own delay.
+  await h.call<Promise<void>>('loadReplayRoad',200,0);expect(prepare).toHaveBeenCalledTimes(3);
+  await h.call<Promise<void>>('loadReplayRoad',200,0);expect(prepare).toHaveBeenCalledTimes(3);
+  ready=true;await h.call<Promise<void>>('loadReplayRoad',200,0);expect(prepare).toHaveBeenCalledTimes(3);
+  ready=false;await h.call<Promise<void>>('loadReplayRoad',200,0);expect(prepare).toHaveBeenCalledTimes(4);
+ }finally{h.set('movingHandoff',false);}
+});
+
+it('supersedes an intervening replay request when scrubbing back to a cooling road',async()=>{
+ const h=runtime();controlPerformanceNow();vi.spyOn(console,'warn').mockImplementation(()=>undefined);h.set('movingHandoff',true);
+ let finish:()=>void=()=>undefined;const pending=new Promise<void>(resolve=>{finish=resolve;});
+ const prepare=vi.fn((d:{chainage:number})=>d.chainage===200?pending:Promise.reject(new Error('offline replay road')));
+ h.set('streamingPilot',{fitsOccupied:()=>true,readiness:(d:{chainage:number})=>({ready:false,requiredTileIds:[String(d.chainage)]}),prepareCoverage:prepare,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn()});
+ try{
+  await h.call<Promise<void>>('loadReplayRoad',100,0);
+  const away=h.call<Promise<void>>('loadReplayRoad',200,0),back=h.call<Promise<void>>('loadReplayRoad',100,0);
+  finish();await Promise.all([away,back]);
+  expect(prepare.mock.calls.map(([d])=>d.chainage)).toEqual([100,200,100]);
+ }finally{finish();h.set('movingHandoff',false);}
+});
+
 it('holds replay playback and the last drawn car until its requested road is ready',async()=>{
  const h=runtime();
  h.call<void>('recordReplayFrame',{throttle:.2,brake:0,steer:0});

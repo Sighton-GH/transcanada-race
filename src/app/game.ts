@@ -761,7 +761,7 @@ export class TransCanadaGame {
   if(!caption){this.lastAudioCaption='';return;}
   if(caption!==this.lastAudioCaption&&scene.timeS>=this.nextAudioCaptionS){this.ui.toast(`[Sound] ${caption}`);this.lastAudioCaption=caption;this.nextAudioCaptionS=scene.timeS+5;}
  }
- private replayRoad:{key:string;promise:Promise<void>}|null=null;private replayRoadIsReady=true;
+ private replayRoad:{key:string;promise:Promise<void>}|null=null;private replayRoadIsReady=true;private replayRoadFailure:{key:string;atMs:number}|null=null;
  /** Loads the road under a replayed car: a recording reaches back several kilometres, farther than the drive keeps road. The simulation is stopped meanwhile. */
  private loadReplayRoad(progressM:number,speedMps:number):Promise<void>{
   const pilot=this.streamingPilot;if(!this.movingHandoff||!pilot){this.replayRoadIsReady=true;return Promise.resolve();}
@@ -769,14 +769,18 @@ export class TransCanadaGame {
   let demand:NationalDemand={chainage:progressM,velocityMps:0,latencySeconds:0,brakingDecelerationMps2:2,actorSpans:[span(600+Math.abs(speedMps)*5)]};
   if(!pilot.fitsOccupied(demand))demand={...demand,actorSpans:[span(300)]};
   const coverage=pilot.readiness(demand),key=coverage.requiredTileIds.join(':');this.replayRoadIsReady=coverage.ready;
+  if(coverage.ready)this.replayRoadFailure=null;
   if(this.replayRoad?.key===key)return this.replayRoad.promise;
+  // The delay suppresses repeated frames, not a new deliberate scrub or a live prefetch supersession.
+  if(!coverage.ready&&!this.replayRoad&&!this.handoffRequest?.inFlight&&this.replayRoadFailure?.key===key&&performance.now()-this.replayRoadFailure.atMs<HANDOFF_RETRY_MS)return Promise.resolve();
   // A different pending generation (including a gameplay prefetch) may
   // evict the road we just scrubbed back to.
   // Ask the coordinator to pin the newest demand, even if it is already installed.
   if(coverage.ready&&!this.replayRoad&&!this.handoffRequest?.inFlight)return Promise.resolve();
   pilot.setOccupiedCollisionSpans([]);this.handoffRequest=null;
   const request={key,promise:Promise.resolve()};this.replayRoad=request;
-  request.promise=pilot.prepareCoverage(demand).then(()=>undefined,error=>{if(this.replayRoad!==request)return;this.logbook.event('warning','replay');console.warn('Replay road could not be loaded',error);}).finally(()=>{if(this.replayRoad===request)this.replayRoad=null;});
+  const failed=(error:unknown)=>{if(this.replayRoad!==request)return;this.replayRoadFailure={key,atMs:performance.now()};this.logbook.event('warning','replay');console.warn('Replay road could not be loaded',error);};
+  request.promise=pilot.prepareCoverage(demand).then(result=>{if(this.replayRoad!==request)return;if(result?.ready===false)failed(new Error(result.fatalError??'Replay road collision is not ready.'));else this.replayRoadFailure=null;},failed).finally(()=>{if(this.replayRoad===request)this.replayRoad=null;});
   return request.promise;
  }
  /** Puts the paused drive's own road back after a replay. */
@@ -834,7 +838,7 @@ export class TransCanadaGame {
    for(const vehicle of frame.vehicles){getVehicleDefinition(vehicle.carId);const prior=identities.get(vehicle.id);if(prior&&prior!==vehicle.carId)throw new Error('Replay vehicle identity changes between frames.');identities.set(vehicle.id,vehicle.carId);}
   }
   const generation=++this.lifecycle;this.clearTransientInput();this.replayPlaying=false;this.stopSimulation();this.input.setEnabled(false);setPaused(this.campaign,true);await this.audio.pause();if(generation!==this.lifecycle)return false;
-  await this.loadReplayRoad(data.frames[0]!.progressM,0);if(generation!==this.lifecycle)return false;
+  this.replayRoadFailure=null;await this.loadReplayRoad(data.frames[0]!.progressM,0);if(generation!==this.lifecycle)return false;
   const currentVisual=this.replayVisualCarId??this.vehicle.definitionId;if(currentVisual!==playerId)this.renderer.setCar(getVehicleDefinition(playerId));this.replayVisualCarId=playerId;
   this.replay=data;this.mode='replay';this.ui.setMode('replay');this.renderer.setCamera('replay');this.audioScenes?.reset();this.lastAudioCaption='';this.nextAudioCaptionS=0;
   this.replayTime=data.frames[0]!.timeS;this.ui.replay(this.replayTime,data.frames.at(-1)!.timeS,this.replayTime);this.renderReplay(0);return true;
