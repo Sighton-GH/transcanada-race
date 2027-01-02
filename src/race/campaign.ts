@@ -7,12 +7,12 @@ import { createStory, enterChapter, chapterById, stepStory, dismissStory } from 
 import { setTimeOfDay } from './drive-look';
 import { hasPolice } from './game-mode';
 import { createWeather, stepWeather, weatherGrip } from './weather';
-import { stepRegionalWeather } from './regional-weather';
+import { climateAt, stepRegionalWeather } from './regional-weather';
 import { canBoardCalgaryFlight, hasCalgaryRouteCoverage } from './calgary-boarding';
 import { awardCheckpoint, awardFinish, createWallet, stepWallet, type WalletState } from './wallet';
 import { advanceRaceStart, raceStarted } from './race-start';
 import { offsetMinutesAt, timeZoneAt } from '../world/time-zones';
-import type { CampaignOptions, CampaignState, CheckpointEvent, PlayerTelemetry, RouteMetadata } from './types';
+import type { CampaignOptions, CampaignState, CheckpointEvent, PlayerTelemetry, RouteMetadata, Season } from './types';
 export * from './types';
 export * from './race-start';
 export { CHAPTERS } from './story';
@@ -27,6 +27,18 @@ const refusedProgress = new WeakMap<CampaignState, { candidateM: number; steadyS
 const PROGRESS_RESYNC_S = .5, PROGRESS_RESYNC_MAX_M = 60;
 // A reload or restored checkpoint must qualify again from live physics.
 const calgarySettledS = new WeakMap<CampaignState, number>();
+
+/**
+ * The weather a drive begins with. A drive whose weather follows the place starts at that place's own temperature, so
+ * that the first minutes do not report the flat number of the older model; everything else - the kind, how wet the road
+ * is, the fog, the seed's numbers and the time of the next change - is the same as before, so a drive saved before the
+ * regional model still goes on exactly as it was.
+ */
+function regionalWeather(seed: number, season: Season, initialWeather: CampaignOptions['initialWeather'], model: CampaignOptions['weatherModel']) {
+  const weather = createWeather(seed, season, initialWeather);
+  if (model === 'regional') weather.temperatureC = climateAt(0, season).temperatureC;
+  return weather;
+}
 
 export function createCampaign(options: CampaignOptions): CampaignState {
   if (!options.carId) throw new Error('Choose a vehicle before starting a campaign');
@@ -43,7 +55,7 @@ export function createCampaign(options: CampaignOptions): CampaignState {
     paused: false, status: 'racing', progressM: 0, validatedProgressM: 0,
     checkpointM: 0, nextCheckpointM: INTERVAL_CHECKPOINT_M - ((options.canonicalChainageOffsetM ?? 0) % INTERVAL_CHECKPOINT_M), checkpointEvents: [],
     rivals: mode === 'campaign' || options.rivals ? createRivals(options.vehicleIds ?? [options.carId]) : [],
-    traffic: createTraffic(seed), pursuit: createPursuit(options.difficulty ?? 'balanced'), weather: createWeather(seed, season, initialWeather),
+    traffic: createTraffic(seed), pursuit: createPursuit(options.difficulty ?? 'balanced'), weather: regionalWeather(seed, season, initialWeather, options.weatherModel),
     director: createDirector(seed), story: createStory(mode === 'campaign'),
     stats: { distanceM: 0, peakSpeedMps: 0, energyUsed: 0, energyUnit: 'MJ', collisions: 0, retries: 0, objectivesCompleted: 0 },
     finishRank: null, finishTimeS: null, cinematicS: 0, datasetId: null, routeHash: null,
