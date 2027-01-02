@@ -698,7 +698,9 @@ export class GameRenderer {
   if(this.people){this.people.responders=this.replayFrame?undefined:this.worldActors.ground;this.people.floor=this.footing;}
   this.people?.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars},this.activeProfile().detail<2?0:1,sky.kind==='rain'||sky.kind==='snow'?sky.intensity:0,season==='winter'||season==='christmas');
   cars.length=physicalCount;
-  this.roadScenes.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt:dt>0&&dt<=.25?dt:0,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars,...(this.replayFrame?{}:{signals:this.sceneSignals})},this.shadow,this.warming);
+  const replaySignals=this.replayFrame?.roadSignals;
+  const signals=this.replayFrame ? (replaySignals ? (scene:RoadScene)=>replaySignals.find(s=>s.id===scene.id)??{ours:true,theirs:false} : undefined) : this.sceneSignals;
+  this.roadScenes.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt:dt>0&&dt<=.25?dt:0,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars,signals},this.shadow,this.warming);
  }
  private shoulderWidth=NaN;
  private pavementLeft=0;

@@ -57,6 +57,8 @@ export interface ReplayFrame {
   skyUtcMs?: number;
   /** Roadworks and crash scenes of the drive; absent in replays from before them. */
   roadScenes?: RoadScenePlan;
+  /** Non-default portable signal indications, keyed by scene; absent means the legacy default. */
+  roadSignals?: { id: string; ours: boolean; theirs: boolean }[];
   /** The spike strip on the road; absent where there is none and in replays from before it. */
   strip?: { x: number; y: number; z: number; heading: number };
   vehicles: ReplayVehicle[]; aircraft?: ReplayAircraft[]; weather: WeatherState; events: string[];
@@ -183,6 +185,15 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   if(!validCargo(frame.cargo))throw new Error('Invalid replay load');
   if(frame.surroundings!==undefined&&!validSurroundings(frame.surroundings))throw new Error('Invalid replay surroundings');
   if (frame.roadScenes !== undefined && !validScenePlan(frame.roadScenes)) throw new Error('Invalid replay road scenes');
+  if (frame.roadSignals !== undefined) {
+    if (!frame.roadScenes || !Array.isArray(frame.roadSignals) || frame.roadSignals.length > 128) throw new Error('Invalid replay road signals');
+    const signals = new Set<string>();
+    for (const signal of frame.roadSignals) {
+      if (!recordObject(signal) || !identifier(signal.id) || signals.has(signal.id) || typeof signal.ours !== 'boolean' ||
+        typeof signal.theirs !== 'boolean' || (signal.ours && signal.theirs)) throw new Error('Invalid replay road signals');
+      signals.add(signal.id);
+    }
+  }
   if (frame.strip !== undefined && (!recordObject(frame.strip) || !(['x', 'y', 'z', 'heading'] as const).every(key => within(frame.strip![key], -REPLAY_NUMERIC_LIMITS.positionM, REPLAY_NUMERIC_LIMITS.positionM)))) throw new Error('Invalid replay spike strip');
   if (!Array.isArray(frame.vehicles) || frame.vehicles.length > 128 || !Array.isArray(frame.events) || frame.events.length > 64 || !recordObject(frame.weather)) throw new Error('Invalid replay scene');
   for (const event of frame.events) if (typeof event !== 'string' || event.length > 1000) throw new Error('Invalid replay event');
