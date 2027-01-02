@@ -94,6 +94,21 @@ export function migrateHopeSave<T extends Omit<GameSnapshot<VehicleState>, 'reco
       air.position = transform.point(air.position); air.home = transform.point(air.home);
       air.velocity = transform.direction(air.velocity); air.heading = turnHeading(air.heading, transform);
     }
+    // Debris and displaced props are recorded in the route's world frame,
+    // like the player, not in a trailer or model's relative coordinates.
+    const surroundings = c.surroundings;
+    if (surroundings) {
+      if (surroundings.cargo) surroundings.cargo = surroundings.cargo.map(p => ({
+        ...p, ...transform.point(p), q: transform.rotation(p.q),
+        ...(p.velocity && { velocity: transform.direction(p.velocity) }),
+        ...(p.spin && { spin: transform.direction(p.spin) }),
+      }));
+      surroundings.props = surroundings.props.map(([id, p]) => [id, {
+        ...p, at: transform.point(p.at), turn: transform.rotation(p.turn),
+        ...(p.velocity && { velocity: transform.direction(p.velocity) }),
+        ...(p.spin && { spin: transform.direction(p.spin) }),
+      }]);
+    }
     if (c.status === 'finale' || c.status === 'finished') { c.status = 'racing'; c.finishTimeS = null; c.finishRank = null; }
     item.globalPosition = race.route.frame.toGlobal(item.vehicle.position);
   };
