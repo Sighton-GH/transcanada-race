@@ -11,6 +11,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { ChaseFollow } from '../src/render/chase-camera';
 import { MouseLook } from '../src/render/mouse-look';
 import { GameRenderer, type CameraMode } from '../src/render/renderer';
+import { ArrivalFrameGate } from '../src/ui/photo-options';
 import { behindAlpha, orbitLimitM, WATCH_CAMERA, WatchCameraRig, type WatchOrbit } from '../src/render/watch-camera';
 import { DEFAULT_BINDINGS, defaultSettings, validateSettings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
@@ -128,7 +129,7 @@ function rendererFixture() {
     frameQueue: null, preparationAbort: new AbortController(), warming: false, profiling: false, warmupTask: null, actorCompilation: null, resizePending: false,
     captureRequested: false, replayFrame: null, drawTrace, lastLightTime: -Infinity, lastScale: 1,
     seaTime: 0, weatherRain: 0, shadow: null, observer: { disconnect: vi.fn() },
-    pendingVisualUpdate: null, disposed: false, menuMotionS: 0, menuOrbitRelease: null, showroom: { show: vi.fn() },
+    arrival:new ArrivalFrameGate(), pendingVisualUpdate: null, disposed: false, menuMotionS: 0, menuOrbitRelease: null, showroom: { show: vi.fn() },
   });
   const state = createVehicleState(VEHICLES[0]!, { x: 40, y: 2, z: 90 });
   const campaign = createCampaign({ carId: state.definitionId, vehicleIds: VEHICLES.map(def => def.id), seed: 12 });
@@ -210,9 +211,8 @@ it.each(['watch','photo','replay'] as const)('scales %s zoom with the chosen dis
   expect(orbit.upperRadiusLimit).toBe(100);
 });
 
-it('does not put the paused live car crash camera jolt into an unrelated replay cockpit',async()=>{
- const {ArrivalFrameGate}=await import('../src/ui/photo-options');
- const {renderer,camera,state,campaign}=rendererFixture();Object.assign(renderer,{arrival:new ArrivalFrameGate()});
+it('does not put the paused live car crash camera jolt into an unrelated replay cockpit',()=>{
+ const {renderer,camera,state,campaign}=rendererFixture();
  renderer.setCamera('cockpit');renderer.update(state,campaign,0);const normal=camera.position.clone();
  const shock={shake:{x:.4,y:.2,z:-.1},orbit:null,message:null};renderer.setCrash(shock);renderer.update(state,campaign,0);
  expect(Vector3.Distance(camera.position,normal)).toBeGreaterThan(.1);
@@ -222,9 +222,8 @@ it('does not put the paused live car crash camera jolt into an unrelated replay 
  renderer.setReplayFrame(null);renderer.update(state,campaign,0);expect(Vector3.Distance(camera.position,normal)).toBeGreaterThan(.1);
 });
 
- it('does not force an unrelated replay chase camera into the live wreck orbit',async()=>{
- const {ArrivalFrameGate}=await import('../src/ui/photo-options');
- const {renderer,camera,state,campaign}=rendererFixture();Object.assign(renderer,{arrival:new ArrivalFrameGate()});
+ it('does not force an unrelated replay chase camera into the live wreck orbit',()=>{
+ const {renderer,camera,state,campaign}=rendererFixture();
  renderer.setCamera('chase');camera.position.set(state.position.x,state.position.y+3.1,state.position.z-8.2);renderer.update(state,campaign,0);const normal=camera.position.clone();
  renderer.setCrash({shake:{x:.4,y:.2,z:-.1},orbit:{angleRad:.9,distanceM:16,heightM:6},message:'TOTALLED'});renderer.update(state,campaign,0);
  expect(Vector3.Distance(camera.position,normal)).toBeGreaterThan(1);
