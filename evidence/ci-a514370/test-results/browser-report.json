@@ -23,12 +23,12 @@
         "body": "Implement real-scale development game, source pipeline, physics and verified campaign systems\n\nAdds the actual Babylon/Rapier application, source-backed Horseshoe Bay development world, original vehicle and campaign simulation, integrity-checked persistence, interface/audio/replay systems and fail-closed verification.\n\nPreserves national source archives and a separately audited centreline candidate. Full route/towns, finished art and exact release acceptance remain open. No deployment or spending is performed.",
         "author": {
           "name": "Bryan Ma",
-          "email": "bryanmaubc@gmail.com",
+          "email": null,
           "time": 1796675918000
         },
         "committer": {
           "name": "Bryan Ma",
-          "email": "bryanmaubc@gmail.com",
+          "email": null,
           "time": 1796675918000
         },
         "branch": "main"
@@ -71,12 +71,12 @@
             "body": "Implement real-scale development game, source pipeline, physics and verified campaign systems\n\nAdds the actual Babylon/Rapier application, source-backed Horseshoe Bay development world, original vehicle and campaign simulation, integrity-checked persistence, interface/audio/replay systems and fail-closed verification.\n\nPreserves national source archives and a separately audited centreline candidate. Full route/towns, finished art and exact release acceptance remain open. No deployment or spending is performed.",
             "author": {
               "name": "Bryan Ma",
-              "email": "bryanmaubc@gmail.com",
+              "email": null,
               "time": 1796675918000
             },
             "committer": {
               "name": "Bryan Ma",
-              "email": "bryanmaubc@gmail.com",
+              "email": null,
               "time": 1796675918000
             },
             "branch": "main"
@@ -109,12 +109,12 @@
             "body": "Implement real-scale development game, source pipeline, physics and verified campaign systems\n\nAdds the actual Babylon/Rapier application, source-backed Horseshoe Bay development world, original vehicle and campaign simulation, integrity-checked persistence, interface/audio/replay systems and fail-closed verification.\n\nPreserves national source archives and a separately audited centreline candidate. Full route/towns, finished art and exact release acceptance remain open. No deployment or spending is performed.",
             "author": {
               "name": "Bryan Ma",
-              "email": "bryanmaubc@gmail.com",
+              "email": null,
               "time": 1796675918000
             },
             "committer": {
               "name": "Bryan Ma",
-              "email": "bryanmaubc@gmail.com",
+              "email": null,
               "time": 1796675918000
             },
             "branch": "main"
@@ -147,12 +147,12 @@
             "body": "Implement real-scale development game, source pipeline, physics and verified campaign systems\n\nAdds the actual Babylon/Rapier application, source-backed Horseshoe Bay development world, original vehicle and campaign simulation, integrity-checked persistence, interface/audio/replay systems and fail-closed verification.\n\nPreserves national source archives and a separately audited centreline candidate. Full route/towns, finished art and exact release acceptance remain open. No deployment or spending is performed.",
             "author": {
               "name": "Bryan Ma",
-              "email": "bryanmaubc@gmail.com",
+              "email": null,
               "time": 1796675918000
             },
             "committer": {
               "name": "Bryan Ma",
-              "email": "bryanmaubc@gmail.com",
+              "email": null,
               "time": 1796675918000
             },
             "branch": "main"

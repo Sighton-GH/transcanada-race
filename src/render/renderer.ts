@@ -90,6 +90,7 @@ import {NPC_VEHICLES} from '../vehicles/npc-definitions';
 import {CIVILIAN_VARIANTS} from '../vehicles/traffic-rigs';
 import {profileRendering} from './profile-rendering';
 import {waitForWebGLCompletion} from './webgl-completion';
+import {DEVICE_ATTEMPTS,attemptOptions,type DeviceAttempt} from './webgpu-device';
 import {selectRestoredVisuals} from './restored-visuals';
 import {RIVAL_DRAW_RANGE_M,rivalVisualSource} from './rival-visibility';
 import type {RestoredVisualBudget} from './restored-visuals';
@@ -205,11 +206,21 @@ export class GameRenderer {
  static async create(canvas:HTMLCanvasElement,route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'='legacy',freshCanvas?:()=>HTMLCanvasElement):Promise<GameRenderer>{
   let engine:AbstractEngine|undefined,api='WebGL 2',reason='',touched=false;
   // On phones and tablets Auto takes WebGL 2, the path every check of this game has run on; WebGPU stays a choice.
-  if(settings.api!=='webgl2'&&!(settings.api==='auto'&&isMobileDevice())&&'gpu' in navigator){try{const {WebGPUEngine}=await import('@babylonjs/core/Engines/webgpuEngine');if(await WebGPUEngine.IsSupportedAsync){touched=true;const gpu=new WebGPUEngine(canvas,{antialias:true,powerPreference:'high-performance',...DEPTH_OPTIONS,deviceDescriptor:{requiredFeatures:['timestamp-query']}});try{await gpu.initAsync();
-   // Keep each draw's recorded commands and send them again while its mesh, buffers, material and pipeline are the same. Babylon checks all of them before it does.
-   gpu.compatibilityMode=false;
-   // A shader's pipeline is built beside the drive and what needs it is drawn once it is there: built in the frame, it keeps every picture waiting.
-   gpu.asynchronousPipelineCreation=true;keepBundles(gpu);engine=gpu;api='WebGPU';}catch(e){gpu.dispose();throw e;}}else reason='WebGPU adapter unavailable; using WebGL 2.';}catch{reason='WebGPU could not start; using WebGL 2.';}}
+  if(settings.api!=='webgl2'&&!(settings.api==='auto'&&isMobileDevice())&&'gpu' in navigator){try{const {WebGPUEngine}=await import('@babylonjs/core/Engines/webgpuEngine');if(await WebGPUEngine.IsSupportedAsync){touched=true;
+   // Timestamp queries are the diagnostics recorder's alone (diagnostics/recorder.ts), and a browser that has WebGPU
+   // need not offer them: Firefox offers WebGPU without timestamp-query, so requiring it would lose WebGPU there for a
+   // feature the drive never uses. Ask for them first; if the device refuses, ask again without them.
+   const start=async(attempt:DeviceAttempt)=>{const gpu=new WebGPUEngine(canvas,{antialias:true,powerPreference:'high-performance',...DEPTH_OPTIONS,...attemptOptions(attempt)});
+    try{await gpu.initAsync();}catch(e){gpu.dispose();throw e;}
+    // Keep each draw's recorded commands and send them again while its mesh, buffers, material and pipeline are the same. Babylon checks all of them before it does.
+    gpu.compatibilityMode=false;
+    // A shader's pipeline is built beside the drive and what needs it is drawn once it is there: built in the frame, it keeps every picture waiting.
+    gpu.asynchronousPipelineCreation=true;keepBundles(gpu);return gpu;};
+   let refused:unknown;
+   for(const attempt of DEVICE_ATTEMPTS){try{engine=await start(attempt);break;}catch(e){refused=e;}}
+   if(!engine)throw refused;
+   api='WebGPU';
+  }else reason='WebGPU adapter unavailable; using WebGL 2.';}catch{reason='WebGPU could not start; using WebGL 2.';}}
   if(!engine){
    // A canvas keeps the kind of context it was first given: after WebGPU got as far as it, WebGL needs a new one.
    if(touched&&freshCanvas)canvas=freshCanvas();
