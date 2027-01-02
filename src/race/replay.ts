@@ -12,6 +12,7 @@ import type { WeatherState } from './types';
 import { assertJsonValue, ROAD_GEOMETRY_VERSION, validRoadGeometryVersion, type RoadGeometryVersion } from '../storage/save';
 import { clamp } from './random';
 import { validScenePlan, type RoadScenePlan } from '../world/road-scenes';
+import type { RecoveryCue } from './recovery-visuals';
 export interface ReplayVehicleSound {
   rpm: number; load: number; gear: number; slip: number; turbo: number; nitro: boolean;
 }
@@ -35,6 +36,8 @@ export interface ReplayVehicle {
   braking?: boolean; hurt?: DamageState;
   velocity?: Vec3; sound?: ReplayVehicleSound;
   actorKind?: 'civilian' | 'police'; model?: WorldActorModel; emergencyLights?: boolean; lightPhaseS?: number;
+  /** Visible crash-recovery equipment; absent in older recordings and ordinary traffic. */
+  recovery?: RecoveryCue;
   /** False when the response lamps remain on but the siren is silent. Older recordings use lamp state. */
   siren?: boolean;
   /** Ordinary turn signal. Absent in older recordings or when neither side is selected. */
@@ -236,6 +239,15 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     if (vehicle.model !== undefined && !isActorModel(vehicle.model)) throw new Error('Invalid replay actor model');
     if (vehicle.siren !== undefined && typeof vehicle.siren !== 'boolean') throw new Error('Invalid replay siren state');
     if ((vehicle.emergencyLights !== undefined && typeof vehicle.emergencyLights !== 'boolean') || (vehicle.lightPhaseS !== undefined && (!Number.isFinite(vehicle.lightPhaseS) || vehicle.lightPhaseS < 0 || vehicle.lightPhaseS > 1))) throw new Error('Invalid replay emergency lights');
+    if (vehicle.recovery !== undefined) {
+      const cue=vehicle.recovery;
+      if (vehicle.id==='player'||!recordObject(cue)||
+        (cue.cones!==undefined&&cue.cones!==true)||
+        (cue.screenFraction!==undefined&&!within(cue.screenFraction,0,1))||
+        (cue.anchorOffset!==undefined&&(!recordObject(cue.anchorOffset)||!([cue.anchorOffset.x,cue.anchorOffset.z].every(n=>within(n,-REPLAY_NUMERIC_LIMITS.positionM,REPLAY_NUMERIC_LIMITS.positionM)))))||
+        (cue.hookedTo!==undefined&&(!identifier(cue.hookedTo)||cue.hookedTo===vehicle.id||cue.hookedTo==='player'||!frame.vehicles.some(v=>v?.id===cue.hookedTo)))||
+        (cue.cones===undefined&&cue.screenFraction===undefined&&cue.anchorOffset===undefined&&cue.hookedTo===undefined)) throw new Error('Invalid replay recovery equipment');
+    }
     if (vehicle.wheels !== undefined) {
       if (!recordObject(vehicle.wheels)) throw new Error('Invalid replay wheels');
       for (const [key, wheel] of Object.entries(vehicle.wheels)) {
@@ -372,6 +384,8 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
     vehicle.wheelAngle = vehicle.wheels ? lerpAngle(vehicle.wheelAngle, target.wheelAngle, t) : vehicle.wheelAngle + (spun + Math.round((rolled - spun) / (2 * Math.PI)) * 2 * Math.PI) * t;
     if (vehicle.velocity && target.velocity) for (const key of ['x','y','z'] as const) vehicle.velocity[key]=lerp(vehicle.velocity[key],target.velocity[key],t);
     if (vehicle.sound && target.sound) for (const key of ['rpm','load','slip','turbo'] as const) vehicle.sound[key]=lerp(vehicle.sound[key],target.sound[key],t);
+    if(vehicle.recovery?.screenFraction!==undefined&&target.recovery?.screenFraction!==undefined)vehicle.recovery.screenFraction=lerp(vehicle.recovery.screenFraction,target.recovery.screenFraction,t);
+    if(vehicle.recovery?.anchorOffset&&target.recovery?.anchorOffset)for(const key of ['x','z'] as const)vehicle.recovery.anchorOffset[key]=lerp(vehicle.recovery.anchorOffset[key],target.recovery.anchorOffset[key],t);
     for(const key of ['rearOpen','loading','doorAngle'] as const)if(vehicle[key]!==undefined&&target[key]!==undefined)vehicle[key]=lerp(vehicle[key]!,target[key]!,t);
     if (vehicle.presentation && target.presentation) {
       for (const key of ['accelerationMps2', 'fuelL', 'batteryKwh', 'nitro', 'temperatureC', 'brakeTemperatureC'] as const) vehicle.presentation[key] = lerp(vehicle.presentation[key], target.presentation[key], t);
