@@ -14,7 +14,7 @@ import { LocalFrame } from '../src/world/geodesy';
 import { LandCells } from '../src/world/land-cells';
 import { LAND_CELLS } from '../src/world/generated/land-cells';
 import { FAR_TERRAIN_TILES } from '../src/render/generated/far-terrain';
-import { mountainColumn,mountainRow,mountainTileAt,mountainTileUrl } from '../src/world/mountain-tiles';
+import { mountainColumn,mountainLon,mountainRow,mountainTileAt,mountainTileUrl } from '../src/world/mountain-tiles';
 
 const tileAt = (lon: number, lat: number, level: number): SatelliteTile => ({ level, column: Math.floor((lon - GRID.west) / GRID.lon * 2 ** level), row: Math.floor((GRID.north - lat) / GRID.lat * 2 ** level) });
 
@@ -56,6 +56,16 @@ describe('published land source retry in satellite painting',()=>{
     const healthy=legWorldFetch(leg,fileFetch as typeof fetch),cells=new LandCells(leg.routeId,legWorldFetch(leg,fetcher as typeof fetch)),painter=new SatellitePainter();
     return {painter,cells,healthy,attempts:()=>attempts,fetcher};
   }
+  it('drains other sections already reading and stops starting land pieces after the first section fails',async()=>{
+    const painter=new SatellitePainter(),frame=new LocalFrame(SECTION_ORIGINS[leg.routeId]!),cells={has:()=>true} as unknown as LandCells;
+    Reflect.set(painter,'sections',[{leg,frame,cells},{leg,frame,cells}]);let release:()=>void=()=>undefined;const gate=new Promise<void>(resolve=>{release=resolve;});
+    const paint=vi.fn(async(_cells:LandCells,n:number)=>{if(n===0)throw new Error('Land source incomplete');await gate;return null;});Reflect.set(painter,'piece',paint);
+    const {lon,lat}=frame.origin,box={west:lon-.025,east:lon+.025,south:lat-.025,north:lat+.025},beside=Reflect.get(painter,'beside') as (area:typeof box,level:number)=>Promise<unknown>;
+    const done=vi.fn(),painting=beside.call(painter,box,6);void painting.then(done,done);
+    try{await new Promise(resolve=>setTimeout(resolve,0));expect(paint).toHaveBeenCalledTimes(2);expect(done).not.toHaveBeenCalled();}
+    finally{release();await expect(painting).rejects.toThrow('Land source incomplete');}
+    expect(paint).toHaveBeenCalledTimes(2);expect(done).toHaveBeenCalledOnce();
+  });
   it('does not cache a partly read published land piece, retries just the failed source, and matches a clean complete paint',async()=>{
     const {painter,cells,healthy,attempts,fetcher}=sourceFixture();
     await expect(read(painter,cells)).rejects.toThrow(/land.*incomplete/i);expect(attempts()).toBe(1);
@@ -94,6 +104,16 @@ describe('published land source retry in satellite painting',()=>{
 describe('published height source retry in satellite painting',()=>{
   const around=(lon:number,lat:number)=>({west:lon-.0005,east:lon+.0005,south:lat-.0005,north:lat+.0005});
   const urlOf=(input:RequestInfo|URL)=>typeof input==='string'?input:input instanceof URL?input.pathname:input.url;
+  it('keeps a failed mountain paint in its worker slot until an already-started sibling source settles',async()=>{
+    const row=Math.floor(mountainRow(49.4))>>8,edge=(Math.floor(mountainColumn(-122.5))>>8)+1,lon=mountainLon(edge*256),left=mountainTileAt(edge-1,row)!,right=mountainTileAt(edge,row)!;
+    expect(left).toBeDefined();expect(right).toBeDefined();let completeRight:()=>void=()=>undefined;
+    const gate=new Promise<void>(resolve=>{completeRight=resolve;}),rightStarted=vi.fn(),leftFailed=vi.fn();
+    const fetcher=vi.fn(async(input:RequestInfo|URL)=>{const url=urlOf(input);if(url===mountainTileUrl(left)){leftFailed();return new Response(null,{status:503});}if(url===mountainTileUrl(right)){rightStarted();await gate;}return fileFetch(url);});
+    const painter=new SatellitePainter(fetcher as typeof fetch),painting=painter.paintBox(around(lon,49.4),8,8,2),done=vi.fn(),asked=Reflect.get(Reflect.get(painter,'mountains'),'asked') as Map<string,unknown>;void painting.then(done,done);
+    try{await vi.waitFor(()=>{expect(leftFailed).toHaveBeenCalled();expect(rightStarted).toHaveBeenCalled();expect(asked.has(`${edge-1}/${row}`)).toBe(false);});await new Promise(resolve=>setTimeout(resolve,0));expect(done).not.toHaveBeenCalled();}
+    finally{completeRight();await expect(painting).rejects.toThrow(/mountain.*incomplete/i);}
+    expect(done).toHaveBeenCalledOnce();
+  });
   it('does not publish permanently coarsened land when an indexed mountain file briefly fails',async()=>{
     const lon=-122.5,lat=49.4,info=mountainTileAt(Math.floor(mountainColumn(lon))>>8,Math.floor(mountainRow(lat))>>8)!;expect(info).toBeDefined();
     let attempts=0;const fetcher=vi.fn(async(input:RequestInfo|URL)=>{const url=urlOf(input);if(url===mountainTileUrl(info)&&++attempts===1)return new Response(null,{status:503});return fileFetch(url);});

@@ -60,6 +60,11 @@ const WOODS: ReadonlySet<number> = new Set([LAND.wood, LAND.broadleafWood, LAND.
 const FADE_M = 700;
 const PIECES_KEPT = 48, ROOFS_FROM_LEVEL = 5;
 
+/** Do not return a worker slot while sibling reads from its paint are still in progress. */
+async function finishReads<T>(reads: readonly Promise<T>[]): Promise<T[]> {
+  return (await Promise.allSettled(reads)).map(result => { if (result.status === 'rejected') throw result.reason; return result.value; });
+}
+
 export class SatellitePainter {
   private readonly mountains: MountainTiles;
   private readonly sections = RACE_SECTIONS.map(({ leg }) => ({ cells: null as LandCells | null, leg, frame: SECTION_ORIGINS[leg.routeId] ? new LocalFrame(SECTION_ORIGINS[leg.routeId]!) : null }));
@@ -149,7 +154,7 @@ export class SatellitePainter {
         }
       }));
     }
-    await Promise.all(waits);
+    await finishReads(waits);
     if (blank) await this.fillFar(box, { c0, r0, columns, rows, height, cover });
     return { c0, r0, columns, rows, height, cover };
   }
@@ -196,14 +201,17 @@ export class SatellitePainter {
   /** The painted land cells under a square, with the plan coordinates of its corners, by road section. */
   private async beside(box: LonLatBox, level: number): Promise<{ side: number; x: number[]; z: number[]; pieces: Map<string, Piece> }[]> {
     const size = PIECE_SIZE[level] ?? 1, side = SQUARE_M * size;
-    const found = await Promise.all(this.sections.map(async (section, n) => {
+    let failed = false;
+    const found = await finishReads(this.sections.map(async (section, n) => {
       if (!section.frame) return null;
       const corners = ([[box.west, box.north], [box.east, box.north], [box.west, box.south], [box.east, box.south]] as const).map(([lon, lat]) => section.frame!.toLocal({ lon, lat, height: section.frame!.origin.height })), x = corners.map(p => p.x), z = corners.map(p => p.z);
       if (Math.min(...x.map(Math.abs)) > 2e5) return null;
       const cells = section.cells ??= new LandCells(section.leg.routeId, legWorldFetch(section.leg, this.fetcher)), pieces = new Map<string, Piece>();
       for (let j = Math.floor(Math.min(...z) / side); j <= Math.floor(Math.max(...z) / side); j++) for (let i = Math.floor(Math.min(...x) / side); i <= Math.floor(Math.max(...x) / side); i++) {
         if (!cells.has(i * side, j * side, (i + 1) * side - 1, (j + 1) * side - 1)) continue;
-        const piece = await this.piece(cells, n, size, i, j, level); if (piece) pieces.set(`${i},${j}`, piece);
+        if (failed) return null;
+        try { const piece = await this.piece(cells, n, size, i, j, level); if (piece) pieces.set(`${i},${j}`, piece); }
+        catch (error) { failed = true; throw error; }
       }
       return pieces.size ? { side, x, z, pieces } : null;
     }));
