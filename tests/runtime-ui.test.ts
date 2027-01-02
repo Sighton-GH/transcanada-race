@@ -8,6 +8,7 @@ import type { WorldManifest } from '../src/world/route';
 import { geodesicDistance } from '../src/world/geodesy';
 import { createCampaign } from '../src/race/campaign';
 import type { Surroundings } from '../src/race/surroundings';
+import {rolling,scrub} from '../src/audio/road';
 import { ReplayRecorder, type ReplayData } from '../src/race/replay';
 import { decodeReplayFile, MAX_REPLAY_FILE_BYTES } from '../src/race/replay-file';
 import { Blob as NodeBlob } from 'node:buffer';
@@ -769,6 +770,39 @@ describe('runtime audio integration without browser sound acceptance',()=>{
   h.game.vehicle.engineRpm=4100;h.game.campaign.pursuit.heat=25;expect(JSON.stringify({vehicle:h.game.vehicle,campaign:h.game.campaign})).toBe(authoritative);
   const cursor=document.createElement('input');cursor.id='replay-cursor';cursor.value='.5';await h.call('change',{target:cursor});expect(h.get('replayPlaying')).toBe(false);expect(mocks.audioPause).toHaveBeenCalled();
   await h.call('action','replay-play');window.dispatchEvent(new Event('blur'));expect(h.get('replayPlaying')).toBe(false);expect(h.get('mode')).toBe('replay');expect(h.game.campaign.paused).toBe(true);
+ });
+
+ it('keeps replayed airborne tyres silent and preserves each actual road contact',async()=>{
+  const h=runtime(),v=h.game.vehicle,w=v.wheels;
+  v.speedMps=25;
+  for(const wheel of Object.values(w)){wheel.grounded=false;wheel.slipRatio=3;wheel.slipAngleRad=.3;}
+  h.call<void>('recordReplayFrame',{throttle:.7,brake:0,steer:0});
+  h.game.campaign.elapsedS=1;h.game.campaign.worldUtcMs+=1000;
+  w.frontLeft.grounded=true;w.frontLeft.slipRatio=0;w.frontLeft.slipAngleRad=.3;
+  h.call<void>('recordReplayFrame',{throttle:.7,brake:0,steer:0});
+  const data=(h.get('recorder') as ReplayRecorder).snapshot();
+  for(const wheel of Object.values(w))wheel.grounded=true; // The current paused drive is different.
+  await h.call('action','replay');await h.call('action','replay-play');
+  const audio=h.get('audio') as {update:ReturnType<typeof vi.fn>};
+  const at=(time:number)=>{
+   h.call<void>('renderReplay',.016,time);
+   const sound=audio.update.mock.lastCall?.[0],display=h.renderer.update.mock.lastCall?.[0] as VehicleState;
+   return {sound,display,rolling:rolling(sound.speedMps,sound.rain,sound.road),scrub:scrub(sound.road.slip,sound.slip,sound.speedMps)};
+  };
+  const air=at(0);
+  expect.soft(air.sound.road.contact).toBe(0);
+  expect.soft(air.rolling.level).toBe(0);expect.soft(air.rolling.spray).toBe(0);
+  expect.soft(air.scrub.squeal).toBe(0);
+  expect.soft(Object.values(air.display.wheels).map(w=>w.grounded)).toEqual([false,false,false,false]);
+  const landed=at(1);
+  expect.soft(landed.sound.road.contact).toBe(.25);expect.soft(landed.sound.road.slip).toEqual([.3,0,0,0]);
+  expect.soft(landed.scrub.squeal).toBeCloseTo(.5,6);
+  expect.soft(Object.values(landed.display.wheels).map(w=>w.grounded)).toEqual([true,false,false,false]);
+  expect.soft(at(.5).sound.road.contact).toBe(0);
+  // Recordings from before contact telemetry retain the old aggregate fallback.
+  for(const frame of data.frames)for(const vehicle of frame.vehicles)delete vehicle.wheelSound;
+  await h.call('openReplay',data);await h.call('action','replay-play');
+  const legacy=at(0);expect(legacy.sound.road.slip).toBeUndefined();expect(legacy.sound.road.contact).toBe(1);
  });
  it('cancels a delayed replay audio unlock after focus loss',async()=>{
   const h=runtime();recordDrive(h);await h.call('action','replay');let unlock:()=>void=()=>undefined;mocks.audioUnlock.mockImplementationOnce(()=>new Promise<void>(resolve=>{unlock=resolve;}));

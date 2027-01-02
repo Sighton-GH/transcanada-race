@@ -1,4 +1,5 @@
 import { damageTotalsCar } from '../vehicles/totalled';
+import { restoreWheelSound } from '../race/replay-wheel-sound';
 import { readRoadFilm, recordRoadFilm } from '../race/replay-road-film';
 import { replayDestruction } from '../race/replay-destruction';
 import { responseSirenAllowed } from '../ai/incident';
@@ -50,5 +51,6 @@ export function replayVehicleState(record: ReplayVehicle): VehicleState {
   if (record.rotation) vehicle.rotation = { ...record.rotation }; else delete vehicle.rotation;
   if (record.sound) { vehicle.engineRpm = record.sound.rpm; vehicle.gear = record.sound.gear; vehicle.turboSpool = record.sound.turbo; vehicle.nitroActive = record.sound.nitro; }
   for (const key of Object.keys(vehicle.wheels) as WheelId[]) vehicle.wheels[key] = { ...vehicle.wheels[key], angleRad: record.wheelAngle, ...record.wheels?.[key] };
+  restoreWheelSound(vehicle.wheels,record.wheelSound);
   return vehicle;
 }

@@ -13,6 +13,7 @@ import { assertJsonValue, ROAD_GEOMETRY_VERSION, validRoadGeometryVersion, type 
 import { clamp } from './random';
 import { validScenePlan, type RoadScenePlan } from '../world/road-scenes';
 import type { RecoveryCue } from './recovery-visuals';
+import { validReplayWheelSound, sampleWheelSound, type ReplayWheelSound } from './replay-wheel-sound';
 import { MAX_REPLAY_CREW_ACTORS, sampleReplayCrew, validReplayCrew, type ReplayCrew } from './replay-crew';
 import { validRecordedRoadFilm, type RecordedRoadFilm } from './replay-road-film';
 export interface ReplayVehicleSound {
@@ -39,6 +40,8 @@ export interface ReplayVehicle {
   film?: RecordedRoadFilm;
   /** Actual rendered roadside crew, not authoritative simulation state. */
   crewVisual?: ReplayCrew;
+  /** Grounded tyre contact and per-wheel audible slip; older files use aggregate sound. */
+  wheelSound?: ReplayWheelSound;
   presentation?: ReplayVehiclePresentation;
   /** For traffic and police, recorded without a presentation: brake lights on, and what is broken when anything is. */
   braking?: boolean; hurt?: DamageState;
@@ -242,6 +245,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     }
     if (vehicle.paint !== undefined && (typeof vehicle.paint !== 'string' || !/^#[a-fA-F0-9]{6}$/.test(vehicle.paint))) throw new Error('Invalid replay paint');
     if (!validReplayCrew(vehicle.crewVisual)||vehicle.crewVisual&&(vehicle.id==='player'||++crewActors>MAX_REPLAY_CREW_ACTORS)) throw new Error('Invalid replay crew presentation');
+    if (!validReplayWheelSound(vehicle.wheelSound)) throw new Error('Invalid replay wheel sound');
     if (!validRecordedRoadFilm(vehicle.film)) throw new Error('Invalid replay road film');
     if (vehicle.presentation !== undefined) validatePresentation(vehicle.presentation, vehicle);
     if (vehicle.destroyed !== undefined && typeof vehicle.destroyed !== 'boolean') throw new Error('Invalid replay wreck state');
@@ -431,6 +435,7 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
     if (vehicle.film && target.film) for (const i of [0,1,2] as const) vehicle.film[i] = lerp(vehicle.film[i],target.film[i],t);
     if (vehicle.rotation && target.rotation) vehicle.rotation = lerpRotation(vehicle.rotation, target.rotation, t);
     sampleArticulation(vehicle,target,t);
+    sampleWheelSound(vehicle.wheelSound,target.wheelSound,t);
     sampleReplayCrew(vehicle.crewVisual,target.crewVisual,t);
     if (vehicle.wheels && target.wheels) for (const key of Object.keys(vehicle.wheels) as WheelId[]) {
       const wa=vehicle.wheels[key],wb=target.wheels[key];if(!wa||!wb)continue;
