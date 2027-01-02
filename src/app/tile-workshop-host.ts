@@ -55,6 +55,10 @@ export class TileWorkshopHost {
   private queue: Promise<unknown> = Promise.resolve();
   constructor(private readonly post: (reply: WorkshopReply, transfer: Transferable[]) => void, private readonly fetcher: typeof fetch = (input, init) => fetch(input, init)) {}
 
+  private deliver(reply:WorkshopReply,transfer:Transferable[]):boolean{
+    if(this.broken)return false;
+    try{this.post(reply,transfer);return true;}catch(error){this.fail(error);return false;}
+  }
   private fail(error:unknown):void{
     if(this.broken)return;this.broken=true;
     for(const controller of this.running.values())controller.abort();
@@ -68,7 +72,7 @@ export class TileWorkshopHost {
       if(request.pack3)Object.assign(pack3,request.pack3);
       this.opened = this.open(request.lengthM);
       // Ready once the tiles that stand on the page are known here: the next one joins its ground to theirs.
-      this.opened.then(async () => { while (this.standing&&!this.broken) await this.queue; if(!this.broken)this.post({ type: 'ready' }, []); }).catch((error: unknown) => this.fail(error));
+      this.opened.then(async () => { while (this.standing&&!this.broken) await this.queue; if(!this.broken)this.deliver({ type: 'ready' }, []); }).catch((error: unknown) => this.fail(error));
       return;
     }
     if (request.type === 'stand') {
@@ -91,12 +95,12 @@ export class TileWorkshopHost {
     const work = request.type === 'read' ? this.read(tileId, controller.signal).then(tile => { const { pilotSurfaces: _raw, ...light } = tile; return light as NationalTileData; })
       : (this.queue = this.queue.then(() => { setGroundTier(request.detail ?? 2); return this.prepare(id, tileId, controller.signal, request.paint); }));
     void Promise.resolve(work as Promise<NationalTileData | WorkshopTile>).then(tile => {
-      if(!this.broken&&!controller.signal.aborted)this.post({ type: 'done', id, tile }, request.type === 'prepare' ? [...buffersOf(tile)] : []);
+      if(!this.broken&&!controller.signal.aborted)this.deliver({ type: 'done', id, tile }, request.type === 'prepare' ? [...buffersOf(tile)] : []);
     }, (error: unknown) => {
       const abandoned=this.prepared.get(id);
       if(abandoned){this.prepared.delete(id);abandoned.dispose();}
       const known = error instanceof Error || error instanceof DOMException;
-      if(!this.broken&&!controller.signal.aborted)this.post({ type: 'failed', id, name: known ? error.name : 'Error', message: known ? error.message : String(error) }, []);
+      if(!this.broken&&!controller.signal.aborted)this.deliver({ type: 'failed', id, name: known ? error.name : 'Error', message: known ? error.message : String(error) }, []);
     }).finally(() => { this.running.delete(id); });
     this.queue = this.queue.catch(() => undefined);
   }
@@ -155,7 +159,7 @@ export class TileWorkshopHost {
     for (const [index, original] of capture.surfaces.entries()) {
       const surface = structuredClone(original);
       if (!facades || (surface.kind !== 'building' && surface.kind !== 'roof')) prepareRenderBuffers(surface);
-      for (const [parcel, buffers] of parcels(surface, index)) this.post({ type: 'part', id, parcel }, [...buffers]);
+      for (const [parcel, buffers] of parcels(surface, index)) if(!this.deliver({ type: 'part', id, parcel }, [...buffers]))throw new DOMException('Tile delivery cancelled','AbortError');
       timer.mark(`buffers/${surface.kind}`);
     }
     return { timings: timer.times, surfaces: [], trunks: capture.trunks, ...(roadMarkings ? { roadMarkings } : {}) };
