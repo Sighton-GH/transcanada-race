@@ -774,8 +774,25 @@ export class Foreseen {
       if (made) this.tiles.set(tile.id, { stop, made: made.catch(() => null) });
     }
   }
-  take(id: string): Promise<MadeTile> | undefined {
-    const tile = this.tiles.get(id); this.tiles.delete(id); return tile?.made;
+  take(id: string, signal?: AbortSignal): Promise<MadeTile> | undefined {
+    const tile = this.tiles.get(id); this.tiles.delete(id);
+    if (!tile || !signal) return tile?.made;
+    // Ownership moves from speculative demand to the actual collision stage. Until the worker's
+    // result reaches that stage, its cancellation must still release the speculative request.
+    return new Promise((resolve, reject) => {
+      let cancelled = false;
+      const cancel = () => {
+        cancelled = true;
+        signal.removeEventListener('abort', cancel);
+        tile.stop.abort();
+        reject(new DOMException('Tile preparation cancelled', 'AbortError'));
+      };
+      if (signal.aborted) cancel(); else signal.addEventListener('abort', cancel, { once: true });
+      void tile.made.then(made => {
+        signal.removeEventListener('abort', cancel);
+        if (cancelled) made?.release(); else resolve(made);
+      }).catch(error => console.warn('Could not release superseded speculative tile', error));
+    });
   }
 }
 
@@ -1034,7 +1051,7 @@ export class WorldStreamingPilot {
           assertActive(context.signal);
           const descriptor = descriptors.get(tile.id);
           if (!descriptor) throw new Error(`Streaming pilot tile is missing its manifest descriptor: ${tile.id}`);
-          const made = await foreseen.take(tile.id) ?? await askWorkshop(tile, context.signal);
+          const made = await foreseen.take(tile.id, context.signal) ?? await askWorkshop(tile, context.signal);
           if (made) {
             const leases = made.surfaces.map(({ kind, mesh, uvs, anchor, solid }): PilotSurfaceLease => ({ tileId: tile.id, kind: kind as PilotSurfaceLease['kind'], visualOnly: !solid, mesh, uvs, anchor, collision: null, visualDispose: null,
               accountedBytes: kind === 'building' || kind === 'roof' ? buildingAccounting(mesh, mesh.facades ?? []) : residentSurfaceBytes(mesh, uvs.length) }));
