@@ -1,4 +1,4 @@
-import {migrateIr17SavedPose,migrateIr17RecordedPoses} from './ir17-pose-migration';
+import {migrateIr17SavedPose,migrateIr17RecordedPoses,preflightHistoricalIr17Save,preflightHistoricalIr17Replay} from './ir17-pose-migration';
 import {migratePortLanesPose} from './port-lanes-migration';
 import {migratePortNorthCollectorPose} from './port-collector-north-migration';
 import {migratePortCollectorPose} from './port-collector-migration';
@@ -12,7 +12,7 @@ import { mirroredMedianGap } from './medians';
 import { westboundAt, westboundProfile } from './westbound';
 import type { WorldGroundActor } from '../ai/world-actors';
 import { alignments } from './generated/alignments';
-import { ROAD_GEOMETRY_VERSION, type GameSnapshot } from '../storage/save';
+import { ROAD_GEOMETRY_VERSION, SaveError, type GameSnapshot } from '../storage/save';
 import type { VehicleState } from '../vehicles/types';
 import type { ReplayData } from '../race/replay';
 import type { Vec3, Quaternion, LocalFrame } from './geodesy';
@@ -177,6 +177,8 @@ function migrationVersions(version:number|undefined):(number|undefined)[]{
  return [version];
 }
 export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleState>, sourceRevision?:string) {
+  const unresolved=preflightHistoricalIr17Save(route,save);
+  if(unresolved)throw new SaveError('world',`Historical IR 17 geometry for the ${unresolved} could not be identified safely. The original save is retained; use its original clean source revision.`);
   for (const item of [save, save.recovery]) {
     if (!item || item.canyonVersion === ROAD_GEOMETRY_VERSION) continue;
     const priorPosition={...item.vehicle.position};
@@ -200,6 +202,7 @@ export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleS
 
 export function migrateCanyonReplay(route: WorldRoute, replay: ReplayData, sourceRevision?:string) {
   if (replay.canyonVersion === ROAD_GEOMETRY_VERSION) return;
+  if(preflightHistoricalIr17Replay(route,replay))throw new Error('Historical IR 17 replay geometry could not be identified safely. The original recording is retained; use its original clean source revision.');
   for (const frame of replay.frames) {
     for (const car of frame.vehicles)for(const version of migrationVersions(replay.canyonVersion)){move(route,frame.progressM,car,car,car.id==='player',version,car.actorKind?'replay':undefined);if(version===undefined||version===1){migratePortMannPose(route,frame.progressM,car,car,undefined,car.id==='player'?85:1500);migratePacificRampPose(route,frame.progressM,car,car,car.id==='player'?85:1500);migratePortCollectorPose(route,frame.progressM,car,car,undefined,car.id==='player'?85:1500);migratePortNorthCollectorPose(route,frame.progressM,car,car,car.id==='player'?85:1500);migratePortLanesPose(route,frame.progressM,car,car,undefined,car.id==='player'?85:1500);}}
   }

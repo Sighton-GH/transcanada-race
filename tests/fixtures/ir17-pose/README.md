@@ -144,3 +144,79 @@ import test used the **unchanged original files** from local v15, published v15,
 all tested sources resume with at least two grounded wheels at frame 10, four at
 frame 120 and zero body damage, and replay imports preserve the migrated
 position.
+
+## Historical own v3–14 compatibility follow-up (geometry still v17)
+
+The exact 58 first-parent clean-source identities in
+`src/world/generated/ir17-historical-sources.ts` were verified against
+both old Game.snapshot and ReplayRecorder writers. The raw Hope→Cache
+world asset tree, manifest and route package are identical through the
+historical range. Section-source evaluation from actual fitted code
+showed the c118 road profile retained live-old until **within v12**:
+`8ac93fa20abf7581e8505d66d57407831c361b9d` is the earlier geometry;
+`4b501f2f67da232afaca15c321a5a3e2442be284` corrects the entry tangent
+of the ballistic launch rating used by the actual road profile fitter.
+It changes this local road profile by up to 0.839793m without changing
+the integer geometry version. Intermediate route/link-fitting revisions
+were checked; their local profile has no third family.
+
+Actual streamed physical support receipts establish both historical
+families (the profiler alone would not establish this):
+
+- Exact v3-first `1a85de78da20bb52b7a2c6b5aa89f08572898a0b` and exact
+  v12-before `8ac93fa20abf7581e8505d66d57407831c361b9d` raw actual
+  formed receipts are **byte-identical** (SHA-256
+  `4a2b8f5e30f2d263f2f13f3b60447d7d6260dc8d35a21cd01724ae0d8e6f4f15`,
+  4,497 terrain, 1,005 road, 114 shoulder triangles). This is the
+  early historical support receipt. It differs in raw terrain topology
+  from live v2 (4,505 terrain triangles), despite identical paved
+  triangles and highest support on every sampled 1m grid point. The
+  differing terrain triangles are confined to a small junction area;
+  another 133,350 probes at 1cm intervals across the padded patch found
+  exactly zero highest-support difference or missing/class changes.
+  The actual early mesh is retained independently rather than substituting
+  the live raw receipt.
+- Exact v12-after `4b501f2f67da232afaca15c321a5a3e2442be284` and exact
+  v14-last `4b5d5d2f96f23532facba5743cef14cac050e5d6` raw actual
+  formed receipts are **byte-identical** to the existing own v15/v16
+  receipt SHA-256
+  `5874336b5362cb31f749fcf354dda4addd9587401994ed2286c25d4c5328039b`.
+  The two v12 source receipts differ at 7,796 1m support probes; max
+  1.2341875m, zero category mismatches, unchanged perimeter.
+- Intermediate geometry changes were checked in source: v3–11 mapped
+  directional and approach bridge work is restricted to other routes
+  (Lake Louise/Rogers/Port and the other audited alignments), and the
+  v12–14 shared collector paths/grades and Quartz structure fixes are
+  source-scoped away from c118/c124. Generic profile-family transition
+  is the exact v12 second commit above. Actual endpoint receipts,
+  unchanged source packages, exact c118 rows at all version boundaries
+  and every intermediate route/link-fitting change establish the
+  family assignment for the explicit own revision list.
+
+The four `historical-*.save.json` and `historical-*.tcrreplay` fixtures
+were encoded by those exact historical source code versions on their
+actual captured support (road row 12, and separate synthetic offroad
+recovery/recorded vehicle). The original sourceRevision and original
+geometry version are retained. SHA-256s:
+
+| Fixture | Save | Replay |
+| --- | --- | --- |
+| historical-v3 | 6cb04b41a4912f120e26c18bbb59efebb5bc35905e78a5db851bcc64e91 | d1a5a26be2c7629626c87edb0f9c8db87d0d57f4ab2386ae7fd3c5bb6270f832 |
+| historical-v12-before | 9e058e5a11c56b00aeec4d9eab1692da2d330ed9d71085a30dea4f55c96ae78d | cf6bbe7c6aab9c3fb3ef922528be9b74465f6acfa53ee841530078cf4f345c7e |
+| historical-v12-after | 72a951b71871925f10db31d570e1f5afecd06e7fcec37a400c0f73f4aeba2807 | 6758acd02a0de47dafcc71ee987770efd6d5f43da970455b99d5554f05fbab33 |
+| historical-v14 | cb2ee1edb9a48bc957938d4a24d17a28b818d9a1c233c43673be9a013aa0a21b | 1b923fc28d1d19d80b00f584a89779efa5d4919a49fa94ff6b3d314750785882 |
+
+For v3–14 the migration requires the exact matching recorded revision and
+version when a pose is affected by these support changes. A source-less,
+unknown, mismatched or physically unresolved affected historical file is
+rejected **before** the legacy migration dispatcher changes any pose or
+version marker, including nested recovery and replay vehicle frames; the
+original file/current save are retained. Remote and unchanged support
+poses do not need a historical source identity. This is conservative and
+does not reinterpret integer v12 as a single geometry source.
+
+The same v17 road geometry remains current; the follow-up only identifies
+old source support. A v3–14 file previously imported and relabeled by the
+initial published v17 compatibility path may have lost original provenance
+in its new marker. Retain its original historical file rather than guessing
+a second migration from the later export.
