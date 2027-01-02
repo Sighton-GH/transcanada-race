@@ -1020,6 +1020,16 @@ describe('portable replay controller integration',()=>{
   const file=new File([JSON.stringify(data)],'fixture-replay.json',{type:'application/json'});
   Object.defineProperty(input,'files',{value:[file]});return {input,file};
  }
+ it('lets the timeline seek exactly to a terminal frame between ordinary sample ticks',async()=>{
+  const h=runtime();h.call<void>('recordReplayFrame',{throttle:0,brake:0,steer:0});
+  const end=1/120;h.game.campaign.elapsedS=end;h.game.campaign.worldUtcMs+=end*1000;h.game.vehicle.position.z+=.3;
+  h.call<void>('recordReplayFrame',{throttle:0,brake:0,steer:0},true);
+  await h.call('action','replay');const slider=document.querySelector<HTMLInputElement>('#replay-cursor')!;
+  expect(Number(slider.max)).toBe(end);slider.value=slider.max;
+  expect(slider.validity.stepMismatch).toBe(false);expect(slider.checkValidity()).toBe(true);
+  await h.call('change',{target:slider});h.call<boolean>('renderReplay',0);
+  expect(h.get('replayTime')).toBe(end);expect(h.renderer.setReplayFrame.mock.lastCall?.[0].timeS).toBe(end);expect(Number(slider.value)).toBe(end);
+ });
  it('imports a different recorded car through the file control and restores the unchanged live car on exit',async()=>{
   const h=runtime(),data=recording(h),before=h.call<GameSnapshot<VehicleState>>('snapshot'),{input}=inputFor(data);
   h.game.ui.pause();expect(document.querySelector('#import-replay')).not.toBeNull();
