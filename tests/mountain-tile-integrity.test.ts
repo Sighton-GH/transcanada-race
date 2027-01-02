@@ -30,3 +30,14 @@ it('releases a silent mountain request so a later demand can retry',async()=>{
   finally{vi.useRealTimers();}
   expect((await tiles.load(info))?.cover[0]).toBe(0);expect(fetcher).toHaveBeenCalledTimes(2);
 });
+it('does not fetch unusable gzip mountain packages on browsers without decompression support',async()=>{
+ const bytes=pack(0),info=await infoFor(bytes),fetcher=vi.fn(async()=>new Response(bytes)),tiles=new MountainTiles(fetcher);
+ vi.stubGlobal('DecompressionStream',undefined);
+ try{expect(await tiles.load(info)).toBeNull();expect(await tiles.load(info)).toBeNull();expect(fetcher).not.toHaveBeenCalled();}
+ finally{vi.unstubAllGlobals();}
+ expect((await tiles.load(info))?.cover[0]).toBe(0);expect(fetcher).toHaveBeenCalledOnce();
+});
+it('cancels an unavailable mountain response without waiting on its error body before retrying the indexed source',async()=>{
+ const bytes=pack(0),info=await infoFor(bytes),cancel=vi.fn(()=>new Promise<void>(()=>undefined)),response=new Response(new ReadableStream({cancel}),{status:503}),fetcher=vi.fn(async()=>new Response(bytes));fetcher.mockResolvedValueOnce(response);const tiles=new MountainTiles(fetcher);
+ expect(await tiles.load(info)).toBeNull();expect(cancel).toHaveBeenCalledOnce();expect((await tiles.load(info))?.cover[0]).toBe(0);expect(fetcher).toHaveBeenCalledTimes(2);
+});

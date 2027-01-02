@@ -46,9 +46,10 @@ export class MountainTiles {
  get(x:number,y:number):MountainTile|undefined{const key=`${x}/${y}`,t=this.held.get(key);if(t){this.held.delete(key);this.held.set(key,t);}return t;}
  load(info:MountainTileInfo):Promise<MountainTile|null>{
   const key=`${info[0]}/${info[1]}`,have=this.get(info[0],info[1]);if(have)return Promise.resolve(have);
+  if(!canUnpackMountains())return Promise.resolve(null);
   let p=this.asked.get(key);
   if(!p){p=(async()=>{try{
-    const res=await stallLimited(this.fetcher)(mountainTileUrl(info));if(!res.ok||!res.body||!canUnpackMountains())return null;
+    const res=await stallLimited(this.fetcher)(mountainTileUrl(info));if(!res.ok||!res.body||!canUnpackMountains()){void res.body?.cancel().catch(()=>undefined);return null;}
     const packed=await readBoundedBytes(res.body,info[3]);if((await sha256(packed.buffer)).slice(0,12)!==info[2])return null;
     const stream=new Response(packed).body!.pipeThrough(new DecompressionStream('gzip'));
     const bytes=await readBoundedBytes(stream,MOUNTAIN_SAMPLES*MOUNTAIN_SAMPLES*3),tile=unpackMountainTile(info,bytes);
