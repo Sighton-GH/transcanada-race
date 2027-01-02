@@ -106,3 +106,62 @@ it('lets a page-prepared tile depart even if the worker cannot receive its relea
     expect(port.terminate).toHaveBeenCalledOnce();
   } finally { workshop.dispose(); }
 });
+
+function say(port: WorkshopPort, data: WorkshopReply): void {
+  port.onmessage!(new MessageEvent<WorkshopReply>('message', { data }));
+}
+function parcel(surface = 0): WorkshopReply {
+  return { type: 'part', id: 1, parcel: { surface, bare: { kind: 'road', mesh: { positions: new Float32Array(), indices: new Uint32Array() }, uvs: [], anchor: { x: 0, y: 0, z: 0 }, solid: true } } };
+}
+
+it('keeps an active partial tile transfer alive beyond its initial silence deadline', async () => {
+  vi.useFakeTimers();
+  const port = fakePort(), workshop = new TileWorkshop(port, 1000);
+  try {
+    say(port, { type: 'ready' });
+    const preparing = workshop.prepare('large', new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(29_000);
+    say(port, parcel());
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(workshop.ready).toBe(true);
+    expect(port.terminate).not.toHaveBeenCalled();
+    say(port, { type: 'done', id: 1, tile: { surfaces: [], trunks: [] } });
+    expect((await preparing)?.surfaces).toHaveLength(1);
+    expect(workshop.diagnostics.waiting).toBe(0);
+  } finally { workshop.dispose(); vi.useRealTimers(); }
+});
+
+it('caps a tile transfer even if the worker keeps sending partial parcels', async () => {
+  vi.useFakeTimers();
+  const port = fakePort(), workshop = new TileWorkshop(port, 1000);
+  try {
+    say(port, { type: 'ready' });
+    const preparing = workshop.prepare('never done', new AbortController().signal);
+    for (let index = 0; index < 3; index++) {
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(workshop.ready).toBe(true);
+      say(port, parcel(index));
+    }
+    await vi.advanceTimersByTimeAsync(3_001);
+    expect(await preparing).toBeNull();
+    expect(workshop.diagnostics).toMatchObject({ state: 'broken', waiting: 0 });
+    expect(port.terminate).toHaveBeenCalledOnce();
+  } finally { workshop.dispose(); vi.useRealTimers(); }
+});
+
+
+it('still stops a worker that goes silent after a partial tile response', async () => {
+  vi.useFakeTimers();
+  const port = fakePort(), workshop = new TileWorkshop(port, 1000);
+  try {
+    say(port, { type: 'ready' });
+    const preparing = workshop.prepare('stalled after part', new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(10_000);
+    say(port, parcel());
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(workshop.ready).toBe(true);
+    await vi.advanceTimersByTimeAsync(1_001);
+    expect(await preparing).toBeNull();
+    expect(workshop.diagnostics.state).toBe('broken');
+  } finally { workshop.dispose(); vi.useRealTimers(); }
+});

@@ -47,10 +47,12 @@ export interface WorkshopPort {
   onerror: ((event: ErrorEvent) => void) | null;
   terminate(): void;
 }
-interface Waiting { /** What has come of the tile so far. */ readonly surfaces: WorkshopSurface[]; settle(reply: WorkshopReply | null): void }
+interface Waiting { /** What has come of the tile so far. */ readonly surfaces: WorkshopSurface[]; progress(): void; settle(reply: WorkshopReply | null): void }
 
 /** A worker that has not answered a request for this long is given up. */
 const SILENT_MS = 30_000;
+/** Partial tile parcels prove progress, but never let a single request stay alive indefinitely. */
+const MAX_TILE_MS = 90_000;
 /** Opening reads all package headers; allow longer than an individual tile. */
 const OPENING_MS = 90_000;
 
@@ -68,7 +70,7 @@ export class TileWorkshop {
       if (reply.type === 'ready') { if (this.state === 'opening') { clearTimeout(this.openingTimer); this.state = 'ready'; } } else if (reply.type === 'broken') this.fail(reply.message);
       else {
         const waiting = this.waiting.get(reply.id); if (!waiting) return;
-        if (reply.type === 'part') { unpack(waiting.surfaces, reply.parcel); return; }
+        if (reply.type === 'part') { unpack(waiting.surfaces, reply.parcel); waiting.progress(); return; }
         if (reply.type === 'done' && 'surfaces' in reply.tile && waiting.surfaces.length) reply.tile.surfaces = waiting.surfaces;
         waiting.settle(reply);
       }
@@ -135,15 +137,18 @@ export class TileWorkshop {
     const started=performance.now();
     events.record?.(type,tileId);
     return new Promise((resolve, reject) => {
-      const finish = () => { clearTimeout(timer); signal.removeEventListener('abort', cancel); this.waiting.delete(id); };
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const progress = () => { clearTimeout(timer); timer = setTimeout(() => this.fail(`no answer for ${SILENT_MS / 1000} s`), SILENT_MS); };
+      const absoluteTimer = setTimeout(() => this.fail(`tile response exceeded ${MAX_TILE_MS / 1000} s`), MAX_TILE_MS);
+      const finish = () => { clearTimeout(timer); clearTimeout(absoluteTimer); signal.removeEventListener('abort', cancel); this.waiting.delete(id); };
       const cancel = () => {
         finish();
         this.control({ type: 'release', id });
         reject(new DOMException('Tile preparation cancelled', 'AbortError'));
       };
-      const timer = setTimeout(() => { this.fail(`no answer for ${SILENT_MS / 1000} s`); }, SILENT_MS);
+      progress();
       signal.addEventListener('abort', cancel, { once: true });
-      this.waiting.set(id, { surfaces: [], settle: reply => {
+      this.waiting.set(id, { surfaces: [], progress, settle: reply => {
         finish();
         events.record?.(reply?.type==='done'?'loaded':'failed',[tileId,performance.now()-started]);
         if (reply?.type === 'failed') {
