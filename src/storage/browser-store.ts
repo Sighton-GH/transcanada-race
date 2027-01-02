@@ -1,6 +1,7 @@
 import { decodeSave, encodeSave, SaveError } from './save';
 import type { GameSnapshot, SaveCompatibility } from './save';
 const STORE = 'snapshots';
+const STORAGE_READ_TIMEOUT_MS = 10_000;
 interface StoredPair { current: string | null; backup: string | null }
 function storageError(error: unknown): Error {
   if (error instanceof SaveError) return error;
@@ -11,6 +12,8 @@ function storageError(error: unknown): Error {
 export class BrowserSaveStore<TVehicle = unknown> {
   private db: IDBDatabase | null = null;
   private opening: Promise<IDBDatabase> | null = null;
+  private cancelOpening: (() => void) | null = null;
+  private readonly cancelReads = new Set<() => void>();
   private connectionGeneration = 0;
   private queue: Promise<unknown> = Promise.resolve();
   /** The stored save as this tab last read or wrote it, null for none; undefined before either. */
@@ -24,13 +27,19 @@ export class BrowserSaveStore<TVehicle = unknown> {
     const generation = this.connectionGeneration;
     if (!this.opening) this.opening = new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(this.databaseName, 1); let settled = false;
-      request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE); };
-      request.onsuccess = () => {
-        if (settled || generation !== this.connectionGeneration) { request.result.close(); reject(new SaveError('unavailable', 'Save storage was closed while opening')); return; }
-        settled = true; resolve(request.result);
+      const fail = (error: Error) => { if (settled) return; settled = true; clearTimeout(timeout); reject(error); };
+      const timeout = setTimeout(() => fail(new SaveError('unavailable', 'Opening save storage timed out. Try again or export your drive.')), STORAGE_READ_TIMEOUT_MS);
+      this.cancelOpening = () => fail(new SaveError('unavailable', 'Save storage was closed while opening'));
+      request.onupgradeneeded = () => {
+        if (settled || generation !== this.connectionGeneration) { try { request.transaction?.abort(); } catch { /* Already ended. */ } return; }
+        if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
       };
-      request.onerror = () => { settled = true; reject(storageError(request.error)); };
-      request.onblocked = () => { settled = true; reject(new SaveError('unavailable', 'Close older TransCanada Race tabs to update save storage')); };
+      request.onsuccess = () => {
+        if (settled || generation !== this.connectionGeneration) { request.result.close(); fail(new SaveError('unavailable', 'Save storage was closed while opening')); return; }
+        settled = true; clearTimeout(timeout); resolve(request.result);
+      };
+      request.onerror = () => fail(storageError(request.error));
+      request.onblocked = () => fail(new SaveError('unavailable', 'Close older TransCanada Race tabs to update save storage'));
     });
     const opening = this.opening;
     try {
@@ -40,7 +49,7 @@ export class BrowserSaveStore<TVehicle = unknown> {
       this.db.onversionchange = () => this.close();
       // The browser itself can drop the connection (a disk error, a page back from the background): the next save opens a new one.
       this.db.onclose = () => { if (this.db === db) this.db = null; };
-    } finally { if (this.opening === opening) this.opening = null; }
+    } finally { if (this.opening === opening) { this.opening = null; this.cancelOpening = null; } }
   }
   private ensureCurrent(generation: number): void {
     if (generation !== this.connectionGeneration) throw new SaveError('unavailable', 'Save storage was closed before the operation could finish');
@@ -59,8 +68,17 @@ export class BrowserSaveStore<TVehicle = unknown> {
       const tx = this.db!.transaction(STORE, 'readonly');
       const store = tx.objectStore(STORE);
       const current = store.get('current'); const backup = store.get('backup');
-      tx.oncomplete = () => resolve({ current: typeof current.result === 'string' ? current.result : null, backup: typeof backup.result === 'string' ? backup.result : null });
-      tx.onerror = () => reject(storageError(tx.error)); tx.onabort = () => reject(storageError(tx.error));
+      let settled = false;
+      const finish = (error?: Error) => {
+        if (settled) return; settled = true; clearTimeout(timeout); this.cancelReads.delete(closed);
+        if (error) reject(error); else resolve({ current: typeof current.result === 'string' ? current.result : null, backup: typeof backup.result === 'string' ? backup.result : null });
+      };
+      const cancel = (error: Error) => { if (settled) return; finish(error); try { tx.abort(); } catch { /* A finished read has no changes to roll back. */ } };
+      const closed = () => cancel(new SaveError('unavailable', 'Save storage was closed while reading'));
+      const timeout = setTimeout(() => cancel(new SaveError('unavailable', 'Reading save storage timed out. Try again or export your drive.')), STORAGE_READ_TIMEOUT_MS);
+      this.cancelReads.add(closed);
+      tx.oncomplete = () => finish();
+      tx.onerror = () => finish(storageError(tx.error)); tx.onabort = () => finish(storageError(tx.error));
     });
   }
   /** `accept` brings a save up to date for this world, or throws when it cannot be used here: the backup is tried then too.
@@ -135,5 +153,5 @@ export class BrowserSaveStore<TVehicle = unknown> {
   async export(compatibility: SaveCompatibility = {}): Promise<string | null> {
     const result = await this.load(compatibility); return result ? encodeSave(result.snapshot) : null;
   }
-  close(): void { this.connectionGeneration++; this.db?.close(); this.db = null; this.opening = null; }
+  close(): void { this.connectionGeneration++; this.cancelOpening?.(); this.cancelOpening = null; for (const cancel of this.cancelReads) cancel(); this.db?.close(); this.db = null; this.opening = null; }
 }

@@ -8,6 +8,38 @@ import { FakeIDB } from './support/fake-storage';
 
 const snap = (elapsedS: number, seed = 1): any => { const carId = VEHICLES[0]!.id, campaign = createCampaign({ carId, vehicleIds: VEHICLES.map(v => v.id), seed }); campaign.elapsedS = elapsedS; campaign.worldUtcMs += elapsedS * 1000; campaign.progressM = campaign.validatedProgressM = elapsedS * 30; return { schemaVersion: 1, releaseId: 'r', datasetId: 'd', routeHash: 'h', campaign, vehicle: createVehicleState(carId), globalPosition: { lat: 49, lon: -123, height: 5 }, settingsRef: 's' }; };
 afterEach(() => vi.unstubAllGlobals());
+it('times out a silent IndexedDB open and closes any eventual late connection before a fresh open',async()=>{
+  vi.useFakeTimers();const requests:any[]=[];vi.stubGlobal('indexedDB',{open:()=>{const request:any={};requests.push(request);return request;}});
+  const store=new BrowserSaveStore(),opening=store.open().catch(error=>error);try{
+   await vi.advanceTimersByTimeAsync(10_001);
+   expect(await Promise.race([opening,Promise.resolve('still pending')])).toMatchObject({code:'unavailable',message:expect.stringMatching(/timed out/i)});
+   const old={close:vi.fn()};requests[0].result=old;requests[0].onsuccess();expect(old.close).toHaveBeenCalledOnce();
+   const fresh=store.open(),next={close:vi.fn()};requests[1].result=next;requests[1].onsuccess();await fresh;store.close();expect(next.close).toHaveBeenCalledOnce();
+  }finally{store.close();vi.useRealTimers();}
+});
+it('settles a silent open immediately on close without waiting for a browser callback',async()=>{
+  const request:any={};vi.stubGlobal('indexedDB',{open:()=>request});const store=new BrowserSaveStore(),opening=store.open().catch(error=>error);
+  store.close();for(let i=0;i<10;i++)await Promise.resolve();
+  expect(await Promise.race([opening,Promise.resolve('still pending')])).toMatchObject({code:'unavailable',message:expect.stringMatching(/closed/i)});
+  const late={close:vi.fn()};request.result=late;request.onsuccess();expect(late.close).toHaveBeenCalledOnce();
+});
+it('times out a silent readonly pair and allows a later fresh read without acknowledging it',async()=>{
+  const f=new FakeIDB();vi.stubGlobal('indexedDB',f);const store=new BrowserSaveStore();await store.save(snap(100));
+  const db=f.connections[0],transaction=db.transaction.bind(db);let reads=0;const hung={abort:vi.fn(),objectStore:()=>({get:()=>({})})};
+  db.transaction=(name:string,mode:string)=>mode==='readonly'&&++reads===2?hung:transaction(name,mode);
+  vi.useFakeTimers();const reading=store.load().catch(error=>error);try{
+   await vi.advanceTimersByTimeAsync(10_001);expect(await Promise.race([reading,Promise.resolve('still pending')])).toMatchObject({code:'unavailable',message:expect.stringMatching(/timed out/i)});
+   expect(hung.abort).toHaveBeenCalledOnce();expect((await store.load())!.snapshot.campaign.elapsedS).toBe(100);
+  }finally{store.close();vi.useRealTimers();}
+});
+it('settles a silent readonly pair immediately on close and does not acknowledge stale data',async()=>{
+  const f=new FakeIDB();vi.stubGlobal('indexedDB',f);const store=new BrowserSaveStore(),other=new BrowserSaveStore();await store.load();await other.save(snap(500));
+  const db=f.connections[0],transaction=db.transaction.bind(db);let reads=0;let waiting:()=>void=()=>undefined;const reached=new Promise<void>(resolve=>{waiting=resolve;});const hung={abort:vi.fn(),objectStore:()=>({get:()=>({})})};
+  db.transaction=(name:string,mode:string)=>{if(mode==='readonly'&&++reads===2){waiting();return hung;}return transaction(name,mode);};
+  const reading=store.load().catch(error=>error);await reached;store.close();for(let i=0;i<10;i++)await Promise.resolve();
+  expect(await Promise.race([reading,Promise.resolve('still pending')])).toMatchObject({code:'unavailable',message:expect.stringMatching(/closed/i)});expect(hung.abort).toHaveBeenCalledOnce();
+  await expect(store.save(snap(100),{keepOthers:true})).rejects.toMatchObject({code:'conflict'});expect((await other.load())!.snapshot.campaign.elapsedS).toBe(500);
+});
 it('saving works again after the browser closed the storage connection', async () => {
   const f = new FakeIDB(); vi.stubGlobal('indexedDB', f); const s = new BrowserSaveStore(); await s.save(snap(1)); f.browserClosesConnections();
   const results: string[] = []; for (const t of [100, 200, 300]) results.push(await s.save(snap(t)).then(() => 'saved', e => `${e.name}: ${e.message}`));

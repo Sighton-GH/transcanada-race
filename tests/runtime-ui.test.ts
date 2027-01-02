@@ -1341,6 +1341,15 @@ describe('two tabs and one saved drive',()=>{
    expect(delayed).toHaveBeenCalledOnce();expect(continued).not.toHaveBeenCalled();
   }finally{release();other.close();}
  });
+ it('releases the app save queue when IndexedDB silently stops answering a readonly request',async()=>{
+  const h=runtime(),idb=new FakeIDB();vi.stubGlobal('indexedDB',idb);const store=new BrowserSaveStore<VehicleState>();h.set('store',store);await h.call('persist');
+  const db=idb.connections[0],transaction=db.transaction.bind(db);let reads=0;const hung={abort:vi.fn(),objectStore:()=>({get:()=>({})})};
+  db.transaction=(name:string,mode:string)=>mode==='readonly'&&++reads===2?hung:transaction(name,mode);
+  vi.useFakeTimers();const reading=h.call('readSave').catch(error=>error);drive(h,60);const saving=h.call('persist');try{
+   await vi.advanceTimersByTimeAsync(10_001);expect(await reading).toMatchObject({code:'unavailable',message:expect.stringMatching(/timed out/i)});await saving;
+   expect(hung.abort).toHaveBeenCalledOnce();expect((await store.load())!.snapshot.campaign.elapsedS).toBe(60);
+  }finally{vi.useRealTimers();}
+ });
  it('continues from the menu with what another tab has saved since',async()=>{
   const h=runtime(),box=shared(h);h.set('running',true);simulationTimerControl();await h.call('action','save');h.set('mode','menu');
   const other=structuredClone(box.current!);other.campaign.elapsedS=500;other.campaign.worldUtcMs=other.campaign.startUtcMs+500_000;box.current=other;
