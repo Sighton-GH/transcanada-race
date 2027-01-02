@@ -81,6 +81,8 @@ export interface VehicleDefinition {
   maxBrakeForceN: number;
   maxSteerRad: number;
   baseColor: string;
+  /** Sourcing notes shown with the car's data: conflicts between maker figures, and what is estimated. */
+  notes?: string;
   bodyStyle?: 'hypercar' | 'sedan' | 'estate' | 'van' | 'truck' | 'motorcycle';
   emergencyRole?: 'police';
   silhouette: 'longtail' | 'wedge' | 'sculpted' | 'canopy' | 'tourer' | 'spider';
