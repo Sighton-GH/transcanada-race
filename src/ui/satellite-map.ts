@@ -69,6 +69,19 @@ export class SatelliteMap {
     if (this.now() >= failedAt + RETRY_MS) { this.failed.delete(key); return true; }
     this.redrawAt(failedAt + RETRY_MS); return false;
   }
+  /** Cool down the present view and a bounded recent history, not every square visited since opening the map. */
+  private trimFailures(): void {
+    const now = this.now(); let outside = 0;
+    for (const [key, at] of this.failed) {
+      if (now >= at + RETRY_MS) this.failed.delete(key);
+      else if (key !== 'overview' && !this.view.has(key)) outside++;
+    }
+    for (const key of this.failed.keys()) {
+      if (outside <= this.kept) break;
+      if (key === 'overview' || this.view.has(key)) continue;
+      this.failed.delete(key); outside--;
+    }
+  }
   private ask(key: string, tile: SatelliteTile | null): void {
     const worker = this.worker; if (!worker) return;
     const id = this.next++, timer = setTimeout(() => { if (this.asked.has(id)) this.retire(worker); }, REQUEST_TIMEOUT_MS);
@@ -78,7 +91,7 @@ export class SatelliteMap {
   private take({ id, picture }: SatelliteAnswer): void {
     const request = this.asked.get(id); if (!request || !this.worker) { picture?.close(); return; }
     const { key, timer } = request; clearTimeout(timer); this.asked.delete(id);
-    if (!picture) { const at = this.now(); this.failed.set(key, at); if (key === 'overview' || this.view.has(key)) this.redrawAt(at + RETRY_MS); }
+    if (!picture) { const at = this.now(); this.failed.set(key, at); this.trimFailures(); if (key === 'overview' || this.view.has(key)) this.redrawAt(at + RETRY_MS); }
     else if (key === 'overview') { this.overview?.close(); this.overview = picture; this.failed.delete(key); }
     else { this.pictures.get(key)?.close(); this.pictures.set(key, picture); this.failed.delete(key); this.trim(); }
     this.pump(); if (picture) this.changed?.();
@@ -124,7 +137,7 @@ export class SatelliteMap {
         view.add(key); if (this.eligible(key)) wanted.push(tile);
       }
     }
-    this.wanted = wanted; this.view = view; this.trim(); this.pump(); return covered;
+    this.wanted = wanted; this.view = view; this.trim(); this.trimFailures(); this.pump(); return covered;
   }
   dispose(): void {
     if (this.disposed) return; this.disposed = true;

@@ -175,6 +175,17 @@ describe('the picture under the maps', () => {
       while(sent.length)answer();draw();expect(sent.some(request=>request.tile&&tileKey(request.tile)===tileKey(failed))).toBe(false);pass(21_000);draw();expect(sent.some(request=>request.tile&&tileKey(request.tile)===tileKey(failed))).toBe(true);
     } finally { map.dispose(); }
   });
+  it('bounds failed keys while panning across outages, keeping the current retry cooldown intact',()=>{
+    const {sent,map,answer,pass}=make(6),cache=Reflect.get(map,'failed') as Map<string,number>,look=(column:number)=>{
+      const west=-124.5+(column+.2)*.75/128;map.draw(pen().ctx,plane,{west,east:west+.0001,south:50.6001,north:50.6002},1.7);
+    };
+    try{
+      look(0);answer();while(sent.length)answer(false);
+      for(let column=1;column<=400;column++){look(column);while(sent.length)answer(false);}
+      expect(cache.size).toBeLessThanOrEqual(9);look(400);expect(sent).toHaveLength(0);
+      pass(20_001);look(400);expect(sent.length).toBeGreaterThan(0);expect(cache.size).toBe(0);
+    }finally{map.dispose();}
+  });
   const workerFactory=()=>{
     const workers:{worker:SatelliteWorker;sent:SatelliteRequest[];terminated:ReturnType<typeof vi.fn>}[]=[];
     const makeWorker=()=>{const sent:SatelliteRequest[]=[],terminated=vi.fn(),worker:SatelliteWorker={onmessage:null,onerror:null,postMessage:m=>sent.push(m),terminate:terminated};workers.push({worker,sent,terminated});return worker;};
