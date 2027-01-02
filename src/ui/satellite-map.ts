@@ -16,14 +16,17 @@ export interface SatelliteWorker { onmessage: ((event: MessageEvent<SatelliteAns
 const AHEAD = 2;
 /** A square that could not be had is asked for again after this. */
 const RETRY_MS = 20_000;
+/** A worker that cannot answer even one square never gets to occupy both slots forever. */
+const REQUEST_TIMEOUT_MS = 30_000;
 /** The coarser levels that stand under the one wanted until it is there. */
 const UNDER = 2;
 
-const startWorker = (): SatelliteWorker | null => { try { return typeof Worker === 'undefined' ? null : new Worker(new URL('../app/satellite.worker.ts', import.meta.url), { type: 'module', name: 'map' }); } catch { return null; } };
+const startWorker = (): SatelliteWorker | null => typeof Worker === 'undefined' ? null : new Worker(new URL('../app/satellite.worker.ts', import.meta.url), { type: 'module', name: 'map' });
 
 export class SatelliteMap {
-  private worker: SatelliteWorker | null = null; private started = false; private next = 1;
-  private readonly pictures = new Map<string, ImageBitmap>(); private readonly failed = new Map<string, number>(); private readonly asked = new Map<number, string>();
+  private worker: SatelliteWorker | null = null; private started = false; private disposed = false; private next = 1;
+  private workerRetryAt: number | null = null; private retryAt = Infinity; private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly pictures = new Map<string, ImageBitmap>(); private readonly failed = new Map<string, number>(); private readonly asked = new Map<number, { key: string; timer: ReturnType<typeof setTimeout> }>();
   private wanted: SatelliteTile[] = []; private view = new Set<string>(); private overview: ImageBitmap | null = null;
   /** Called when a new picture is there. */
   changed: (() => void) | null = null;
@@ -33,23 +36,60 @@ export class SatelliteMap {
   get ready(): boolean { return this.overview !== null; }
   get held(): number { return this.pictures.size; }
 
-  private start(): void {
-    this.started = true; const worker = this.worker = this.make(); if (!worker) return;
-    worker.onmessage = ({ data }) => this.take(data); worker.onerror = () => { this.worker?.terminate(); this.worker = null; this.asked.clear(); };
-    this.ask('overview', null);
+  private redrawAt(at: number): void {
+    if (this.disposed || this.retryAt <= at) return;
+    if (this.retryTimer !== null) clearTimeout(this.retryTimer);
+    this.retryAt = at;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null; this.retryAt = Infinity;
+      if (!this.disposed) this.changed?.();
+    }, Math.max(1, Math.ceil(at - this.now())));
   }
-  private ask(key: string, tile: SatelliteTile | null): void { const id = this.next++; this.asked.set(id, key); this.worker?.postMessage({ id, tile, width: this.overviewPx }); }
+  private start(): void {
+    const retrying = this.workerRetryAt !== null; this.started = true; this.workerRetryAt = null;
+    let worker: SatelliteWorker | null;
+    try { worker = this.make(); } catch { worker = null; this.workerRetryAt = this.now() + RETRY_MS; }
+    if (!worker) { if (retrying || this.workerRetryAt !== null) { this.workerRetryAt = this.now() + RETRY_MS; this.redrawAt(this.workerRetryAt); } return; }
+    this.worker = worker;
+    worker.onmessage = ({ data }) => { if (this.worker !== worker || this.disposed) { data.picture?.close(); return; } this.take(data); };
+    worker.onerror = () => this.retire(worker);
+  }
+  private clearAsked(): void { for (const { timer } of this.asked.values()) clearTimeout(timer); this.asked.clear(); }
+  private retire(worker: SatelliteWorker): void {
+    if (this.worker !== worker) return;
+    this.worker = null; this.clearAsked();
+    try { worker.terminate(); } catch { /* The browser has already lost it. */ }
+    if (!this.disposed) { this.workerRetryAt = this.now() + RETRY_MS; this.redrawAt(this.workerRetryAt); }
+  }
+  private eligible(key: string): boolean {
+    const failedAt = this.failed.get(key);
+    if (failedAt === undefined) return true;
+    if (this.now() >= failedAt + RETRY_MS) { this.failed.delete(key); return true; }
+    this.redrawAt(failedAt + RETRY_MS); return false;
+  }
+  private ask(key: string, tile: SatelliteTile | null): void {
+    const worker = this.worker; if (!worker) return;
+    const id = this.next++, timer = setTimeout(() => { if (this.asked.has(id)) this.retire(worker); }, REQUEST_TIMEOUT_MS);
+    this.asked.set(id, { key, timer });
+    try { worker.postMessage({ id, tile, width: this.overviewPx }); } catch { this.retire(worker); }
+  }
   private take({ id, picture }: SatelliteAnswer): void {
-    const key = this.asked.get(id); this.asked.delete(id); if (key === undefined || !this.worker) { picture?.close(); return; }
-    if (!picture) this.failed.set(key, this.now()); else if (key === 'overview') this.overview = picture;
-    else { this.pictures.set(key, picture); this.failed.delete(key); this.trim(); }
+    const request = this.asked.get(id); if (!request || !this.worker) { picture?.close(); return; }
+    const { key, timer } = request; clearTimeout(timer); this.asked.delete(id);
+    if (!picture) { const at = this.now(); this.failed.set(key, at); if (key === 'overview' || this.view.has(key)) this.redrawAt(at + RETRY_MS); }
+    else if (key === 'overview') { this.overview?.close(); this.overview = picture; this.failed.delete(key); }
+    else { this.pictures.get(key)?.close(); this.pictures.set(key, picture); this.failed.delete(key); this.trim(); }
     this.pump(); if (picture) this.changed?.();
   }
   /** A square of the view that was drawn last stays, however many those are: one thrown out would be painted again at once, and push out the next. */
   private trim(): void { for (const [key, picture] of this.pictures) { if (this.pictures.size <= this.kept) break; if (this.view.has(key)) continue; picture.close(); this.pictures.delete(key); } }
   private pump(): void {
-    if (!this.worker) return; const on = new Set(this.asked.values());
-    while (this.asked.size < AHEAD && this.wanted.length) { const tile = this.wanted.shift()!, key = tileKey(tile); if (!on.has(key) && !this.pictures.has(key)) { on.add(key); this.ask(key, tile); } }
+    if (!this.worker) return; const on = new Set([...this.asked.values()].map(request => request.key));
+    if (!this.overview && !on.has('overview') && this.asked.size < AHEAD && this.eligible('overview')) this.ask('overview', null);
+    while (this.worker && this.asked.size < AHEAD && this.wanted.length) {
+      const tile = this.wanted.shift()!, key = tileKey(tile);
+      if (!on.has(key) && !this.pictures.has(key) && this.eligible(key)) { on.add(key); this.ask(key, tile); }
+    }
   }
   /** Looked at again: the least lately seen go first. */
   private picture(key: string): ImageBitmap | undefined { const found = this.pictures.get(key); if (found) { this.pictures.delete(key); this.pictures.set(key, found); } return found; }
@@ -59,7 +99,11 @@ export class SatelliteMap {
    * `metresAPixel`: metres to a pixel of the canvas's own.
    */
   draw(ctx: CanvasRenderingContext2D, plane: MapPlane, box: LonLatBox, metresAPixel: number): void {
-    if (!this.started) this.start(); if (!this.worker && !this.overview) return;
+    if (this.disposed) return;
+    if (!this.started || this.workerRetryAt !== null && this.now() >= this.workerRetryAt) this.start();
+    // A failed square's earlier redraw may have consumed the timer before a replacement worker is due.
+    if (!this.worker && this.workerRetryAt !== null) this.redrawAt(this.workerRetryAt);
+    if (!this.worker && !this.overview) return;
     const place = (picture: ImageBitmap, b: LonLatBox, over: number) => {
       const x = plane.x(b.west), y = plane.y(b.north), w = plane.x(b.east) - x, h = y - plane.y(b.south);
       // The pictures have their north edge on top, the plane its larger y; half a pixel over the edge hides the joins.
@@ -73,10 +117,16 @@ export class SatelliteMap {
         const key = tileKey(tile), picture = this.picture(key); if (picture) { view.add(key); place(picture, tileBox(tile), over); continue; }
         // The level that is wanted, and under it only the widest step: two levels up it takes a sixteenth of the squares.
         if (at === level - 1 && level >= UNDER) continue;
-        const failedAt = this.failed.get(key); if (failedAt === undefined || this.now() - failedAt > RETRY_MS) { view.add(key); wanted.push(tile); }
+        view.add(key); if (this.eligible(key)) wanted.push(tile);
       }
     }
     this.wanted = wanted; this.view = view; this.pump();
   }
-  dispose(): void { this.worker?.terminate(); this.worker = null; this.started = true; this.asked.clear(); this.wanted = []; this.changed = null; for (const picture of this.pictures.values()) picture.close(); this.pictures.clear(); this.overview?.close(); this.overview = null; }
+  dispose(): void {
+    if (this.disposed) return; this.disposed = true;
+    if (this.worker) this.retire(this.worker); this.clearAsked();
+    if (this.retryTimer !== null) clearTimeout(this.retryTimer); this.retryTimer = null; this.retryAt = Infinity;
+    this.wanted = []; this.view.clear(); this.failed.clear(); this.changed = null;
+    for (const picture of this.pictures.values()) picture.close(); this.pictures.clear(); this.overview?.close(); this.overview = null;
+  }
 }

@@ -70,6 +70,64 @@ describe('the picture under the maps', () => {
     expect(asked.length).toBeGreaterThan(7); expect(new Set(asked).size).toBe(asked.length); expect(map.held).toBe(asked.length - 1);
     for (let look = 0; look < 3; look++) { map.draw(pen().ctx, plane, { west: -118.01, east: -118, south: 50.6, north: 50.605 }, 200); while (sent.length) answer(); } expect(map.held).toBe(6);
   });
+  it('retries the whole-road overview after a transient failure, even when no close-up squares are wanted', () => {
+    const { sent, map, answer, pass } = make(), draw=()=>map.draw(pen().ctx,plane,box,700);
+    try { draw();expect(answer(false).tile).toBeNull();draw();expect(sent).toHaveLength(0);pass(21_000);draw();expect(sent[0]?.tile).toBeNull();answer();expect(map.ready).toBe(true); }
+    finally { map.dispose(); }
+  });
+  it('does not immediately retry a failed square left in a frequently redrawn wanted queue', () => {
+    const { sent,map,answer,pass }=make(),draw=()=>map.draw(pen().ctx,plane,box,20);
+    try { draw();answer();draw();const failed=answer(false).tile!;expect(sent.some(request=>request.tile&&tileKey(request.tile)===tileKey(failed))).toBe(false);
+      while(sent.length)answer();draw();expect(sent.some(request=>request.tile&&tileKey(request.tile)===tileKey(failed))).toBe(false);pass(21_000);draw();expect(sent.some(request=>request.tile&&tileKey(request.tile)===tileKey(failed))).toBe(true);
+    } finally { map.dispose(); }
+  });
+  const workerFactory=()=>{
+    const workers:{worker:SatelliteWorker;sent:SatelliteRequest[];terminated:ReturnType<typeof vi.fn>}[]=[];
+    const makeWorker=()=>{const sent:SatelliteRequest[]=[],terminated=vi.fn(),worker:SatelliteWorker={onmessage:null,onerror:null,postMessage:m=>sent.push(m),terminate:terminated};workers.push({worker,sent,terminated});return worker;};
+    return {workers,makeWorker};
+  };
+  const bitmap=()=>({close:vi.fn()}) as unknown as ImageBitmap;
+  const deliver=(worker:SatelliteWorker,id:number,picture:ImageBitmap|null)=>worker.onmessage?.({data:{id,picture}} as MessageEvent<SatelliteAnswer>);
+  it('restarts a failed worker and retains the overview while discarding late pictures from the old worker', () => {
+    const {workers,makeWorker}=workerFactory();let now=0;const map=new SatelliteMap(1920,96,makeWorker,()=>now),draw=()=>map.draw(pen().ctx,plane,box,20);
+    try { draw();const first=workers[0]!,overview=bitmap();deliver(first.worker,first.sent[0]!.id,overview);expect(map.ready).toBe(true);const obsolete=first.sent[1]!.id;
+      first.worker.onerror?.(new ErrorEvent('error'));expect(first.terminated).toHaveBeenCalledOnce();draw();expect(workers).toHaveLength(1);
+      now+=21_000;draw();expect(workers).toHaveLength(2);expect(map.ready).toBe(true);expect(workers[1]!.sent.every(request=>request.tile!==null)).toBe(true);
+      const late=bitmap();deliver(first.worker,obsolete,late);expect(late.close).toHaveBeenCalledOnce();expect(overview.close).not.toHaveBeenCalled();
+    } finally { map.dispose(); }
+  });
+  it('times out a silent worker and requests a redraw for a stationary map when it can retry',async()=>{
+    vi.useFakeTimers();const {workers,makeWorker}=workerFactory(),map=new SatelliteMap(1920,96,makeWorker,()=>Date.now()),changed=vi.fn();map.changed=changed;
+    try { map.draw(pen().ctx,plane,box,20);const first=workers[0]!;
+      await vi.advanceTimersByTimeAsync(31_000);expect(first.terminated).toHaveBeenCalledOnce();expect(workers).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(21_000);expect(changed).toHaveBeenCalled();map.draw(pen().ctx,plane,box,20);expect(workers).toHaveLength(2);
+      expect(workers[1]!.sent[0]!.tile).toBeNull();
+    } finally { map.dispose();vi.useRealTimers(); }
+  });
+  it('redraws a stationary overview after a failed read and cancels future retries on disposal',async()=>{
+    vi.useFakeTimers();const {workers,makeWorker}=workerFactory(),map=new SatelliteMap(1920,96,makeWorker,()=>Date.now()),changed=vi.fn();map.changed=changed;
+    try { map.draw(pen().ctx,plane,box,700);const first=workers[0]!;deliver(first.worker,first.sent[0]!.id,null);expect(changed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(20_001);expect(changed).toHaveBeenCalledOnce();map.draw(pen().ctx,plane,box,700);expect(first.sent[1]!.tile).toBeNull();
+      map.dispose();const late=bitmap();deliver(first.worker,first.sent[1]!.id,late);expect(late.close).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(60_000);expect(changed).toHaveBeenCalledOnce();expect(first.terminated).toHaveBeenCalledOnce();
+    } finally { map.dispose();vi.useRealTimers(); }
+  });
+  it('still retries a worker after an earlier overview retry redraw occurred during its cooldown',async()=>{
+    vi.useFakeTimers();const {workers,makeWorker}=workerFactory(),map=new SatelliteMap(1920,96,makeWorker,()=>Date.now()),draw=()=>map.draw(pen().ctx,plane,box,700);map.changed=draw;
+    try { draw();const first=workers[0]!;deliver(first.worker,first.sent[0]!.id,null);await vi.advanceTimersByTimeAsync(5_000);first.worker.onerror?.(new ErrorEvent('error'));
+      await vi.advanceTimersByTimeAsync(15_000);expect(workers).toHaveLength(1);await vi.advanceTimersByTimeAsync(5_001);expect(workers).toHaveLength(2);expect(workers[1]!.sent[0]!.tile).toBeNull();
+    } finally {map.dispose();vi.useRealTimers();}
+  });
+  it('recovers from a temporary worker constructor failure without breaking the map',()=>{
+    const {workers,makeWorker}=workerFactory();let now=0,first=true;const map=new SatelliteMap(1920,96,()=>{if(first){first=false;throw new Error('Worker resource exhausted');}return makeWorker();},()=>now);
+    try { expect(()=>map.draw(pen().ctx,plane,box,700)).not.toThrow();expect(workers).toHaveLength(0);now+=21_000;map.draw(pen().ctx,plane,box,700);expect(workers[0]!.sent[0]!.tile).toBeNull(); }
+    finally {map.dispose();}
+  });
+  it('does not throw into map rendering when postMessage fails synchronously',()=>{
+    const {workers,makeWorker}=workerFactory();const map=new SatelliteMap(1920,96,()=>{const worker=makeWorker();worker.postMessage=()=>{throw new Error('Worker stopped');};return worker;});
+    try { expect(()=>map.draw(pen().ctx,plane,box,20)).not.toThrow();expect(workers[0]!.terminated).toHaveBeenCalledOnce(); }
+    finally { map.dispose(); }
+  });
   it('stays out of the way where there is no worker', () => { const map = new SatelliteMap(640, 8, () => null), { ctx, drawn } = pen(); map.draw(ctx, plane, box, 20); map.draw(ctx, plane, box, 20); expect(drawn).toHaveLength(0); expect(map.ready).toBe(false); map.dispose(); });
 });
 
