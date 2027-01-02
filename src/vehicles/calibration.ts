@@ -1,5 +1,5 @@
 import { createVehicleState } from './state';
-import { stepVehicle, VEHICLE_FIXED_DT } from './dynamics';
+import { advanceVehicle, VEHICLE_FIXED_DT } from './dynamics';
 import { getVehicleDefinition } from './definitions';
 import type { AccelerationTiming, VehicleDefinition } from './types';
 
@@ -52,7 +52,7 @@ export function calibrateVehicle(def: VehicleDefinition, durationS = 180): Calib
   let rolloutTime: number | null = null; let thermalPeak = state.temperatureC;
   for (let tick = 0; tick < Math.round(durationS / VEHICLE_FIXED_DT); tick++) {
     const oldSpeed = state.speedMps; const oldDistance = state.distanceM;
-    stepVehicle(state, { throttle: 1, brake: 0, steer: 0, performanceMode: true });
+    advanceVehicle(state, { throttle: 1, brake: 0, steer: 0, performanceMode: true });
     const crossing = (threshold: number) => tick * VEHICLE_FIXED_DT + VEHICLE_FIXED_DT * (threshold - oldSpeed) / Math.max(1e-12, state.speedMps - oldSpeed);
     if (t100 === null && state.speedMps >= 100 / 3.6) t100 = crossing(100 / 3.6);
     if (t200 === null && state.speedMps >= 200 / 3.6) t200 = crossing(200 / 3.6);
@@ -61,7 +61,7 @@ export function calibrateVehicle(def: VehicleDefinition, durationS = 180): Calib
     thermalPeak = Math.max(thermalPeak, state.temperatureC);
   }
   const brake = createVehicleState(def); brake.speedMps = 100 / 3.6;
-  for (let tick = 0; tick < 2400 && brake.speedMps > 1e-6; tick++) stepVehicle(brake, { throttle: 0, brake: 1, steer: 0 });
+  for (let tick = 0; tick < 2400 && brake.speedMps > 1e-6; tick++) advanceVehicle(brake, { throttle: 0, brake: 1, steer: 0 });
   const error = (value: number | null, target: number | null): number | null => target === null || value === null ? null : 100 * (value - target) / target;
   const t100Rollout = t100 !== null && rolloutTime !== null ? t100 - rolloutTime : null;
   const t200Rollout = t200 !== null && rolloutTime !== null ? t200 - rolloutTime : null;

@@ -18,7 +18,7 @@ import type { CampaignState, RouteMetadata } from '../race/types';
 import { hasPolice } from '../race/game-mode';
 import type { ReplayAircraft, ReplayVehicle } from '../race/replay';
 import type { Vec3, VehicleState } from '../vehicles';
-import { createVehicleState, getVehicleDefinition, stepVehicle, validateVehicleState, VEHICLE_FIXED_DT } from '../vehicles';
+import { createVehicleState, getVehicleDefinition, advanceVehicle, validateVehicleState, VEHICLE_FIXED_DT } from '../vehicles';
 import type { RouteProjection, WorldRoute } from '../world/route';
 import { westboundProfile } from '../world/westbound';
 import { levelAcross } from '../world/race-vertical';
@@ -1297,7 +1297,7 @@ export class WorldActorManager {
         const oldRotation=vehicle.rotation?{...vehicle.rotation}:roadRotation(vehicle.heading,oldRoad.grade*actor.direction);
         const unpromotedNear=distance(vehicle.position,this.coordinator.physics.state.position)<this.coordinator.options.promotionRadiusM&&!(actor.kind==='civilian'&&drawingApart(actor.progressM-context.playerProgressM,vehicle.speedMps*actor.direction-this.coordinator.physics.state.speedMps));
         const control=routeFollowingControl(vehicle,this.route,{progressM:actor.progressM,laneOffsetM:actor.laneOffsetM,direction:actor.direction,targetSpeedMps:actor.status==='disabled'||(unpromotedNear&&!(actor.kind==='police'&&actor.status==='responding'))?0:actor.targetSpeedMps,endM:Math.min(this.route.length,context.routeMetadata.availableLengthM),through:actor.kind==='civilian',headwayS:actor.headwayS,stopM:actor.stopM,maxAccelerationMps2:actor.maxAccelerationMps2,maxThrottle:actor.maxThrottle,laneLimitsM:actor.laneLimitsM,cornerGripFraction:actor.cornerGripFraction,cornerLimitG:actor.cornerLimitG,brakeGripFraction:actor.brakeGripFraction,previewMaxM:actor.previewMaxM,grip:context.environment?.grip,obstacles,selfId:actor.id});
-        stepVehicle(vehicle,{...control.input,nitro:false},{...context.environment,gradeRad:Math.atan(oldRoad.grade*actor.direction)},dt);
+        advanceVehicle(vehicle,{...control.input,nitro:false},{...context.environment,gradeRad:Math.atan(oldRoad.grade*actor.direction)},dt);
         const projected=trafficProjection(this.route,vehicle,actor.progressM,Math.max(60,Math.abs(vehicle.speedMps)),actor.direction).chainage;
         const plausible=plausibleProgressStep(this.route,previous,Math.abs(actor.laneOffsetM)+1,vehicle.speedMps,dt);
         actor.progressM=Math.abs(projected-previous)<=plausible?projected:previous;
