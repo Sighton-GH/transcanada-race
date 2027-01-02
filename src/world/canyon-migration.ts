@@ -85,12 +85,13 @@ function move(
   const changed = (s: number, tolerance: number) => version===10?railOverpassAffected(section.route.id,s,tolerance):version===9?section.route.id===LAKE_LOUISE_ROUTE_ID&&LAKE_LOUISE_MIGRATION_M.some(([a,b])=>s>=a-tolerance&&s<=b+tolerance):version===8?section.route.id===GOLDEN_NORTH_ROUTE_ID&&s>=GOLDEN_NORTH_MIGRATION_M[0]-tolerance&&s<=GOLDEN_NORTH_MIGRATION_M[1]+tolerance:version===7?section.route.id===GOLDEN_WEST_ROUTE_ID&&s>=GOLDEN_WEST_MIGRATION_M[0]-tolerance&&s<=GOLDEN_WEST_MIGRATION_M[1]+tolerance:version===6?section.route.id===SAVONA_ROUTE_ID&&s>=SAVONA_MIGRATION_M[0]-tolerance&&s<=SAVONA_MIGRATION_M[1]+tolerance:version===5?section.route.id===WEST_PASS_ROUTE_ID&&s>=WEST_PASS_MIGRATION_M[0]-tolerance&&s<=WEST_PASS_MIGRATION_M[1]+tolerance:version===4?section.route.id===YOHO_ROUTE_ID&&s>=YOHO_MIGRATION_M[0]-tolerance&&s<=YOHO_MIGRATION_M[1]+tolerance:version===3 ? section.route.id===ROGERS_ROUTE_ID&&s>=ROGERS_MIGRATION_M[0]-tolerance&&s<=ROGERS_MIGRATION_M[1]+tolerance : version===2 ? section.route.id===HOPE_ROUTE_ID&&s>=NORTH_VAN_MIGRATION_M[0]-tolerance&&s<=NORTH_VAN_MIGRATION_M[1]+tolerance : (canyon && s >= 240 - tolerance && s <= 16448 + tolerance) ||
     spans.some(span => s >= span.from - tolerance && s <= span.to + tolerance);
   const local = progress - section.offsetM;
-  const nearWest = traffic && (!incremental||changed(local,1500)) && [-1500, 0, 1500].some(d => westboundProfile(route.id, progress + d));
+  const nearWest = (player || traffic) && (!incremental||changed(local,1500)) && [-1500, 0, 1500].some(d => westboundProfile(route.id, progress + d));
   if (!nearWest && !changed(local, player ? 0 : 1500)) return;
   const old = version===10?oldLakeRailRoad(route,section.route.source):version===9?oldLakeLouiseRoad(route,section.route.source):version===8?oldGoldenNorthRoad(route,section.route.source):version===7?oldGoldenWestRoad(route,section.route.source):version===6?oldSavonaRoad(route,section.route.source):version===5?oldWestPassRoad(route,section.route.source):version===4?oldYohoRoad(route,section.route.source):version===3?oldRogersRoad(route,section.route.source):oldRoad(route, section.route.source);
   const projected = old.project(position.x, position.z, local, player ? 100 : 1500);
   const s = player || (incremental&&traffic&&traffic!=='replay') ? local : projected.chainage;
   if(incremental&&!changed(s,0))return;
+  if(player&&Math.abs(projected.chainage-s)>3)return;
   // v9→v10 changes horizontal placement, v10→v11 raises the same
   // crossing. Use the actual intermediate v10 geometry, so that the later
   // elevation correction is not applied twice to an older pose.
@@ -100,9 +101,13 @@ function move(
   const oldWest=incremental&&nearWest?westboundAt(old,s,version===10?false:version===9?'lake-louise-v9':version===8?'golden-north-v8':version===7?'golden-west-v7':version===6?'savona-v6':version===5?'west-pass-v5':version===4?'yoho-v4':version===3?'rogers-v3':true):undefined;
   let b = target.sample(targetS);
   const before = oppositeCarriageway(a.width, mirroredMedianGap(section.route.id, s));
-  // Saved actors have a direction. Replays have only a pose, so use the old
-  // median to identify the oncoming cars. Preserve lean and distance off lane.
-  if (west && traffic && (traffic === 'replay' ? projected.lateral < (oldWest?.pavedInnerM??before.pavedInnerM) : traffic.direction < 0)) {
+  // Saved traffic has a direction; the player can drive either way (especially in Freeplay).
+  // For the player and replay poses, identify the original carriageway from position, not heading.
+  // Preserve lean and distance off lane, even for a player driving against its traffic.
+  const onWest = player || traffic === 'replay'
+    ? projected.lateral < (oldWest?.pavedInnerM ?? before.pavedInnerM)
+    : traffic !== undefined && traffic.direction < 0;
+  if (west && onWest) {
     const after = oppositeCarriageway(west.width);
     const oldSlow=carriagewayLayout(oldWest?.width??a.width).laneCentresM[0]!;
     const lane = (oldWest?.centreM??before.centreM) - oldSlow;
@@ -116,11 +121,11 @@ function move(
     }
     b = { ...b, heading: west.heading, x: west.x - Math.cos(west.heading) * slow,
       z: west.z + Math.sin(west.heading) * slow, y: west.y - .02 * slow };
-    if (traffic !== 'replay') {
+    if (traffic && traffic !== 'replay') {
       traffic.laneOffsetM += (incremental?west.centreM:after.centreM) - slow - lane;
       delete traffic.laneLimitsM; // The driver recalculates limits at the next look.
     }
-  } else if (!changed(s, 0) || (player && Math.abs(projected.chainage - s) > 3)) return;
+  } else if (!changed(s, 0)) return;
   const turn = b.heading - a.heading,
     c = Math.cos(turn),
     d = Math.sin(turn);
