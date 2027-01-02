@@ -1,0 +1,182 @@
+{
+  "url": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif",
+  "etag": "\"1bf055857edce86b1311967c8d88395e-9997\"",
+  "transform": [
+    30.0,
+    0,
+    -2500020.0,
+    0,
+    -30.0,
+    4000020.0
+  ],
+  "tileRow": 229,
+  "tileCol": 42,
+  "compressedOffset": 69472553393,
+  "compressedBytes": 1167367,
+  "compressedSha": "734922370194ac03a71079f5d792743728404339f9f24854b59e21a935273086",
+  "sha256": "7cea9e667063f945777bee333a0650b3911b134586ed78621159babfddbec155",
+  "countValid": 262144,
+  "geokeys": {
+    "1024": 1,
+    "1025": 1,
+    "2054": 9102,
+    "3072": 3979,
+    "3076": 9001
+  },
+  "rows": [
+    {
+      "label": "wet edge",
+      "actualHeight": 169.26560616865754,
+      "lat": 49.76887458629472,
+      "lon": -121.44407509745538,
+      "sourceOrthometric": 89.47840881347656,
+      "sourceEllipsoid": 73.17674355022609,
+      "error": 96.08886261843145
+    },
+    {
+      "label": "outer bank",
+      "actualHeight": 146.12989331316203,
+      "lat": 49.76888139376494,
+      "lon": -121.44407258966385,
+      "sourceOrthometric": 89.37382507324219,
+      "sourceEllipsoid": 73.07217245921493,
+      "error": 73.0577208539471
+    },
+    {
+      "label": "inner bank",
+      "actualHeight": 161.24977543670684,
+      "lat": 49.76886509915959,
+      "lon": -121.44408721921533,
+      "sourceOrthometric": 89.99847412109375,
+      "sourceEllipsoid": 73.6968009993434,
+      "error": 87.55297443736345
+    }
+  ],
+  "conversion": {
+    "model": "CGG2013a NAD83(CSRS)v6 geoid undulation",
+    "source": "https://cdn.proj.org/ca_nrc_CGG2013an83.tif",
+    "sourceSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+    "sourceRasterScaleApplied": 0.001,
+    "sourceRasterOffsetApplied": 0.0,
+    "license": "https://open.canada.ca/en/open-government-licence-canada",
+    "method": "Apply GeoTIFF band scale/offset before bilinear geoid undulation N; NAD83 ellipsoidal h = CGVD2013 orthometric H + N; published NAD83(CSRS) to WGS84 (2) 3D Helmert",
+    "horizontalTransformationAccuracyMetres": 1,
+    "epochLimitation": "NRN generic NAD83(CSRS) source does not identify coordinate epoch; no sub-metre surveying claim"
+  },
+  "cropShape": [
+    25,
+    29
+  ],
+  "cropGlobalWindow": [
+    117499,
+    21817,
+    117524,
+    21846
+  ],
+  "cropSha256": "06280639592cd7f91a91e517512c0ac0520390f7b1b62c4dba8a3b57ec5784c4",
+  "nodata": -32767,
+  "license": "https://open.canada.ca/en/open-government-licence-canada",
+  "scope": "Two bounded source-verified far terrain areas on tile 023 near km 223.375 and 224.051. Same native MRDEM source block. Smooth separate edge and distance weights keep detailed route strip and all other coarse terrain unchanged.",
+  "windows": [
+    {
+      "centerRow": 117514,
+      "centerCol": 21826,
+      "radius": 9,
+      "feather": 4,
+      "roadStartM": 220,
+      "roadWidthM": 100
+    },
+    {
+      "centerRow": 117505,
+      "centerCol": 21839,
+      "radius": 6,
+      "feather": 3,
+      "roadStartM": 180,
+      "roadWidthM": 60
+    }
+  ],
+  "independentNativeValidation": [
+    {
+      "raceKm": "223.375",
+      "osmStreamWay": "202843666",
+      "osmVersion": 3,
+      "osmReceiptSha256": "64ad9882222fe1c88ca5f3e224fd36ad2f26661dd898eb8ae60311002483ddea",
+      "hrdemUrl": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-dtm.tif",
+      "hrdemETag": "\"6af5ce3ffc6d44efff8a6c179cca19b3-487\"",
+      "hrdemTileRow": 49,
+      "hrdemTileCol": 302,
+      "hrdemCompressedSha": "4f0c287792fe022234a2da03600dd9d1d8611f3ebc1b1c42b307eea9d1cbb096",
+      "hrdemDecodedSha256": "32c8caabff8c5ae975291ee3848bd03f040b267b1db2745925080f2cbedea129",
+      "sourceRows": [
+        {
+          "label": "wet edge",
+          "actualHeight": 169.26560616865754,
+          "lat": 49.76887458629472,
+          "lon": -121.44407509745538,
+          "sourceOrthometric": 91.70259857177734,
+          "sourceEllipsoid": 75.40093330759555,
+          "error": 93.86467286106199
+        },
+        {
+          "label": "outer bank",
+          "actualHeight": 146.12989331316203,
+          "lat": 49.76888139376494,
+          "lon": -121.44407258966385,
+          "sourceOrthometric": 91.76143646240234,
+          "sourceEllipsoid": 75.45978384651244,
+          "error": 70.67010946664959
+        },
+        {
+          "label": "inner bank",
+          "actualHeight": 161.24977543670684,
+          "lat": 49.76886509915959,
+          "lon": -121.44408721921533,
+          "sourceOrthometric": 91.98062133789062,
+          "sourceEllipsoid": 75.67894821427763,
+          "error": 85.57082722242922
+        }
+      ]
+    },
+    {
+      "raceKm": "224.051",
+      "osmStreamWay": "313328188",
+      "osmVersion": 3,
+      "osmReceiptSha256": "9aff09bf91746ea09d028c13bd888bee4a9226d2fe0f91b3072bfa3f6fc5fbd1",
+      "hrdemUrl": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-dtm.tif",
+      "hrdemETag": "\"6af5ce3ffc6d44efff8a6c179cca19b3-487\"",
+      "hrdemTileRow": 49,
+      "hrdemTileCol": 303,
+      "hrdemCompressedSha": "1b5c155259858860852de0174a5acc226750b84fec98f302cc9af312ab040d4a",
+      "hrdemDecodedSha256": "9bee6bb9a3de223fbec7cd7fb17531b4533fb7efcdc9d04e7c247bdce751572a",
+      "sourceRows": [
+        {
+          "label": "wet edge",
+          "actualHeight": 152.73514128290117,
+          "lat": 49.772481357227925,
+          "lon": -121.44066047575288,
+          "sourceOrthometric": 115.64167022705078,
+          "sourceEllipsoid": 99.3441666495055,
+          "error": 53.39097463339567
+        },
+        {
+          "label": "outer bank",
+          "actualHeight": 150.20031470339745,
+          "lat": 49.77249165747276,
+          "lon": -121.4406575329799,
+          "sourceOrthometric": 116.29754638671875,
+          "sourceEllipsoid": 100.00006225332618,
+          "error": 50.200252450071275
+        },
+        {
+          "label": "inner bank",
+          "actualHeight": 148.56326302699745,
+          "lat": 49.77247048392091,
+          "lon": -121.44066548495707,
+          "sourceOrthometric": 114.84214782714844,
+          "sourceEllipsoid": 98.54462597705424,
+          "error": 50.01863704994321
+        }
+      ]
+    }
+  ]
+}

@@ -131,6 +131,24 @@ When a settings slider kept focus behind a newly opened dialog, the controller's
 ## Scoped map-audit baseline acceptance (1 January 2027; G02, G23)
 
 An explicit `audit:map --accept --leg ...` used to remove known faults belonging to every other leg; accepting a partial distance interval could also clear a rounded 250 m bucket partly outside the inspected interval. The real CLI fixture reproduced both scope risks. Baseline acceptance now preserves unselected legs and partially covered buckets, while retiring fully inspected buckets. The production known-fault list was not changed. Eight focused CLI cases passed; detailed severity/count matching remains open.
+## Fraser gorge missing terrain surveys, km 223.375 and 224.051 (1 January 2027; G02, G03, G16)
+
+The detailed package has no terrain triangles at two verified creek-bank sites
+west of the highway. The 500 m fallback misses the steep gorge floor, and
+the edge-height blend can carry the high road-side elevation into a lower
+surveyed bank. Native MRDEM 30 m observations, independently checked against
+HRDEM 1 m bare-earth data, now supply two bounded, feathered survey areas.
+The existing detailed own and neighbouring meshes take precedence; the
+additional survey is applied to the otherwise-unsurveyed fallback after
+the edge blend, not to road or rail alignment or the mapped water outlines.
+
+The source-only terrain trial removed the large 23.12 m hanging-water edge
+but exposed the smaller pre-existing 2.52 m edge in the audit's worst-per-tile
+report. A coarse-only treatment of both locations still left a 51.8 m
+terrain error at the second, and was rejected. The additional native survey
+path preserves the detailed triangles and corrects both known sites.
+The full map and release gate are still open.
+
 ## Fraser Canyon high tributary bank (1 January 2027; G02, G03, G16)
 
 The mapped steep tributary at km 225.835 had an 82.22 m unsupported water

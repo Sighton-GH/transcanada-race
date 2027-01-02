@@ -71,7 +71,7 @@ const PIECE_M = 30, EDGE_CELL_M = 60, SEARCH_M = 480;
 export class NaturalGround {
   private readonly edges = new Map<number, number[]>();
   private readonly pieces: number[] = [];
-  constructor(private readonly own: MeshHeights, mesh: NaturalMesh, private readonly neighbours: readonly MeshHeights[], private readonly coarse?: (x: number, z: number) => number | undefined) {
+  constructor(private readonly own: MeshHeights, mesh: NaturalMesh, private readonly neighbours: readonly MeshHeights[], private readonly coarse?: (x: number, z: number) => number | undefined, private readonly addedSurvey?: (x: number, z: number, base: number) => number) {
     // Open edges of the package's ground, in pieces of at most PIECE_M.
     const n = mesh.indices, p = mesh.positions, count = new Map<number, number>(), pair = 4194304;
     for (let t = 0; t + 2 < n.length; t += 3) for (let k = 0; k < 3; k++) {
@@ -89,18 +89,20 @@ export class NaturalGround {
       }
     }
   }
-  /** Height of the land without any road, and how far the point lies from surveyed ground. */
+  /** Height of the land without any road, and how far the point lies from surveyed ground.
+   * A bounded additional native survey may correct the fallback after the
+   * edge blend; it must not override an existing detailed terrain triangle. */
   at(x: number, z: number): { height: number; fromSurvey: number } | undefined {
     let y = this.own.at(x, z);
     for (const other of this.neighbours) { if (y !== undefined) break; y = other.at(x, z); }
     if (y !== undefined) return { height: y - relief(x, z), fromSurvey: 0 };
     const edge = this.edgeHeight(x, z), far = this.coarse?.(x, z), grid = far !== undefined && Number.isFinite(far) ? far : undefined;
-    if (!edge) return grid === undefined ? undefined : { height: grid - relief(x, z), fromSurvey: SEARCH_M };
+    if (!edge) return grid === undefined ? undefined : { height: (this.addedSurvey?.(x, z, grid) ?? grid) - relief(x, z), fromSurvey: SEARCH_M };
     let height = edge.height;
     if (grid !== undefined) height += (grid - height) * smooth(edge.distance / BLEND_M);
     // Without a survey the land would run on level: give it rolling relief that grows with the distance.
     else height += (reliefNoise(x, z, 170) - .5) * 16 * smooth(edge.distance / 320);
-    return { height: height - relief(x, z), fromSurvey: edge.distance };
+    return { height: (this.addedSurvey?.(x, z, height) ?? height) - relief(x, z), fromSurvey: edge.distance };
   }
   private edgeHeight(x: number, z: number): { height: number; distance: number } | undefined {
     const ci = Math.floor(x / EDGE_CELL_M), cj = Math.floor(z / EDGE_CELL_M), p = this.pieces, reach = Math.ceil(SEARCH_M / EDGE_CELL_M);

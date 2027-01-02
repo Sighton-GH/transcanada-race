@@ -38,12 +38,23 @@
 - The inactive settings slider adjustment is fixed in the audit candidate and covered by a menu-poll regression. A native controller and browser scene acceptance check remain outstanding.
 - The already-connected controller startup timer also has a focused regression fix. Actual hardware controller coverage remains open.
 - Controller handoff no longer inherits another controller’s held button state in focused and isolated Chromium simulated-input checks.
+## Fraser gorge far-bank survey, focused source correction (1 January 2027; G02, G03, G16)
+
+The known 23.12 m hanging-water cluster at km 223.375 (six edges), and
+one smaller pre-existing edge at km 224.051 on the same tile, were associated
+with missing detailed terrain and inaccurate coarse/edge-blended ground.
+The new retained native MRDEM crop and two bounded feathered survey windows
+correct this local terrain without moving the mapped streams. The whole-map
+fault registry is untouched; other terrain, water, rail scenery, full-route
+traversal and release validation remain open.
+
 ## Fraser tributary, focused source-backed repair (1 January 2027; G02, G03, G16)
 
 The previously recorded 82.22 m hanging water edge at km 225.835 is no longer
 reported in the exact 223–229 km bounded map audit after the native HRDEM bank
-excavation cap. The remaining 16 flags include other creek hanging edges at
-223.375, 228.253 and 228.705; these have not been resolved. Do not retire known
+excavation cap. The remaining 16 flags at that earlier checkpoint included creek hanging edges at
+223.375, 228.253 and 228.705. The first is now covered by the separate
+far-bank survey correction above; the latter two remain unresolved. Do not retire known
 fault buckets without the complete independent audit and release process.
 
 ## Cache Creek far hillside, residual join faults (1 January 2027; G02, G03, G16)

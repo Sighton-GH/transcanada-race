@@ -940,3 +940,24 @@ excavation against native source heights, with a 16 m perimeter fade and normal
 creek-bed allowance. It never raises ground or supplies a water level. No road
 coordinates, raw route or terrain package, source stream path, save edition, or
 river-crossing datum is changed.
+
+
+## Fraser gorge far-bank native elevation supplement (1 January 2027)
+
+Two off-highway sites on hwy1-hope-cache-creek-023 (race km 223.375 and
+224.051) fall outside the source package terrain mesh. The previous 500 m
+fallback and survey-edge blend misrepresented the gorge floor. Source:
+NRCan CanElevation native MRDEM 30 m DTM, the range-read block row 229,
+column 42 of the pinned mosaic. Exact ETag, compressed and decoded hashes,
+global crop window, source CRS and CGVD2013-to-WGS84 conversion, as well
+as independent native HRDEM 1 m validation samples and hashes at both
+sites, are in `assets/geodata/fraser-west-bank/source.json`. The retained
+little-endian float32 crop is reproduced by
+`python tools/geodata/compile_fraser_west_bank.py`. Its two graded masks
+fade at the source-window margins and towards the highway; the existing
+source package and neighbouring detailed survey triangles remain dominant.
+No proprietary imagery, fabricated elevation, road/rail alignment, stream
+centreline, or source package hash changes. The mapped streams are OSM ways
+202843666 and 313328188 (v3), ODbL © OpenStreetMap contributors. No crossing
+type or water level is inferred from the nearby railway tags. Federal
+elevation source terms: Open Government Licence – Canada.
