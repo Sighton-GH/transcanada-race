@@ -6,6 +6,11 @@ import { KEYBOARD_RETURN_SECONDS, OVER_LIMIT_AFTER_S, OVER_LIMIT_BLEND_S, STICK_
 export interface DriveInput {brakeOnly?:boolean;throttle:number;brake:number;steer:number;nitro:boolean;handbrake:boolean;}
 const DRIVING_ACTIONS:readonly Action[]=['throttle','brake','left','right','nitro','handbrake','brakeOnly'];
 const ARROWS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+const BUTTON_ACTIVATION_KEYS=['Space','Enter','NumpadEnter'];
+/** A native action button must keep its normal keyboard activation while it owns focus. */
+function nativeActionButton(target:EventTarget|null):boolean {
+  return target instanceof Element && !!target.closest('button:not([disabled]):not(#hold-brake)');
+}
 function inputTarget(target:EventTarget|null):boolean {
   return target instanceof Element && target.matches('input,select,textarea');
 }
@@ -60,6 +65,7 @@ export class InputController {
       if(editableTarget(e.target)){this.clear();return;}
       // Escape still leaves the dialog while one of its fields has the focus.
       if(inputTarget(e.target)&&e.code!=='Escape')return;
+      if(nativeActionButton(e.target)&&BUTTON_ACTIVATION_KEYS.includes(e.code)){this.keys.delete(e.code);return;}
       // Leave browser and system shortcuts (Ctrl/Cmd/Alt combinations) to the browser.
       // Shift combinations still count, so Shift+W keeps the throttle and nitro both held.
       if(e.ctrlKey||e.metaKey||e.altKey)return;
@@ -81,7 +87,10 @@ export class InputController {
     window.addEventListener('pagehide',()=>{this.clear();this.lostFocus('hidden');},opts);
     // A context menu or a focused form control swallows the matching keyup.
     window.addEventListener('contextmenu',()=>this.clear(),opts);
-    document.addEventListener('focusin',e=>{if(inputTarget(e.target)||editableTarget(e.target))this.clear();},opts);
+    document.addEventListener('focusin',e=>{
+      if(inputTarget(e.target)||editableTarget(e.target))this.clear();
+      else if(nativeActionButton(e.target))for(const code of BUTTON_ACTIVATION_KEYS)this.keys.delete(code);
+    },opts);
     document.addEventListener('visibilitychange',()=>{if(document.hidden){this.clear();this.lostFocus('hidden');}},opts);
   }
   private bindingFor(code:string):Action|undefined {

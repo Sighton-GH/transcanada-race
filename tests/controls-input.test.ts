@@ -77,6 +77,32 @@ describe('keyboard driving keys',()=>{
   key('keydown','ShiftLeft',{shiftKey:true});expect(h.input.sample(DT).nitro).toBe(false);
   key('keydown','KeyN');expect(h.input.sample(DT).nitro).toBe(true);
  });
+ it('leaves Space to activate a focused HUD button rather than applying the handbrake',()=>{
+  document.body.innerHTML='<button data-action="pause">Pause</button>';
+  const h=create(),button=document.querySelector<HTMLButtonElement>('button')!;button.focus();
+  expect(key('keydown','Space',{key:' '},button).defaultPrevented).toBe(false);
+  expect(h.input.sample(DT).handbrake).toBe(false);expect(h.action).not.toHaveBeenCalled();
+  key('keyup','Space',{key:' '},button);button.blur();
+  expect(key('keydown','Space',{key:' '}).defaultPrevented).toBe(true);
+  expect(h.input.sample(DT).handbrake).toBe(true);
+ });
+ it('leaves focused native activation keys alone even when remapped to a menu shortcut',()=>{
+  document.body.innerHTML='<button data-action="camera">Camera</button>';
+  const settings=defaultSettings();settings.bindings.pause='Space';settings.bindings.handbrake='KeyH';
+  const h=create(settings),button=document.querySelector<HTMLButtonElement>('button')!;button.focus();h.input.setEnabled(false);
+  expect(key('keydown','Space',{key:' '},button).defaultPrevented).toBe(false);expect(h.action).not.toHaveBeenCalled();
+  key('keyup','Space',{key:' '},button);button.blur();tap('Space');expect(h.action).toHaveBeenCalledWith('pause');
+  settings.bindings.pause='Enter';h.input.updateSettings(settings);h.action.mockClear();button.focus();
+  expect(key('keydown','Enter',{key:'Enter'},button).defaultPrevented).toBe(false);expect(h.action).not.toHaveBeenCalled();
+  key('keyup','Enter',{key:'Enter'},button);button.blur();tap('Enter');expect(h.action).toHaveBeenCalledWith('pause');
+ });
+ it('clears an activation key already held when focus moves to a HUD action',()=>{
+  document.body.innerHTML='<button data-action="camera">Camera</button>';
+  const h=create(),button=document.querySelector<HTMLButtonElement>('button')!;
+  key('keydown','Space',{key:' '});expect(h.input.sample(DT).handbrake).toBe(true);
+  button.focus();expect(h.input.sample(DT).handbrake).toBe(false);
+  key('keyup','Space',{key:' '},button);button.blur();expect(h.input.sample(DT).handbrake).toBe(false);
+ });
  it('holds the handbrake on Space',()=>{
   const h=create();
   key('keydown','Space');expect(h.input.sample(DT).handbrake).toBe(true);
