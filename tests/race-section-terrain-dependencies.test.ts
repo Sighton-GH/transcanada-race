@@ -21,8 +21,8 @@ function fixture(at: number, start: number, end: number, offline: number[] = [])
   const descriptor = { id: 'tile', startChainage: start, endChainage: end, path: 'world/tile.bin' } as NationalTileDescriptor;
   const source: SectionTile = { section, descriptor: { ...descriptor, startChainage: start - section.offsetM, endChainage: end - section.offsetM }, manifest: {} as NationalManifest };
   const reader = sectionTileReader(new Map([[descriptor.id, source]]), new WeakMap(), sections);
-  const read = () => reader(descriptor, source.manifest, '', { signal: new AbortController().signal });
-  return { read, loads };
+  const read = (signal = new AbortController().signal) => reader(descriptor, source.manifest, '', { signal });
+  return { read, loads, section };
 }
 
 beforeEach(() => { vi.mocked(readNationalPackage).mockClear(); });
@@ -48,3 +48,30 @@ it.each([[5000, 6000, 0, [1, 1, 0]], [9000, 10000, 2, [0, 1, 1]]] as const)(
     expect(readNationalPackage).not.toHaveBeenCalled();
   },
 );
+
+
+it('detaches a cancelled tile waiter immediately without aborting terrain shared with another tile', async () => {
+  const f = fixture(1, 6000, 7000), obsolete = new AbortController();
+  let finish!: () => void;
+  const terrain = new Promise<void>(resolve => { finish = resolve; });
+  f.section.terrainReady = () => terrain;
+  const old = f.read(obsolete.signal).then(() => 'resolved', error => (error as Error).name);
+  const live = f.read();
+  obsolete.abort();
+  // The old waiter must finish before the shared download does. This is a generous
+  // fallback for the pre-fix unresolved promise, not a performance benchmark.
+  const cancelled = await Promise.race([old, new Promise<string>(resolve => setTimeout(() => resolve('still waiting'), 50))]);
+  expect(readNationalPackage).not.toHaveBeenCalled();
+  finish();
+  await expect(live).resolves.toMatchObject({ startChainage: 6000 });
+  expect(cancelled).toBe('AbortError');
+  expect(readNationalPackage).toHaveBeenCalledOnce();
+});
+
+it('does not begin any terrain download for an already-aborted tile request', async () => {
+  const f = fixture(1, 6000, 7000), obsolete = new AbortController();
+  obsolete.abort();
+  await expect(f.read(obsolete.signal)).rejects.toMatchObject({ name: 'AbortError' });
+  expect(f.loads.map(load => load.mock.calls.length)).toEqual([0, 0, 0]);
+  expect(readNationalPackage).not.toHaveBeenCalled();
+});

@@ -84,6 +84,19 @@ export function sectionTileJoins(tile: Pick<NationalTileDescriptor, 'startChaina
   return { before: !!previous && tile.startChainage <= section.startM + 1e-6, after: !!next && tile.endChainage >= section.endM - 1e-6 };
 }
 
+/** Detach an obsolete tile from shared terrain without cancelling another tile's download. */
+function waitForSectionTerrain(sections: readonly (PilotSection | undefined)[], signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const cleanup = () => signal.removeEventListener('abort', cancel);
+    const cancel = () => { cleanup(); reject(new DOMException('National package load cancelled', 'AbortError')); };
+    signal.addEventListener('abort', cancel, { once: true });
+    if (signal.aborted) { cancel(); return; }
+    try {
+      void Promise.all(sections.map(section => section?.terrainReady?.())).then(() => { cleanup(); resolve(); }, error => { cleanup(); reject(error); });
+    } catch (error) { cleanup(); reject(error); }
+  });
+}
+
 /** Reads a joined tile from its section's package (checked against that package's own manifest). */
 export function sectionTileReader(tiles: ReadonlyMap<string, SectionTile>, locals: WeakMap<object, { tile: Readonly<NationalTileData>; source: SectionTile }>, sections: readonly PilotSection[] = []) {
   return async (descriptor: Readonly<NationalTileDescriptor>, _manifest: unknown, _url: string, options: { signal: AbortSignal; maximumCompressedBytes?: number; maximumContentBytes?: number }) => {
@@ -93,7 +106,8 @@ export function sectionTileReader(tiles: ReadonlyMap<string, SectionTile>, local
     // (src/world/section-meeting.ts). Do not make unrelated terrain outages block interior collision.
     const at = sections.indexOf(source.section), previous = at >= 0 ? sections[at - 1] : undefined, next = at >= 0 ? sections[at + 1] : undefined;
     const joins = sectionTileJoins(descriptor, source.section, previous, next);
-    await Promise.all([joins.before ? previous : undefined, source.section, joins.after ? next : undefined].map(section => section?.terrainReady?.()));
+    await waitForSectionTerrain([joins.before ? previous : undefined, source.section, joins.after ? next : undefined], options.signal);
+    options.signal.throwIfAborted();
     const fetcher: typeof fetch = (url, init) => source.section.fetch(url, { ...init, redirect: 'error', mode: 'same-origin' });
     const local = await readNationalPackage(source.descriptor, source.manifest, '/' + source.descriptor.path, { ...options, fetcher, cacheRoad: typeof caches !== 'undefined' });
     const joined = shiftedTile(local, descriptor, source.section.offsetM);
