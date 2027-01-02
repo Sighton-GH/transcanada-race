@@ -1,0 +1,107 @@
+{
+  "url": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif",
+  "etag": "\"1bf055857edce86b1311967c8d88395e-9997\"",
+  "transform": [
+    30.0,
+    0,
+    -2500020.0,
+    0,
+    -30.0,
+    4000020.0
+  ],
+  "tileRow": 225,
+  "tileCol": 49,
+  "compressedOffset": 68127329126,
+  "compressedBytes": 1099608,
+  "compressedSha": "179cf9b5641ac124b75165b9e1ef5f82213e084776ee0faac5b9f5f31fd4520b",
+  "sha256": "435e2d135c9addb9379525f5bcfffcfb7697bcff9b7bf47b0272a78d3eb666c7",
+  "countValid": 262144,
+  "geokeys": {
+    "1024": 1,
+    "1025": 1,
+    "2054": 9102,
+    "3072": 3979,
+    "3076": 9001
+  },
+  "rows": [
+    {
+      "label": "-1,-1",
+      "lat": 50.661437393123556,
+      "lon": -120.51803507365474,
+      "sourceEllipsoid": 565.5089760553092,
+      "actualHeight": 624.5396675169468
+    },
+    {
+      "label": "-21,-21",
+      "lat": 50.66125490512727,
+      "lon": -120.51831335094948,
+      "sourceEllipsoid": 571.7595828613266,
+      "actualHeight": 629.4864265965298
+    },
+    {
+      "label": "19,19",
+      "lat": 50.66161979707223,
+      "lon": -120.51775654268447,
+      "sourceEllipsoid": 559.8155598649755,
+      "actualHeight": 617.7529866946861
+    }
+  ],
+  "conversion": {
+    "model": "CGG2013a NAD83(CSRS)v6 geoid undulation",
+    "source": "https://cdn.proj.org/ca_nrc_CGG2013an83.tif",
+    "sourceSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+    "sourceRasterScaleApplied": 0.001,
+    "sourceRasterOffsetApplied": 0.0,
+    "license": "https://open.canada.ca/en/open-government-licence-canada",
+    "method": "Apply GeoTIFF band scale/offset before bilinear geoid undulation N; NAD83 ellipsoidal h = CGVD2013 orthometric H + N; published NAD83(CSRS) to WGS84 (2) 3D Helmert",
+    "horizontalTransformationAccuracyMetres": 1,
+    "epochLimitation": "NRN generic NAD83(CSRS) source does not identify coordinate epoch; no sub-metre surveying claim"
+  },
+  "cropShape": [
+    25,
+    25
+  ],
+  "cropGlobalWindow": [
+    115350,
+    25136,
+    115375,
+    25161
+  ],
+  "cropSha256": "34257fd99e584a1b0f2adb8d08e6e9c899a33e2f0719e227920a6d000bbb125c",
+  "nodata": -32767,
+  "license": "https://open.canada.ca/en/open-government-licence-canada",
+  "scope": "Native source far mine-pit terrain near km430.281, outside the detailed road-strip survey and explicitly bounded away from the highway. The entire geographic sample is retained, not a manually invented pit shape.",
+  "rawPackageVerification": {
+    "tile": "hwy1-cache-creek-kamloops-030",
+    "sha": "6b21df3d1a9df692473123bf02226bb328861642767eb7c0e28bde03eea43596",
+    "rows": [
+      {
+        "label": "-1,-1",
+        "lat": 50.661437393123556,
+        "lon": -120.51803507365474,
+        "sourceEllipsoid": 565.5089760553092,
+        "actualHeight": 624.5396675169468,
+        "raw": null,
+        "coarse": 612.0112297236919
+      },
+      {
+        "label": "-21,-21",
+        "lat": 50.66125490512727,
+        "lon": -120.51831335094948,
+        "sourceEllipsoid": 571.7595828613266,
+        "actualHeight": 629.4864265965298,
+        "raw": null,
+        "coarse": 612.1112674446777
+      },
+      {
+        "label": "19,19",
+        "lat": 50.66161979707223,
+        "lon": -120.51775654268447,
+        "sourceEllipsoid": 559.8155598649755,
+        "actualHeight": 617.7529866946861,
+        "raw": null,
+        "coarse": 599.8595856959
+      }
+    ]
+  }
+}

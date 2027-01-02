@@ -131,6 +131,23 @@ When a settings slider kept focus behind a newly opened dialog, the controller's
 ## Scoped map-audit baseline acceptance (1 January 2027; G02, G23)
 
 An explicit `audit:map --accept --leg ...` used to remove known faults belonging to every other leg; accepting a partial distance interval could also clear a rounded 250 m bucket partly outside the inspected interval. The real CLI fixture reproduced both scope risks. Baseline acceptance now preserves unselected legs and partially covered buckets, while retiring fully inspected buckets. The production known-fault list was not changed. Eight focused CLI cases passed; detailed severity/count matching remains open.
+## New Afton far mine-pit native terrain, km 430.281 (1 January 2027; G02, G03, G16)
+
+The separate far-terrain discrepancy found after the mine-lot correction
+comes from absent detailed package triangles and the independently coarse
+500 m fallback grid. For the proven mine area beyond the highway's
+surveyed strip, a bounded native MRDEM 30 m survey supplement replaces
+only the missing ground, with a 120 m geographic feather and a highway
+distance fade. The same 676 actual source positions improve from
+58.60 m mean absolute error to 0.70 m (maximum 71.47→1.86 m); the 676
+near-mine ground positions from the prior correction are byte-identical.
+The exact 428–432 km map audit retains all eight existing reports and
+identical water samples, zero fresh; a local floating-scene audit of the
+affected tile has zero reports both before and after. Four focused files,
+19 tests, typecheck and lint pass. No road/rail/stream alignment, source
+package, mine access, or save change. This is not a full terrain or
+release acceptance.
+
 ## New Afton mine, preserve terrain rather than grading the industrial boundary (1 January 2027; G02, G03, G16, G29)
 
 The industrial-mine polygon at km 429.542 is not a parking lot. Source
@@ -147,9 +164,10 @@ two existing false lot-slope reports (65.01% and 25.78%), 6→4 known, 0
 fresh; all other rows and 2 m water coverage are identical. A second
 676-point native source grid around the farther km 430.281 site improves
 from 68.34 to 58.60 m MAE; that large underlying far-terrain discrepancy
-remains open and is distinct from incorrectly grading a whole mine as a
-lot. This does not establish surveyed mine access, individual structures
-or the full gate.
+was open at that checkpoint and distinct from incorrectly grading a
+whole mine as a lot; see the subsequent bounded far-pit correction above.
+This does not establish surveyed mine access, individual structures or the
+full gate.
 
 ## Fraser gorge missing terrain surveys, km 223.375 and 224.051 (1 January 2027; G02, G03, G16)
 

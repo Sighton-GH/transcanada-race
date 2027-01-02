@@ -978,3 +978,19 @@ block metadata, hash and vertical-transformation provenance are included in
 the same source receipt. The 1 m HRDEM source check did not supply a validated
 block at this site; no sub-metre survey claim is made. No proprietary imagery
 or inferred mine-access/structures are used.
+
+
+## New Afton far mine-pit native terrain supplement (1 January 2027)
+
+Separate from the mine-land classification, the far source-estimated pit
+floor near km430.281 is outside the detailed package mesh. Exact native
+MRDEM 30 m DTM range-read block225,49 metadata, sample comparison, raw
+terrain-package hash and geoid conversion are retained in
+`assets/geodata/new-afton-far-ground/source.json`. Its 25×25 native
+float32 crop is compiled by `python tools/geodata/compile_new_afton_far_ground.py`.
+The additional survey is consulted only on the correct route, where the
+existing detailed own/neighbor mesh has no triangle, away from the highway
+and with a smooth perimeter feather. No source geometry changes or
+invented earthworks. Federal elevation data under the Open Government
+Licence – Canada; no Google imagery or proprietary source used. 1 m
+terrain coverage not validated here.

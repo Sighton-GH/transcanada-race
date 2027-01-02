@@ -45,10 +45,11 @@ were caused by treating the entire source-mapped industrial mine boundary
 as a parking/industrial paved lot. The source-backed local exclusion
 preserves the native hill terrain and still grades actual mapped parking.
 Other lots and all broad map/release checks remain outstanding. Native
-MRDEM still shows a 58.60 m mean absolute error across the separate
-far-terrain grid around km 430.281 (667 m lateral). This local source
-classification change does not resolve that underlying terrain discrepancy
-or certify the mine's visual details.
+MRDEM showed a 58.60 m mean absolute error across the separate
+far-terrain grid around km 430.281 (667 m lateral) after that initial
+classification change. The later retained native terrain supplement brings
+that bounded grid to 0.70 m MAE; existing nearby audit rows are unchanged.
+The rest of the far mine terrain and visual details remain unverified.
 
 ## Fraser gorge far-bank survey, focused source correction (1 January 2027; G02, G03, G16)
 
