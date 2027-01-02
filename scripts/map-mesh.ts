@@ -7,7 +7,7 @@ import type {PilotSection} from "../src/app/world-streaming-pilot";
 import type {DrawnTile} from "../tests/support/ground-tiles";
 import type {RaceWorld} from "../src/world/race-world";
 import type {SurfaceMesh} from "../src/render/world";
-import type {Vec3} from "../src/world/geodesy";
+import type {LocalFrame,Vec3} from "../src/world/geodesy";
 import {WorldStreamingPilot} from '../src/app/world-streaming-pilot';
 import {checkTile} from '../tests/support/solid-check';
 import {auditGround} from '../tests/support/ground-audit';
@@ -87,6 +87,31 @@ export function segmentDistance(p:Point,a:Point,b:Point){
   const t=Math.max(0,Math.min(1,d.reduce((s,v,i)=>s+v*(p[i]-a[i]),0)/(d.reduce((s,v)=>s+v*v,0)||1)));
   return Math.hypot(...p.map((v,i)=>v-a[i]-t*d[i]));
 }
+/** Actual height rises along flowing open water, in the race's curved
+ * geographic frame. The joined route's local Y axis is only vertical at
+ * its origin; a downhill stream hundreds of km away may rise in local Y.
+ * Use geodetic height before applying the unchanged diagnostic thresholds. */
+export function uphillWater(w:{positions:ArrayLike<number>;indices:ArrayLike<number>;shore:ArrayLike<number>;flow:ArrayLike<number>},anchor:Vec3,frame:Pick<LocalFrame,'toGlobal'>){
+  const open=(i:number)=>w.shore[i]!>0&&w.shore[i]!<=64;
+  const heights=new Float64Array(w.positions.length/3).fill(NaN);
+  const height=(i:number)=>{
+    if(!Number.isFinite(heights[i]))heights[i]=frame.toGlobal({x:anchor.x+w.positions[i*3]!,y:anchor.y+w.positions[i*3+1]!,z:anchor.z+w.positions[i*3+2]!}).height;
+    return heights[i]!;
+  };
+  let max=0,at=0;
+  for(let k=0;k<w.indices.length;k++){
+    const i=w.indices[k]!,j=w.indices[k%3===2?k-2:k+1]!;
+    if(!open(i)||!open(j))continue;
+    const dx=w.positions[j*3]!-w.positions[i*3]!,dz=w.positions[j*3+2]!-w.positions[i*3+2]!,d=Math.hypot(dx,dz);
+    if(d<.1)continue;
+    const along=(dx*w.flow[2*i]!+dz*w.flow[2*i+1]!)/d;
+    if(along<=.5)continue;
+    const rise=height(j)-height(i);
+    if(rise>max){max=rise;at=i;}
+  }
+  return {max,at};
+}
+
 function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Report){
   const {route}=race,{anchor,ground}=tile;
   if(!ground)throw Error('Missing ground '+tile.id);
@@ -100,22 +125,7 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
     const p=route.project(x,z,mid,3500);
     report(p.chainage,p.lateral,name,value,cause,tile.id);
   }
-  if(w){
-    // Past the shore the sheet runs on under the bank, unseen (codes over 64).
-    const open=(i:number)=>w.shore[i]!>0&&w.shore[i]!<=64;
-    let max=0,at=0;
-    for(let k=0;k<w.indices.length;k++){
-      const i=w.indices[k],j=w.indices[k%3===2?k-2:k+1];
-      if(!open(i)||!open(j))continue;
-      const dx=w.positions[j*3]-w.positions[i*3],dz=w.positions[j*3+2]-w.positions[i*3+2];
-      const d=Math.hypot(dx,dz);
-      if(d<.1)continue;
-      const along=(dx*w.flow[2*i]+dz*w.flow[2*i+1])/d;
-      const rise=w.positions[3*j+1]-w.positions[3*i+1];
-      if(along>.5&&rise>max){max=rise;at=i;}
-    }
-    if(max>.3)fault(anchor.x+w.positions[3*at],anchor.z+w.positions[3*at+2],'uphill water',max,'flow and sheet heights disagree');
-  }
+  if(w){const {max,at}=uphillWater(w,anchor,route.frame);if(max>.3)fault(anchor.x+w.positions[3*at],anchor.z+w.positions[3*at+2],'uphill water',max,'flow and sheet heights disagree');}
   const lot=ground.lotSlope;
   if(lot&&lot.grade>.05)fault(anchor.x+lot.x,anchor.z+lot.z,'lot slope',lot.grade,'check fixed pavement and terrace boundaries');
   const others=tiles.filter(t=>t!==tile&&t.interval[0]<tile.interval[1]+1200&&t.interval[1]>tile.interval[0]-1200);
