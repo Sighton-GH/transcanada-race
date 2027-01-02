@@ -69,6 +69,8 @@ export interface ReplayFrame {
   cargo?:CargoPose[];
   /** Player collisions since the preceding sampled frame, at physical drive-clock time. */
   impacts?: ReplayImpact[];
+  /** Actual player water contact; absence is the dry legacy default. */
+  waterContact?: true;
   surroundings?:import("./surroundings").Surroundings;
   timeS: number; worldUtcMs: number; progressM: number; pursuitHeat?: number;
   season?: 'spring' | 'summer' | 'autumn' | 'winter';
@@ -223,6 +225,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   if(frame.surroundings!==undefined&&!validSurroundings(frame.surroundings))throw new Error('Invalid replay surroundings');
   if (frame.roadScenes !== undefined && !validScenePlan(frame.roadScenes)) throw new Error('Invalid replay road scenes');
   if (!validReplayImpacts(frame.impacts,frame.timeS)) throw new Error('Invalid replay impact cues');
+  if (frame.waterContact !== undefined && frame.waterContact !== true) throw new Error('Invalid replay water contact');
   if (frame.roadSignals !== undefined) {
     if (!frame.roadScenes || !Array.isArray(frame.roadSignals) || frame.roadSignals.length > 128) throw new Error('Invalid replay road signals');
     const signals = new Set<string>();

@@ -711,3 +711,15 @@ it('replays the same deterministic windscreen rain as the live cockpit, includin
  h.renderer.setCamera('cockpit');Object.assign(Reflect.get(h.renderer,'settings'),{quality:'Minimum'});expect(update(3,true).enabled).toBe(false);
  glass.dispose();
 });
+
+it('uses only recorded water contact for replay spray and wetness, never the paused live car',async()=>{
+ const {ArrivalFrameGate}=await import('../src/ui/photo-options');const {EyeAdaptation}=await import('../src/render/look/exposure');
+ const h=rendererFixture();Object.assign(h.renderer,{eye:new EyeAdaptation(),arrival:new ArrivalFrameGate(),people:{update:vi.fn(),recordedCrews:()=>new Map()}});
+ h.admit(true);h.renderer.setCamera('chase');h.state.speedMps=0;h.campaign.weather={...h.campaign.weather,kind:'clear',intensity:0,wetness:0};
+ const picture=()=>{h.renderer.update(h.state,h.campaign,0);expect(h.renderer.render(16)).toBe(true);const frame=h.weatherUpdate.mock.lastCall![3];return {wetness:frame.wetness,spray:structuredClone(frame.spray)};};
+ h.renderer.inWater=true;const live=picture();expect(live.wetness).toBe(1);expect(live.spray).toHaveLength(1);expect(live.spray[0].speed).toBe(14);
+ const dry={timeS:0,worldUtcMs:h.campaign.worldUtcMs,progressM:0,vehicles:[],weather:h.campaign.weather,events:[]};
+ h.renderer.setReplayFrame(dry);expect(picture()).toEqual({wetness:0,spray:[]});expect(h.renderer.inWater).toBe(true);
+ h.renderer.inWater=false;h.renderer.setReplayFrame({...dry,waterContact:true});expect(picture()).toEqual(live);expect(h.renderer.inWater).toBe(false);
+ h.renderer.setReplayFrame(dry);expect(picture()).toEqual({wetness:0,spray:[]});h.renderer.setReplayFrame(null);expect(picture()).toEqual({wetness:0,spray:[]});
+});

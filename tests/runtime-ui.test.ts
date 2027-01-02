@@ -10,8 +10,8 @@ import { createCampaign } from '../src/race/campaign';
 import {drawnWeather,rainOf} from '../src/race/drive-look';
 import type { Surroundings } from '../src/race/surroundings';
 import {rolling,scrub} from '../src/audio/road';
-import { ReplayRecorder, type ReplayData } from '../src/race/replay';
-import { decodeReplayFile, MAX_REPLAY_FILE_BYTES } from '../src/race/replay-file';
+import { ReplayRecorder, importReplay, type ReplayData } from '../src/race/replay';
+import { decodeReplayFile, encodeReplayFile, MAX_REPLAY_FILE_BYTES } from '../src/race/replay-file';
 import { Blob as NodeBlob } from 'node:buffer';
 import {applyCollision} from '../src/vehicles/damage';
 import { VEHICLES, createVehicleState } from '../src/vehicles';
@@ -1050,6 +1050,22 @@ describe('portable replay controller integration',()=>{
   const file=new File([JSON.stringify(data)],'fixture-replay.json',{type:'application/json'});
   Object.defineProperty(input,'files',{value:[file]});return {input,file};
  }
+ it('records the actual player water contact from the physical water sheet and leaves dry frames absent',async()=>{
+  const {PhysicsWorld}=await import('../src/app/physics-world');const h=runtime(),def=VEHICLES[0]!,v=createVehicleState(def,{x:0,y:def.cogHeightM,z:0});
+  const flat=(y:number)=>({positions:new Float32Array([-20,y,-20,20,y,-20,-20,y,20,20,y,20]),indices:new Uint32Array([0,2,1,1,2,3])});
+  const world=await PhysicsWorld.create(null,flat(0),v);
+  try{
+   const remove=world.water.add(flat(.3),{x:0,y:0,z:0});world.step({throttle:0,brake:1,steer:0});expect(world.inWater).toBe(true);
+   Object.defineProperty(h.get('physics') as object,'inWater',{get:()=>world.inWater});
+   h.call<void>('recordReplayFrame',{throttle:0,brake:0,steer:0});remove();world.step({throttle:0,brake:1,steer:0});expect(world.inWater).toBe(false);
+   h.game.campaign.elapsedS=1;h.game.campaign.worldUtcMs+=1000;h.call<void>('recordReplayFrame',{throttle:0,brake:0,steer:0});
+   const data=(h.get('recorder') as ReplayRecorder).snapshot(),loaded=importReplay(JSON.stringify(data),data.datasetId,data.routeHash);
+   expect(loaded.frames[0]!.waterContact).toBe(true);expect(loaded.frames[1]).not.toHaveProperty('waterContact');
+   expect(await decodeReplayFile(new TextEncoder().encode(JSON.stringify(loaded)),data.datasetId,data.routeHash)).toEqual(loaded);
+   expect(await decodeReplayFile(await encodeReplayFile(loaded),data.datasetId,data.routeHash)).toEqual(loaded);
+   for(const invalid of [false,null,1,'yes',{}]){Object.assign(data.frames[0]!,{waterContact:invalid});expect(()=>importReplay(JSON.stringify(data),data.datasetId,data.routeHash)).toThrow(/water contact/);}
+  }finally{world.dispose();}
+ });
  it('converts recorded season-override precipitation exactly once in the replay',async()=>{
   const h=runtime(),c=h.game.campaign;
   c.season='winter';c.seasonNow='summer';c.weather={...c.weather,kind:'rain',intensity:.18,wetness:.12,temperatureC:7,fog:.03};
