@@ -385,7 +385,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   yield;
   const berth = tile.startChainage === 0 ? ferryBasin(route, anchor, terrain.mesh.positions) : undefined;
   addAprons([road, shoulder], terrain, interchangeStructure ? [interchangeStructure] : [], runsOn(route, anchor, interval));
-  const material = mappedLaneMaterial(route, anchor, interval, { ...shoulder.mesh, uvs: [...shoulder.uvs] });
+  const material = mappedLaneMaterial(route, anchor, interval, shoulder.mesh);
   if (material) {
     const before = surfaceAccounting(shoulder.mesh.positions.length, shoulder.mesh.indices.length, shoulder.uvs.length).totalBytes;
     shoulder.mesh = { ...shoulder.mesh, indices: material.gravel.indices };

@@ -7,7 +7,11 @@ import type { WorldRoute } from './route';
 // OSM way 42115380 v4, surface=asphalt. Guard against a future compiler
 // assigning r15 to another feature: the retained rounded way endpoints
 // and direction must agree. Gravel outside this mapped lane is unchanged.
-export function mappedLaneMaterial(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], shoulder: TileSurface): { asphalt: TileSurface; gravel: TileSurface } | undefined {
+type SurfaceTriangles = Pick<TileSurface, 'positions' | 'indices'>;
+export function mappedLaneMaterial(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], shoulder: SurfaceTriangles): { asphalt: TileSurface; gravel: SurfaceTriangles } | undefined {
+  // Only the pinned Cache Creek–Kamloops source contains this asphalt way.
+  // Avoid planning links for all other streamed legs.
+  if (route.id !== 'hwy1-cache-creek-kamloops-dev-v1') return;
   const link = linkPlans(route, interval[0], interval[1]).find(g => g.spec.id === '367-77557')?.links.find(l => {
     const a = l.spec.points[0], b = l.spec.points.at(-1);
     return l.spec.id === 'r15' && l.spec.kind === 'ramp' && l.spec.oneway && a?.[0] === 50.653659 && a[1] === -120.369848 && b?.[0] === 50.653086 && b[1] === -120.373608;
