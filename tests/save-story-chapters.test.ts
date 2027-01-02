@@ -7,7 +7,7 @@ import { expect, it } from 'vitest';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { CHAPTERS } from '../src/race/story';
-import type { ChapterDefinition } from '../src/race/story';
+import type { ChapterDefinition } from '../src/race/types';
 import { validateSnapshot } from '../src/storage/save';
 
 const base = () => (JSON.parse(gunzipSync(readFileSync('tests/fixtures/old-saves/9ace6ca-chase.json.gz')).toString()) as any).snapshot;
