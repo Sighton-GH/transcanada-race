@@ -436,6 +436,31 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   world.dispose();
  });
 
+ it('retries a failed road shadow removal without skipping other casters or world retirement',()=>{
+  const renderer=Object.create(GameRenderer.prototype) as GameRenderer,tile=tileSurface(900),disposeWorld=vi.fn();
+  const first={name:'first'} as Mesh,second={name:'second'} as Mesh,renderList=[first,second];
+  let failFirst=true;const remove=vi.fn((mesh:Mesh)=>{if(mesh===first&&failFirst){failFirst=false;throw new Error('injected shadow removal failure');}const at=renderList.indexOf(mesh);if(at>=0)renderList.splice(at,1);});
+  const world={roadMeshes:[] as Mesh[],installStreamedSurface:vi.fn(()=>{world.roadMeshes.push(first,second);return disposeWorld;})};
+  Reflect.set(renderer,'world',world);Reflect.set(renderer,'shadow',{getShadowMap:()=>({renderList}),removeShadowCaster:remove});
+  const release=renderer.installStreamedSurface('shadow-retirement','road',tile.surface,tile.uvs);
+  expect(release).toThrow(/shadow removal failure/);
+  expect(renderList).toEqual([first]);expect(disposeWorld).toHaveBeenCalledOnce();
+  expect(()=>release()).not.toThrow();expect(renderList).toEqual([]);
+  expect(remove.mock.calls.map(([mesh])=>mesh)).toEqual([first,second,first]);
+  expect(disposeWorld).toHaveBeenCalledOnce();release();expect(disposeWorld).toHaveBeenCalledOnce();
+ });
+
+ it('retries only the failed world release after successfully retiring road shadows',()=>{
+  const renderer=Object.create(GameRenderer.prototype) as GameRenderer,tile=tileSurface(900),disposeWorld=vi.fn().mockImplementationOnce(()=>{throw new Error('injected world retirement failure');});
+  const mesh={name:'road'} as Mesh,renderList=[mesh],remove=vi.fn(()=>{renderList.length=0;});
+  const world={roadMeshes:[] as Mesh[],installStreamedSurface:vi.fn(()=>{world.roadMeshes.push(mesh);return disposeWorld;})};
+  Reflect.set(renderer,'world',world);Reflect.set(renderer,'shadow',{getShadowMap:()=>({renderList}),removeShadowCaster:remove});
+  const release=renderer.installStreamedSurface('world-retirement','road',tile.surface,tile.uvs);
+  expect(release).toThrow(/world retirement failure/);expect(remove).toHaveBeenCalledOnce();
+  expect(release).not.toThrow();expect(disposeWorld).toHaveBeenCalledTimes(2);expect(remove).toHaveBeenCalledOnce();
+  release();expect(disposeWorld).toHaveBeenCalledTimes(2);
+ });
+
  it('delegates renderer streaming calls without constructing a browser renderer',()=>{
   const renderer=Object.create(GameRenderer.prototype) as GameRenderer,tile=tileSurface(900),disposeWorld=vi.fn();
   const world={

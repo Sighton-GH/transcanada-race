@@ -241,13 +241,19 @@ export class GameRenderer {
  }
  /** Road that is taken away takes its shadows along. */
  private withoutRoadShadows(installed:readonly Mesh[],dispose:()=>void):()=>void{
-  let active=true;
+  let pending=[...installed],worldReleased=false;
   return()=>{
-   if(active){
-    active=false;const renderList=this.shadow?.getShadowMap()?.renderList;
-    if(renderList)for(const mesh of installed)if(renderList.includes(mesh))this.shadow?.removeShadowCaster(mesh);
-   }
-   dispose();
+   const failures:unknown[]=[];
+   if(pending.length)try{
+    const shadow=this.shadow,renderList=shadow?.getShadowMap()?.renderList,retry:Mesh[]=[];
+    if(renderList)for(const mesh of pending)try{if(renderList.includes(mesh))shadow?.removeShadowCaster(mesh);}
+    catch(error){retry.push(mesh);failures.push(error);}
+    pending=retry;
+   }catch(error){failures.push(error);}
+   // A shadow failure must not prevent the independent world resources retiring. The caller's
+   // cleanup lease retries only operations that did not finish the previous time.
+   if(!worldReleased)try{dispose();worldReleased=true;}catch(error){failures.push(error);}
+   if(failures.length)throw new AggregateError(failures,`Streamed road renderer cleanup incomplete: ${String(failures[0])}`);
   };
  }
  /** The profile drawn now: Auto's current feature step, or the chosen preset. */
