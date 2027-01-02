@@ -164,6 +164,21 @@ describe('safe progress and recovery persistence',()=>{
   await expect(h.call('change',{target:input})).rejects.toThrow(/saved finish is inconsistent/);
   expect(h.store.save).not.toHaveBeenCalled();expect(h.get('saved')).toEqual(previous);
  });
+ it('stores the actual restored checkpoint when an imported streamed pose cannot be placed',async()=>{
+  const h=runtime(),recovery=snapshotFor(h.route),source=structuredClone(recovery);
+  source.campaign.elapsedS=60;source.campaign.worldUtcMs+=60_000;source.campaign.progressM=30;source.campaign.validatedProgressM=30;
+  h.set('movingHandoff',true);
+  h.set('projectHandoffPose',vi.fn().mockImplementationOnce(()=>{throw new Error('Cannot place the imported pose');}));
+  h.set('installHandoffPose',vi.fn(async()=>undefined));h.set('resume',vi.fn(async()=>undefined));
+  const input=document.createElement('input');input.type='file';input.id='import-save';
+  Object.defineProperty(input,'files',{value:[new File([await encodeSave(withRecovery(source,recovery))],'bad-pose.json',{type:'application/json'})]});
+  try{
+   await h.call('change',{target:input});
+   expect(h.game.campaign.elapsedS).toBe(0);expect(h.store.save).toHaveBeenCalledOnce();
+   expect(h.store.save.mock.calls[0]![0].campaign.elapsedS).toBe(0);
+   expect(h.store.save.mock.calls[0]![0].recovery?.campaign.elapsedS).toBe(0);
+  }finally{h.set('movingHandoff',false);}
+ });
  it('leaves the safe recovery snapshot unchanged when saving manual progress and tolerates a save write failure',async()=>{
   const h=runtime(),checkpoint=h.call<GameSnapshot<VehicleState>>('snapshot');h.set('checkpoint',checkpoint);
   h.game.campaign.elapsedS=2;h.game.campaign.worldUtcMs+=2000;

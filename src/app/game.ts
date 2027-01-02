@@ -1092,7 +1092,7 @@ export class TransCanadaGame {
   }
   this.otherSave=false;this.saved=snapshot;this.ui.setContinue(true);
  }
- private async restore(snapshot:GameSnapshot<VehicleState>,retry=false,audioReady?:Promise<boolean>,beforeResume?:()=>Promise<void>){
+ private async restore(snapshot:GameSnapshot<VehicleState>,retry=false,audioReady?:Promise<boolean>,beforeResume?:(restored:GameSnapshot<VehicleState>)=>Promise<void>){
   validateRestoreWorld(snapshot,this.route.frame);
   if(this.race)migrateCanyonSave(this.route,snapshot);
   this.hopeFinish?.validateRestore(snapshot.campaign,snapshot.vehicle);
@@ -1131,7 +1131,7 @@ export class TransCanadaGame {
   const finish=async()=>{
    if(this.movingHandoff)await this.installHandoffPose(this.campaign.progressM);else this.physics.setVehicle(this.vehicle);
    this.promoteGrid();this.lastImpact=this.physics.impactCount;
-   if(beforeResume)await beforeResume();
+   if(beforeResume)await beforeResume(snapshot);
   };
   if(!checkpoint&&this.campaign.status!=='finished')this.ui.toast('This older save has no separate recovery checkpoint. It can resume, and the next valid checkpoint will add one.');
   if(!await this.finishOrWait(finish))return;
@@ -1368,7 +1368,7 @@ export class TransCanadaGame {
   if(target.id==='import-save'&&target instanceof HTMLInputElement&&target.files?.[0]){if(target.files[0].size>4*1024**2+1024)throw new Error('Save file exceeds 4 MiB');if(this.transitionBusy)return;this.transitionBusy=true;try{const snapshot=await this.decodeSaveFile(await target.files[0].text());validateRestoreWorld(snapshot,this.route.frame);if(await this.store.changedElsewhere()){
    // At the main menu no drive is at stake here: the other tab's is taken up as the saved one, and importing again replaces it.
    if(this.mode==='menu'){await this.readOtherSave();if(this.ui.modal==='saves')this.ui.saves();throw new Error('Not imported yet: another tab has saved a drive since. Continue journey opens that one. To replace it, import the file again.');}
-   this.otherSave=true;this.showPause();throw new Error('Not imported: another tab has saved a drive since. Choose first which one to keep.');}await this.restore(snapshot,false,undefined,()=>this.keepImported(snapshot));if(!this.unfinished)this.ui.toast('Imported saved drive.');}catch(error){
+   this.otherSave=true;this.showPause();throw new Error('Not imported: another tab has saved a drive since. Choose first which one to keep.');}await this.restore(snapshot,false,undefined,restored=>this.keepImported(restored));if(!this.unfinished)this.ui.toast('Imported saved drive.');}catch(error){
    // The drive is open but could not start, as when the graphics card answers too late: the pause menu says so and goes on from there. A word in passing left the car standing on the road.
    if(this.movingHandoff&&!this.ready||this.mode==='driving'&&this.campaign.paused)this.fail(error);else throw error;}finally{this.transitionBusy=false;target.value='';}}
  }
