@@ -31,14 +31,17 @@ async function checked(response:Response,road:Road,signal?:AbortSignal){
 /** A damaged cache entry must never poison retries. Normal package validation
  * still checks the uncompressed digest and schema on every read. */
 export async function roadBytes(road:Road,load:()=>Promise<Response>,signal?:AbortSignal,policy:'none'|'drive'|'download'='none'){
+  signal?.throwIfAborted();
   let cache:Cache|undefined;
   if(policy!=='none'){
     try{
-      cache=await soon(caches.open(name));
-      const hit=await soon(cache.match(url(road)));
+      cache=await soon(caches.open(name),signal);
+      signal?.throwIfAborted();
+      const hit=await soon(cache.match(url(road)),signal);
+      signal?.throwIfAborted();
       if(hit){
-        try{return await soon(checked(hit,road,signal));}
-        catch{signal?.throwIfAborted();await soon(Promise.resolve(cache.delete(url(road))));}
+        try{return await soon(checked(hit,road,signal),signal);}
+        catch{signal?.throwIfAborted();await soon(Promise.resolve(cache.delete(url(road))),signal);}
       }
     }catch{
       signal?.throwIfAborted();

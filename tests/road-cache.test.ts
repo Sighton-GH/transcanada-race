@@ -81,3 +81,27 @@ it('limits pending best-effort drive cache writes instead of retaining each road
     await roadBytes(groups[4]!.tile,async()=>new Response(groups[4]!.data),undefined,'drive');expect(put).toHaveBeenCalledTimes(3);
   }finally{pending.splice(0).forEach(resolve=>resolve());await new Promise(resolve=>setTimeout(resolve,0));}
 });
+
+it.each(['open','match','delete'] as const)('cancel releases a stuck storage %s without waiting for its lookup deadline',async where=>{
+  const data=new Uint8Array([7]),tile={id:'cancel-lookup',bytes:1,sha256:await sha256(data.buffer)},load=vi.fn(async()=>new Response(data));
+  const reached=vi.fn(),hang=()=>{reached();return new Promise<never>(()=>undefined);};
+  const cache={match:()=>where==='match'?hang():Promise.resolve(where==='delete'?new Response(null,{status:404}):undefined),delete:()=>where==='delete'?hang():Promise.resolve(true)};
+  vi.stubGlobal('caches',{open:()=>where==='open'?hang():Promise.resolve(cache)});
+  const controller=new AbortController();vi.useFakeTimers();
+  const result=roadBytes(tile,load,controller.signal,'download').then(()=> 'resolved',error=>(error as Error).message);
+  try{
+    await vi.waitFor(()=>expect(reached).toHaveBeenCalledOnce());
+    controller.abort(new Error('Cancelled by driver'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await Promise.race([result,Promise.resolve('still waiting')])).toBe('Cancelled by driver');
+    expect(load).not.toHaveBeenCalled();
+  }finally{controller.abort();await vi.advanceTimersByTimeAsync(1600);await result;vi.useRealTimers();}
+});
+
+it('does not open storage for a road request that was cancelled before it began',async()=>{
+  const data=new Uint8Array([7]),tile={id:'cancel-before-open',bytes:1,sha256:await sha256(data.buffer)};
+  const open=vi.fn(async()=>({match:async()=>undefined,put:async()=>undefined}));vi.stubGlobal('caches',{open});
+  const controller=new AbortController();controller.abort(new Error('Cancelled by driver'));
+  await expect(roadBytes(tile,async()=>new Response(data),controller.signal,'download')).rejects.toThrow('Cancelled by driver');
+  expect(open).not.toHaveBeenCalled();
+});
