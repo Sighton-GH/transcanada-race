@@ -72,6 +72,8 @@ export interface ReplayFrame {
   surroundings?:import("./surroundings").Surroundings;
   timeS: number; worldUtcMs: number; progressM: number; pursuitHeat?: number;
   season?: 'spring' | 'summer' | 'autumn' | 'winter';
+  /** Pause-menu season override; weather is raw, not pre-converted precipitation. */
+  seasonNow?: 'spring' | 'summer' | 'autumn' | 'winter';
   /** Christmas scenery; absent in replays from before it and in every other drive. */
   scenery?: 'christmas';
   /** Time of day that was drawn, where it is not `worldUtcMs` (src/race/drive-look.ts). */
@@ -214,6 +216,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   if (!within(frame.progressM, 0, REPLAY_NUMERIC_LIMITS.positionM)) throw new Error('Invalid replay route progress');
   if (frame.pursuitHeat !== undefined && (!Number.isFinite(frame.pursuitHeat) || frame.pursuitHeat < 0 || frame.pursuitHeat > 100)) throw new Error('Invalid replay pursuit intensity');
   if (frame.season !== undefined && !['spring', 'summer', 'autumn', 'winter'].includes(frame.season)) throw new Error('Invalid replay season');
+  if (frame.seasonNow !== undefined && !['spring', 'summer', 'autumn', 'winter'].includes(frame.seasonNow)) throw new Error('Invalid replay season override');
   if (frame.skyUtcMs !== undefined && !within(frame.skyUtcMs, -REPLAY_NUMERIC_LIMITS.utcMs, REPLAY_NUMERIC_LIMITS.utcMs)) throw new Error('Invalid replay time of day');
   if (frame.scenery !== undefined && frame.scenery !== 'christmas') throw new Error('Invalid replay scenery');
   if(!validCargo(frame.cargo))throw new Error('Invalid replay load');

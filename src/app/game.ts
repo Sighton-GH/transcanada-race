@@ -85,7 +85,7 @@ import {createCampaign,openRoad,stepCampaign,setPaused,skipStory,drainCheckpoint
 import {hasPolice,isRace,mayJump,mayUseAutopilot,setPolice} from '../race/game-mode';
 import {jumpTo,landingM} from '../race/jump';
 import {nearestPlace} from '../race/legs';
-import {drawnSeason,drawnWeather,isChristmas,rainOf,setScenery,setSeason,setTimeOfDay,skyUtcMs} from '../race/drive-look';
+import {drawnSeason,isChristmas,rainOf,setScenery,setSeason,setTimeOfDay,skyUtcMs} from '../race/drive-look';
 import type {CampaignState,CampaignOptions,RouteMetadata,ReplayData,ReplayVehicle} from '../race';
 import {wantedMessage} from '../ai/pursuit';
 import {BrowserSaveStore,DriveTab,SaveError,encodeSave,decodeSave,validateSnapshot} from '../storage';
@@ -704,7 +704,7 @@ export class TransCanadaGame {
    .map(s=>({id:s.id,...this.sceneSignals(s)})).filter(s=>!s.ours||s.theirs);
   const t=this.campaign.elapsedS;
   const surroundings=terminal||t-this.damageTime>=2||t<this.damageTime?this.newDamage(this.damageTime=t):undefined;
-  this.recorder.record({...(loads.size?{cargo:[...loads]}:{}),...(surroundings?{surroundings}:{}),timeS:this.campaign.elapsedS,worldUtcMs:this.campaign.worldUtcMs,progressM:this.campaign.progressM,pursuitHeat:this.campaign.pursuit.heat,weather:this.campaign.seasonNow?drawnWeather(this.campaign):this.campaign.weather,season:drawnSeason(this.campaign),...(isChristmas(this.campaign)?{scenery:'christmas' as const}:{}),...(this.campaign.timeOfDay?{skyUtcMs:skyUtcMs(this.campaign)}:{}),...(this.campaign.roadScenes?{roadScenes:this.campaign.roadScenes}:{}),...(this.campaign.roadScenes&&roadSignals?.length?{roadSignals}:{}),...(this.campaign.worldActors?.strip?{strip:(({x,y,z,heading})=>({x,y,z,heading}))(this.campaign.worldActors.strip)}:{}),events:this.campaign.director.active?[this.campaign.director.active.id]:[],vehicles:[pose('player',this.vehicle),...rivals,...actors],aircraft:this.worldActors.replayAircraft()},terminal);
+  this.recorder.record({...(loads.size?{cargo:[...loads]}:{}),...(surroundings?{surroundings}:{}),timeS:this.campaign.elapsedS,worldUtcMs:this.campaign.worldUtcMs,progressM:this.campaign.progressM,pursuitHeat:this.campaign.pursuit.heat,weather:this.campaign.weather,season:drawnSeason(this.campaign),...(this.campaign.seasonNow?{seasonNow:this.campaign.seasonNow}:{}),...(isChristmas(this.campaign)?{scenery:'christmas' as const}:{}),...(this.campaign.timeOfDay?{skyUtcMs:skyUtcMs(this.campaign)}:{}),...(this.campaign.roadScenes?{roadScenes:this.campaign.roadScenes}:{}),...(this.campaign.roadScenes&&roadSignals?.length?{roadSignals}:{}),...(this.campaign.worldActors?.strip?{strip:(({x,y,z,heading})=>({x,y,z,heading}))(this.campaign.worldActors.strip)}:{}),events:this.campaign.director.active?[this.campaign.director.active.id]:[],vehicles:[pose('player',this.vehicle),...rivals,...actors],aircraft:this.worldActors.replayAircraft()},terminal);
  }
  /** What lies broken around the car, if that has changed since it was last recorded. */
  private newDamage(t:number){
@@ -827,7 +827,7 @@ export class TransCanadaGame {
   if(!this.replayRoadIsReady){this.audio.setPlaybackHold(true);const output=document.querySelector('#replay-time');if(output&&output.textContent!=='Loading road…')output.textContent='Loading road…';return false;}
   const previousReplayTime=this.replayTime;this.replayTime=at;
   const vehicle=replayVehicleState(player);
-  const campaign={...this.campaign,elapsedS:frame.timeS,worldUtcMs:frame.worldUtcMs,weather:frame.weather,progressM:frame.progressM,season:frame.season??'summer',scenery:frame.scenery,sceneryNow:undefined,seasonNow:undefined,roadScenes:frame.roadScenes,timeOfDay:frame.skyUtcMs===undefined?undefined:{mode:'day' as const,utcMs:frame.skyUtcMs,atS:frame.timeS}};
+  const campaign={...this.campaign,elapsedS:frame.timeS,worldUtcMs:frame.worldUtcMs,weather:frame.weather,progressM:frame.progressM,season:frame.season??'summer',scenery:frame.scenery,sceneryNow:undefined,seasonNow:frame.seasonNow,roadScenes:frame.roadScenes,timeOfDay:frame.skyUtcMs===undefined?undefined:{mode:'day' as const,utcMs:frame.skyUtcMs,atS:frame.timeS}};
   const damage=frame.surroundings,damageAt=damage?.at??null;
   if(damageAt!==this.damageCursor){
    this.beforeReplayDamage??=this.physics.surroundings(this.campaign.elapsedS);

@@ -7,6 +7,7 @@ import { WorldRoute } from '../src/world/route';
 import type { WorldManifest } from '../src/world/route';
 import { geodesicDistance } from '../src/world/geodesy';
 import { createCampaign } from '../src/race/campaign';
+import {drawnWeather,rainOf} from '../src/race/drive-look';
 import type { Surroundings } from '../src/race/surroundings';
 import {rolling,scrub} from '../src/audio/road';
 import { ReplayRecorder, type ReplayData } from '../src/race/replay';
@@ -1040,6 +1041,22 @@ describe('portable replay controller integration',()=>{
   const file=new File([JSON.stringify(data)],'fixture-replay.json',{type:'application/json'});
   Object.defineProperty(input,'files',{value:[file]});return {input,file};
  }
+ it('converts recorded season-override precipitation exactly once in the replay',async()=>{
+  const h=runtime(),c=h.game.campaign;
+  c.season='winter';c.seasonNow='summer';c.weather={...c.weather,kind:'rain',intensity:.18,wetness:.12,temperatureC:7,fog:.03};
+  const wet=structuredClone(drawnWeather(c)),audible=rainOf(c);expect(wet.kind).toBe('rain');expect(wet.intensity).toBeGreaterThan(0);expect(wet.intensity).toBeLessThan(c.weather.intensity);
+  h.call<void>('recordReplayFrame',{throttle:0,brake:0,steer:0});
+  c.elapsedS=1;c.worldUtcMs+=1000;c.sceneryNow='christmas';const christmas=structuredClone(drawnWeather(c));expect(christmas.kind).toBe('snow');h.call<void>('recordReplayFrame',{throttle:0,brake:0,steer:0});
+  c.elapsedS=2;c.worldUtcMs+=1000;delete c.seasonNow;delete c.sceneryNow;const normal=structuredClone(drawnWeather(c));h.call<void>('recordReplayFrame',{throttle:0,brake:0,steer:0});
+  const data=(h.get('recorder') as ReplayRecorder).snapshot();expect(data.frames[0]).toMatchObject({season:'summer',seasonNow:'summer',weather:{kind:'rain',intensity:.18}});expect(data.frames[1]).toMatchObject({season:'winter',seasonNow:'summer',scenery:'christmas'});expect(data.frames[2]).not.toHaveProperty('seasonNow');
+  await h.call('action','replay');h.set('replayPlaying',true);
+  const compare=(at:number,expected:typeof wet)=>{
+   h.call<boolean>('renderReplay',0,at);const picture=h.renderer.update.mock.lastCall?.[1] as typeof c;const shown=drawnWeather(picture);
+   expect.soft(shown.kind).toBe(expected.kind);expect.soft(shown.intensity).toBeCloseTo(expected.intensity,6);expect.soft(shown.wetness).toBeCloseTo(expected.wetness,6);
+   const audio=Reflect.get(h.game,'audio');expect.soft(audio.update.mock.lastCall[0].rain).toBeCloseTo(expected.kind==='rain'?expected.intensity:0,6);
+  };
+  compare(0,wet);compare(.5,wet);compare(1,christmas);compare(2,normal);compare(0,wet);expect(audible).toBe(wet.intensity);
+ });
  it('lets the timeline seek exactly to a terminal frame between ordinary sample ticks',async()=>{
   const h=runtime();h.call<void>('recordReplayFrame',{throttle:0,brake:0,steer:0});
   const end=1/120;h.game.campaign.elapsedS=end;h.game.campaign.worldUtcMs+=end*1000;h.game.vehicle.position.z+=.3;

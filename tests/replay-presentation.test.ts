@@ -102,3 +102,11 @@ describe('recorded cockpit driving-assist indicators', () => {
     expect(() => importReplay(JSON.stringify(data), data.datasetId, data.routeHash)).toThrow(/replay/i);
   });
 });
+
+ it('validates the optional season override without guessing legacy fields',()=>{
+  const {data}=fixture();const legacyBytes=new TextEncoder().encode(JSON.stringify(data)).length;data.frames[0]!.seasonNow='summer';
+  expect(new TextEncoder().encode(JSON.stringify(data)).length-legacyBytes).toBeLessThanOrEqual(22);
+  const loaded=importReplay(JSON.stringify(data),data.datasetId,data.routeHash);
+  expect(sampleReplay(loaded,0)!.seasonNow).toBe('summer');expect(sampleReplay(loaded,1)!.seasonNow).toBe('summer');expect(sampleReplay(loaded,2)).not.toHaveProperty('seasonNow');
+  for(const invalid of [null,false,1,'monsoon',{}]){Object.assign(data.frames[0]!,{seasonNow:invalid});expect(()=>importReplay(JSON.stringify(data),data.datasetId,data.routeHash)).toThrow(/season override/);}
+ });
