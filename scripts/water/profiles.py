@@ -13,6 +13,7 @@ from scipy.sparse.csgraph import dijkstra,connected_components
 from scipy.optimize import isotonic_regression
 from scipy.ndimage import median_filter,gaussian_filter1d
 from native_pond_stage import native_stage
+from schkam_native_stage import native_stage as schkam_stage
 
 import os
 spec=json.load(open(os.environ.get('TCR_ROUTE','tools/legs/highway-1.json')))
@@ -198,6 +199,7 @@ def compile_leg(leg, road_dir):
         # still pond without the ordinary distant-terrain estimation path.
         if not brook:
             native=native_stage(leg['routeId'],g,xy)
+            if native is None:native=schkam_stage(leg['routeId'],g,xy)
             if native is not None:
                 keep(xy,np.full(len(xy),native),width,0)
                 return

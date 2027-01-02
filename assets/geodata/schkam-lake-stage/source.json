@@ -1,0 +1,141 @@
+{
+  "sourceUrl": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif",
+  "sourceETag": "\"1bf055857edce86b1311967c8d88395e-9997\"",
+  "sourceBytes": 83854027098,
+  "license": "https://open.canada.ca/en/open-government-licence-canada",
+  "sourceBlock": {
+    "row": 231,
+    "column": 41,
+    "bytes": 1174783,
+    "compressedSha256": "e665596fb03a7ee590c216f36e5f0fbf7e2828d4f291058358d11cdd76bfa028",
+    "pixelSha256": "cc17fa802443339b34e901550c3f053bb11c58074a6ffe6c88b776b1c14a0191",
+    "byteOffset": 70131385642,
+    "verifiedContentRange": "bytes 70131385642-70132560424/83854027098"
+  },
+  "cropSha256": "8f48b2e1e3b20d99b8fc83657d8c72d3a5b7b9332429f5528776b13fc3c959ff",
+  "cropShape": [
+    48,
+    48
+  ],
+  "cropGlobalWindow": [
+    118700,
+    21256,
+    118748,
+    21304
+  ],
+  "transform": [
+    30,
+    0,
+    -2500020,
+    0,
+    -30,
+    4000020
+  ],
+  "sourceCRS": "EPSG:3979",
+  "heightDatum": "CGVD2013 orthometric metres",
+  "nodata": -32767,
+  "routeId": "hwy1-hope-cache-creek-dev-v1",
+  "sectionDir": "assets/geodata/hwy1-hope-cache-creek/world",
+  "routeFile": "route-7a93ebd7e113db98.json",
+  "routeSha256": "7a93ebd7e113db98074206b69e2934c02b331486d3ddf30fcdd749134468b155",
+  "relationId": 6796077,
+  "relationFile": "assets/geodata/osm-roadside/hwy1-hope-cache-creek/raw/chunk-000.json.gz",
+  "relationFileSha256": "416a6cd7166bd6660d38ae13693e8f41b8992ea3863fb41790a0c209d149a747",
+  "cells": [
+    {
+      "cell": "1,-20",
+      "file": "cell-1_m20-842889e4e9e0.json",
+      "sha256": "842889e4e9e0ce7840d0959ddc3943e2855d5425ed58bee3bbe23b82ba29f778",
+      "row": 12,
+      "rowSha256": "995d334e6b43c488f0654ba6f4d40968d5f6e0b86bf0eca03a4eb0b77a4a8518"
+    },
+    {
+      "cell": "2,-20",
+      "file": "cell-2_m20-861569e42cbe.json",
+      "sha256": "861569e42cbe4743ed75d30177583857790fe1d2ad5786f0ea87f12ab023ec96",
+      "row": 27,
+      "rowSha256": "f173f27fca83064aa8107ee2faa9f0bf96e00957652fb93cfc21b30e36e775c5"
+    }
+  ],
+  "fittedBounds": [
+    7892,
+    -80182.5,
+    8630.5,
+    -79783.5
+  ],
+  "fittedAreaM2": 169156.125,
+  "fittedNormalizedWkbSha256": "612a2e69c211a5eccf982fefdc763e90ca5527d9c730c20adac92c71ab3159ce",
+  "nativeFittedInsideCount": 191,
+  "oldBodyIndex": 5,
+  "oldBodySha256": "69613fe428d3150771c0d861660b1e1618f3cf39b6ee4d621e9351559876efc7",
+  "oldBodyPoints": [
+    [
+      16361,
+      -160272,
+      14147,
+      21
+    ],
+    [
+      16459,
+      -160207,
+      14147,
+      70
+    ],
+    [
+      16500,
+      -160097,
+      14147,
+      90
+    ],
+    [
+      16540,
+      -159985,
+      14147,
+      106
+    ],
+    [
+      16609,
+      -159909,
+      14147,
+      115
+    ],
+    [
+      16728,
+      -159900,
+      14147,
+      101
+    ],
+    [
+      16830,
+      -159840,
+      14147,
+      78
+    ],
+    [
+      16930,
+      -159775,
+      14147,
+      62
+    ],
+    [
+      17030,
+      -159710,
+      14147,
+      49
+    ],
+    [
+      17129,
+      -159645,
+      14147,
+      36
+    ],
+    [
+      17238,
+      -159598,
+      14147,
+      10
+    ]
+  ],
+  "expectedProfileSha256": "7991b90ce879232d9be1d2ba5b38ec1a098eaddcbca76ff332e39941ebe0f1ff",
+  "sourceEvidence": "Exact complete source lake now extends beyond stale body5. Native cached official MRDEM block (one 48x48 retained crop) corroborates source estimated still-water level; 191 in-polygon centers, 30th percentile 141.395311m WGS84 ellipsoid, existing stage 141.47m. The lake is not a surveyed free-water surface; no unrelated body, road, or land change. Official HTTPS range re-read returned 206 with exact ETag, byte range and length; bytes are identical to retained cache."
+}

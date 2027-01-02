@@ -5,6 +5,7 @@ import type {SectionMeeting} from '../world/section-meeting';
 import {bankCut} from '../world/river-bank';
 import {fraserTributaryBank} from '../world/fraser-tributary-bank';
 import {fraser232Survey} from '../world/fraser-232-tributary';
+import {schkamLakeBank} from '../world/schkam-lake-bank';
 import {closeGround} from '../world/close-ground';
 import {outline,bankGrid} from '../world/water-outline';
 import {wash,gullyDepth} from "../world/habitat";
@@ -225,6 +226,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     return part;
   };
   const bankSurvey=route.id==='hwy1-hope-cache-creek-dev-v1'?(from<54700&&to>54400?fraserTributaryBank(route.frame.origin):from<61800&&to>60600?fraser232Survey(route.frame.origin).excavation:undefined):undefined;
+  const schkamSurvey=route.id==='hwy1-hope-cache-creek-dev-v1'&&from<5100&&to>3800?schkamLakeBank(route.frame.origin):undefined;
   // Coarse land ends beside a river as high as it stands there: it comes down to the water over the last metres, as a bank does.
   // A brook that joins it comes down with the land. Only the place itself is asked, so two road pieces agree along their seam.
   for(let i=0;i<p.length;i+=3){
@@ -246,7 +248,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       down=Math.max(down,(high-limit)*share*room(x,z,false)*highBankFade(d));
       if(down>1)down=Math.min(down,spur(x,z));
     }
-    p[i+1]!-=bankSurvey?.(x,z,y,down)??down;
+    const bounded=bankSurvey?.(x,z,y,down)??down;
+    p[i+1]!-=river.kind===0?(schkamSurvey?.(x,z,y,bounded)??bounded):bounded;
   }
   for(let i=0;i<p.length;i+=3){
     const x=p[i]!+anchor.x,z=p[i+2]!+anchor.z;
