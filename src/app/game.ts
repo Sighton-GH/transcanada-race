@@ -658,17 +658,17 @@ export class TransCanadaGame {
   if(this.checkpointDue&&this.canSave()){this.checkpointDue=false;this.checkpoint=this.snapshot();void this.persist(this.checkpoint).catch(e=>this.ui.toast(e instanceof SaveError?`Not saved. ${e.message}`:String(e)));}
   const needsRecovery=this.campaign.status==='restart-required';
   if(this.hopeFinish?.afterStep(this.campaign,this.vehicle,recovered?projected:p,projected,this.physicalAgents.physicalRivalIds)){
-   if(this.recorder.shouldRecord(this.campaign.elapsedS))this.recordReplayFrame(input);
+   this.recordReplayFrame(input,true);
    this.pause();
    // A free drive has no result, but it arrived too: Continue comes back to it here.
    void this.persist().catch(error=>this.ui.toast(`Result could not be saved. The previous save is preserved. ${String(error)}`));
    return;
   }
-  if(!needsRecovery&&this.campaign.status==='restart-required'){this.pause(this.campaign.story.objective);return;}
+  if(!needsRecovery&&this.campaign.status==='restart-required'){this.recordReplayFrame(input,true);this.pause(this.campaign.story.objective);return;}
   // Totalled is the only damage outcome that resets the run (src/vehicles/totalled.ts); being caught is a separate rule.
-  if(this.campaign.status==='restart-required'&&this.campaign.pursuit.stage!=='caught'&&this.vehicle.destroyed){this.crash.startTotalled(this.physics.lastImpact?.totalled??'accumulated-damage');this.foreseeCheckpoint();this.audio.playUI('error');return;}
-  if(this.campaign.status==='restart-required'){this.pause(this.campaign.pursuit.stage==='caught'?stoppedBy(this.campaign.pursuit.wanted?.total??0)+' Restore the last checkpoint to continue.':'Your vehicle needs recovery. Restore the last checkpoint to continue.');return;}
-  if(this.campaign.status==='coverage-end'||(!this.routeMetadata.complete&&projected.chainage>=this.routeMetadata.availableLengthM-8)){this.campaign.status='coverage-end';this.pause('You reached the end of the verified development section. The full Canada route is not yet packaged. Your progress is preserved.');return;}
+  if(this.campaign.status==='restart-required'&&this.campaign.pursuit.stage!=='caught'&&this.vehicle.destroyed){this.recordReplayFrame(input,true);this.crash.startTotalled(this.physics.lastImpact?.totalled??'accumulated-damage');this.foreseeCheckpoint();this.audio.playUI('error');return;}
+  if(this.campaign.status==='restart-required'){this.recordReplayFrame(input,true);this.pause(this.campaign.pursuit.stage==='caught'?stoppedBy(this.campaign.pursuit.wanted?.total??0)+' Restore the last checkpoint to continue.':'Your vehicle needs recovery. Restore the last checkpoint to continue.');return;}
+  if(this.campaign.status==='coverage-end'||(!this.routeMetadata.complete&&projected.chainage>=this.routeMetadata.availableLengthM-8)){this.campaign.status='coverage-end';this.recordReplayFrame(input,true);this.pause('You reached the end of the verified development section. The full Canada route is not yet packaged. Your progress is preserved.');return;}
   if(this.recorder.shouldRecord(this.campaign.elapsedS))this.recordReplayFrame(input);
  }
  private holdOnMap(roadDistanceM:number,dt:number){
@@ -681,7 +681,7 @@ export class TransCanadaGame {
  private beforeReplayDamage?:import('../race/surroundings').Surroundings;
  // undefined: new recording; null: no recorded roadside damage; number: last applied snapshot.
  private damageCursor:number|null|undefined;
- private recordReplayFrame(input:VehicleInput){
+ private recordReplayFrame(input:VehicleInput,terminal=false){
   const pose=(id:string,vehicle:VehicleState):ReplayVehicle=>({id,carId:vehicle.definitionId,x:vehicle.position.x,y:vehicle.position.y,z:vehicle.position.z,heading:vehicle.heading,speedMps:vehicle.speedMps,steer:vehicle.steeringAngleRad,wheelAngle:vehicle.wheels.frontLeft.angleRad,damage:vehicle.damage.body,paint:vehicle.cosmetics.paint,presentation:captureVehiclePresentation(vehicle),...recordRoadFilm(vehicle.film),...replayDestruction(vehicle),...(vehicle.rotation?{rotation:{...vehicle.rotation}}:{}),wheels:Object.fromEntries(Object.entries(vehicle.wheels).map(([key,wheel])=>[key,{angleRad:wheel.angleRad,compressionM:wheel.compressionM,angularSpeedRad:wheel.angularSpeedRad}])),velocity:vehicleAudioVelocity(vehicle),sound:vehicleSound(vehicle,id==='player'?input.throttle:undefined),...(id==='player'?{wheelSound:captureWheelSound(vehicle.wheels)}:{})});
   const rivals=this.campaign.rivals.filter(rival=>this.physicalAgents.states.has(rival.id)&&Math.abs(rival.progressM-this.campaign.progressM)<600&&rival.status!=='queued').map(rival=>pose(rival.id,rival.vehicle));
   const crewPictures=this.renderer.replayCrewPresentation?.(this.campaign.runId,this.campaign.elapsedS);
@@ -697,8 +697,8 @@ export class TransCanadaGame {
   const roadSignals=this.laneClosures?.scenes.filter(s=>s.shared&&Math.abs(s.closedFromM-this.campaign.progressM)<=6000)
    .map(s=>({id:s.id,...this.sceneSignals(s)})).filter(s=>!s.ours||s.theirs);
   const t=this.campaign.elapsedS;
-  const surroundings=t-this.damageTime>=2||t<this.damageTime?this.newDamage(this.damageTime=t):undefined;
-  this.recorder.record({...(loads.size?{cargo:[...loads]}:{}),...(surroundings?{surroundings}:{}),timeS:this.campaign.elapsedS,worldUtcMs:this.campaign.worldUtcMs,progressM:this.campaign.progressM,pursuitHeat:this.campaign.pursuit.heat,weather:this.campaign.seasonNow?drawnWeather(this.campaign):this.campaign.weather,season:drawnSeason(this.campaign),...(isChristmas(this.campaign)?{scenery:'christmas' as const}:{}),...(this.campaign.timeOfDay?{skyUtcMs:skyUtcMs(this.campaign)}:{}),...(this.campaign.roadScenes?{roadScenes:this.campaign.roadScenes}:{}),...(this.campaign.roadScenes&&roadSignals?.length?{roadSignals}:{}),...(this.campaign.worldActors?.strip?{strip:(({x,y,z,heading})=>({x,y,z,heading}))(this.campaign.worldActors.strip)}:{}),events:this.campaign.director.active?[this.campaign.director.active.id]:[],vehicles:[pose('player',this.vehicle),...rivals,...actors],aircraft:this.worldActors.replayAircraft()});
+  const surroundings=terminal||t-this.damageTime>=2||t<this.damageTime?this.newDamage(this.damageTime=t):undefined;
+  this.recorder.record({...(loads.size?{cargo:[...loads]}:{}),...(surroundings?{surroundings}:{}),timeS:this.campaign.elapsedS,worldUtcMs:this.campaign.worldUtcMs,progressM:this.campaign.progressM,pursuitHeat:this.campaign.pursuit.heat,weather:this.campaign.seasonNow?drawnWeather(this.campaign):this.campaign.weather,season:drawnSeason(this.campaign),...(isChristmas(this.campaign)?{scenery:'christmas' as const}:{}),...(this.campaign.timeOfDay?{skyUtcMs:skyUtcMs(this.campaign)}:{}),...(this.campaign.roadScenes?{roadScenes:this.campaign.roadScenes}:{}),...(this.campaign.roadScenes&&roadSignals?.length?{roadSignals}:{}),...(this.campaign.worldActors?.strip?{strip:(({x,y,z,heading})=>({x,y,z,heading}))(this.campaign.worldActors.strip)}:{}),events:this.campaign.director.active?[this.campaign.director.active.id]:[],vehicles:[pose('player',this.vehicle),...rivals,...actors],aircraft:this.worldActors.replayAircraft()},terminal);
  }
  /** What lies broken around the car, if that has changed since it was last recorded. */
  private newDamage(t:number){

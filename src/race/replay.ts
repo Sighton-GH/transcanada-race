@@ -151,11 +151,12 @@ export class ReplayRecorder {
     this.data = { version: 1, canyonVersion: ROAD_GEOMETRY_VERSION, ...(sourceRevision && {sourceRevision}), datasetId, routeHash, sampleHz, capacity, frames: [] };
   }
   shouldRecord(timeS: number): boolean { return within(timeS, 0, REPLAY_NUMERIC_LIMITS.timeS) && timeS + 1e-9 >= this.nextSampleS && timeS > (this.data.frames.at(-1)?.timeS ?? -1); }
-  record(frame: ReplayFrame): boolean {
+  /** Terminal stops can retain their last physical frame before the next periodic sample. */
+  record(frame: ReplayFrame, terminal = false): boolean {
     validateFrame(frame);
     const last = this.data.frames[this.data.frames.length - 1];
     if (last && frame.timeS < last.timeS) throw new Error('Replay time must be monotonic; start a new recorder after checkpoint restore');
-    if (frame.timeS + 1e-9 < this.nextSampleS) return false;
+    if (!terminal && frame.timeS + 1e-9 < this.nextSampleS) return false;
     if (last && frame.timeS === last.timeS) return false;
     const identities = sceneIdentities(frame);
     for (const [id, model] of identities) if (this.identities.has(id) && this.identities.get(id)!.model !== model) throw new Error(`Replay identity "${id}" changes model`);

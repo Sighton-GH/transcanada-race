@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- drives private parts of the game */
 import { beforeEach, expect, it, vi } from 'vitest';
 import { SaveError } from '../src/storage';
+import type { ReplayData } from '../src/race/replay';
 import { drive, driver, placeAt, realGame, rendererStub } from './support/real-game';
 
 // G07/G11/G16: how a drive goes wrong and what the player gets back, through the real game (tests/support/real-game.ts):
@@ -29,6 +30,9 @@ it('wrecks the car in a crash, plays it out, and puts the player back at the las
   const v = game.vehicle; v.speedMps = 95; game.physics.setVehicle(v); wall(260); driver(game, 95, () => 5.4);
   await drive(game, 1200, () => game.crash.totalledActive);
   expect(game.crash.totalledActive, `at ${game.campaign.progressM} m, ${v.speedMps} m/s`).toBe(true); expect(game.vehicle.destroyed).toBe(true); expect(game.crash.view(1 / 60).message).toMatch(/^TOTALLED\./);
+  const crashReplay=game.recorder.snapshot() as ReplayData;
+  expect(crashReplay.frames.at(-1)!.timeS).toBe(game.campaign.elapsedS);
+  expect(crashReplay.frames.at(-1)!.vehicles.find(v=>v.id==='player')?.destroyed).toBe(true);
   expect(game.canSave()).toBe(false);
   // The wreck moves in slow motion and then stands still; the race clock does not run. The road at the checkpoint is laid
   // while the wreck plays, so the car can be back before the 1,200 steps are over: look at the clock then.

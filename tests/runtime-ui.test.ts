@@ -12,6 +12,7 @@ import {rolling,scrub} from '../src/audio/road';
 import { ReplayRecorder, type ReplayData } from '../src/race/replay';
 import { decodeReplayFile, MAX_REPLAY_FILE_BYTES } from '../src/race/replay-file';
 import { Blob as NodeBlob } from 'node:buffer';
+import {applyCollision} from '../src/vehicles/damage';
 import { VEHICLES, createVehicleState } from '../src/vehicles';
 import { encodeSave, decodeSave, SaveError } from '../src/storage/save';
 import { BrowserSaveStore } from '../src/storage/browser-store';
@@ -132,6 +133,32 @@ it.each([{complete:false,status:'coverage-end',mode:'paused'},{complete:true,sta
   expect(h.get('mode')).toBe(mode);
   expect(h.game.campaign.finishRank).toBeNull();
  });
+
+it('retains the final actual terminal replay frame before the normal 10Hz sample is due',()=>{
+ const h=runtime(),v=h.game.vehicle,progress=100,p=h.route.sample(progress);
+ v.position={x:p.x,y:p.y+.7,z:p.z};
+ h.set('mode','driving');Object.assign(h.game.campaign,{paused:false,progressM:progress,validatedProgressM:progress});
+ h.call<void>('recordReplayFrame',{throttle:0,brake:0,steer:0});
+ expect(applyCollision(v,{deltaVMps:60,side:'front'})).toBe('violent-crash');
+ h.call<void>('step',1/120);
+ expect(h.game.campaign.status).toBe('restart-required');
+ const data=(h.get('recorder') as ReplayRecorder).snapshot();
+ expect(data.frames).toHaveLength(2);
+ expect(data.frames.at(-1)!.timeS).toBe(h.game.campaign.elapsedS);
+ expect(data.frames.at(-1)!.vehicles.find(v=>v.id==='player')).toMatchObject({destroyed:true});
+ expect(data.frames[0]!.vehicles.find(v=>v.id==='player')?.destroyed).not.toBe(true);
+});
+it('retains the actual final coverage boundary pose between ordinary samples',()=>{
+ const h=runtime(),progress=h.route.length-6,p=h.route.sample(progress);
+ h.game.vehicle.position={x:p.x,y:p.y+.7,z:p.z};h.set('mode','driving');
+ h.set('routeMetadata',{...(h.get('routeMetadata') as RouteMetadata),complete:false,progressIsContinuous:true});
+ Object.assign(h.game.campaign,{paused:false,progressM:progress,validatedProgressM:progress});
+ h.call<void>('recordReplayFrame',{throttle:0,brake:0,steer:0});
+ h.call<void>('step',1/120);
+ expect(h.game.campaign.status).toBe('coverage-end');expect(h.get('mode')).toBe('paused');
+ const data=(h.get('recorder') as ReplayRecorder).snapshot();
+ expect(data.frames).toHaveLength(2);expect(data.frames.at(-1)!.timeS).toBe(h.game.campaign.elapsedS);
+});
 describe('safe progress and recovery persistence',()=>{
  it('preserves an actual checkpoint separately from a later manual save across a verified round trip',async()=>{
   const checkpoint=snapshotFor(),manual=structuredClone(checkpoint);manual.campaign.elapsedS=60;manual.campaign.worldUtcMs+=60_000;manual.campaign.progressM=30;manual.campaign.validatedProgressM=30;
