@@ -18,6 +18,7 @@ import { build as esbuild } from 'esbuild';
 import { ROOT } from '../osm/roadside-common.mjs';
 import { SECTIONS, clampOutline, clipLine } from './land-common.mjs';
 import { supplementWaterways } from './waterway-supplements.mjs';
+import { supplementWaterRelations } from './water-relation-supplements.mjs';
 import { supplementThingStyles } from './thing-style-supplements.mjs';
 
 const MAPPED = resolve(ROOT, config.mappedCells??'tools/surroundings/land-cells.json.gz'), INDEX = resolve(ROOT, 'src/world/generated/land-cells.ts'), ROADS = resolve(ROOT, config.roads);
@@ -36,12 +37,13 @@ async function sectionsOf(m) {
 }
 /** Every section's fitted cells as files: { folder, routeId, files: Map(key, { name, text, sha256 }) }. */
 export async function fitAll(log = () => {}, only) {
-  const m = await game(), routes = await sectionsOf(m), mapped = JSON.parse(gunzipSync(readFileSync(MAPPED))), roads = JSON.parse(gunzipSync(readFileSync(ROADS))).ways, supplements = JSON.parse(readFileSync(resolve(ROOT, 'tools/surroundings/waterway-supplements.json'), 'utf8')), styles = JSON.parse(readFileSync(resolve(ROOT,'tools/surroundings/thing-style-supplements.json'),'utf8')), out = [];
+  const m = await game(), routes = await sectionsOf(m), mapped = JSON.parse(gunzipSync(readFileSync(MAPPED))), roads = JSON.parse(gunzipSync(readFileSync(ROADS))).ways, supplements = JSON.parse(readFileSync(resolve(ROOT, 'tools/surroundings/waterway-supplements.json'), 'utf8')), styles = JSON.parse(readFileSync(resolve(ROOT,'tools/surroundings/thing-style-supplements.json'),'utf8')), waterRelations=JSON.parse(readFileSync(resolve(ROOT,'tools/surroundings/water-relation-supplements.json'),'utf8')), out = [];
   for (const [n, route] of routes.entries()) {
     if (only && !only.includes(SECTIONS[n].id)) continue;
     const box = [Infinity, -Infinity, Infinity, -Infinity]; for (let s = 0; s <= route.length; s += 500) { const g = route.frame.toGlobal(route.sample(s)); box[0] = Math.min(box[0], g.lat); box[1] = Math.max(box[1], g.lat); box[2] = Math.min(box[2], g.lon); box[3] = Math.max(box[3], g.lon); }
     const near = roads.filter(w => w.points.some(p => p[0] > box[0] - .02 && p[0] < box[1] + .02 && p[1] > box[2] - .03 && p[1] < box[3] + .03));
     const cellsAsMapped=mapped[route.id];
+    for(const q of supplementWaterRelations(route,cellsAsMapped,waterRelations))log(`Mapped water relation ${q.relation}: restored ${q.rings} closed rings in ${q.key}`);
     const additions=supplementWaterways(route,cellsAsMapped,supplements);
     for(const q of additions) log(`Mapped waterway ${q.way}: ${q.count} missing runs in ${q.key}, ${q.metres.toFixed(1)} m`);
     for(const style of supplementThingStyles(route,cellsAsMapped,styles))log(`Mapped object ${style.way}: source-supported exterior style in ${style.key}`);

@@ -1,0 +1,24 @@
+[
+  {
+    "routeId": "nrn-bc-hope-offline-v1",
+    "sectionId": "hope",
+    "relationId": 6597561,
+    "source": "https://www.openstreetmap.org/relation/6597561",
+    "sourceFile": "assets/geodata/osm-roadside/hope-highway-1/raw/chunk-007.json.gz",
+    "sourceSha256": "2714a5e29368d69195b79be7962747f4d74c1ca66a1cc2c23a0dbe3ec26d96b3",
+    "members": 37,
+    "outerRings": 1,
+    "innerRings": 18,
+    "evidence": "The complete pinned Overpass geometry has exactly 37 way members with matching endpoints and 1 closed outer and 18 closed inner rings. All 948 interior vertices of the eight replaced incomplete area rows match the source banks within 4m. The original area extract omitted boundary segments; its open scanlines falsely filled dry Cape Horn ground. Replace only the fingerprinted rows, retaining every true source island.",
+    "replace": {
+      "6,-5": "9b79c150e3c462bc9b5bdc22c1df9172944bda6bf6b317118108fd439ece4f32",
+      "6,-4": "c9798862cd886739b07b0a63337cc8d07f4975b81b5bad01c025f6e59614fd3a",
+      "7,-5": "9bc770144bbfcbcfcdcd117d706a0144a2f23691ada603ee8ffe60ee7723a487",
+      "7,-4": "ebaff117e2090b970866af0f8a868ed1e9d4419630259849826a90b13fdc26be",
+      "8,-5": "964ca200a7cff1aeba0a05bb898fdcbfefed5d12fbc22a00db9b77e78d653924",
+      "8,-4": "9c904a2057a7ad1c6442cb48966b87fe98a20e1c413cb94253bb294054a2aeb7",
+      "9,-5": "0b98ae48fd75e4c786598c871e1432254c6c42e2c6c51aaa8efd8e4e0811a343",
+      "9,-4": "644d31c79f8b4fdf2822d461fa6d56f217da5ea1175bd90cd2c419e74e81464b"
+    }
+  }
+]

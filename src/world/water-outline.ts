@@ -3,10 +3,17 @@ import type {LandUse} from './land-use';
 import {refine,type Bed} from './refine-ground';
 
 export function insideWater(e:Float64Array,x:number,z:number){
-  let odd=false;
-  for(let j=0;j<e.length;j+=4)if((e[j+1]>z)!==(e[j+3]>z)&&
-    x<e[j]+(z-e[j+1])*(e[j+2]-e[j])/(e[j+3]-e[j+1]))odd=!odd;
-  return odd;
+  let odd=false,incomplete=false;
+  for(let j=0;j<e.length;j+=4)if((e[j+1]>z)!==(e[j+3]>z)){
+    incomplete=!incomplete;
+    if(x<e[j]+(z-e[j+1])*(e[j+2]-e[j])/(e[j+3]-e[j+1]))odd=!odd;
+  }
+  // Land-map's painter and filledArea both skip a scanline with a
+  // missing bank. The exact water sheet must too: an unpaired crossing
+  // otherwise floods the whole dry side of a partial OSM multipolygon.
+  // Closed outer rings and holes have even total crossings, so their
+  // ordinary even-odd classification is unchanged.
+  return odd&&!incomplete;
 }
 type Hit=((x:number,z:number)=>boolean)&{river?:boolean};
 /** A mapped sheet of water this long and, on average, this wide is a river or a lake: never a pond on a terrace beside one, nor a creek
