@@ -87,12 +87,15 @@ export interface RaceFinish { name: string; detail: string; chainageM: number; l
 /** Every named place, in road order: each section's places and the finish of every section but the last. */
 export function racePlaces(sections: readonly RaceSection[] = RACE_SECTIONS): RacePlace[] {
   const places: RacePlace[] = [];
+  // A town where one section ends and the next begins is named twice: as the section's finish and as the next
+  // section's place a couple of kilometres further on. The second keeps its own id, so no two checkpoints share one.
+  const taken = new Set<string>(), id = (base: string, legId: string) => { let out = base, n = 1; while (taken.has(out)) out = `${base}-${legId}${n++ > 1 ? `-${n}` : ''}`; taken.add(out); return out; };
   sections.forEach((section, i) => {
-    for (const place of section.leg.places) places.push({ id: place.id, name: place.name, area: place.area, startM: section.offsetM + place.chainageM });
+    for (const place of section.leg.places) places.push({ id: id(place.id, section.leg.id), name: place.name, area: place.area, startM: section.offsetM + place.chainageM });
     if (i === sections.length - 1) return;
     // Where this section's finish was: Hope's Douglas Street line is the next section's start.
     const finish = section.leg.finish, at = finish.kind === 'line' ? section.offsetM + finish.chainageM : sections[i + 1]!.startM;
-    places.push({ id: slug(section.leg.to), name: finish.name, area: section.leg.region, startM: at });
+    places.push({ id: id(slug(section.leg.to), section.leg.id), name: finish.name, area: section.leg.region, startM: at });
   });
   for (let i = 1; i < places.length; i++) if (!(places[i]!.startM > places[i - 1]!.startM)) throw new Error('Race places must be in road order');
   return places;
