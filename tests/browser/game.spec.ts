@@ -31,7 +31,10 @@ test('production bootstrap, ten cars, quality controls and source attribution',a
  // GitHub has no graphics card: the processor compiles and draws High here, and the page answers only between two pictures.
  test.setTimeout(480_000);
  const errors:string[]=[],external:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{const url=r.url();if((url.startsWith('blob:')||url.startsWith('data:'))===false&&new URL(url).origin!==new URL(baseURL!).origin)external.push(url);});
- await ready(page);await page.screenshot({path:info.outputPath('01-menu.jpg'),type:'jpeg',quality:85});
+ // Minimum, as the drive spec uses: Low's shadows, far view and trees take more than the 30 s the Start button is
+ // waited for on a runner with no graphics card (measured: 5-8 s at Minimum, over 95 s at Low in Firefox and WebKit),
+ // which made this check fail before it began rather than test anything about the game.
+ await ready(page,'Minimum');await page.screenshot({path:info.outputPath('01-menu.jpg'),type:'jpeg',quality:85});
  await expect(page).toHaveTitle(/^TransCanada Race: /);
  await expect(page.getByRole('link',{name:'TransCanada Race home'})).toHaveText('TransCanada Race');
  if(process.env.TCR_CHROMIUM_GPU==='1'){

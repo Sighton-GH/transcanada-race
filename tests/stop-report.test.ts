@@ -82,6 +82,10 @@ describe('the details', () => {
     const ui = open(); vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied')); ui.pause('The game froze.', { ...can, details: 'km 5' });
     copy()!.click(); await new Promise(resolve => setTimeout(resolve)); expect(document.querySelector<HTMLDetailsElement>('.stop-details')!.open).toBe(true); expect(copy()!.textContent).toMatch(/Ctrl\+C/); ui.dispose();
   });
+  it('name the Command key on a Mac', async () => {
+    const ui = open(); Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)', configurable: true }); vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied')); ui.pause('The game froze.', { ...can, details: 'km 5' });
+    copy()!.click(); await new Promise(resolve => setTimeout(resolve)); expect(copy()!.textContent).toMatch(/Cmd\+C/); delete (navigator as { userAgent?: string }).userAgent; ui.dispose();
+  });
   it('are on the error screen, which blames the connection only for a file that did not come', () => {
     const ui = open(), title = () => document.querySelector('#dialog-title')!.textContent;
     ui.error('x is undefined', 'km 7', false); expect(title()).toBe('The game ran into an error.'); expect(document.querySelector('.stop-details pre')!.textContent).toBe('km 7'); expect(document.querySelector('#overlay')!.textContent).not.toContain('Check your connection');

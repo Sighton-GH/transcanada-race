@@ -1182,11 +1182,11 @@
     {
       "kind": "tunnel",
       "name": "China Bar Tunnel",
-      "fromM": 56310,
-      "toM": 56560,
-      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 228.74); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fe6e7f28968311d99c9f000ea65e52d8",
+      "fromM": 56427.83,
+      "toM": 57063.04,
+      "evidence": "BC MOT BMIS structure 01835 CHINA BAR TUN: FEATURE_LENGTH_M 637.12, START_EVENT_LOCATION 12.559, END_EVENT_LOCATION 13.198 in assets/geodata/bc-mot-east-structures.geojson.gz (Wikipedia, British Columbia Highway 1, major intersections list, BC km 228.74). The NRN segment fe6e7f28968311d99c9f000ea65e52d8 in assets/geodata/national-tch-source.geojson.gz covers only the 250 m at the north portal, which is why this entry used to record 56310-56560.",
       "status": "checked",
-      "checked": "2026-12-12",
+      "checked": "2027-01-01",
       "nrnStructureId": "fe6e7f28968311d99c9f000ea65e52d8"
     },
     {

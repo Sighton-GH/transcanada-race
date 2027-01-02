@@ -13,7 +13,8 @@ async function game() {
     stdin: { contents: `export { eastHasExtra } from './src/world/lane-survey.ts';
       export { westboundAt } from './src/world/westbound.ts';
       export { carriagewayLayout, twoWayLaneCentres } from './src/world/carriageway.ts';
-      export { loadRaceWorld } from './src/world/race-world.ts';`, resolveDir: ROOT, loader: 'ts' },
+      export { loadRaceWorld } from './src/world/race-world.ts';
+      export { tunnelStructureGaps } from './src/world/tunnel-lining.ts';`, resolveDir: ROOT, loader: 'ts' },
     absWorkingDir: ROOT,
     bundle: true,
     write: false,
@@ -61,8 +62,8 @@ for (const w of ways)
       cells.get(k).push(e);
     }
   }
-const rows = [];
-for (const sec of await sections(m)) {
+const rows = [], allSections = await sections(m);
+for (const sec of allSections) {
   const r = sec.world.route,
     o = sec.offsetM;
   for (let s = 0; s <= r.length; s += 50) {
@@ -124,7 +125,7 @@ for (const sec of await sections(m)) {
     const eastTag = same?.w.tags[same.dir > 0 ? 'lanes:forward' : 'lanes:backward'];
     rows.push({
       opening: o === 0, way: same?.w.id, count, eastTag, east: divided ? count : split.ours.length,
-      ...(wg ? {westD, westLanes, westCount:m.carriagewayLayout(other.width).lanes, westWidth:other.width, westBlend:other.blend, westTight:other.gapM < 1.11, wg, rise:wg.height-g.height} : {}),
+      ...(wg ? {westD, westLanes, westCount:m.carriagewayLayout(other.width).lanes, westWidth:other.width, westBlend:other.blend, westTight:other.gapM < 1.11, westBridged:other.bridged === true, wg, rise:wg.height-g.height} : {}),
       km: Math.round(o + s) / 1000,
       g,
       d: same?.d ?? 999,
@@ -172,18 +173,28 @@ if (process.argv.includes('--check')) {
 
 // Count through lanes. The corridor survey separates HOV and exit-only
 // lanes on the first leg. OSM supplies the rest of the reference.
+// The checked carriageway layout: a span the survey calls two-lane is two-way, whatever a
+// single one-way map way says.
+const CORRIDOR = JSON.parse(readFileSync(join(ROOT, 'tools/corridor/hope-calgary-highway-1.json'), 'utf8'));
+const SURVEY_START_M = 171274.7337128037;
+const twoLane = (km) => CORRIDOR.carriageways.some((c) => km * 1000 - SURVEY_START_M >= c.fromM && km * 1000 - SURVEY_START_M <= c.toM && c.layout === 'two-lane');
+
 if (process.argv.includes('--check')) {
   const {laneSections} = JSON.parse(readFileSync(join(ROOT,'tools/corridor/hope-highway-1.json'),'utf8'));
   const checked = r => r.opening && laneSections.find(t => r.km*1000 >= t.fromM && r.km*1000 < t.toM)?.lanes;
   const expected = r => checked(r) || Number(r.lanes);
   const west = rows.filter(r=>r.wg);
-  if (rows.length !== 18885 || west.length !== 7874 || !west.some(r=>r.rise < -5) || !west.some(r=>r.rise > 1))
+  // 7,906 westbound samples: 7,874 with a stretch of their own road plus the 32 across the gap
+  // at the Highway 5 merge, bridged in src/world/westbound.ts.
+  if (rows.length !== 18885 || west.length !== 7906 || !west.some(r=>r.rise < -5) || !west.some(r=>r.rise > 1))
     throw Error('Missing highway stations or independent westbound grade');
   for(const [i,r] of rows.entries()){
     const fail = reason => {throw Error(reason+' at '+JSON.stringify(r))};
     if (!(r.d <= 12)) fail('Eastbound drift');
     if (r.opening && r.km>=170.05) continue; // Water Avenue finish and handoff
-    if (r.und === r.one) fail('Divided road mismatch');
+    // A short one-way way with no opposite way beside it is treated as two-way (lane-survey.ts);
+    // there the corridor survey is the checked layout, not the map's oneway tag.
+    if (r.und === r.one && !(r.und && twoLane(r.km))) fail('Divided road mismatch');
     // A two-lane width change needs 360 m of taper plus sampling tolerance.
     const near = rows.slice(Math.max(0,i-8),i+9);
     if(expected(r) && expected(r)!==r.count && near.every(q=>expected(q)===expected(r)&&q.one===r.one))
@@ -193,13 +204,59 @@ if (process.argv.includes('--check')) {
        near.every(q=>q.lanes===r.lanes&&q.eastTag===r.eastTag)) fail('Passing direction');
     if(r.wg && r.und) fail('Westbound extent');
     if(!r.wg) continue;
+    // Across the Highway 5 merge the other carriageway is bridged between two stretches, because
+    // the map has no line of its own for it there: the nearest mapped one is Highway 5, up to
+    // 300 m off. None of the westbound comparisons below can be measured against the map there.
+    if(r.km >= 435 && r.km <= 436.7) continue;
     // Each stretch ties in over 200 m. Where the map's two lines are closer than two
     // pavements and a barrier are wide, the drawn roads stand beside each other instead.
-    if(!(r.westD <= (r.westBlend<1 || r.westTight ? 14 : 3) && Math.abs(r.rise)<21))
+    // A bridged sample is interpolated between two stretches, so it is held to the tie-in
+    // tolerance rather than the 3 m of a stretch that has a mapped line of its own.
+    if(!(r.westD <= (r.westBridged || r.westBlend<1 || r.westTight ? 14 : 3) && Math.abs(r.rise)<21))
       fail('Opposing line or grade');
     const west = q => checked(q) || Number(q.westLanes);
-    if(r.westLanes && r.westBlend===1 && r.westCount!==west(r) && near.every(q=>q.westLanes===r.westLanes && west(q)===west(r) && q.westBlend===1))
+    if(!r.westBridged && r.westLanes && r.westBlend===1 && r.westCount!==west(r) && near.every(q=>q.westLanes===r.westLanes && west(q)===west(r) && q.westBlend===1))
       fail('Westbound lane count');
   }
   console.log('Checked',rows.length,'highway samples and',west.length,'westbound samples');
+}
+
+// A divided stretch with no opposite carriageway beside it is a hole in the road: the pavement
+// drops to one lane and nothing is drawn for the other direction. Two places are deliberate: the
+// start approach at Horseshoe Bay and the handoff at Hope, where the opposite direction begins.
+if (process.argv.includes('--check')) {
+  // Allowed: the start approach and the Hope handoff, where the opposite direction deliberately
+  // begins. A gap in the middle of a divided stretch is bridged (src/world/westbound.ts), so it does
+  // not belong here.
+  // A covered structure (a Rogers Pass snow shed) carries both carriageways in one bore, so a
+  // divided sample inside it has no westbound line of its own and is not a hole in the road. It also
+  // ends a run: the open approaches either side of it are single samples, not a gap.
+  const allowed = (r) => r.st === 'tunnel' || r.km <= 1.95 || (r.km >= 169.6 && r.km <= 171.4);
+  for (let i = 0; i < rows.length; i++) {
+    if (!(rows[i].und === false && !rows[i].wg) || allowed(rows[i])) continue;
+    let j = i;
+    while (j + 1 < rows.length && rows[j + 1].und === false && !rows[j + 1].wg && !allowed(rows[j + 1]) && rows[j + 1].km - rows[j].km < 0.06) j++;
+    // A sample at either end of a westbound stretch can miss it by a row or two.
+    if (j - i + 1 >= 3) throw Error('Divided with no westbound carriageway ' + JSON.stringify({ from: rows[i].km, to: rows[j].km }));
+    i = j;
+  }
+}
+
+// A lined tunnel whose stations are not flagged as tunnel is a bore drawn through open ground: the
+// lining, the corridor grading and the crown follow the lined span, while the terrain cover
+// (scripts/hwy1/build-leg.mjs), signs, scenes, rock pieces and passing zones follow the station
+// structure. src/world/tunnel-lining.ts holds the bar at 70% of the span.
+if (process.argv.includes('--check')) {
+  // China Bar Tunnel: the corridor survey's NRN extent stopped 385 m short of the bore the MOT
+  // structure record gives (637.12 m), so the leg built from it flags 222 m of 635. The survey
+  // entry is corrected (tools/corridor/hope-calgary-highway-1.json); this allowance goes when the
+  // hope-cache-creek leg is rebuilt from it.
+  const rebuildPending = (km) => km >= 227.6 && km <= 228.4;
+  const gaps = allSections.flatMap((sec) => m.tunnelStructureGaps(sec.world.route)
+    .map((g) => ({ ...g, from: (g.from + sec.offsetM) / 1000, to: (g.to + sec.offsetM) / 1000 })));
+  for (const g of gaps) {
+    const at = `km ${g.from.toFixed(3)}-${g.to.toFixed(3)} (${Math.round(g.covered * 100)}% flagged)`;
+    if (rebuildPending(g.from) && rebuildPending(g.to)) { console.log('Tunnel structure flags pending the rebuilt leg:', at); continue; }
+    throw Error('Tunnel structure flags stop short of the lining at ' + at);
+  }
 }

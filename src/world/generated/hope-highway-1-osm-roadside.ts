@@ -6,7 +6,7 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
  "routeId": "nrn-bc-hope-offline-v1",
  "available": true,
  "osm": true,
- "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright Buildings in West Vancouver: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada. Buildings from North Vancouver to Hope: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright. Buildings in West Vancouver: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada. Buildings from North Vancouver to Hope: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
  "osmBase": [
   "2026-12-22T21:31:21Z",
   "2026-12-22T21:45:23Z"

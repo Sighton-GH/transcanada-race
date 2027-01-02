@@ -134,7 +134,7 @@ export class GameRenderer {
  readonly scene:Scene;readonly camera:FreeCamera;readonly orbit:ArcRotateCamera;readonly world:WorldVisual;
  /** Sun, sky, haze and lamps, shared by every material (look/scene-light.ts). */readonly light:SceneLight;private readonly eye=new EyeAdaptation();private lastExposureS=0;
  /** The hill between the car and a low sun, and how far the light gets past it now (look/valley-shade.ts). */private hill:ReturnType<typeof hillTowards>=null;private valley:SunReach=[...OPEN_SUN];
- /** Lamps of cars, streets and tunnels (look/night-lights.ts, look/tunnels.ts), and the tunnel the car is in or near. */private readonly nightLights:NightLights;private readonly tunnels:Tunnels;private bores:readonly TunnelPiece[]=[];private brightness={headlights:0,street:0};/** How open to the sky the car is. */private shelter=1;/** Height (sine) of the sun, or of the moon once it is down. */private lightHeight=.5;/** Light on open ground now. */private daylight=3;private windscreen?:WindscreenRain;/** Share of the ground about the car that is under snow, which throws the light back. */private whiteness=0;private playerForward:readonly [number,number,number]=[0,0,1];private readonly sprayers:{player:boolean;halfTrack:number;x:number;y:number;z:number;fx:number;fy:number;fz:number;speed:number}[]=[];
+ /** Lamps of cars, streets and tunnels (look/night-lights.ts, look/tunnels.ts), and the tunnel the car is in or near. */private readonly nightLights:NightLights;private readonly tunnels:Tunnels;private bores:readonly TunnelPiece[]=[];private brightness={headlights:0,street:0};/** How open to the sky the car is. */private shelter=1;/** Height (sine) of the sun, or of the moon once it is down. */private lightHeight=.5;/** Light on open ground now. */private daylight=3;private windscreen?:WindscreenRain;/** Share of the ground about the car that is under snow, which throws the light back. */private whiteness=0;private snowClock:number|null=null;private playerForward:readonly [number,number,number]=[0,0,1];private readonly sprayers:{player:boolean;halfTrack:number;x:number;y:number;z:number;fx:number;fy:number;fz:number;speed:number}[]=[];
 
  readonly engine:AbstractEngine;readonly api:string;readonly fallbackReason:string;
  player:CarVisual;private shadow:ShadowGenerator|null=null;private sun:DirectionalLight;private hemi:HemisphericLight;/** Local east-up-north at the player in the route frame (src/world/race-vertical.ts), and its up axis; unset until setVertical (the frame's own axes). */private vertical?:Quaternion;private up?:Vector3;
@@ -427,7 +427,17 @@ export class GameRenderer {
    startupMark?.('warmup:frames-ready');
    // The authoritative clock stays paused until the command-stream fence
    // actually signals. Chromium's finish() is only a flush, not this barrier.
-   if(this.api==='WebGL 2'){const gl=this.canvas.getContext('webgl2');if(!gl)throw new Error('WebGL context disappeared during preparation.');await waitForWebGLCompletion(gl,assertLive);startupMark?.('warmup:fence-ready');this.frameQueue?.clear();}
+   // The menu does not wait for the command-stream fence: nothing is driving yet, and the drive's own warmup fences
+   // again before its clock starts, so waiting here only delays the menu by however long the first picture takes
+   // (2.6 s on a software renderer, up to the 10 s cap on a very slow one).
+   if(this.api==='WebGL 2'){
+    if(this.mode!=='menu'){const gl=this.canvas.getContext('webgl2');if(!gl)throw new Error('WebGL context disappeared during preparation.');
+    // The wait itself only yields; it is the readback nudge that would hold the page inside one call (16.4 s on
+    // SwiftShader, 17-33 s in WebKit at Medium), so the nudge stays off here. A fence that never signals no longer
+    // stops the start: the frame queue bounds what is in flight and the drive's guard rides out a late first picture.
+    const fence=await waitForWebGLCompletion(gl,assertLive,10000,{throwOnTimeout:false});
+    startupMark?.(fence.signal==='timed-out'?'warmup:fence-timed-out':'warmup:fence-ready');this.frameQueue?.clear();}
+   }
    // The same on WebGPU. Without it the clock started while the graphics card still had seconds of work, and the first picture came late enough to stop the drive.
    else{const done=gpuDone(this.engine);if(done)await Promise.race([done(),new Promise(resolve=>setTimeout(resolve,GPU_WAIT_MS))]);assertLive();startupMark?.('warmup:queue-done');}
   });
@@ -594,7 +604,7 @@ export class GameRenderer {
   // across an origin shift or a restored save. Left behind, it put the whole scene in shadow until the next second.
   this.sunward.scaleToRef(180,this.sun.position);this.sun.position.addInPlace(pos);
   {const w=weather,overcast=skyCover(campaign.weather);const a=this.atmosphere;
-   a.update({sun:this.lightSun,overcast,fog:w.fog,rain:w.kind==='rain'?w.intensity:0,timeS:campaign.elapsedS,season:look,focus:{x:state.position.x,z:state.position.z},snow:this.whiteness,fallen:this.world.snow.amount});
+   a.update({sun:this.lightSun,overcast,fog:w.fog,rain:w.kind==='rain'?w.intensity:0,timeS:campaign.elapsedS,season:look,focus:{x:state.position.x,z:state.position.z},snow:this.whiteness,fallen:this.world.snow.amount,wind:campaign.weather.windMps});
    const top=Math.max(...a.sunLight,1e-5);this.sun.intensity=top*Math.PI;this.sun.diffuse.set(a.sunLight[0]/top,a.sunLight[1]/top,a.sunLight[2]/top);this.sun.specular.copyFrom(this.sun.diffuse);
    const light=this.light;light.sunward.x=this.sunward.x;light.sunward.y=this.sunward.y;light.sunward.z=this.sunward.z;light.sun=a.sunLight;light.sky=a.skyLight;light.ground=a.groundLight;light.haze=a.haze;light.glare=a.glare;
    light.hazePerM=a.air.hazePerM;light.fogPerM=a.air.fogPerM;light.fogPerM+=dawnMist(this.lightSun.y,roadHere.height);if(look==='summer')light.hazePerM+=.000048*(1-w.wetness);
@@ -622,7 +632,7 @@ export class GameRenderer {
   {const forest=this.world.forest,eye=this.scene.activeCamera?.globalPosition;if(forest&&eye){const p=roadHere,w=weather;forest.setLook(look,p.lon,p.lat);const art=SurfaceArt.of(this.scene),up=this.up??Vector3.Up();art.region=landRegion({lon:p.lon,lat:p.lat,heightM:p.height+17});art.up={x:up.x,y:up.y,z:up.z};
    {const water=SceneWater.of(this.scene),air=this.atmosphere;water.look(p.lat,p.lon,p.height+17,up,look==='winter'||look==='christmas'?1:0,w.kind==='rain'?w.intensity:0,this.light,this.whiteness,(lat,lon)=>air.landHeight(lat,lon),campaign.weather.windMps);}
    // Snow lies down to the season's own line, and settles while it snows (the weather keeps how wet or white the road has become).
-   const fallen=w.kind==='snow'?Math.min(.92,w.wetness*1.1+w.intensity*1.3):0;forest.setUp(up);this.world.snow.setHeight(snowLineM(look,p.lon,p.lat),pos,p.height+17,up);this.world.snow.setFallen(fallen);this.whiteness=Math.max(fallen,snowCover(look,p.height+17,p.lon,.5,0,p.lat));forest.setSnowfall(fallen);forest.verge.snowDepth=this.whiteness;
+   const falling=w.kind==='snow'?Math.min(.92,w.wetness*1.1+w.intensity*1.3):0;forest.setUp(up);this.world.snow.setHeight(snowLineM(look,p.lon,p.lat),pos,p.height+17,up);this.world.snow.setFallen(falling,this.snowClock===null?undefined:Math.max(0,campaign.elapsedS-this.snowClock));this.snowClock=campaign.elapsedS;const fallen=this.world.snow.amount;this.whiteness=Math.max(fallen,snowCover(look,p.height+17,p.lon,.5,0,p.lat));forest.setSnowfall(fallen);forest.verge.snowDepth=this.whiteness;
    forest.update(eye,this.origin,pos,this.mode==='chase'||this.mode==='watch'||this.mode==='menu',campaign.elapsedS,Math.min(1,.3+w.intensity*(w.kind==='clear'?.2:.6)),this.sunward);}}
   // A low sun grazes the ground, where a shadow map's own steps would show as dots.
   if(this.shadow)this.shadow.normalBias=.02+.09*Math.max(0,1-Math.max(0,this.lightHeight)/.7);

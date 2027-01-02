@@ -1220,6 +1220,9 @@ export class PhysicsWorld {
   }
   /** Moves a blow along its wall until the hole it makes ends short of the wall's corners: a corner keeps its post, and no slot is cut down its edge. Null on such a post, which gives no more. */
   private withinWall(surface: Collider, point: Vec3, way: Vec3, dv: number, material: Surface | undefined): Vec3 | null {
+    // A wall segment already taken out of the world (broken earlier in this step) has no collider to cast against: Rapier traps
+    // on a freed handle, so the blow simply finds no wall to break here.
+    if (!this.surfaces.has(surface) && !this.obstacles.has(surface) && !this.fixtures.has(surface) && !this.staged.has(surface)) return null;
     const need = hole(wallDepth(material ?? 'concrete', dv), material ?? 'concrete').width + .12, at = sub(point, this.origin), side = { x: way.z, y: 0, z: -way.x }, STEP = .15;
     const reach = (way1: number) => {
       let s = 0;

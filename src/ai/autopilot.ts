@@ -88,6 +88,14 @@ export const AUTOPILOT_PACE = {
   /** The road must turn less than this over the passing distance before it uses the oncoming lane. */
   passMaxTurnRad: .12,
   /**
+   * Share of the tyres' grip a bend over the passing distance may ask for at the speed the pass is done at
+   * (v^2 * curvature <= grip). A heading-change limit alone let a pass start on a bend no car could hold at
+   * 370 km/h: at km 563 the car ran wide out of the oncoming lane and off the road.
+   */
+  passBendGrip: .85,
+  /** Metres between the two road samples that give the bend at each point of the passing distance. */
+  passBendM: 25,
+  /**
    * Seconds stuck, wrong way round or off the road (while turning round or backing out has not freed it) before it
    * asks to be put back on the road.
    */
@@ -268,7 +276,7 @@ export class Autopilot {
         const s = Math.min(context.endM, context.progressM + d), ahead = route.sample(s);
         if (Math.abs(wrap(ahead.heading - here.heading)) > pace.passMaxTurnRad || ahead.structure === 'tunnel' || !route.undividedAt(s)) return false;
       }
-      return context.endM - context.progressM > distance;
+      return context.endM - context.progressM > distance && this.bendHoldable(route, context, speed, distance);
     };
     // Energy: measure the use, decide about the next station, and advance a stop in progress.
     const brakeMps2 = Math.max(1.1, GRAVITY * clamp(context.grip ?? 1, .15, 1.2) * pace.brakeGripFraction), stations = context.stations ?? [];
@@ -370,7 +378,7 @@ export class Autopilot {
     const waiting = waitM !== undefined && waitM - context.progressM < 320 && route.twoWayAt(context.progressM), ownM = waiting ? twoWayLaneCentres(here.width, eastHasExtra(route, context.progressM)).ours.reduce((best, m) => Math.abs(m - lateral) < Math.abs(best - lateral) ? m : best) : 0;
     const over = waiting && Math.abs(lateral - ownM) > 1, beside = over && others.some(o => o.standOffM === undefined && overlaps(o, ownM) && Math.abs(o.progressM - context.progressM) < halfLengths(o) + 2);
     const control = waiting && !leave ? routeFollowingControl(state, route, { progressM: context.progressM, laneOffsetM: beside ? lateral : ownM, endM: context.endM, grip: context.grip, obstacles: others.filter(o => o.standOffM === undefined),
-      targetSpeedMps: over && !beside && context.progressM < waitM ? Math.max(3, Math.min(sceneMps, Math.sqrt(10 * Math.max(0, waitM - 15 - context.progressM)))) : sceneMps })
+      targetSpeedMps: !beside && context.progressM < waitM ? Math.max(3, Math.min(sceneMps, Math.sqrt(10 * Math.max(0, waitM - 15 - context.progressM)))) : sceneMps })
       : leave ? routeFollowingControl(state, route, { progressM: context.progressM, laneOffsetM: leave.laneM, targetSpeedMps: leave.free ? CLOSURE_DRIVING.leaveMps : 0, endM: context.endM, grip: context.grip, obstacles: others.filter(other => other.standOffM === undefined) })
       : !laneDriving ? this.flatOut(state, route, context, lateral, others, Math.min(slowToMps, sceneMps),bypass) : routeFollowingControl(state, route, {
       progressM: context.progressM, laneOffsetM: lane.offsetM, laneLimitsM, stopM,
@@ -412,7 +420,10 @@ export class Autopilot {
   }
   /** Flat out: the fastest path and speed the tyres and the traffic allow (flat-out.ts). */
   private flatOut(state: VehicleState, route: WorldRoute, context: AutopilotContext, lateral: number, others: readonly RouteFollowerObstacle[], maxMps: number,bypass?:Bypass): FlatOutStep {
-    const step = this.driver.step(state, route, { progressM: context.progressM, endM: context.endM, elapsedS: context.elapsedS, grip: (context.grip??1)*(bypass?.vergeM ? .8 : 1), obstacles: others, maxMps, bypass, helped: (context.autodriveHelp ?? 0) >= 1 }, lateral);
+    // A shared closure ahead: its one open lane is the only way through, at any speed.
+    const shared = context.laneClosures?.scenes.find(s => s.shared && context.progressM > s.taperFromM - 260 && context.progressM < s.endM + 20);
+    const laneRange = shared ? { fromM: shared.taperFromM - 120, toM: shared.endM + 10, offsetM: shared.openLaneM } : undefined;
+    const step = this.driver.step(state, route, { progressM: context.progressM, endM: context.endM, elapsedS: context.elapsedS, grip: (context.grip??1)*(bypass?.vergeM ? .8 : 1), obstacles: others, maxMps, bypass, laneRange, helped: (context.autodriveHelp ?? 0) >= 1 }, lateral);
     this.dodging = step.dodging;
     return step;
   }
@@ -422,6 +433,15 @@ export class Autopilot {
    * car is slow and facing more than turnRoundRad away from the way back to the line (handed back the wrong way, or
    * spun), or when it has had the pedal down for blockedS without moving (nosed into a barrier, wedged on a car).
    */
+  /** Whether every bend over the next `distance` metres can be held at `speed`: v^2 * curvature <= a share of the grip. */
+  private bendHoldable(route: WorldRoute, context: AutopilotContext, speed: number, distance: number): boolean {
+    const pace = AUTOPILOT_PACE, heldMps2 = GRAVITY * clamp(context.grip ?? 1, .15, 1.2) * pace.passBendGrip;
+    for (let d = 25; d <= distance; d += 25) {
+      const s = Math.min(context.endM, context.progressM + d), a = route.sample(s), b = route.sample(Math.min(context.endM, s + pace.passBendM));
+      if (speed * speed * Math.abs(wrap(b.heading - a.heading)) / pace.passBendM > heldMps2) return false;
+    }
+    return true;
+  }
   private manoeuvreStep(state: VehicleState, route: WorldRoute, context: AutopilotContext, control: RouteFollowerControl, dt: number): VehicleInput | null {
     const flat = FLAT_OUT, speed = state.speedMps;
     const aimM = Math.min(context.endM, context.progressM + 14), aim = route.sample(aimM), offset = this.driver.roadLine(route, helpedDefinition(getVehicleDefinition(state.definitionId), (context.autodriveHelp ?? 0) >= 1 ? 1 : 0)).offsetAt(aimM);

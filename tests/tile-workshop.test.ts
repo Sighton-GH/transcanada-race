@@ -14,7 +14,7 @@ import { buildRoadGeometry, type RoadMeshSample } from '../src/world/road-surfac
 import { thinLineU } from '../src/world/thin-members';
 import { createVehicleState } from '../src/vehicles';
 import type { Vec3 } from '../src/world/geodesy';
-import { loadRaceWorld, type RaceWorld } from '../src/world/race-world';
+import { loadRaceWorldWithTerrains, type RaceWorld } from '../src/world/race-world';
 import { raceWorldFetch } from './support/race-world-fetch';
 
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -46,7 +46,7 @@ async function install(race: RaceWorld, startWorkshop?: () => TileWorkshop | nul
   }, planStreamedRoadMarkings: (interval: readonly [number, number], anchor: Readonly<Vec3>) => planned(race, interval, anchor) };
   const sections: PilotSection[] = race.sections.map(section => ({ route: section.world.route, startM: section.startM, endM: section.endM, offsetM: section.offsetM,
     routeSha256: section.world.manifest.route.sha256, terrainSha256: section.world.manifest.terrain!.sha256, fetch: section.fetch, servedAt: section.leg.servedAt,
-    grading: { waterLevelLocal: section.world.terrain.waterLevelLocal, ground: (x: number, z: number) => section.world.terrain.sampleHeight(x, z) } }));
+    grading: { get waterLevelLocal() { return section.world.terrain?.waterLevelLocal; }, ground: (x: number, z: number) => section.world.terrain?.sampleHeight(x, z) } }));
   const pilot = await WorldStreamingPilot.install(race.route, race.manifest.route.sha256, race.manifest.terrain!.sha256, physics, renderer, new AbortController().signal, undefined, 'handoff', undefined, { waterLevelLocal: race.terrain.waterLevelLocal }, raceWorldFetch(), sections, startWorkshop);
   return { pilot, drawn, solid, trunks };
 }
@@ -54,7 +54,7 @@ const at = (chainage: number, ahead = 0) => ({ chainage, velocityMps: 0, latency
 
 it('makes every surface, tree and render buffer of a tile exactly as the page does, across a section join', { timeout: 240_000 }, async () => {
   vi.stubGlobal('fetch', raceWorldFetch());
-  const race = await loadRaceWorld(raceWorldFetch()), join = race.sections[1]!.startM;
+  const race = await loadRaceWorldWithTerrains(raceWorldFetch()), join = race.sections[1]!.startM;
   const page = await install(race), port = localWorker(), workshop = new TileWorkshop(port, race.route.length), worker = await install(race, () => workshop);
   try {
     await vi.waitFor(() => { expect(workshop.ready).toBe(true); }, 60_000);
@@ -100,7 +100,7 @@ it('makes every surface, tree and render buffer of a tile exactly as the page do
 
 it('keeps the worker alive on a stretch with a crossing but no ramp pavement (km 9 on, once the end of it for the whole drive)', { timeout: 120_000 }, async () => {
   vi.stubGlobal('fetch', raceWorldFetch());
-  const race = await loadRaceWorld(raceWorldFetch()), port = localWorker(), workshop = new TileWorkshop(port, race.route.length), worker = await install(race, () => workshop);
+  const race = await loadRaceWorldWithTerrains(raceWorldFetch()), port = localWorker(), workshop = new TileWorkshop(port, race.route.length), worker = await install(race, () => workshop);
   try {
     await vi.waitFor(() => { expect(workshop.ready).toBe(true); }, 60_000);
     for (const chainage of [9500, 21000]) expect((await worker.pilot.prepareCoverage(at(chainage))).ready).toBe(true);

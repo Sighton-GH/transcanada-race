@@ -50,13 +50,21 @@ export function stepRegionalWeather(state: WeatherState, dt: number, elapsedS: n
     let draw: number; [state.rng, draw] = nextRandom(state.rng);
     const [clear, fall, fog] = climate.shares; let t = draw * (clear + fall + fog);
     state.target = (t -= clear) < 0 ? 'clear' : (t -= fall) < 0 ? wet : 'fog';
-    [state.rng, draw] = nextRandom(state.rng); state.nextChangeS = elapsedS + 300 + draw * 600; state.windMps = climate.windMps[0] + draw * (climate.windMps[1] - climate.windMps[0]);
+    [state.rng, draw] = nextRandom(state.rng); state.nextChangeS = elapsedS + 300 + draw * 600; state.windTargetMps = climate.windMps[0] + draw * (climate.windMps[1] - climate.windMps[0]);
   }
   // Rain that climbs into the cold falls as snow, and turns back on the way down.
   if ((state.target === 'rain' || state.target === 'snow') && state.target !== wet && Math.abs(climate.temperatureC - SNOW_BELOW_C) > .7) state.target = wet;
+  // The wind builds and drops over half a minute instead of stepping: every other value here ramps.
+  if (state.windTargetMps !== undefined) state.windMps += clamp(state.windTargetMps - state.windMps, -dt * .25, dt * .25);
   const targetIntensity = state.target === 'clear' ? 0 : state.target === 'fog' ? .5 : .25 + .4 * climate.fall;
-  state.intensity += clamp(targetIntensity - state.intensity, -dt * .004, dt * .004);
-  if (state.target !== 'clear' || state.intensity < .02) state.kind = state.target;
+  if (state.kind !== state.target) {
+    // The weather here fades out before the next one arrives, including rain that turns to snow on a cold
+    // climb: switching the kind at full intensity stepped the grip the tyres feel between two physics steps.
+    state.intensity = Math.max(0, state.intensity - dt * .004);
+    if (state.intensity <= 0) state.kind = state.target;
+  } else {
+    state.intensity += clamp(targetIntensity - state.intensity, -dt * .004, dt * .004);
+  }
   state.wetness += clamp((state.kind === 'rain' ? state.intensity : 0) - state.wetness, -dt * (climate.fall < .5 ? .0014 : .0007), dt * .003);
   const desiredFog = state.kind === 'fog' ? state.intensity : state.kind === 'snow' ? state.intensity * .45 : .03;
   state.fog += clamp(desiredFog - state.fog, -dt * .003, dt * .003);

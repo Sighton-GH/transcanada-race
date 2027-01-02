@@ -26,3 +26,25 @@ it('stops well back from a wreck half in its lane, wherever that was heading',()
  const me=car('traffic-1',1000,7.2,7.2,1),wreck=car('traffic-2',1014,10.8,9,0,{incident:{time:0}});
  queueLook(me as never,[me,wreck] as never,route,weather,5);expect(me.targetSpeedMps).toBeLessThan(1);
 });
+import {SNOW_SIGHT_M} from '../src/ai/chain';
+it('loses sight in falling snow, not only to the haze it puts in the air',()=>{
+ // Heavy snow's fog alone leaves 216 m; a rival's driver is down to 58 m in the same snow (driverSight).
+ const hazy=usableSight(.45,0,20,.5),snowing=usableSight(.45,0,20,.5,1);
+ expect(hazy).toBeGreaterThan(200);
+ expect(snowing).toBeLessThan(hazy-150);
+ expect(snowing).toBeLessThanOrEqual(60);
+ expect(usableSight(.45,0,20,.5,0)).toBe(hazy);
+ expect(SNOW_SIGHT_M).toBe(170);
+});
+it('does not slow for a wreck it could not see through the snow, and does for one it could',()=>{
+ const route={length:9000,sample:(z:number)=>({x:0,z,heading:0,grade:0})} as never;
+ const snow={fog:.45,wetness:0,temperatureC:-4,kind:'snow',intensity:1} as never;
+ const car=(id:string,progressM:number,laneOffsetM:number,speedMps:number,more={})=>({id,progressM,laneOffsetM,direction:1,targetSpeedMps:30,initialTargetSpeedMps:30,vehicle:{speedMps,definitionId:'traffic-sedan',position:{x:laneOffsetM,y:0,z:progressM}},...more});
+ const far=car('traffic-1',1000,5.3,25),outOfSight=car('traffic-2',1150,5.3,0,{incident:{time:0}});
+ queueLook(far as never,[far,outOfSight] as never,route,snow,5);
+ expect((far as {sightM?:number}).sightM!).toBeLessThan(60);
+ expect(far.targetSpeedMps).toBe(30);
+ const clear=car('traffic-3',1000,5.3,25),clearRoad=car('traffic-4',1150,5.3,0,{incident:{time:0}});
+ queueLook(clear as never,[clear,clearRoad] as never,route,{fog:.03,wetness:0,temperatureC:18} as never,5);
+ expect((clear as {sightM?:number}).sightM!).toBeGreaterThan(200);
+});

@@ -24,7 +24,7 @@ export interface RenderingProfileFrame {
   finishCallMs: number;
   fenceWaitMs: number;
   fencePolls: number;
-  fenceSignal: 'already-signaled' | 'condition-satisfied';
+  fenceSignal: 'already-signaled' | 'condition-satisfied' | 'timed-out';
   completedMs: number;
   activeIndices: number;
   activeMeshes: number;
@@ -141,7 +141,7 @@ export async function profileRendering(options: RenderingProfileOptions): Promis
         for (const node of selected) node.setEnabled(false);
         await warmup();
         check();
-        await waitForWebGLCompletion(gl, check);
+        await waitForWebGLCompletion(gl, check, 10000, { nudge: true });
         const variant: RenderingProfile['variants'][number] = {
           disabledLayer,
           nodes: selected.map(node => ({ name: node.name, uniqueId: node.uniqueId, locallyEnabledBefore: enabled.get(node)! })),
@@ -158,7 +158,7 @@ export async function profileRendering(options: RenderingProfileOptions): Promis
           const submitted = performance.now(), after = counter.current, resets = counter.count - resetBefore;
           gl.finish();
           const finishedCall = performance.now();
-          const fence = await waitForWebGLCompletion(gl, check);
+          const fence = await waitForWebGLCompletion(gl, check, 10000, { nudge: true });
           const completed = performance.now();
           variant.frames.push({
             frame, atMs: start, submitMs: submitted - start, finishCallMs: finishedCall - submitted, fenceWaitMs: fence.waitMs, fencePolls: fence.polls, fenceSignal: fence.signal, completedMs: completed - start,

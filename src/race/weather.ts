@@ -14,11 +14,20 @@ export function stepWeather(state: WeatherState, dt: number, elapsedS: number, s
     state.target = choices[Math.floor(draw * choices.length)]!;
     [state.rng, draw] = nextRandom(state.rng);
     state.nextChangeS = elapsedS + 300 + draw * 600;
-    state.windMps = 1 + draw * 8;
+    state.windTargetMps = 1 + draw * 8;
   }
+  // The wind builds and drops over half a minute instead of stepping: everything else here ramps too.
+  if (state.windTargetMps !== undefined) state.windMps += clamp(state.windTargetMps - state.windMps, -dt * .25, dt * .25);
   const targetIntensity = state.target === 'clear' ? 0 : .55;
-  state.intensity += clamp(targetIntensity - state.intensity, -dt * .004, dt * .004);
-  if (state.target !== 'clear' || state.intensity < .02) state.kind = state.target;
+  if (state.kind !== state.target) {
+    // The weather here fades out before the next one arrives. Switching the kind while the old intensity was
+    // still high dropped grip by 40% between two physics steps in snow (fog or rain at full strength, then the
+    // snow penalty on the same intensity), which at racing speed is a crash nobody could see coming.
+    state.intensity = Math.max(0, state.intensity - dt * .004);
+    if (state.intensity <= 0) state.kind = state.target;
+  } else {
+    state.intensity += clamp(targetIntensity - state.intensity, -dt * .004, dt * .004);
+  }
   const desiredWetness = state.kind === 'rain' ? state.intensity : 0;
   state.wetness += clamp(desiredWetness - state.wetness, -dt * .0007, dt * .003);
   const desiredFog = state.kind === 'fog' ? state.intensity : state.kind === 'snow' ? state.intensity * .45 : .03;

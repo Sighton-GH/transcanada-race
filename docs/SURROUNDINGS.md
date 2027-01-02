@@ -117,3 +117,4 @@ New drives use `src/race/regional-weather.ts`. Rain, snow, fog and temperature f
 - Trees near the camera keep their leaves in winter until the new tree models are joined.
 - Roads that cross the highway, ramps and signs belong to `src/world/interchanges.ts` and `highway-structures.ts`.
 - Animals and trains do not collide with cars.
+

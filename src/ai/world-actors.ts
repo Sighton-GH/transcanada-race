@@ -1243,6 +1243,16 @@ export class WorldActorManager {
       const actor=this.registered.get(o.id);if(o.standOffM!==undefined||!actor&&!racers.has(o.id)||actor?.status==='disabled')continue;
       users.push({progressM:o.progressM,speedMps:o.speedMps,laneOffsetM:o.laneOffsetM,direction:o.direction,racing:!actor||actor.status==='responding'});
     }
+    // The oncoming traffic without a body counts too: its cars queue at the same line and wait for the same turns, and a light
+    // that cannot see that queue either holds it for good or waves our side into the approach it is already committed to. Ours is
+    // left out: where one lane serves both directions our lane is the shut one, so those cars are parked for good and can never
+    // take a turn, and counting them would hold the other direction at a red for a side that cannot move. Across the road is not
+    // known for a car with no body, and the turns do not ask for it.
+    // Only the ones that are queueing count. A car still rolling through has no body to hold the lane with, and counting a
+    // stream of them holds our side for good: the turn can only change hands when the lane is empty, and a car with no body
+    // is always 'inside' while it rolls, so the light would never come back round. A queue standing at the line is what the
+    // turn needs to see, and a stopped car inside the stretch still marks it occupied below.
+    for(const agent of campaign.traffic.agents)if(agent.direction<0)users.push({progressM:agent.progressM,speedMps:agent.speedMps,laneOffsetM:0,direction:agent.direction,racing:false,bodiless:true});
     closures.updateTurns(users,progressM,elapsedS);
   }
   private obstacleSnapshot(campaign:CampaignState,context:PhysicalAgentContext,at?:RouteProjection):RouteFollowerObstacle[]{

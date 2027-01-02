@@ -77,6 +77,15 @@ Give it part of the road (`300000-400000`) to run several side by side.
 The inventory is a survey list, not a photograph: a sign changed since it was made, or one it leaves out, is
 wrong or missing here too. The exact wording was not compared with street-level pictures sign by sign.
 
+## Wording reviewed and left
+
+Sign faces keep the wording the inventory gives them, abbreviations and all: `Annis Rd`,
+`Cypress Bowl Rd`, `152 St`, `104 Ave`, `Fraser Hwy`, `JCT RTE 5`. Reviewed and left as they
+are: a guide sign on the highway abbreviates rather than spelling a road out, and the face the
+game draws is the face that stands on the road, so writing "Road" where the panel says "Rd"
+would make the sign say something the real one does not. Place names keep their own spelling
+for the same reason.
+
 ## Rendering
 
 Guide signs are drawn once into 768 x 384 slots and small signs into 256 x 256 slots of

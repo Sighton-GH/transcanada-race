@@ -40,7 +40,7 @@ import { energyLeft } from '../src/ai/autopilot-pit';
 import { carriagewayLayout, ROADSIDE_M, twoWayLaneCentres } from '../src/world/carriageway';
 import { stationsForRoute } from '../src/world/fuel-stations';
 import { localVerticalAt } from '../src/world/race-vertical';
-import { loadRaceWorld, type RaceWorld } from '../src/world/race-world';
+import { loadRaceWorldWithTerrains, type RaceWorld } from '../src/world/race-world';
 import { buildRoadChainageSampler } from '../src/world/road-chainage';
 import { buildRoadGeometry, ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 import { tunnelSpanAt, tunnelSpans } from '../src/world/tunnel-lining';
@@ -54,7 +54,7 @@ const out = process.env.TCR_AUTOPILOT_LIVE, trafficLevel = Number(process.env.TC
 function pilotSections(race: RaceWorld): PilotSection[] {
   return race.sections.map(section => ({ route: section.world.route, startM: section.startM, endM: section.endM, offsetM: section.offsetM,
     routeSha256: section.world.manifest.route.sha256, terrainSha256: section.world.manifest.terrain!.sha256, fetch: section.fetch, servedAt: section.leg.servedAt,
-    grading: { waterLevelLocal: section.world.terrain.waterLevelLocal, ground: (x: number, z: number) => section.world.terrain.sampleHeight(x, z) } }));
+    grading: { get waterLevelLocal() { return section.world.terrain?.waterLevelLocal; }, ground: (x: number, z: number) => section.world.terrain?.sampleHeight(x, z) } }));
 }
 
 type ChainageAt = ReturnType<typeof buildRoadChainageSampler>;
@@ -266,7 +266,7 @@ async function drive(race: RaceWorld, roadChainageAt: ChainageAt, id: string, fr
 it.skipIf(!out)('measures watch mode on the streamed race route', async () => {
   vi.stubGlobal('fetch', raceWorldFetch());
   try {
-    const race = await loadRaceWorld(raceWorldFetch()), rows: unknown[] = [], strip = buildRoadGeometry(race.route);
+    const race = await loadRaceWorldWithTerrains(raceWorldFetch()), rows: unknown[] = [], strip = buildRoadGeometry(race.route);
     // As the game's renderer: the continuous road strip measures progress, so a bend's vertices make no jumps.
     const roadChainageAt = buildRoadChainageSampler({ positions: new Float32Array(strip.positions), indices: new Uint32Array(strip.indices) }, strip.samples.map(sample => sample.chainage));
     for (const span of (process.env.TCR_LIVE_SPAN ?? '100:30000').split(',')) for (const id of (process.env.TCR_CARS ?? 'atlas-v16').split(',')) {

@@ -1,7 +1,7 @@
 {
   "schema": "tcr-osm-roadside-report/1",
   "routeId": "nrn-bc-hope-offline-v1",
-  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright Buildings in West Vancouver: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada. Buildings from North Vancouver to Hope: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright. Buildings in West Vancouver: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada. Buildings from North Vancouver to Hope: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
   "sources": [
     {
       "name": "OpenStreetMap (Overpass API)",

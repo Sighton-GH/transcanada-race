@@ -55,6 +55,8 @@ export const DRIVE = {
   settleS: 2.5,
   /** Sideways acceleration counted on to get across, off a straight path, as a share of the tyres' grip. */
   acrossShare: .85,
+  /** Share of that sideways grip the path across the road may ask for: the rest is for holding the bend it is in. */
+  acrossBendShare: .8,
   /** Room kept before and behind another car while crossing its path, and more per m/s of closing speed (seconds). */
   endClearM: 5, endClearS: .12,
   /** Braking behind a car it cannot pass, m/s2 per unit grip. */
@@ -86,6 +88,8 @@ function travel({ other, gainMps2 }: Mover, t: number): number {
 }
 
 export interface FlatOutContext { bypass?:Bypass; progressM: number; endM: number; elapsedS: number; grip?: number; obstacles: readonly RouteFollowerObstacle[]; /** Speed to stay under, slowing now if above it (before a fuel stop). */ maxMps?: number;
+  /** One lane is open through a shared closure here: the path stays in it between these two chainages. */
+  laneRange?: { fromM: number; toM: number; offsetM: number };
   /** The car has all of the autopilot's extra grip, downforce and spring rate (autodrive-help.ts). */
   helped?: boolean }
 export interface FlatOutStep extends RouteFollowerControl { dodging: boolean; pathOffsetM: number }
@@ -191,6 +195,16 @@ export class FlatOutDriver {
         if(context.bypass.vergeM&&weight===1)low[i]=goal-.32;
       }
     }
+    // Through a shared closure's one open lane the path stays in that lane: the closed lane is not a way past.
+    if (context.laneRange) {
+      const { fromM, toM, offsetM } = context.laneRange;
+      for (let i = 0; i < n; i++) {
+        const s = (first + i) * GRID_M;
+        if (s < fromM || s > toM) continue;
+        low[i] = Math.min(Math.max(low[i]!, offsetM - .55), high[i]!);
+        high[i] = Math.max(Math.min(high[i]!, offsetM + .55), low[i]!);
+      }
+    }
     // The path starts where the last one is, or from the car itself after a knock or a hand-back.
     const keep = old && old.first <= first && first + 4 <= old.first + old.n, held = 4;
     const oldAt = (i: number) => old!.offset[first + i - old!.first]!;
@@ -207,6 +221,8 @@ export class FlatOutDriver {
     const lineCurve = make(); for (let i = 1; i < n - 1; i++) lineCurve[i] = (bend[i]! + wish[i - 1]! - 2 * wish[i]! + wish[i + 1]!) / (GRID_M * GRID_M);
     lineCurve[0] = lineCurve[1]!; lineCurve[n - 1] = lineCurve[n - 2]!;
     this.capMps = Infinity; this.nearestGapM = Infinity; this.dodging = false;
+    // Sideways acceleration its tyres can give, pressed down by its wings at that speed.
+    const across = (v: number) => car.mu * (GRAVITY + .5 * 1.225 * def.downforceAreaM2 * car.aero / def.massKg * v * v);
     const movers = this.watch(context, def, speed);
     if (movers.length) {
       const pace = chunkSpeeds(lineCurve), times = make(); let v = Math.max(4, speed);
@@ -215,8 +231,6 @@ export class FlatOutDriver {
         const s = (first + i) * GRID_M - context.progressM;
         if (i > 0 && s > 0) { v = Math.max(4, Math.sqrt(Math.max(0, v * v - 2 * slow * GRID_M)), Math.min(pace[i]!, most, Math.sqrt(v * v + 2 * push * GRID_M))); times[i] = times[i - 1]! + Math.min(GRID_M, s) / v; }
       }
-      // Sideways acceleration its tyres can give, pressed down by its wings at that speed.
-      const across = (v: number) => car.mu * (GRAVITY + .5 * 1.225 * def.downforceAreaM2 * car.aero / def.massKg * v * v);
       let found = this.search(movers, context, def, first, n, times, low, high, wish, bend, offset, speed, across(speed), old);
       if (found.blocked) {
         // It never waits slower than waitMps, so a gap that only opens for a slower car than that is still shut.
@@ -232,7 +246,14 @@ export class FlatOutDriver {
           this.capMps = Math.min(this.capMps, Math.max(0, other.speedMps * other.direction + Math.min(0, gainMps2)) + this.behind(gap - 1, car, standing(other) ? DRIVE.standOffM : 3));
         }
       }
-      if (found.blocked && speed > this.capMps + DRIVE.lateMps) {
+      // In a shared closure's one open lane a car standing ahead is waited behind: there is no way round it in the lane.
+      let heldBehind = false;
+      if (context.laneRange) for (const { other } of movers) {
+        if (!standing(other) || other.direction < 0) continue;
+        const gap = other.progressM - context.progressM - (def.lengthM + other.lengthM) / 2;
+        if (gap > -1 && gap < 140 && Math.abs(other.laneOffsetM - context.laneRange.offsetM) < 2.4) { heldBehind = true; this.capMps = Math.min(this.capMps, this.behind(gap, car, DRIVE.standOffM)); }
+      }
+      if (found.blocked && !heldBehind && speed > this.capMps + DRIVE.lateMps) {
         // Too late to stop behind them (someone closed the gap it was going for): slip through what is left of it, sooner than brake into them.
         const squeezed = this.search(movers, context, def, first, n, times, low, high, wish, bend, offset, speed, across(speed), old, true);
         if (!squeezed.blocked) { found = squeezed; this.capMps = Infinity; }
@@ -378,6 +399,9 @@ export class FlatOutDriver {
     // Where it can be by then: either side of the straight path it is on, by as much as the tyres can bend it.
     const push = D.acrossShare * across; let middle = start[from0]!, before = start[Math.max(0, from0 - 1)]!;
     cost.fill(Infinity); cost[clamp(startCell, 0, cells - 1)] = 0;
+    // Sideways rate it may use: no faster than the tyres can build in one grid step at this speed, and never more
+    // than sidewaysMps. At 370 km/h the old ceiling of two cells a step asked for about 10 m/s across the road,
+    // which is 6 g: the car ran wide out of its dodge at km 563 and off the road.
     const reach = Math.max(1, Math.ceil(D.sidewaysMps * GRID_M / Math.max(6, speed) / cellM));
     for (let i = from0 + 1; i <= last; i++) {
       const ranges = closed[i]!, besides = ranges.filter(r => r.beside), lo = low[i]!, hi = high[i]!, was = old && first + i < old.first + old.n && first + i >= old.first ? old.offset[first + i - old.first]! : wish[i]!;

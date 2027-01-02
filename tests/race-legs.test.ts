@@ -7,7 +7,7 @@ import { FuelStop } from '../src/app/fuel-stop';
 import { raceMetadata, twoWayLanes } from '../src/app/race-route';
 import { createCampaign, stepCampaign, drainCheckpointEvents, type RouteMetadata } from '../src/race';
 import { CHAPTERS } from '../src/race/story';
-import { FIRST_LEG_ID, RACE_FRAME_ORIGIN, RACE_LEGS, RACE_SECTIONS, legById, legWorldFetch, nextLeg, raceFinish, raceHud, racePlaces, raceSectionAt, raceSections } from '../src/race/legs';
+import { FIRST_LEG_ID, RACE_FRAME_ORIGIN, RACE_LEGS, RACE_SECTIONS, legById, legWorldFetch, nextLeg, raceFinish, raceHud, racePlaces, nearestPlace, raceSectionAt, raceSections } from '../src/race/legs';
 import { DIVIDED_FREEWAY_LANES } from '../src/ai/traffic';
 import { createVehicleState } from '../src/vehicles';
 import { twoWayLaneCentres, twoWayLayout, undividedSection } from '../src/world/carriageway';
@@ -132,6 +132,31 @@ describe('G08/G14/G19 the race as one stage along Highway 1', () => {
     expect(legWorldFetch(legById('hope')!, inner)).toBe(inner);
   });
 
+  it('drops the distance once the next place is at hand, so the card does not name the same town twice', () => {
+    // The card headline already says the town; "0.0 km to Boston Bar" underneath it was noise.
+    for (const town of racePlaces(RACE_SECTIONS).slice(1, 4)) {
+      const hud = raceHud(town.startM - 20);
+      expect(hud.place).toBe(town.name);
+      expect(hud.target).toBeUndefined();
+      expect(hud.objective).toBe(`Follow Highway 1 ${raceSectionAt(town.startM).leg.heading}`);
+      expect(hud.objective).not.toMatch(/0\.0 km/);
+    }
+    expect(raceHud(raceFinish().chainageM - 20).target).toBeUndefined();
+    // A hundred metres out the distance is still useful and stays.
+    const ahead = racePlaces(RACE_SECTIONS)[1]!;
+    expect(raceHud(ahead.startM - 100).target).toBe(`0.1 km to ${ahead.name}`);
+  });
+
+  it('names the town the car is nearest, so the place card agrees with the position message', () => {
+    // Between two towns the card used to keep the one already passed (Yale at km 235), while the jump message and the
+    // objective line named the one ahead (Boston Bar). Both now come from nearestPlace().
+    for (const place of racePlaces(RACE_SECTIONS).slice(0, -1)) {
+      const next = racePlaces(RACE_SECTIONS).find(other => other.startM > place.startM)!;
+      const between = place.startM + (next.startM - place.startM) * .75;
+      expect(raceHud(between).place, `at km ${Math.round(between / 1000)}`).toBe(nearestPlace(between, RACE_SECTIONS).name);
+      expect(raceHud(between).place).not.toBe(place.name);
+    }
+  });
   it('shows the place passed, the next checkpoint (a 10 km mark or a place) and the finish on the HUD', () => {
     const hopeM = RACE_SECTIONS[1]!.startM;
     expect(raceHud(200)).toMatchObject({ place: 'Horseshoe Bay', checkpoint: 'NEXT · HOPE 171.1 KM' });

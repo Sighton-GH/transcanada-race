@@ -51,7 +51,9 @@ export class Recorder {
   constructor(private signal:AbortSignal,private notify:(message:string)=>void){
     let enabled=false;
     try{enabled=localStorage.getItem(key)==='1';}catch{/* Private browsing. */}
-    if(enabled||new URLSearchParams(location.search).get('diagnostics')==='log')this.toggle(true);
+    // A link that asks for a log records this page only: it does not change the player's setting.
+    if(enabled)this.toggle(true);
+    else if(new URLSearchParams(location.search).get('diagnostics')==='log')this.toggle(true,false);
     document.addEventListener('keydown',e=>{
       if(!this.active||e.repeat)return;
       if(e.code==='F8'){e.preventDefault();this.mark=true;}
@@ -85,10 +87,10 @@ export class Recorder {
   private show(){
     if(this.badge)this.badge.textContent=this.volatile?'● REC · memory only':'● REC · F8';
   }
-  toggle(on:boolean){
+  toggle(on:boolean,remember=true){
     if(on===this.active)return;
     if(on&&!this.open())return;
-    try{localStorage.setItem(key,on?'1':'0');}catch{this.notify('Recording choice lasts for this tab only.');}
+    if(remember)try{localStorage.setItem(key,on?'1':'0');}catch{this.notify('Recording choice lasts for this tab only.');}
     if(!on){this.stop();return;}
     this.active=true;
     this.rows=new Float64Array(256*stride);
@@ -124,6 +126,14 @@ export class Recorder {
     this.used=0;
   }
   save(){this.flush();this.open()?.postMessage('save');}
+  /** Erase everything recorded so far, here and in this browser, and go on recording if it was on. */
+  clear(){
+    const was=this.active;
+    this.stop();
+    this.open()?.postMessage('clear');
+    if(was)this.toggle(true,false);
+    this.notify('Recorded diagnostics cleared.');
+  }
   private attach(r:GameRenderer){
     this.detach?.();
     const engine:Timers=this.engine=r.engine;

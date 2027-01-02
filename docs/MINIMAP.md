@@ -30,6 +30,12 @@ The HUD's corner map (`src/ui/minimap.ts`) is a canvas drawn up to 30 times a se
   Network), and the streets of the 21 BC towns on Highway 1 that the repository already
   extracts (`assets/geodata/town-polygon-bc-*`): freeways, highways, ramps, arterials and
   collectors everywhere in those towns, local streets within 3 km of a race stage.
+- **Water.** The lakes, rivers and reservoirs beside the corridor from the OpenStreetMap extract the
+  roadside pipeline already saves (`assets/geodata/osm-roadside/<leg>/raw`, the same files
+  `scripts/osm/build-roadside.mjs` reads), as closed rings simplified to 10 m and drawn under the
+  roads in one blue. Big lakes arrive as multipolygons, so the build stitches their outer member
+  ways into rings; the Fraser runs the length of the canyon as one long ring and Shuswap Lake as
+  a multi-armed one. OpenStreetMap contributors, ODbL 1.0, credited with the rest in the asset.
 - **Municipalities.** Official boundaries from *Municipalities – Legally Defined
   Administrative Areas of BC* and the City of Calgary, outlined and named (and filled until the land from above is there). The one
   the car is in is named at the top left of the map.
@@ -41,8 +47,8 @@ The HUD's corner map (`src/ui/minimap.ts`) is a canvas drawn up to 30 times a se
   as flashing blue and red dots.
 - A north pointer, a scale bar in round distances and the zoom name.
 
-Click the map or press **M** (unless M is bound to a driving action) to change the zoom; the
-choice is kept in local storage:
+Click the map, tap it on a touch screen, or press **M** (unless M is bound to a driving action)
+to change the zoom; the choice is kept in local storage:
 
 | Zoom | View |
 | --- | --- |

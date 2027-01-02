@@ -108,7 +108,12 @@ describe('paying for fuel and charge', () => {
   it('says once when a part is half worn and once when it is nearly through, with the price', () => {
     const car = worn(.49), wallet = createWallet(), upkeep = new CarUpkeep(), say = () => { upkeep.before(car); return upkeep.after(car, wallet); };
     expect(say()).toBeNull(); car.wear!.engine = .51; expect(say()).toMatch(/^The engine is half worn\. New parts are cheapest at a fuel stop: about \$[\d,]+\.$/); expect(say()).toBeNull();
-    car.wear!.engine = .81; expect(say()).toMatch(/nearly worn out/); expect(say()).toBeNull();
+    car.wear!.engine = .81; expect(say()).toMatch(/nearly worn out/); expect(say()).toBeNull();  });
+  it('calls an electric car\'s worn engine a motor, and charge rather than fuel', () => {
+    const car = worn(.49, ELECTRIC), wallet = createWallet(), upkeep = new CarUpkeep(), say = () => { upkeep.before(car); return upkeep.after(car, wallet); };
+    say(); car.wear!.engine = .51; expect(say()).toMatch(/^The motor is half worn\. New parts are cheapest at a fuel stop: about \$[\d,]+\.$/);
+    car.wear!.engine = .81; expect(say()).toMatch(/^The motor is nearly worn out and has lost power and uses more charge\./);
+    expect(say()).toBeNull();
     // A restored checkpoint is no news.
     const restored = structuredClone(car); restored.wear!.brakes = .9; upkeep.before(restored); expect(upkeep.after(restored, wallet)).toBeNull();
   });

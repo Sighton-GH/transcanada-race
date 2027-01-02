@@ -1,4 +1,5 @@
 import { BARRIER_MEDIAN_GAP_M, crossSection, type CrossSection } from './carriageway';
+import { SURVEY } from './generated/lane-survey';
 import { WEST, WEST_STEP_M, type WestStretch } from './generated/westbound';
 import { westWidth } from './lane-survey';
 import { levelAcross } from './race-vertical';
@@ -38,16 +39,64 @@ interface WestProfile {
   pavedOuterM: number;
   vergeOuterM: number;
   structure: 'bridge' | 'tunnel' | 'road';
+  /** Interpolated across a gap in the westbound line, not read from a stretch of its own. */
+  bridged: boolean;
 }
 const blankProfile = (): WestProfile => ({
-  width: 0, centreM: 0, gapM: 0, blend: 0, lift: 0, pavedInnerM: 0, pavedOuterM: 0, vergeOuterM: 0, structure: 'road',
+  width: 0, centreM: 0, gapM: 0, blend: 0, lift: 0, pavedInnerM: 0, pavedOuterM: 0, vergeOuterM: 0, structure: 'road', bridged: false,
 });
 
-/** Puts the profile of `westboundProfile` into `out`, and says whether there is one. */
+/** A gap in the westbound line between two stretches is bridged when it is longer than the two
+ * stretches' own tie-ins (200 m each) and no longer than this: the road is divided there and the
+ * other direction still needs a carriageway to drive on (km 435.0 to 436.7 at the Highway 5
+ * merge, 1.6 km between two stretches). A shorter gap is where the two tie-ins already meet, and
+ * a gap with a stretch on one side only is where a divided stretch ends; both stay as they are. */
+const BRIDGE_GAP_M = 2000, BRIDGE_GAP_MIN_M = 400;
+
+/** The stretches either side of a gap in the westbound line, and how far across it a chainage lies. */
+function gapAround(id: string, chainage: number) {
+  const list = WEST[id];
+  if (!list) return;
+  let before: WestStretch | undefined, after: WestStretch | undefined;
+  for (const r of list) {
+    if (r.last < chainage && (!before || r.last > before.last)) before = r;
+    if (r.first > chainage && (!after || r.first < after.first)) after = r;
+  }
+  if (!before || !after) return;
+  const gapM = after.first - before.last;
+  if (gapM < BRIDGE_GAP_MIN_M || gapM > BRIDGE_GAP_M) return;
+  // Only across a stretch the lane survey calls divided: on a two-way road there is no other
+  // carriageway to draw, however the map's ways are split.
+  if (!(SURVEY[id]?.divided ?? []).some(([a, b]) => before!.last >= a - 1 && after!.first <= b + 1)) return;
+  return { before, after, t: (chainage - before.last) / Math.max(1, after.first - before.last) };
+}
+
+/** Puts the profile of `westboundProfile` into `out`, and says whether there is one. Across a gap
+ * in the westbound line the two stretches either side are interpolated, so the carriageway runs
+ * on without a hole or a step. */
 function readProfile(id: string, s: number, eastWidth: number | undefined, out: WestProfile): boolean {
-  const section = sectionRefAt(id, s), chainage = section ? s - section.offsetM : s;
-  const stretch = westStretchAt(section ? section.routeId : id, chainage);
-  if (!stretch) return false;
+  const section = sectionRefAt(id, s), chainage = section ? s - section.offsetM : s, routeId = section ? section.routeId : id;
+  const stretch = westStretchAt(routeId, chainage);
+  if (stretch) { readStretch(stretch, chainage, id, s, eastWidth, out); return true; }
+  const gap = gapAround(routeId, chainage);
+  if (!gap) return false;
+  // The two stretches' own ends, so the bridged carriageway meets each of them without a step:
+  // they tie in to the mirrored road there, and the bridge runs between the two tie-ins.
+  const a = scratch.gapBefore, b = scratch.gapAfter, t = gap.t;
+  readStretch(gap.before, gap.before.last, id, s, eastWidth, a);
+  readStretch(gap.after, gap.after.first, id, s, eastWidth, b);
+  const mix = (x: number, y: number) => x + (y - x) * t;
+  out.width = mix(a.width, b.width); out.centreM = mix(a.centreM, b.centreM); out.gapM = mix(a.gapM, b.gapM);
+  out.blend = mix(a.blend, b.blend); out.lift = mix(a.lift, b.lift);
+  out.pavedInnerM = mix(a.pavedInnerM, b.pavedInnerM); out.pavedOuterM = mix(a.pavedOuterM, b.pavedOuterM);
+  out.vergeOuterM = mix(a.vergeOuterM, b.vergeOuterM);
+  out.structure = t < .5 ? a.structure : b.structure;
+  out.bridged = true;
+  return true;
+}
+
+/** One stretch's profile at a chainage inside it. */
+function readStretch(stretch: WestStretch, chainage: number, id: string, s: number, eastWidth: number | undefined, out: WestProfile): void {
   const station = (chainage - stretch.first) / WEST_STEP_M;
   const i = Math.min(Math.floor(station), stretch.apart.length - 2);
   const t = station - i;
@@ -70,7 +119,7 @@ function readProfile(id: string, s: number, eastWidth: number | undefined, out: 
   out.pavedOuterM = centreM - west.pavedRightM;
   out.vergeOuterM = centreM - west.vergeRightM;
   out.structure = structure === 1 ? 'bridge' : structure === 2 ? 'tunnel' : 'road';
-  return true;
+  out.bridged = false;
 }
 
 /** Rows are normal cuts across two distinct OSM lines. Distances in the
@@ -94,7 +143,7 @@ export function westRise(route: WorldRoute, s: number, p: Pick<WestProfile, 'lif
 
 /** Working values of the two functions below. They are asked for thousands of times a second by the oncoming traffic, and new objects each time were almost half of all the garbage of a drive. */
 const place = () => ({ x: 0, y: 0, z: 0, width: 0 });
-const scratch = { profile: blankProfile(), beside: blankProfile(), own: place(), before: place(), after: place(), here: place(), a: place(), b: place() };
+const scratch = { profile: blankProfile(), beside: blankProfile(), gapBefore: blankProfile(), gapAfter: blankProfile(), own: place(), before: place(), after: place(), here: place(), a: place(), b: place() };
 
 function centre(route: WorldRoute, s: number, p: WestProfile, out: { x: number; y: number; z: number }) {
   const { own, before: a, after: b } = scratch;

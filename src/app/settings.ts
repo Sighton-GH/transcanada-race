@@ -31,6 +31,8 @@ export interface Settings {
   reducedMotion: boolean; textScale: number; targetFps: number; master: number; engine: number; environment: number;
   music: number; siren: number; vehicles: number; ui: number; muted: boolean; reducedAudio: boolean; audioCaptions: boolean; musicEnabled: boolean; deadzone: number; invertSteering: boolean;
   abs: boolean; traction: boolean; stability: boolean; automatic: boolean; steeringHelp: boolean;
+  /** The one-time notices a first drive gives (src/app/first-drive-hint.ts, checkpoint-notice.ts, drive-hints.ts): each can be dropped alone. */
+  hintFirstDrive: boolean; hintCheckpoint: boolean; hintEnergy: boolean; hintDamage: boolean;
   /** Flat-out corner assist (src/ai/corner-assist.ts): with the gas held, the car eases off just enough for the bend ahead. */
   cornerAssist: boolean;
   /** The speed the autopilot holds where the road allows it, in km/h; 0 is as fast as it can. */
@@ -41,7 +43,7 @@ export interface Settings {
 }
 export function defaultSettings(): Settings {
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return {version:1,quality:'Auto',api:'auto',renderScale:1,renderDistanceM:0,resolutionLines:0,fov:65,cameraShake:!reduced,wreckSlowMotion:true,reducedMotion:reduced,textScale:1,targetFps:60,master:0.65,engine:0.65,environment:0.5,music:0.22,siren:0.25,vehicles:0.55,ui:0.35,muted:false,reducedAudio:false,audioCaptions:true,musicEnabled:true,deadzone:0.12,invertSteering:false,abs:true,traction:true,stability:true,automatic:true,steeringHelp:true,cornerAssist:true,autopilotKmh:0,touchSteering:'pad',touchSensitivity:1,bindings:{...DEFAULT_BINDINGS}};
+  return {version:1,quality:'Auto',api:'auto',renderScale:1,renderDistanceM:0,resolutionLines:0,fov:65,cameraShake:!reduced,wreckSlowMotion:true,reducedMotion:reduced,textScale:1,targetFps:60,master:0.65,engine:0.65,environment:0.5,music:0.22,siren:0.25,vehicles:0.55,ui:0.35,muted:false,reducedAudio:false,audioCaptions:true,musicEnabled:true,deadzone:0.12,invertSteering:false,abs:true,traction:true,stability:true,automatic:true,steeringHelp:true,hintFirstDrive:true,hintCheckpoint:true,hintEnergy:true,hintDamage:true,cornerAssist:true,autopilotKmh:0,touchSteering:'pad',touchSensitivity:1,bindings:{...DEFAULT_BINDINGS}};
 }
 export function validateSettings(input: unknown): Settings {
   const out=defaultSettings();
@@ -53,7 +55,7 @@ export function validateSettings(input: unknown): Settings {
   if(['pad','buttons'].includes(v.touchSteering as string)) out.touchSteering=v.touchSteering as TouchSteering;
   const bounds: Record<string,[number,number]>={renderScale:[0.5,1.5],fov:[45,95],textScale:[0.85,1.4],targetFps:[0,144],master:[0,1],engine:[0,1],environment:[0,1],music:[0,1],siren:[0,1],vehicles:[0,1],ui:[0,1],deadzone:[0,0.4],touchSensitivity:[0.5,2]};
   for(const [key,[min,max]] of Object.entries(bounds)) if(typeof v[key]==='number'&&Number.isFinite(v[key])) (out as unknown as Record<string,unknown>)[key]=Math.min(max,Math.max(min,v[key] as number));
-  for(const key of ['cameraShake','wreckSlowMotion','reducedMotion','muted','reducedAudio','audioCaptions','musicEnabled','invertSteering','abs','traction','stability','automatic','steeringHelp','cornerAssist'] as const) if(typeof v[key]==='boolean') out[key]=v[key];
+  for(const key of ['cameraShake','wreckSlowMotion','reducedMotion','muted','reducedAudio','audioCaptions','musicEnabled','invertSteering','abs','traction','stability','automatic','steeringHelp','cornerAssist','hintFirstDrive','hintCheckpoint','hintEnergy','hintDamage'] as const) if(typeof v[key]==='boolean') out[key]=v[key];
   // 0 is automatic; anything set by hand stays within what can be drawn.
   if(typeof v.renderDistanceM==='number'&&v.renderDistanceM>0&&Number.isFinite(v.renderDistanceM))out.renderDistanceM=Math.min(RENDER_DISTANCE_M.max,Math.max(RENDER_DISTANCE_M.min,Math.round(v.renderDistanceM)));
   if(typeof v.resolutionLines==='number'&&v.resolutionLines>0&&Number.isFinite(v.resolutionLines))out.resolutionLines=Math.min(RESOLUTION_LINES.max,Math.max(RESOLUTION_LINES.min,Math.round(v.resolutionLines)));
@@ -79,7 +81,22 @@ export function arrowAlternateConflict(action:Action,code:string):Action|null {
   return built&&built!==action?built:null;
 }
 const SETTINGS_KEY='transcanada-race:settings:v1';
-export function loadSettings():Settings {try{return validateSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null'));}catch{return defaultSettings();}}
+/** The saved settings exactly as they were written, so a repair can be told from what the player chose (movedBindings). */
+export function loadStoredSettings():unknown {try{return JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null');}catch{return defaultSettings();}}
+export function loadSettings():Settings {return validateSettings(loadStoredSettings());}
+/** The player's own bindings that a repair moved because an arrow key always drives (validateSettings). */
+export function movedBindings(stored:unknown,settings:Settings):{action:Action;was:string;now:string}[] {
+  const saved=(stored as {bindings?:Record<string,unknown>}|null)?.bindings;
+  if(!saved||typeof saved!=='object')return [];
+  const moved:{action:Action;was:string;now:string}[]=[];
+  for(const action of Object.keys(DEFAULT_BINDINGS) as Action[]){
+    const was=saved[action];
+    if(typeof was!=='string'||!BINDABLE.test(was)||!arrowAlternateConflict(action,was))continue;
+    const now=settings.bindings[action];
+    if(now!==was)moved.push({action,was,now});
+  }
+  return moved;
+}
 export function saveSettings(settings:Settings):boolean {try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(validateSettings(settings)));return true;}catch{return false;}}
 const KEY_NAMES:Record<string,string>={ShiftLeft:'Shift',ShiftRight:'Right Shift',Space:'Space',Escape:'Esc',Equal:'+',Minus:'−',BracketLeft:'[',BracketRight:']',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'};
 let layoutLabels:ReadonlyMap<string,string>|null=null;

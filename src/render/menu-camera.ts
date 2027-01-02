@@ -26,7 +26,7 @@ export function solveMenuCameraPose(input:{vehiclePosition:MenuCameraPoint;headi
 /** On an upright phone the garage covers the lower part of the screen: the car from the side, above it. */
 export function solveGarageCameraPose(input:{vehiclePosition:MenuCameraPoint;heading:number;arcRadians:number}):MenuCameraPose{
  const {x,y,z}=input.vehiclePosition; // A Vector3 keeps these behind accessors, which a spread leaves out.
- return poseFrom(input,input.heading+Math.PI+.95+input.arcRadians,12.5,2.8,{x,y:y-3.7,z});
+ return poseFrom(input,input.heading+Math.PI+.95+input.arcRadians,13.2,2.8,{x,y:y-3.7,z});
 }
 function poseFrom(input:{vehiclePosition:MenuCameraPoint},azimuth:number,horizontalDistance:number,heightM:number,aim:MenuCameraPoint):MenuCameraPose{
  const vehicle=new Vector3(input.vehiclePosition.x,input.vehiclePosition.y,input.vehiclePosition.z);

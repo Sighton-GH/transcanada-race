@@ -43,7 +43,7 @@ describe('G05/G07 the car', () => {
     s.speedMps = def.boostedEnvelopeMps + 1; s.nitro = 80; stepVehicle(s, { ...IDLE_INPUT, throttle: 1, nitro: true });
     expect(s.nitroActive).toBe(false); expect(s.nitro).toBeGreaterThanOrEqual(80);
     s.speedMps = 40; s.engineRpm = def.redlineRpm * 1.05;
-    expect(nitroGauge(s, { held: true, throttleHeld: true })).toMatchObject({ state: 'blocked', label: 'NITRO · REV LIMIT' });
+    expect(nitroGauge(s, { held: true, throttleHeld: true })).toMatchObject({ state: 'blocked', label: 'REV LIMIT' });
   });
   it('leaves reverse on the lightest gas a thumb can give', () => {
     const d = new DriveDirection(); for (let t = 0; t < .5; t += dt) d.apply({ throttle: 0, brake: 1 }, 0, dt); expect(d.reverse).toBe(true);

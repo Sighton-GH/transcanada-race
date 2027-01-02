@@ -31,6 +31,20 @@ describe('sky model', () => {
     expect(blueness(haze)).toBeLessThan(blueness(noon));
     expect(Math.min(...haze)).toBeGreaterThan(Math.min(...noon));
   });
+  it('keeps the warmth round a low sun and leaves the rest of the sky cool', () => {
+    // Before this, Rayleigh scattered the sun's reddened light the same way in every direction and the multiple
+    // scattering that cools the sky switched off at low sun, so the whole ring round the horizon was brown at three
+    // degrees and purple at the horizon. The glow stays warm; the sky away from it is blue.
+    for (const deg of [0, 2, 4]) {
+      const sun = sunAt(deg), toward = skyRadiance({ x: 1, y: .03, z: 0 }, sun), away = skyRadiance({ x: -1, y: .03, z: 0 }, sun), awayHigh = skyRadiance({ x: -1, y: .17, z: 0 }, sun);
+      expect(toward[0]!, `warm toward a ${deg} degree sun`).toBeGreaterThan(toward[2]! * (deg ? 4 : 2.5));
+      expect(away[2]!, `cool away from a ${deg} degree sun`).toBeGreaterThan(away[0]! * 1.3);
+      expect(awayHigh[2]!).toBeGreaterThan(awayHigh[0]! * 1.4);
+    }
+    // A high sun and the night are as they were: this changes the hour round sunrise and sunset only.
+    expect(blueness(skyRadiance(up, sunAt(60)))).toBeGreaterThan(2.5);
+    expect(Math.max(...skyRadiance(up, sunAt(-20)))).toBeLessThan(.02);
+  });
   it('dims to a dark night sky and keeps every value finite', () => {
     for (const deg of [-30, -10, -2, 0, 2, 10, 45, 89]) for (const dir of [up, { x: 0.8, y: 0.1, z: 0.59 }, { x: -1, y: 0, z: 0 }, { x: 0, y: -0.5, z: 0.87 }]) {
       for (const v of skyRadiance(dir, sunAt(deg), 1.5, 0.3)) expect(Number.isFinite(v) && v >= 0).toBe(true);
@@ -324,5 +338,24 @@ describe('atmosphere on the renderer scene', () => {
     expect(Math.max(...atmosphere.sunLight)).toBeLessThan(0.02);
     atmosphere.update({ sun: sunAt(3), overcast: 0, fog: 0, rain: 0, timeS: 30, season: 'summer' });
     expect(atmosphere.sunColour[2]).toBeLessThan(0.3);
+  });
+  it('carries the clouds with the weather\'s wind, which the rain and the trees already follow', () => {
+    // 60 s of drive, a second a step: what the clouds are drawn at, from the uniform the dome binds.
+    const places = (wind: number) => {
+      const { atmosphere } = fixture(), drawn: number[][] = [];
+      const stand = { updateFloat4: (name: string, x: number, z: number) => { if (name === 'skyPlace') drawn.push([x, z]); }, updateFloat3: () => {}, updateFloat2: () => {}, updateFloat: () => {}, setTexture: () => {} };
+      atmosphere.setQuality(QUALITY.High);
+      for (let second = 0; second <= 60; second++) {
+        atmosphere.update({ sun: sunAt(50), overcast: 0, fog: 0, rain: 0, timeS: second, season: 'summer', focus: { x: 0, z: 0 }, wind });
+        (Reflect.get(atmosphere, 'dome') as { bind(to: unknown): void }).bind(stand);
+      }
+      return drawn;
+    };
+    const drift = (drawn: number[][]) => drawn.at(-1)![0]! - drawn[0]![0]!;
+    const calm = drift(places(0)), gale = drift(places(12));
+    // No wind: the clouds' own pace, 9 m/s. A 12 m/s wind takes 45% of itself with them, as it does with the rain.
+    expect(calm).toBeCloseTo(60 * 9, 3);
+    expect(gale).toBeCloseTo(60 * (9 + 12 * .45), 3);
+    expect(gale - calm).toBeGreaterThan(200);
   });
 });

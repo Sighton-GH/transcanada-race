@@ -106,6 +106,10 @@ export function buildParameterProvenance(
         }
         let note = sourced ? fact.note : (estimateNotes[parameter] ??
           'Original archetype configuration; no numeric calibration or manufacturer control implementation is implied.');
+        if (!sourced && parameter === 'batteryCapacityKwh' && (definition.id === 'aurora-e' || definition.id === 'vesper-e')) {
+          const referencePack = dossier.parameterFacts.batteryCapacityKwh?.value;
+          note = `Reference pack ${referencePack} kWh. The game runs ${value} kWh so the car crosses the stage between charging stops like the petrol cars; the reference figure stays in the vehicle's reference notes.`;
+        }
         if (!sourced && definition.id === 'aurora-e' && parameter === 'finalDrive') {
           note = 'Equivalent reduction = published 13430 Nm wheel torque / (2340 Nm motor torque × estimated 0.95 efficiency). This is estimated aggregate gearing, not a published ratio.';
         }

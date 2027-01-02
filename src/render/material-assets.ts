@@ -2,20 +2,20 @@
 export const MATERIAL_ASSETS = {
   "clean_asphalt": {
     "widthMetres": 2.1,
-    "diffuse": "/art/materials/clean_asphalt-diffuse-ddf9224e9cfa3eb2.jpg",
-    "normal": "/art/materials/clean_asphalt-normal-99cdf6b6f0b8a319.jpg",
-    "arm": "/art/materials/clean_asphalt-arm-dedb9a28ebadd284.jpg"
+    "diffuse": "/art/materials/clean_asphalt-diffuse-23e593c91ab522cc.webp",
+    "normal": "/art/materials/clean_asphalt-normal-b1b2c08bb3692646.webp",
+    "arm": "/art/materials/clean_asphalt-arm-2b65e33f5f0ea9c1.webp"
   },
   "forrest_ground_01": {
     "widthMetres": 2.0,
-    "diffuse": "/art/materials/forrest_ground_01-diffuse-3dd6875cb3908e02.jpg",
-    "normal": "/art/materials/forrest_ground_01-normal-32528a7cdee962cc.jpg",
+    "diffuse": "/art/materials/forrest_ground_01-diffuse-2343a5f7dfbe1530.webp",
+    "normal": "/art/materials/forrest_ground_01-normal-0e96f0b38490b6d9.webp",
     "arm": "/art/materials/forrest_ground_01-arm-22eb09a2ed951377.jpg"
   },
   "gravel_ground_01": {
     "widthMetres": 3.0,
-    "diffuse": "/art/materials/gravel_ground_01-diffuse-c3a12b0e3a939991.jpg",
-    "normal": "/art/materials/gravel_ground_01-normal-3a832b27276d1457.jpg",
-    "arm": "/art/materials/gravel_ground_01-arm-cf78bb8dd9c00798.jpg"
+    "diffuse": "/art/materials/gravel_ground_01-diffuse-e32e64866559d012.webp",
+    "normal": "/art/materials/gravel_ground_01-normal-160e02fc7a39ad59.webp",
+    "arm": "/art/materials/gravel_ground_01-arm-36aee36e82b278d8.webp"
   }
 } as const;

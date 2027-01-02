@@ -56,7 +56,9 @@ describe('shared lighting shaders', () => {
     // SHA-256 of the complete 48 x 40 RGBA tables with the darker night floor, calculated independently per ray using skyRadiance.
     const cases = [
       [{ x: .48, y: .8, z: .36 }, 1.06, 0, 'f3b499d7501fb96859004f8f40b165145dc8eb0d1aa42262e516d4be1f1c8042'],
-      [{ x: .96, y: .08, z: -.268 }, 1.1, .22, '2c336caa4b66d297580f2ec41abb18c511b009853800a92c512cdd445b67f017'],
+      // The low-sun table changed with the twilight fix in sky-model.ts (the sky away from a low sun is cool now);
+      // the other three are untouched, which is the check that the day and the night did not move.
+      [{ x: .96, y: .08, z: -.268 }, 1.1, .22, '2f527642a91fcb78d8ef91a25f7f285d1cda0f49edbe3b3748fcfd56e1166eed'],
       [{ x: .1, y: -.82, z: .563 }, 1.4, .85, 'd9c21d718d412c53429d729b2ded2e2ec6490d011887fc019cc582e8899dd522'],
       [{ x: 0, y: 1, z: 0 }, 2.7, 1, 'f4f6b2f3a0ce5c1538856683a8faa9033046872b211787221207df238a6974d8'],
     ] as const;

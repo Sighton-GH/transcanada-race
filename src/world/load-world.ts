@@ -41,6 +41,23 @@ function validateWorldBootstrap(manifest: WorldManifest, route: WorldRoute, terr
   if (Math.abs(route.length - manifest.totalLength) > 0.01 || route.fullRouteComplete !== manifest.fullRouteComplete) throw new Error('World manifest coverage mismatch');
 }
 
+/** A package's manifest and route, without its bootstrap terrain. */
+export interface WorldShell { manifest: WorldManifest; route: WorldRoute }
+
+/**
+ * Reads a package's manifest and route only. The joined race route needs every section's road to build the joined
+ * route, but a section's bootstrap terrain is only used to grade that section's own tiles, so the sections beyond the
+ * first fetch it when their first tile is installed (src/world/race-world.ts).
+ */
+export async function loadWorldShell(fetcher: typeof fetch = fetch, development?: DevelopmentWorld): Promise<WorldShell> {
+  const manifest = await loadWorldManifest(fetcher, development);
+  const route = await loadWorldRoute(fetcher, manifest, development);
+  if (route.id !== manifest.route.id) throw new Error('World route identity mismatch');
+  if (!Number.isFinite(manifest.totalLength) || !Number.isFinite(route.length)) throw new Error('Non-finite world bootstrap value');
+  if (Math.abs(route.length - manifest.totalLength) > 0.01 || route.fullRouteComplete !== manifest.fullRouteComplete) throw new Error('World manifest coverage mismatch');
+  return { manifest, route };
+}
+
 export async function loadWorld(fetcher: typeof fetch = fetch, development?: DevelopmentWorld): Promise<LoadedWorld> {
   const manifest = await loadWorldManifest(fetcher, development);
   const [route, terrain] = await Promise.all([loadWorldRoute(fetcher, manifest, development), loadWorldTerrain(fetcher, manifest, development)]);

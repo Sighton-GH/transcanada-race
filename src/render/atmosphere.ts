@@ -19,7 +19,7 @@ import type {Material} from '@babylonjs/core/Materials/material';
 import {drawOrder,type DrawPlace} from './draw-order';
 import {daylight,MOONRISE,horizonHaze,skyRadiance,skySampler,sunLight,type Rgb,type Vec3Like} from './sky-model';
 import {ToHalfFloat} from '@babylonjs/core/Misc/textureTools';
-import {SkyDome,SKY_LIGHT} from './look/sky-dome';
+import {cloudDriftStep,SkyDome,SKY_LIGHT} from './look/sky-dome';
 import type {MirrorPlace} from './look/mirror-grass';
 import {SceneWater} from './look/water';
 
@@ -47,7 +47,8 @@ export interface AtmosphereState {sun:Vec3Like;overcast:number;fog:number;rain:n
  /** Where the camera's far land is centred, in route-frame metres (the player car). */
  focus?:{x:number;z:number};
  /** Share of the ground around that is white, 0 to 1: it lights everything from below. */
- snow?:number;/** Snow of the weather of the hour on the ground, 0 to 1. */fallen?:number}
+ snow?:number;/** Snow of the weather of the hour on the ground, 0 to 1. */fallen?:number;
+ /** Wind of the weather, metres a second: it carries the clouds as it carries the rain. */wind?:number}
 
 /**
  * Sky, clouds, sun and the distant land. Everything far is drawn by a second camera into a
@@ -71,6 +72,8 @@ export class Atmosphere {
  /** How dark the shade of single clouds on the land is (look/scene-light.ts). */cloudShade=0;
  private measuredOvercast=-1;private measuredRain=-1;private measuredFog=-1;
  private density={hazePerM:CLEAR_HAZE_PER_M,fogPerM:0};
+ /** How far the weather's wind has carried the clouds, metres, and the drive clock it was last stepped from. */
+ private cloudDrift={x:0,z:0};private driftClock:number|null=null;
  constructor(private readonly scene:Scene,parent:TransformNode,route:WorldRoute){
   this.dome=new SkyDome(scene);
   this.sky=this.round('atmospheric-sky',this.dome.material);
@@ -158,7 +161,10 @@ export class Atmosphere {
    this.snowy=snowy;this.sunDir.set(sun.x,sun.y,sun.z);this.measuredOvercast=overcast;this.measuredFog=fog;this.measuredRain=rain;
    this.measureLight(state,turbidity,overcast,snowy);
   }
-  this.dome.update({sun,turbidity,overcast,sunColour:this.sunLight,skyColour:this.skyLight,haze:this.haze,hazePerM:this.density.hazePerM,x:state.focus?.x??0,z:state.focus?.z??0,timeS:state.timeS,night:this.night*this.night,fog:Math.min(1,Math.max(0,fog-.06)*2.6)});
+  // The clouds go where the wind takes them, a step at a time from the drive's own clock: a wind that ramps never jerks them, and a seek moves them a metre or two.
+  const since=this.driftClock===null?0:Math.max(0,Math.min(1,state.timeS-this.driftClock));this.driftClock=state.timeS;
+  this.cloudDrift=cloudDriftStep(this.cloudDrift,state.wind??0,since);
+  this.dome.update({sun,turbidity,overcast,sunColour:this.sunLight,skyColour:this.skyLight,haze:this.haze,hazePerM:this.density.hazePerM,x:state.focus?.x??0,z:state.focus?.z??0,timeS:state.timeS,night:this.night*this.night,fog:Math.min(1,Math.max(0,fog-.06)*2.6),drift:this.cloudDrift});
   const water=SceneWater.find(this.scene);
   if(water)water.paintSky(sun,turbidity,overcast,fog,this.haze,SKY_LIGHT,this.sunDir.applyRotationQuaternion(this.orientation));
   const haze=this.haze;if(this.target)this.target.clearColor.set(haze[0],haze[1],haze[2],1);

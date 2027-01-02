@@ -14,7 +14,7 @@ import { expect, it, vi } from 'vitest';
 import { WorldStreamingPilot, type PilotSection } from '../src/app/world-streaming-pilot';
 import type { SurfaceMesh } from '../src/render/world';
 import type { Vec3 } from '../src/world/geodesy';
-import { loadRaceWorld, type RaceWorld } from '../src/world/race-world';
+import { loadRaceWorldWithTerrains, type RaceWorld } from '../src/world/race-world';
 import { roadSignsFor, type PlacedSign } from '../src/world/road-signs';
 import { SurfaceSampler } from '../src/world/surface-sampler';
 import { raceWorldFetch } from './support/race-world-fetch';
@@ -27,13 +27,13 @@ const SAMPLE = [1500, 11000, 24500, 30400, 48500, 65000, 170000, 196500, 442500,
 function pilotSections(race: RaceWorld): PilotSection[] {
   return race.sections.map(section => ({ route: section.world.route, startM: section.startM, endM: section.endM, offsetM: section.offsetM,
     routeSha256: section.world.manifest.route.sha256, terrainSha256: section.world.manifest.terrain!.sha256, fetch: section.fetch, servedAt: section.leg.servedAt,
-    grading: { waterLevelLocal: section.world.terrain.waterLevelLocal, ground: (x: number, z: number) => section.world.terrain.sampleHeight(x, z) } }));
+    grading: { get waterLevelLocal() { return section.world.terrain?.waterLevelLocal; }, ground: (x: number, z: number) => section.world.terrain?.sampleHeight(x, z) } }));
 }
 interface Built { anchor: Vec3; mesh: Partial<Record<string, SurfaceMesh>> }
 
 it('stands every sign clear of the ground, pavement, structures and buildings', { timeout: 3 * 3600_000 }, async () => {
   vi.stubGlobal('fetch', raceWorldFetch());
-  const race = await loadRaceWorld(raceWorldFetch()), { route, manifest } = race;
+  const race = await loadRaceWorldWithTerrains(raceWorldFetch()), { route, manifest } = race;
   const signs = new Map<string, PlacedSign>();
   for (const [i, section] of race.sections.entries()) for (const sign of roadSignsFor(section.world.route)) {
     const s = sign.chainage + section.offsetM;

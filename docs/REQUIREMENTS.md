@@ -253,6 +253,10 @@ The mapped implementation and existing tests are audit leads, not certificates. 
 | G08.08 | Focus, hidden-tab and menu changes pause and clear stuck inputs | NOT RUN | browser |
 | G08.09 | Browser shortcuts/fullscreen exit and keyboard menu navigation remain usable | NOT RUN | browser |
 
+> Controller play was exercised in a browser on 31 December 2026 with a standard-mapping pad faked in headless Chrome: D-pad focus, A to
+> activate, stick steering, trigger throttle and Start to pause all worked (`KNOWN-ISSUES.md`). That is software rendering with a faked
+> pad, so G08.03 stays BLOCKED until real hardware, a wheel and the dead zone and invert-steering settings are checked.
+
 ### G09 — Opponents
 
 | Criterion | Independently observable acceptance | Status | Evidence required |

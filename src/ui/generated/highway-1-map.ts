@@ -3,17 +3,20 @@
 import type { MapAssetDescriptor } from '../minimap-data';
 
 export const HIGHWAY_1_MAP: MapAssetDescriptor = {
- "url": "/map/highway-1-map-8188bf425ae2a02d.json",
- "sha256": "8188bf425ae2a02d661f4339c7fb449c72c9d380c4ee486a74e1ff14a9c50ce6",
- "bytes": 967069,
+ "url": "/map/highway-1-map-51b40eab6849b2ec.json",
+ "sha256": "51b40eab6849b2ecf7d8b90c85ee349b2c334f7285a449182aba648840c5bd3a",
+ "bytes": 1152344,
  "attribution": [
   "Roads: adapted from Statistics Canada, National Road Network (British Columbia, Alberta). Contains information licensed under the Open Government Licence – Canada.",
   "Town streets: adapted from Statistics Canada, National Road Network, British Columbia. Contains information licensed under the Open Government Licence – Canada.",
   "Municipal boundaries in British Columbia: Municipalities – Legally Defined Administrative Areas of BC. Contains information licensed under the Open Government Licence – British Columbia.",
   "City of Calgary boundary: Contains information licensed under the Open Government Licence – City of Calgary.",
-  "Community names: Statistics Canada, National Road Network place names, and BC Geographical Names for the stage checkpoints."
+  "Community names: Statistics Canada, National Road Network place names, and BC Geographical Names for the stage checkpoints.",
+  "Water: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright"
  ],
  "counts": {
+  "water": 497,
+  "waterVertices": 23636.5,
   "roads": 23904,
   "roadVertices": 74325,
   "areas": 92,

@@ -169,6 +169,66 @@ export function labelPoint(rings) {
   return best?.at ?? [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
 }
 
+const samePoint = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+/** Joins a multipolygon's outer member ways end to end into rings (an unclosed run is dropped). */
+function stitchRings(members) {
+  const pieces = members.filter(m => m.type === 'way' && m.role !== 'inner' && (m.geometry?.length ?? 0) >= 2).map(m => m.geometry.map(p => [p.lon, p.lat]));
+  const rings = [], used = new Set();
+  for (let i = 0; i < pieces.length; i++) {
+    if (used.has(i)) continue;
+    let ring = pieces[i].slice(); used.add(i);
+    for (let grew = true; grew && !samePoint(ring[0], ring.at(-1));) {
+      grew = false;
+      for (let j = 0; j < pieces.length; j++) {
+        if (used.has(j)) continue;
+        const piece = pieces[j];
+        if (samePoint(ring.at(-1), piece[0])) { ring = ring.concat(piece.slice(1)); used.add(j); grew = true; break; }
+        if (samePoint(ring.at(-1), piece.at(-1))) { ring = ring.concat(piece.slice(0, -1).reverse()); used.add(j); grew = true; break; }
+      }
+    }
+    if (ring.length >= 4) rings.push(ring);
+  }
+  return rings;
+}
+/** Water rings of an Overpass response: closed water ways, and the outer rings of water multipolygons. */
+export function waterRings(elements) {
+  const wet = tags => !!tags && (tags.natural === 'water' || tags.landuse === 'reservoir' || tags.waterway === 'riverbank' || tags.waterway === 'dock');
+  const rings = [];
+  for (const element of elements) {
+    if (!wet(element.tags)) continue;
+    if (element.type === 'way' && (element.geometry?.length ?? 0) >= 4) {
+      const ring = element.geometry.map(p => [p.lon, p.lat]);
+      if (samePoint(ring[0], ring.at(-1))) rings.push(ring);
+    } else if (element.type === 'relation') for (const ring of stitchRings(element.members ?? [])) {
+      if (samePoint(ring[0], ring.at(-1))) rings.push(ring);
+    }
+  }
+  return rings;
+}
+
+/**
+ * Every coordinate list the game decodes is delta-coded pairs: an odd list would leave the decoder reading half a
+ * point, and it drops the remainder silently (src/ui/minimap-data.ts), so the build refuses one instead of writing an
+ * asset the game would quietly shorten. `skip` is the leading field a road carries (its class code).
+ */
+export function assertCodedPairs(label, coded, skip = 0, minimumPoints = 0) {
+  if (!Array.isArray(coded) || !coded.every(Number.isInteger)) throw new Error(`${label} must be a list of integers`);
+  const values = coded.length - skip;
+  if (values < 0 || values % 2 !== 0) throw new Error(`${label} has ${values} coordinates after ${skip} leading value(s), which is not whole points`);
+  if (values / 2 < minimumPoints) throw new Error(`${label} has ${values / 2} point(s), fewer than ${minimumPoints}`);
+  return coded;
+}
+/** Refuses an asset whose coordinate lists the game's decoder would silently shorten. */
+export function assertMapShape({ roads, areas, places, water }) {
+  for (const [i, road] of roads.entries()) assertCodedPairs(`roads[${i}]`, road, 1, 2);
+  for (const [i, area] of areas.entries()) {
+    assertCodedPairs(`areas[${i}].label`, area.label, 0, 1);
+    for (const [j, ring] of area.rings.entries()) assertCodedPairs(`areas[${i}].rings[${j}]`, ring, 0, 4);
+  }
+  for (const [i, place] of places.entries()) assertCodedPairs(`places[${i}].at`, place.at, 0, 1);
+  for (const [i, ring] of water.entries()) assertCodedPairs(`water[${i}]`, ring, 0, 4);
+}
+
 export function buildMap(configPath = DEFAULT_CONFIG) {
   const config = readJson(configPath), errors = [];
   if (config.schema !== MAP_SCHEMA) errors.push(`schema must be ${MAP_SCHEMA}`);
@@ -237,14 +297,35 @@ export function buildMap(configPath = DEFAULT_CONFIG) {
   }
   const places = [...labels.values()].sort((a, b) => a.name.localeCompare(b.name)).map(l => ({ name: l.name, at: encode([l.at]) }));
 
-  const attribution = Object.values(config.sources).map(s => s.attribution);
+  // Water: the OpenStreetMap extract the roadside pipeline reads (scripts/osm/build-roadside.mjs), as closed rings
+  // simplified to the boundary tolerance, drawn under the roads.
+  const water = [], waterSeen = new Set();
+  const waterTol = config.water?.toleranceM ?? tol.boundary;
+  for (const dir of config.water?.rawDirs ?? []) for (const name of readdirSync(resolve(ROOT, dir)).filter(f => f.endsWith('.json.gz')).sort()) {
+    const response = readJson(join(dir, name));
+    for (const element of response.elements ?? []) {
+      const key = `${element.type}:${element.id}`;
+      if (element.id === undefined || waterSeen.has(key)) continue;
+      const rings = waterRings([element]);
+      if (!rings.length) continue;
+      waterSeen.add(key);
+      for (const ring of rings) {
+        if (!overlaps(bboxOf(ring), bbox)) continue;
+        const coded = encode(simplify(ring, waterTol));
+        if (coded.length >= 8) water.push(coded);
+      }
+    }
+  }
+
+  const attribution = [...Object.values(config.sources).map(s => s.attribution), ...(config.water ? [config.water.attribution] : [])];
   const data = {
-    schemaVersion: 1, id: config.id, quantum: QUANTUM, bbox,
-    roadClasses: ROAD_CLASSES, attribution, roads, areas, places,
+    schemaVersion: 2, id: config.id, quantum: QUANTUM, bbox,
+    roadClasses: ROAD_CLASSES, attribution, water, roads, areas, places,
   };
+  assertMapShape(data);
   const text = JSON.stringify(data) + '\n', sha256 = createHash('sha256').update(text).digest('hex');
   const file = `${config.id}-${sha256.slice(0, 16)}.json`;
-  const counts = { roads: roads.length, roadVertices: roads.reduce((n, r) => n + (r.length - 1) / 2, 0), areas: areas.length, places: places.length };
+  const counts = { water: water.length, waterVertices: water.reduce((n, r) => n + (r.length - 1) / 2, 0), roads: roads.length, roadVertices: roads.reduce((n, r) => n + (r.length - 1) / 2, 0), areas: areas.length, places: places.length };
   const module = `// Generated by scripts/minimap.mjs from ${configPath}. Do not edit;
 // change the JSON file and run \`npm run map:build\`. See docs/MINIMAP.md.
 import type { MapAssetDescriptor } from '../minimap-data';

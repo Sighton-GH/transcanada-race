@@ -45,11 +45,22 @@ export const CLOSURE_DRIVING = {
   racerNoticeM: 250, racerNoticeS: 32, racerNoticeMaxM: 2200, civilianNoticeM: 230,
   /** Longest turn one direction gets while the other one waits. */
   turnS: 20,
+  /** A car counts as in the one open lane when its body is over it: this much either side of its centre. */
+  bodyM: 6,
+  /** Past its own wait line by this much and still moving, a car has no stop left to reach: it is committed to the one lane and
+   * will come through, so the other direction waits for it. A car standing at its line is short of this and holds nobody. */
+  committedM: 2,
+  /** A racer holds the other direction only this many seconds short of the lane, whatever its speed. */
+  racerHoldS: 12,
 } as const;
 
-export interface ClosureRoadUser { progressM: number; speedMps: number; laneOffsetM: number; direction: 1 | -1; racing: boolean }
-interface Turn { ours: boolean; sinceS: number; oursInside: boolean; theirsInside: boolean }
-const FREE: Turn = { ours: true, sinceS: 0, oursInside: false, theirsInside: false };
+export interface ClosureRoadUser { progressM: number; speedMps: number; laneOffsetM: number; direction: 1 | -1; racing: boolean;
+  /** Traffic with no body in the world: it can ask for a turn but can never occupy the one open lane. */
+  bodiless?: boolean }
+interface Turn { ours: boolean; sinceS: number; oursInside: boolean; theirsInside: boolean; oursBody: boolean; theirsBody: boolean; oursWait: boolean;
+  /** When a racer standing at the line took the lane ahead of the queue, and the quiet that follows one pin. */
+  pinSinceS?: number; pinQuietUntilS?: number }
+const FREE: Turn = { ours: true, sinceS: 0, oursInside: false, theirsInside: false, oursBody: false, theirsBody: false, oursWait: false };
 
 export class LaneClosures {
   private plan: RoadScenePlan | undefined;
@@ -181,8 +192,11 @@ export class LaneClosures {
   private committed(s: RoadScene, lateralM: number): boolean { return Math.abs(lateralM - s.openLaneM) < 2; }
   /** Moving through the open lane already, so past waiting; but not one who was passing somebody in the oncoming lane while a car still comes through. */
   private goesOn(s: RoadScene, lateralM: number): boolean { return this.committed(s, lateralM) && !this.turns.get(s.id)?.theirsInside; }
-  private waits(s: RoadScene, direction: 1 | -1, racing: boolean): boolean {
-    const go = this.signals(s); return racing ? !!this.turns.get(s.id)?.theirsInside : direction > 0 ? !go.ours : !go.theirs;
+  private waits(s: RoadScene, direction: 1 | -1, _racing: boolean): boolean {
+    // The light is the authority for everybody, racers included: a racer's priority is over who is given the lane next, which is
+    // the notice updateTurns gives it, not over the light once the other direction has it. A racer that reads only bodies inside
+    // creeps past its own line on the other side's green, and from there it is committed and the two directions meet in the lane.
+    const go = this.signals(s); return direction > 0 ? !go.ours : !go.theirs;
   }
   /** The lane centre to drive in from `aheadM` before the cones: the wanted one, or the open one where that is shut. */
   openLaneM(progressM: number, wantedM: number, aheadM: number = CLOSURE_DRIVING.mergeM): number {
@@ -209,28 +223,74 @@ export class LaneClosures {
       if (!s.shared) continue;
       if (Math.abs(s.closedFromM - progressM) > 6000) { this.turns.delete(s.id); continue; }
       let turn = this.turns.get(s.id); if (!turn) this.turns.set(s.id, turn = { ...FREE, sinceS: elapsedS });
-      let racer = false, oursNear = false, theirsNear = false; turn.oursInside = false; turn.theirsInside = false;
+      let racer = false, oursNear = false, theirsNear = false, oursWaitingRacer = false;
+      turn.oursInside = false; turn.theirsInside = false; turn.oursBody = false; turn.theirsBody = false; turn.oursWait = false;
+      // Inside is the one open lane itself: a body over the stretch from the cones to their end. A car waiting at its line is
+      // not inside, however close it stands, and a queue back along its own road is only waiting.
       for (const u of users) {
-        if (u.direction < 0) { // Inside until it has also passed the stretch where our side moves across.
-          const back = u.progressM - s.endM - D.oncomingWaitM;
-          if (back < -8 && u.progressM > s.taperFromM - D.leadM - 10) turn.theirsInside ||= Math.abs(u.laneOffsetM - s.openLaneM) < 2.4;
-          else if (back >= -8 && back < D.civilianNoticeM) theirsNear = true;
+        // A car with no body cannot hold the lane: it counts as demand only. Letting it set inside/body would keep the lane
+        // "occupied" for as long as the traffic stream lasts, and the turn can only change hands when the lane is empty, so
+        // our side would never get the green back. Its promoted body reports real occupancy a frame later.
+        if (u.bodiless) {
+          if (u.direction < 0) { const back = u.progressM - s.endM - D.oncomingWaitM; if (back >= -D.oncomingWaitM && back < D.civilianNoticeM) theirsNear = true; }
+          else { const back = s.taperFromM - D.ownWaitM - u.progressM; if (back >= -D.ownWaitM && back < D.civilianNoticeM) oursNear = true; }
+          continue;
+        }
+        // In or committed. Inside is the stretch itself: a body over the road from the cones to their end. Committed is the approach
+        // back to that direction's own wait line while the car is still moving: past its line a car has no stop left to reach, so
+        // it will come through and it will clear, and the other direction must not be waved in the second before it arrives. A car
+        // standing at its line is neither, so a queue at the line never holds the lane, which is what this window must not do.
+        const body = u.progressM > s.taperFromM - D.bodyM && u.progressM < s.endM + D.bodyM;
+        const past = u.direction > 0 ? u.progressM > s.taperFromM - D.ownWaitM + D.committedM && u.progressM < s.endM + D.bodyM : u.progressM < s.endM + D.oncomingWaitM - D.committedM && u.progressM > s.taperFromM - D.bodyM;
+        const inside = body || past && u.speedMps > 1;
+        if (u.direction < 0) {
+          if (inside) { turn.theirsInside = true; turn.theirsBody ||= body; }
+          else { const back = u.progressM - s.endM - D.oncomingWaitM; if (back >= -D.oncomingWaitM && back < D.civilianNoticeM) theirsNear = true; }
         } else {
-          const back = s.taperFromM - D.ownWaitM - u.progressM;
-          if ((back < -4 || back < D.leadM && this.committed(s, u.laneOffsetM)) && u.progressM < s.endM + 40) turn.oursInside = true;
-          if (u.racing) racer ||= u.progressM < s.endM + 40 && (back < 60 || u.speedMps > 2 && back < Math.min(D.racerNoticeMaxM, D.racerNoticeM + u.speedMps * D.racerNoticeS));
-          else if (back >= -4 && back < D.civilianNoticeM) oursNear = true;
+          if (inside) { turn.oursInside = true; turn.oursBody ||= body; }
+          else { const back = s.taperFromM - D.ownWaitM - u.progressM; if (back >= -D.ownWaitM && back < D.civilianNoticeM) oursNear = true; }
+          // A racer that is coming gets the lane; one that has stopped does not hold it, but still counts as waiting above.
+          // A racer holds the lane from 250 m out, or from as far as it covers in racerHoldS at its own speed: a fast one needs
+          // the longer notice to have the lane clear when it arrives, a slow one does not hold it for a minute.
+          if (u.racing) racer ||= u.speedMps > 2 && u.progressM < s.endM + 40 && (s.taperFromM - D.ownWaitM - u.progressM < 60 || s.taperFromM - D.ownWaitM - u.progressM < Math.max(D.racerNoticeM, u.speedMps * D.racerHoldS));
+          // A racer standing at its line waiting for the light still gets the lane next: with a steady oncoming stream the lane is never
+          // empty for a whole turn, so a waiting racer that gives up its priority would wait for good.
+          if (u.racing && u.speedMps <= 2) { const w = s.taperFromM - D.ownWaitM - u.progressM; oursWaitingRacer ||= u.progressM < s.endM + 40 && w > -D.ownWaitM && w < 60; }
         }
       }
-      const longS = elapsedS - turn.sinceS, wasOurs = turn.ours;
-      if (racer) turn.ours = true;
-      else if (turn.ours ? theirsNear && (!oursNear || longS > D.turnS) : oursNear && (!theirsNear || longS > D.turnS)) turn.ours = !turn.ours;
+      const longS = elapsedS - turn.sinceS, wasOurs = turn.ours, empty = !turn.oursInside && !turn.theirsInside;
+      turn.oursWait = oursWaitingRacer;
+      // A racer standing at its line gets the lane next, but not for good: a parked racer would otherwise hold the light for as long
+      // as it stands there and the queue at the closure would never be served. The pin lasts one turn; after it the turn goes round
+      // as usual, and a new pin waits a turn of its own, so a racer that keeps waiting still gets the lane next without starving the
+      // queue. A racer that is still coming keeps the lane outright: it will pass, so it cannot hold anything for long.
+      if (oursWaitingRacer) { if (turn.pinSinceS === undefined && (turn.pinQuietUntilS ?? -Infinity) <= elapsedS) turn.pinSinceS = elapsedS; }
+      else turn.pinSinceS = undefined;
+      // The pin runs down only while the stretch is clear for the racer to take: a body still clearing it must not use the turn up.
+      if (turn.pinSinceS !== undefined && turn.theirsInside) turn.pinSinceS = elapsedS;
+      const pinned = turn.pinSinceS !== undefined && elapsedS - turn.pinSinceS < D.turnS;
+      if (turn.pinSinceS !== undefined && !pinned) { turn.pinQuietUntilS = elapsedS + D.turnS; turn.pinSinceS = undefined; }
+      if (racer || pinned) turn.ours = true;
+      else if (empty) {
+        // The lane is free: hand it to the side that is waiting, and to the other side once this one has had its turn.
+        const mine = turn.ours ? oursNear : theirsNear, other = turn.ours ? theirsNear : oursNear;
+        if (other && (!mine || longS > D.turnS)) turn.ours = !turn.ours;
+      }
       if (turn.ours !== wasOurs) turn.sinceS = elapsedS;
     }
   }
   /** What the signal shows our direction, and the oncoming one, at a shared lane. */
   signals(scene: RoadScene): { ours: boolean; theirs: boolean } {
-    const t = this.turns.get(scene.id) ?? FREE; return { ours: t.ours && !t.theirsInside, theirs: !t.ours && !t.oursInside };
+    const t = this.turns.get(scene.id) ?? FREE;
+    // The one open lane: a body over the stretch outranks a car that is only on its way in, so a direction is never sent into a
+    // lane the other side is already in. Two bodies is a real standoff and the turn decides it; otherwise the turn holder has the
+    // lane when it is empty. Nobody is ever left without a light, which used to stop both directions for good.
+    if (t.oursBody && t.theirsBody) return { ours: t.ours, theirs: !t.ours };
+    if (t.oursBody) return { ours: true, theirs: false };
+    // Our racer is standing at its line waiting for the lane: nobody else is let in behind the cars still clearing it.
+    if (t.theirsBody) return { ours: false, theirs: !t.oursWait };
+    if (t.oursInside && t.theirsInside) return { ours: t.ours, theirs: !t.ours };
+    return { ours: t.oursInside || !t.theirsInside && t.ours, theirs: t.theirsInside || !t.oursInside && !t.ours };
   }
   /**
    * Where to stop for the other direction now, or undefined. A racer only waits for cars that are already inside. `bodyM`: where
@@ -241,9 +301,17 @@ export class LaneClosures {
     for (const s of this.list) {
       if (!s.shared || Math.abs(s.closedFromM - progressM) > 900) continue;
       const back = direction > 0 && bodyM !== undefined && Math.abs(bodyM - s.openLaneM) < 3 ? 12 : 0, at = direction > 0 ? s.taperFromM - D.ownWaitM + back : s.endM + D.oncomingWaitM, room = (at - progressM) * direction;
-      // Past the line, or too close to stop: drive on through. One that rolls or stands a little over it still waits.
-      if (room < (direction > 0 ? -3.5 : -7) || speedMps > 5 && room < speedMps * speedMps / (racing ? 18 : 12) - 1) continue;
+      // Well past its line a car drives on. Rolled a little over it, it waits there while the light is red for it and goes when
+      // it is green, so it can never be held for good with its own direction waiting behind it. Short of the line and too close
+      // to stop, it drives on too.
+      const canStop = room > speedMps * speedMps / (2 * (racing ? 18 : 12)) + 1;
+      if (room < (direction > 0 ? -3.5 : -7)) continue;
+      if (room < 0) { if (this.waits(s, direction, racing)) return at; continue; }
+      if (!canStop && room < D.bodyM) continue;
       if (direction > 0 && room < D.leadM && this.goesOn(s, lateralM)) continue;
+      // Only the one open lane goes through: a car that is not in it stops at the line whatever the light, so nobody drives
+      // into the cones or into the lane from the wrong side (a racer still passing somebody in the oncoming lane).
+      if (direction > 0 && room < D.leadM && !this.committed(s, lateralM)) return at;
       if (this.waits(s, direction, racing)) return at;
     }
     return undefined;

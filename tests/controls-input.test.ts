@@ -4,7 +4,8 @@ import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {InputController} from '../src/app/input';
 import {keyboardRampSeconds,keyboardShape,stickResponse} from '../src/app/keyboard-steering';
 import {DriveDirection,REVERSE_ENGAGE_HOLD_S} from '../src/app/drive-direction';
-import {DEFAULT_BINDINGS,defaultSettings,keyLabel,loadKeyboardLayout,validateSettings} from '../src/app/settings';
+import {DEFAULT_BINDINGS,defaultSettings,keyLabel,loadKeyboardLayout,movedBindings,validateSettings} from '../src/app/settings';
+import {bindingMovedNotice} from '../src/ui/interface';
 import type {Settings} from '../src/app/settings';
 
 const DT=1/120;
@@ -171,6 +172,27 @@ describe('smooth keyboard steering',()=>{
   key('keyup','KeyA');key('keydown','KeyD');
   expect(h.input.sample(DT).steer).toBeGreaterThan(0);
  });
+ it('lets a finger take the screen back from a controller button that is still held',()=>{
+  // A worn trigger or a pad resting on a button reports pressed for ever. Before, that kept hiding the on-screen
+  // controls on every frame, so a phone player could never get them back; only a fresh press should take the screen.
+  const pad={connected:true,mapping:'standard',index:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+  Object.defineProperty(navigator,'getGamepads',{configurable:true,writable:true,value:()=>[pad]});
+  const h=create(),show=vi.fn();
+  const touch={active:true,drive:{steer:0,left:false,right:false,throttle:0,brake:0,nitro:false,handbrake:false,hold:false},show};
+  h.input.touch=touch;
+  pad.buttons[0]!.pressed=true;
+  h.input.sample(DT);
+  expect(show).toHaveBeenCalledWith(false);
+  show.mockClear();
+  // The finger brings them back while the button is still down: they stay, frame after frame.
+  touch.active=true;
+  h.input.sample(DT);h.input.sample(DT);h.input.sample(DT);
+  expect(show).not.toHaveBeenCalled();
+  // Let go and press again: that is a fresh press, and it takes the screen.
+  pad.buttons[0]!.pressed=false;h.input.sample(DT);
+  pad.buttons[0]!.pressed=true;h.input.sample(DT);
+  expect(show).toHaveBeenCalledWith(false);
+ });
  it('follows a thumbstick through a light filter and a response curve',()=>{
   let x=0;Object.defineProperty(navigator,'getGamepads',{configurable:true,writable:true,value:()=>[{connected:true,axes:[x],buttons:[]}]});
   const h=create({...defaultSettings(),deadzone:0});
@@ -247,4 +269,22 @@ it('G08 holds the brake without reverse even with acceleration and nitro held',(
  }
  key('keyup','KeyB');
  expect(input.sample(DT).throttle).toBe(1);
+});
+
+describe('saved keys a repair moved',()=>{
+ it('G08.02 says what moved when an arrow drove a second action',()=>{
+  const stored={version:1,bindings:{...DEFAULT_BINDINGS,camera:'ArrowUp',throttle:'KeyJ'}},settings=validateSettings(stored),moved=movedBindings(stored,settings);
+  expect(settings.bindings.throttle).toBe('KeyJ');
+  expect(moved).toEqual([{action:'camera',was:'ArrowUp',now:'KeyV'}]);
+  expect(bindingMovedNotice(moved)).toBe('↑ always drives, so “Change camera” is now V.');
+ });
+ it('G08.02 says nothing when the saved keys are clean, or when the arrow drives its own action',()=>{
+  const clean={version:1,bindings:{...DEFAULT_BINDINGS}},repaired=validateSettings(clean);
+  expect(movedBindings(clean,repaired)).toEqual([]);
+  expect(bindingMovedNotice(movedBindings(clean,repaired))).toBeNull();
+  const arrows={version:1,bindings:{...DEFAULT_BINDINGS,throttle:'ArrowUp',brake:'ArrowDown',left:'ArrowLeft',right:'ArrowRight'}},kept=validateSettings(arrows);
+  expect([kept.bindings.throttle,kept.bindings.brake,kept.bindings.left,kept.bindings.right]).toEqual(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
+  expect(movedBindings(arrows,kept)).toEqual([]);
+  expect(movedBindings(null,repaired)).toEqual([]);
+ });
 });

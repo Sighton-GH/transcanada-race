@@ -197,7 +197,7 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
   for (const m of [material, minimumMaterial]) new FacadePlugin(m, cladding, openings, state);
   let disposed = false;
   return {
-    material, minimumMaterial, textures: [cladding, openings],
+    material, minimumMaterial, textures: [cladding, openings], missing: [],
     setDetail: (_normalMaps, anisotropy) => { cladding.anisotropicFilteringLevel = anisotropy; openings.anisotropicFilteringLevel = anisotropy; },
     setAmbience: (sunY, season, rooms = .52) => { if(!Number.isFinite(sunY))return;const night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.day = Number.isFinite(sunY) ? 1-night : 0; state.rooms = (Number.isFinite(rooms)?rooms:.52) * night;
       state.glow = roomGlow(night); state.snow = season === 'christmas' ? 1 : season === 'winter' ? here : 0; },

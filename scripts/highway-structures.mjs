@@ -49,7 +49,7 @@ const MIN_TUNNEL_M = 100;
 const MODELLED_CROSSINGS = {
   '01578': { skewDeg: 137, widthM: 8, note: 'Southern Railway of BC single track; skew modelled from aerial imagery, width modelled.' },
 };
-const LICENCE = 'Contains information licensed under the Open Government Licence - British Columbia (BC Ministry of Transportation and Transit road structures, MOT_ROAD_STRUCTURE_SP).';
+const LICENCE = 'Contains information licensed under the Open Government Licence – British Columbia (BC Ministry of Transportation and Transit road structures, MOT_ROAD_STRUCTURE_SP).';
 
 const deg = r => r * 180 / Math.PI;
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };

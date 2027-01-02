@@ -1,13 +1,19 @@
 import type { GridRoute } from '../ai/start-grid';
 import type { VehicleState } from '../vehicles';
+import { rogersShedCorridor } from '../world/route-sections';
 import { carAt } from './jump';
 import type { CampaignState } from './types';
 
-/** Work on the restored copy. Back up before a closure or a fast approaching
+/** A bore the car has to be driven out of: a tunnel, but not a snowshed, whose gallery is open
+ * at both ends (the Tupper sheds at Rogers Pass). The 10 km checkpoint at km 200 falls inside the
+ * Saddle Rock tunnel (km 199.912-200.056), so a restart there used to leave the car in the bore. */
+const inBore = (route: GridRoute, m: number) => route.sample(m).structure === 'tunnel' && !rogersShedCorridor(route.id ?? '', m);
+
+/** Work on the restored copy. Back up before a closure, a tunnel bore or a fast approaching
  * car without awarding distance or moving any racer or police unit. */
 export function checkpointStart(run: CampaignState, saved: VehicleState, route: GridRoute, closed: (m: number) => boolean) {
   const actors = [...run.rivals, ...(run.worldActors?.ground ?? [])];
-  const unsafe = (m: number) => closed(m) || closed(m + 10) || closed(Math.max(0, m - 10)) ||
+  const unsafe = (m: number) => inBore(route, m) || closed(m) || closed(m + 10) || closed(Math.max(0, m - 10)) ||
     actors.some(a => {
       const gap = (m - a.progressM) * ('direction' in a ? a.direction : 1);
       const speed = Math.max(0, a.vehicle.speedMps);

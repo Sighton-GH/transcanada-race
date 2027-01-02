@@ -40,6 +40,10 @@ export function skyRadiance(dir:Vec3Like,sun:Vec3Like,turbidity=1,overcast=0):Rg
 
 const TINT:Rgb=[.92,1,1.12],OZONE:Rgb=[.25,.12,0],ZENITH:Rgb=[.012,.028,.07];
 const TWILIGHT:Rgb=[.02,.025,.05],NIGHT:Rgb=[.00065,.001,.0022],OVERCAST:Rgb=[.98,.99,1.02];
+/** How much of the sun's own light the sky gives up away from it, by channel: most of the red, little of the blue. */
+const SUNSIDE:Rgb=[.68,.32,.06];
+/** How much the twilight band is lifted away from a low sun. */
+const TWILIGHT_LIFT=2.1;
 
 /**
  * Many rays through one sky. Solar transmission, daylight and the scattering coefficients are
@@ -68,11 +72,15 @@ export function skySampler(sun:Vec3Like,turbidity=1,overcast=0){
    grey=(.32+.28*up)*Math.max(.0025,day)*(.9+.1*light[0]);
   }
   const pr=rayleighPhase(cos),pm=miePhase(cos);
+  // A low sun lights the sky round itself warmly, but Rayleigh scatters its reddened light the same way in every
+  // direction. What the rest of the sky shows is the cool light of many scatterings: the sun's red is kept near it,
+  // and the blue of the twilight band is lifted away from it.
+  const aside=lowSun*(1-Math.max(0,cos)**2);
   for(let i=0;i<3;i++){
-   const scattered=(ray[i]!*pr+mie[i]!*pm)/beta[i]!*optical[i]!*9*TINT[i]!;
+   const scattered=(ray[i]!*pr+mie[i]!*pm)/beta[i]!*optical[i]!*9*TINT[i]!*(1-aside*SUNSIDE[i]!);
    // Ozone and multiple scattering keep the zenith blue at sunset, above a twilight band.
    const blue=scattered*(1-lowSun*OZONE[i]!)+lowSun*ZENITH[i]!*root;
-   let c=blue*day+NIGHT[i]!+twilight*TWILIGHT[i]!*(1-up);
+   let c=blue*day+NIGHT[i]!+twilight*TWILIGHT[i]!*(1-up)*(1+aside*TWILIGHT_LIFT);
    if(dir.y<0)c*=1-Math.min(1,-dir.y*6)*.55;
    if(overcast>0)c=c*clear+grey*OVERCAST[i]!*(1-clear);
    out[i]=c;

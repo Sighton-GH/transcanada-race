@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { availableParallelism } from 'node:os';
 import type { Plugin } from 'vite';
 import { siteMetadata } from './scripts/site-metadata.mjs';
 /** Every name a module exports, following its `export *` lines. */
@@ -35,5 +36,7 @@ export default defineConfig({
     // The maps name file and line; the sources themselves are public.
     output: { sourcemapExcludeSources: true, manualChunks: id => id.includes('@dimforge/rapier3d-compat') ? 'physics-engine' : undefined },
   } },
-  test: { include: ['tests/**/*.test.ts'], testTimeout: 20000, setupFiles: ['tests/support/headless-textures.ts'], maxWorkers: 4, environment: 'node' },
+  // A fixed four workers oversubscribes a small machine: on two cores it stretched the heavy whole-route tests from 12 s
+  // to 21-30 s, past the 20 s budget, and doubled the memory. A runner with four cores still gets four.
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 20000, setupFiles: ['tests/support/headless-textures.ts'], maxWorkers: Math.max(1, Math.min(4, availableParallelism())), environment: 'node' },
 });

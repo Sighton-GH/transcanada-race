@@ -13,7 +13,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { ChaseFollow } from '../src/render/chase-camera';
 import { MouseLook } from '../src/render/mouse-look';
 import { GameRenderer, type CameraMode } from '../src/render/renderer';
-import { MENU_CAMERA, menuCameraArcRadians, solveMenuCameraPose } from '../src/render/menu-camera';
+import { MENU_CAMERA, menuCameraArcRadians, solveGarageCameraPose, solveMenuCameraPose } from '../src/render/menu-camera';
 import { defaultSettings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
 import { createVehicleState, VEHICLES } from '../src/vehicles';
@@ -129,6 +129,32 @@ describe('menu editorial camera geometry (G23; no geography or GPU-pixel claim)'
     expect(extremes.maxX).toBeLessThanOrEqual(.94);
     expect(extremes.minY).toBeGreaterThanOrEqual(.05);
     expect(extremes.maxY).toBeLessThanOrEqual(.87);
+  });
+
+  it('stands the upright garage camera inside the 28 m room and frames the car above the sheet', () => {
+    // showroom.ts HALF_M: the room is 28 m square, so anything past 14 m from the car is outside it.
+    const HALF_M = 14, sheetTop = 300 / 844;
+    const car = VEHICLES[0]!;
+    const vehiclePosition = { x: 12.5, y: 3.2 + car.cogHeightM, z: -8.5 };
+    const centre = vector(vehiclePosition);
+    const groundY = vehiclePosition.y - car.cogHeightM, roofY = groundY + car.heightM;
+    const corners: Vector3[] = [];
+    for (const y of [groundY, roofY]) for (const longitudinal of [-car.lengthM / 2, car.lengthM / 2]) for (const lateral of [-car.widthM / 2, car.widthM / 2]) {
+      const point = centre.add(new Vector3(lateral, 0, longitudinal)); point.y = y; corners.push(point);
+    }
+    for (const arcRadians of [0, -MENU_CAMERA.arcHalfAngleRadians, MENU_CAMERA.arcHalfAngleRadians]) {
+      const pose = solveGarageCameraPose({ vehiclePosition, heading: 0, arcRadians });
+      const eye = pose.position;
+      expect(Math.hypot(eye.x - vehiclePosition.x, eye.z - vehiclePosition.z)).toBeLessThan(HALF_M);
+      expect(pose.radius).toBeLessThan(Math.hypot(HALF_M, HALF_M));
+      // Every corner is in front of the camera, and the car sits in the strip the sheet leaves visible.
+      for (const corner of corners) expect(Vector3.Dot(corner.subtract(eye), pose.target.subtract(eye))).toBeGreaterThan(0);
+      const carCentre = projectPixelFraction(centre, eye, pose.target);
+      // The verified 13.2 m pose puts the car's centre at 0.1999 of the screen height. The guard is that the car stays
+      // in the strip the sheet leaves visible (below the top edge, above the sheet), not the old pose's arbitrary 0.2.
+      expect(carCentre.y).toBeGreaterThan(.15);
+      expect(carCentre.y).toBeLessThan(sheetTop);
+    }
   });
 
   it('keeps alpha continuous when the camera offset crosses the negative X atan2 wrap', () => {

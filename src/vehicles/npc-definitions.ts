@@ -6,7 +6,7 @@ const reference = (description: string): ReferenceEvidence => ({
   legalityVerified: false, jurisdiction: 'Fictional simulation archetype', acquired: '2026-12-07',
   measuredTopSpeedKmh: null, claimedTopSpeedKmh: null, customerLimiterKmh: null,
   acceleration100Seconds: null, acceleration200Seconds: null, accelerationKind: 'estimate',
-  notes: 'Dimensions, mass, drivetrain, tires, thermal behavior and all performance parameters are engineering estimates for this original civilian/police archetype. Not a player hypercar or a copy of a real vehicle.',
+  notes: 'Dimensions, mass, drivetrain, tyres, thermal behaviour and all performance parameters are engineering estimates for this original civilian/police archetype. Not a player hypercar or a copy of a real vehicle.',
 });
 const base: VehicleDefinition = {
   id: 'traffic-sedan', name: 'Alder Sedan', description: 'Original ordinary four-door civilian sedan.',
@@ -26,7 +26,7 @@ function npc(config: Partial<VehicleDefinition> & Pick<VehicleDefinition, 'id' |
 }
 /** Separate from the ten immediately selectable player cars. No civilian body is a hypercar stand-in. */
 export const NPC_VEHICLES: readonly VehicleDefinition[] = [
-  npc({ id: 'traffic-sedan', name: 'Alder Sedan', description: 'Ordinary four-door civilian transport with modest power and road tires.', bodyStyle: 'sedan' }),
+  npc({ id: 'traffic-sedan', name: 'Alder Sedan', description: 'Ordinary four-door civilian transport with modest power and road tyres.', bodyStyle: 'sedan' }),
   npc({ id: 'traffic-estate', name: 'Alder Estate', description: 'A practical five-door estate with a long cargo roof.', bodyStyle: 'estate',
     massKg: 1740, lengthM: 4.9, widthM: 1.88, heightM: 1.51, wheelbaseM: 2.83, trackM: 1.6, cogHeightM: .57,
     peakPowerW: 130000, peakTorqueNm: 300, dragAreaM2: .74, fuelCapacityL: 60, stockTopSpeedMps: 200 / 3.6, boostedEnvelopeMps: 210 / 3.6,

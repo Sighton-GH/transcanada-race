@@ -63,6 +63,34 @@ export function tunnelSpans(route: { sections?: readonly WorldRouteSection[]; id
   }
   return spans;
 }
+/** Share of a lined span that has to be flagged `tunnel` on the route's stations for the world to
+ * treat the bore as a tunnel (scripts/audit-highway.mjs). */
+export const TUNNEL_STRUCTURE_COVERAGE = .7;
+export interface TunnelStructureGap { from: number; to: number; covered: number; samples: number }
+/** A route as far as the structure flags go: the stations, and what they report at a chainage. */
+export interface StructureSource {
+  points: ReadonlyArray<{ chainage: number; structure?: string }>;
+  length: number;
+  sample(chainage: number): { structure?: string };
+  id?: string;
+  undivided?: boolean;
+  undividedAt?: (chainage: number) => boolean;
+  sections?: readonly WorldRouteSection[];
+}
+/** Lined spans whose station flags stop short of the lining. The lining, the corridor grading and
+ * the tunnel crown read the lined span, while the terrain cover (scripts/hwy1/build-leg.mjs), road
+ * signs, scenes, rock pieces and passing zones read the station structure: where the two disagree
+ * the bore is lined but drawn and treated as open road. */
+export function tunnelStructureGaps(route: StructureSource, spans: ReadonlyArray<readonly [number, number]> = tunnelSpans(route), coverage = TUNNEL_STRUCTURE_COVERAGE): TunnelStructureGap[] {
+  const gaps: TunnelStructureGap[] = [];
+  for (const [a, b] of spans) {
+    let samples = 0, covered = 0;
+    for (let s = a + .5; s < b; s += 5) { samples++; if (route.sample(s).structure === 'tunnel') covered++; }
+    if (samples && covered / samples < coverage) gaps.push({ from: a, to: b, covered: covered / samples, samples });
+  }
+  return gaps;
+}
+
 /** The lined span holding `chainage` (half a metre of tolerance for projections). */
 export function tunnelSpanAt(spans: ReadonlyArray<readonly [number, number]>, chainage: number): readonly [number, number] | undefined {
   return spans.find(([a, b]) => chainage >= a - .5 && chainage <= b + .5);

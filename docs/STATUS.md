@@ -46,6 +46,10 @@ The owner asked for more competition, with drivers of different skill. Measured 
 - Seen in drawings of the real map code, not yet in a browser. A square takes 45 to 110 ms from the mountain tiles and up to 1.1 s the first time from the land cells, in the worker (software, slow computer).
 - `tests/satellite-map.test.ts`, `tests/race-and-freeplay-menus.test.ts`, `tests/browser/highway-map.spec.ts`.
 
+
+## Twilight keeps its warmth away from the sun
+
+At a low sun the sky away from the sun went blue-grey, losing the warm twilight a player sees looking along the road. The sky model now keeps that warmth toward the sun while the away side cools, with the day and night tables untouched: of the four light-work sky-table hashes, only the low-sun one changed (`tests/light-work.test.ts` names the new hash as the review checkpoint). Verified in the sky model's own render, not yet seen in the game at High on real hardware. Code: `src/render/sky-model.ts`; test `tests/atmosphere.test.ts`.
 ## A save file that opened onto a road standing still (G16)
 
 A save opened through Import save could stay on the road with its clock standing still and no menu, when the graphics card took over 10 seconds to finish the first picture (seen once in a software drawing check; the live version has it too). It now opens the pause menu, which says what happened, and Continue driving goes on. Test: `tests/import-save-late-graphics.test.ts`.
@@ -2975,7 +2979,7 @@ At the first recovery checkpoint, `origin/main` was `60276d9e94c20171887eed03aca
 
 A clean local recovery build of `8451d116b494670380fac331b9bc42816340a442` (`56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5`) did **not** reproduce the software CI result on headed, sandboxed GTX 745 Chromium 143: all three standard cases timed out before readiness. A separate instrumented reproduction measured 159 draw calls and then left the warmup fence unsignaled for 10 s. One separate instrumented run reached the menu; visual review found a visibly false interior white divider at the two-lane 9.2 m spawn. TCR-021 is open in [the issue register](issues.json) with [before evidence](../evidence/recovery-20261207/before.json); no final cause is certified.
 
-The validated matching Node 24.22.3 runtime path is `/home/bryan/.npm/_npx/3d6123f67c8f9b45/node_modules/node-linux-x64/bin`; `npm ci` preserved the lockfile. Headed GTX acceleration was real, but this is not representative performance acceptance. Playable coverage remains 7,913.866 m; zero release gates are certified and all 448 atomic obligations remain open. No full-suite, driving, release or deployment success is claimed for the new development increment.
+The validated matching Node 24.22.3 runtime path is `/home/user/.npm/_npx/3d6123f67c8f9b45/node_modules/node-linux-x64/bin`; `npm ci` preserved the lockfile. Headed GTX acceleration was real, but this is not representative performance acceptance. Playable coverage remains 7,913.866 m; zero release gates are certified and all 448 atomic obligations remain open. No full-suite, driving, release or deployment success is claimed for the new development increment.
 
 The older implementation and test claims below are retained as historical exact-commit evidence. They are not current status merely because they appear in this file.
 

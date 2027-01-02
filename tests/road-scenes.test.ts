@@ -162,6 +162,44 @@ describe('how drivers take them', () => {
       expect(c.leave({ ...me, laneOffsetM: s.openLaneM }, [])).toBeUndefined(); expect(c.leave({ ...me, speedMps: 40 }, [])).toBeUndefined(); expect(c.leave({ ...me, progressM: s.endM + 60 }, [])).toBeUndefined();
     }
   });
+  it('gives the lane to the side that is in it, not to the side that is only on its way in', () => {
+    const c = closuresFor(SEEDS[1]!), s = c.scenes.find(item => item.shared)!;
+    const body = (progressM: number, direction: 1 | -1, speedMps: number): ClosureRoadUser => ({ progressM, speedMps, laneOffsetM: direction > 0 ? twoWayLaneCentres(route.sample(s.closedFromM).width).ours[0]! : s.openLaneM, direction, racing: false });
+    // A body in the one open lane and a car of ours committed past its line: the body side has the green.
+    c.updateTurns([body(s.closedFromM + 20, -1, 25), body(s.taperFromM - CLOSURE_DRIVING.ownWaitM + 5, 1, 6)], s.closedFromM, .1);
+    expect(c.signals(s)).toEqual({ ours: false, theirs: true });
+    // With the stretch empty again the light serves the player.
+    c.updateTurns([body(s.taperFromM - CLOSURE_DRIVING.ownWaitM + 5, 1, 6)], s.closedFromM, .2);
+    expect(c.signals(s).ours).toBe(true);
+  });
+  it('makes a racer wait for the light like anybody else', () => {
+    const c = closuresFor(SEEDS[1]!), s = c.scenes.find(item => item.shared)!, own = twoWayLaneCentres(route.sample(s.closedFromM).width).ours[0]!;
+    c.updateTurns([{ progressM: s.closedFromM + 20, speedMps: 25, laneOffsetM: s.openLaneM, direction: -1, racing: false }], s.closedFromM, .1);
+    // The lateral matters: our own lane centre, not the open lane's, or the stop adds its roll-back allowance.
+    expect(c.stopM(s.taperFromM - CLOSURE_DRIVING.ownWaitM - 20, 1, 6, own, true)).toBe(s.taperFromM - CLOSURE_DRIVING.ownWaitM);
+  });
+  it('lets nobody in behind a car still clearing the lane once our racer waits at its line', () => {
+    const c = closuresFor(SEEDS[1]!), s = c.scenes.find(item => item.shared)!, own = twoWayLaneCentres(route.sample(s.closedFromM).width).ours[0]!;
+    const theirs = (progressM: number): ClosureRoadUser => ({ progressM, speedMps: 25, laneOffsetM: s.openLaneM, direction: -1, racing: false });
+    const waiting: ClosureRoadUser = { progressM: s.taperFromM - CLOSURE_DRIVING.ownWaitM - 3, speedMps: 0, laneOffsetM: own, direction: 1, racing: true };
+    // A car is still in the stretch and our racer has stopped at its line: the light is red for both, so no car follows it in.
+    c.updateTurns([theirs(s.closedFromM + 20), waiting], s.closedFromM, .1);
+    expect(c.signals(s)).toEqual({ ours: false, theirs: false });
+    // Once it has cleared, the racer has the lane.
+    c.updateTurns([waiting], s.closedFromM, .2);
+    expect(c.signals(s)).toEqual({ ours: true, theirs: false });
+  });
+  it('gives the lane back to a racer standing at its line once the stretch is empty', () => {
+    const c = closuresFor(SEEDS[1]!), s = c.scenes.find(item => item.shared)!, own = twoWayLaneCentres(route.sample(s.closedFromM).width).ours[0]!;
+    const theirs = (progressM: number): ClosureRoadUser => ({ progressM, speedMps: 25, laneOffsetM: s.openLaneM, direction: -1, racing: false }), theirLine = s.endM + CLOSURE_DRIVING.oncomingWaitM + 2;
+    const waiting: ClosureRoadUser = { progressM: s.taperFromM - CLOSURE_DRIVING.ownWaitM - 3, speedMps: 0, laneOffsetM: own, direction: 1, racing: true };
+    // The turn has gone to the oncoming side while our racer was still far back.
+    c.updateTurns([theirs(theirLine)], s.closedFromM, .1);
+    expect(c.signals(s)).toEqual({ ours: false, theirs: true });
+    // The racer stops at its line; the next oncoming car is already at its own line, so the lane never sits empty for a whole turn.
+    c.updateTurns([theirs(theirLine), waiting], s.closedFromM, .2);
+    expect(c.signals(s)).toEqual({ ours: true, theirs: false });
+  });
   it('lets one direction at a time through a shared lane, racers first', () => {
     const c = closuresFor(SEEDS[1]!), s = c.scenes.find(item => item.shared)!; let t = 0;
     const own = twoWayLaneCentres(route.sample(s.closedFromM).width).ours[0]!, step = (users: ClosureRoadUser[]) => { t += .1; c.updateTurns(users, s.closedFromM, t); return c.signals(s); };
@@ -169,16 +207,24 @@ describe('how drivers take them', () => {
     const theirLine = s.endM + CLOSURE_DRIVING.oncomingWaitM + 2;
     expect(step([]).ours).toBe(true);
     expect(step([theirs(theirLine)])).toEqual({ ours: false, theirs: true }); expect(c.stopM(s.endM + CLOSURE_DRIVING.oncomingWaitM + 40, -1, 5, s.openLaneM)).toBeUndefined();
-    // Somebody is inside: a racer waits at the line, and nobody else is let in.
-    const both = step([theirs(s.closedFromM + 20), theirs(theirLine), racer(s.taperFromM - 400)]); expect(both).toEqual({ ours: false, theirs: false });
-    expect(c.stopM(s.taperFromM - 300, 1, 20, own, true)).toBe(s.taperFromM - CLOSURE_DRIVING.ownWaitM); expect(c.stopM(theirLine + 40, -1, 5, s.openLaneM)).toBe(s.endM + CLOSURE_DRIVING.oncomingWaitM); expect(c.sharedLaneM(s.taperFromM - 60, own, true)).toBeUndefined();
-    // Nor does a racer who was passing somebody in the oncoming lane: it stops at the line and goes back to its own lane.
+    // Somebody is inside: a racer waits at the line, and the car already in the lane gets the green to clear it. Racer
+    // priority is over who enters next, not over who is already in there, and the car clears long before the racer arrives.
+    const both = step([theirs(s.closedFromM + 20), theirs(theirLine), racer(s.taperFromM - 400)]); expect(both).toEqual({ ours: false, theirs: true });
+    // While it is in there the next oncoming car is let in behind it, and our racer waits at the line.
+    expect(c.stopM(s.taperFromM - 300, 1, 20, own, true)).toBe(s.taperFromM - CLOSURE_DRIVING.ownWaitM); expect(c.stopM(theirLine + 40, -1, 5, s.openLaneM)).toBeUndefined(); expect(c.sharedLaneM(s.taperFromM - 60, own, true)).toBeUndefined();
+    // With the lane clear the racer takes it, and the oncoming cars are held at their line again.
+    expect(step([theirs(theirLine), racer(s.taperFromM - 400)])).toEqual({ ours: true, theirs: false }); expect(c.stopM(theirLine + 40, -1, 5, s.openLaneM)).toBe(s.endM + CLOSURE_DRIVING.oncomingWaitM);
+    // A racer that was passing somebody in the oncoming lane, with somebody coming: it waits at the line and steers back to
+    // its own lane. With the lane clear it goes through the open lane like anybody else, which is what that lane is for.
+    step([theirs(s.closedFromM + 20), racer(s.taperFromM - 90)]);
     expect(c.stopM(s.taperFromM - 90, 1, 15, s.openLaneM, true)).toBe(s.taperFromM - CLOSURE_DRIVING.ownWaitM); expect(c.sharedLaneM(s.taperFromM - 60, s.openLaneM, true)).toBeUndefined();
-    // Out of the cones, but still where our side moves across: nobody starts yet.
-    expect(step([theirs(s.taperFromM - 60), racer(s.taperFromM - 400)]).ours).toBe(false);
+    step([theirs(theirLine), racer(s.taperFromM - 90)]);
+    expect(c.stopM(s.taperFromM - 90, 1, 15, s.openLaneM, true)).toBeUndefined();
+    // A car that has left the stretch no longer holds our side: it is not in the lane, so the racer goes.
+    expect(step([theirs(s.taperFromM - 60), racer(s.taperFromM - 400)]).ours).toBe(true);
     // Rolled a little over the line, it still waits; well past it, it drives on.
     expect(c.stopM(s.endM + CLOSURE_DRIVING.oncomingWaitM - 3, -1, .5, s.openLaneM)).toBe(s.endM + CLOSURE_DRIVING.oncomingWaitM); expect(c.stopM(s.endM + CLOSURE_DRIVING.oncomingWaitM - 20, -1, .5, s.openLaneM)).toBeUndefined();
-    // Clear: the racer goes, and the oncoming traffic is held for as long as it is near.
+    // Clear: the racer goes through the open lane, and nothing holds it.
     expect(step([theirs(theirLine), racer(s.taperFromM - 400)])).toEqual({ ours: true, theirs: false }); expect(c.sharedLaneM(s.taperFromM - 60, own, true)).toBe(s.openLaneM); expect(c.stopM(s.taperFromM - 300, 1, 20, own, true)).toBeUndefined();
     // Ordinary traffic takes turns: nobody waits for more than a turn and the time to clear.
     let waited = 0, longest = 0; for (let i = 0; i < 1200; i++) { const go = step([theirs(theirLine), car(s.taperFromM - CLOSURE_DRIVING.ownWaitM - 3)]); expect(go.ours && go.theirs).toBe(false); waited = go.ours ? 0 : waited + .1; longest = Math.max(longest, waited); } expect(longest).toBeGreaterThan(10); expect(longest).toBeLessThan(CLOSURE_DRIVING.turnS + 2);

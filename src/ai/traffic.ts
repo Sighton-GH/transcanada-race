@@ -60,6 +60,16 @@ export const DIVIDED_FREEWAY_LANES: readonly TrafficLane[] = [
   { id: 3, direction: -1, speedLimitMps: 30.555556, widthM: 3.6, carriageway: 'opposite' },
 ];
 /** True for a divided highway's lane graph: every lane on this carriageway runs with the player. */
+/**
+ * The lane of the player's direction its car is in, by the lane centres of our carriageway: the abstract traffic treats the
+ * player as the lead vehicle in that lane, so a car in the passing lane brakes for a car standing there.
+ */
+export function laneAtLateral(lanes: readonly TrafficLane[], centresM: readonly number[], lateralM: number): number {
+  const own = lanes.filter(lane => lane.direction === 1).sort((a, b) => a.id - b.id);
+  if (own.length <= 1 || !centresM.length) return own[0]?.id ?? 0;
+  const index = centresM.reduce((best, m, i) => Math.abs(m - lateralM) < Math.abs(centresM[best]! - lateralM) ? i : best, 0);
+  return own[Math.min(own.length - 1, index)]!.id;
+}
 export function isDividedLaneGraph(lanes: readonly TrafficLane[] | undefined): boolean {
   return !!lanes?.length && lanes.every(lane => lane.direction === 1 || lane.carriageway === 'opposite');
 }
@@ -214,12 +224,8 @@ export function stepTraffic(state: TrafficState, dt: number, environment: Traffi
     // Enough vehicles come in to keep the road as full as the place and hour ask, however fast the player goes through:
     // from ahead, oncoming ones and those the player is catching; from behind, those faster than the player.
     const perM = trafficDensity(state.density, environment) / 1000, speed = environment.playerSpeedMps ?? 0;
-    let alongSum = 0, againstSum = 0, alongCount = 0, againstCount = 0;
-    for (const lane of lanes) {
-      if (lane.direction === 1) { alongSum += lane.speedLimitMps; alongCount++; }
-      else { againstSum += lane.speedLimitMps; againstCount++; }
-    }
-    const along = alongCount ? alongSum / alongCount : 0, against = againstCount ? againstSum / againstCount : 0;
+    const flow = (direction: 1 | -1) => { const own = lanes.filter(l => l.direction === direction); return own.length ? own.reduce((sum, l) => sum + l.speedLimitMps, 0) / own.length : 0; };
+    const along = flow(1), against = flow(-1);
     const oncoming = against ? perM * Math.max(0, against + speed) : 0, caught = along ? perM * Math.max(0, speed - along) : 0, catching = along ? perM * Math.max(0, along - speed) : 0;
     const total = oncoming + caught + catching;
     state.owed = Math.min(2, (state.owed ?? 1) + total * dt);
@@ -234,25 +240,14 @@ export function stepTraffic(state: TrafficState, dt: number, environment: Traffi
     }
   }
   const grip = clamp(environment.grip ?? 1, .15, 1.2);
-  // Build the pre-step snapshots only if an unmanaged vehicle needs them. Bucket by lane while retaining
-  // the original vehicle/obstacle order, so equal bumper-gap ties and following decisions stay identical.
-  let snapshots: Map<number, TrafficObstacle[]> | undefined;
+  const snapshots: TrafficObstacle[] = [...state.agents.map(v => ({ progressM: v.progressM, lane: v.lane, direction: v.direction, speedMps: v.speedMps, lengthM: v.lengthM })), ...(environment.obstacles ?? [])];
   for (const vehicle of state.agents) {
     if (environment.managedIds?.has(vehicle.id)) continue;
-    if (!snapshots) {
-      snapshots = new Map();
-      const add = (other: TrafficObstacle) => {
-        const own = snapshots!.get(other.lane);
-        if (own) own.push(other); else snapshots!.set(other.lane, [other]);
-      };
-      for (const v of state.agents) add({ progressM: v.progressM, lane: v.lane, direction: v.direction, speedMps: v.speedMps, lengthM: v.lengthM });
-      for (const other of environment.obstacles ?? []) add(other);
-    }
     const lane = lanes.find(l => l.id === vehicle.lane);
     if (!lane || lane.direction !== vehicle.direction) throw new Error('Traffic vehicle no longer matches the authoritative lane graph');
     let nearestGap = Infinity; let leadSpeed = vehicle.desiredSpeedMps;
-    for (const other of snapshots.get(vehicle.lane) ?? []) {
-      if (other.direction !== vehicle.direction) continue;
+    for (const other of snapshots) {
+      if (other.lane !== vehicle.lane || other.direction !== vehicle.direction) continue;
       const signed = (other.progressM - vehicle.progressM) * vehicle.direction;
       if (signed <= .000001) continue;
       const gap = signed - (other.lengthM + vehicle.lengthM) * .5;

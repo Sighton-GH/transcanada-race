@@ -7,7 +7,7 @@ export const HOPE_HIGHWAY_1_VEGETATION: VegetationSpec = {
   "status": "modelled",
   "checked": "2026-12",
   "licences": [
-    "Municipal boundaries used for stretch limits: Government of British Columbia, Open Government Licence - British Columbia (assets/geodata/bc-municipal-boundaries-source.geojson.gz)",
+    "Municipal boundaries used for stretch limits: Government of British Columbia, Open Government Licence – British Columbia (assets/geodata/bc-municipal-boundaries-source.geojson.gz)",
     "Centreline and chainage: National Road Network, Statistics Canada / Government of British Columbia, Open Government Licence - Canada",
     "Land use, water and buildings beside the road (when tools/osm/hope-highway-1-roadside.json has been compiled from saved OpenStreetMap data): © OpenStreetMap contributors, Open Database License (ODbL) 1.0"
   ],

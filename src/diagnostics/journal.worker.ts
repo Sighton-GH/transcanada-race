@@ -68,9 +68,18 @@ function download(){
   const header=JSON.stringify({version:1,fields,causes,truncated});
   postMessage(new Blob([header.slice(0,-1),',"entries":[',...chunks.reverse(),']}'],{type:'application/json'}));
 }
+/** Erase the journal: the memory here and what this browser kept for it. */
+function clear(){
+  entries.length=0;detail.length=0;serial=0;
+  try{
+    if(db){db.transaction('journal','readwrite').objectStore('journal').clear();return;}
+    indexedDB.deleteDatabase('tcr-flight-v1');
+  }catch{postMessage('volatile');}
+}
 self.onmessage=async({data})=>{
   await ready;
   if(data==='save'){download();return;}
+  if(data==='clear'){clear();return;}
   if(data.rows){
     const rows:Float64Array=data.rows.slice(0,data.used);
     persist({at:rows[0],rows,summary:summarize(rows)});

@@ -193,7 +193,8 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   if (value.director.active !== null) validateDirectorEvent(value.director.active);
   value.director.history.forEach(validateDirectorEvent);
   for (const type of value.director.lastTypes) requireString(type, 'recent event type');
-  if (!Array.isArray(value.story.visited) || value.story.visited.length > 12 || typeof value.story.visible !== 'boolean') throw new SaveError('invalid', 'Invalid story state');
+  // As many chapters as the story has: a chapter added later must not refuse the save of a drive that has reached it.
+  if (!Array.isArray(value.story.visited) || value.story.visited.length > CHAPTERS.length || typeof value.story.visible !== 'boolean') throw new SaveError('invalid', 'Invalid story state');
   if (value.director.nextEventM !== undefined) requireNumber(value.director.nextEventM, 'event progress cooldown', 0);
   if (value.director.lastTemplateIds !== undefined) {
     if (!Array.isArray(value.director.lastTemplateIds) || value.director.lastTemplateIds.length > 8) throw new SaveError('invalid', 'Invalid recent event templates');

@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -12,7 +13,9 @@ jobs:
   production-browser:
     if: github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 80
+    # The suite alone took 56.2 minutes on this runner, the browser drive about 20 more: 80 minutes cut the run off
+    # inside the browser step with everything before it already green (run 53149621591). The weekly jobs allow 90 to 150.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -23,8 +26,14 @@ jobs:
           package-manager-cache: false
       - name: Install exact dependencies
         run: npm ci
-      - name: Check implementation and build
-        run: npm run verify
+      # Types, lint and the requirements audit run in Fast checks; this job is the long one, so it keeps the
+      # tests, the build and the browser drive (docs/plans/tests-and-checks.md).
+      - name: Run the tests
+        run: npm test
+      - name: Build the game
+        run: node scripts/build.mjs
+      - name: Check the deploy budget
+        run: npm run audit:budget
       - name: Install actual browser
         run: npx playwright install --with-deps chromium
       - name: Exercise production game

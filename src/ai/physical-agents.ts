@@ -570,8 +570,9 @@ export class PhysicalAgentCoordinator {
     return this.promote(this.bindings([]).filter(b => b.other?.kind === 'civilian'), context, Infinity);
   }
   /** A racer that was too far off to steer round a scene joins in the lane that is open there, not among the cones or right before them. */
+  /** A body that comes in standing in a shut lane is put in the open one: a rival, or ordinary traffic promoted out of the abstract layer. */
   private clearOfClosure(binding: ActorBinding): void {
-    if (!binding.rival || !this.closures) return;
+    if (!this.closures || !(binding.rival || binding.other?.kind === 'civilian')) return;
     const state = binding.vehicle, at = this.projection(state, binding.progressM);
     const reachM = Math.max(40, Math.abs(state.speedMps) * 3), open = this.closures.openLaneM(at.chainage, at.lateral, reachM);
     if (open === at.lateral) return; const shift = open - at.lateral, heading = at.sample.heading;

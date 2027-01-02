@@ -161,7 +161,8 @@ export function requestService(state: VehicleState, mode: 'mobile' | 'stationary
   const kind = resource ?? (def.propulsion === 'electric' ? 'electric' : 'fuel');
   if (state.destroyed || state.service.cooldownS > 0 || ['requested', 'approaching', 'connecting', 'transferring'].includes(state.service.phase)) return false;
   if (kind === 'electric' && def.batteryCapacityKwh <= 0 || kind === 'fuel' && def.fuelCapacityL <= 0) return false;
-  if (kind === 'fuel' && state.fuelL >= def.fuelCapacityL - 0.001 && state.batteryKwh >= def.batteryCapacityKwh * .95 || kind === 'electric' && state.batteryKwh >= def.batteryCapacityKwh - 0.001) return false;
+  // A hybrid's battery is filled along with its tank, never instead of it: a full tank is nothing to service.
+  if (kind === 'fuel' && def.fuelCapacityL - state.fuelL <= 0.001 || kind === 'electric' && state.batteryKwh >= def.batteryCapacityKwh - 0.001) return false;
   // A truck still dropping back from an earlier call turns round and comes again. One that stands ahead of a stopped
   // car after a call that failed could not back up to it, so another joins from behind.
   const truck = state.service.truck && !(state.service.truck.gapM > 8 && Math.abs(state.speedMps) < 1) ? state.service.truck : undefined;
@@ -185,7 +186,7 @@ export function stepService(state: VehicleState, environment: VehicleEnvironment
   const partner = environment.service;
   if (service.phase === 'requested') { service.phase = 'approaching'; service.phaseTimeS = 0; }
   if (service.phase === 'approaching') {
-    if (service.phaseTimeS > 90) { cancelService(state, service.mode === 'mobile' ? `The service truck could not reach you. Slow below ${Math.round(SUPPORT_TRUCK.topSpeedMps * 3.6)} km/h and call it again, or stop at a station.` : 'Support unavailable. Stop at a service station or restore your checkpoint.'); return; }
+    if (service.phaseTimeS > 90) { cancelService(state, service.mode === 'mobile' ? `The support truck could not reach you. Slow below ${Math.round(SUPPORT_TRUCK.topSpeedMps * 3.6)} km/h and call it again, or pull in at a fuel stop.` : 'Support unavailable. Pull in at a fuel stop or restore your checkpoint.'); return; }
     if (!partner?.partnerPresent) return;
     if (partner.resource !== service.resource) { cancelService(state, 'Incompatible energy service'); return; }
     if (service.mode === 'stationary' && (!partner.atStation || Math.abs(state.speedMps) > 0.5)) return;
@@ -198,7 +199,7 @@ export function stepService(state: VehicleState, environment: VehicleEnvironment
       cancelService(state, truck && partner.relativeSpeedMps < -3 ? `The ${service.resource === 'electric' ? 'charging' : 'refuelling'} truck could not keep up. Stay under ${Math.round(SUPPORT_TRUCK.topSpeedMps * 3.6)} km/h until it is done.`
         : truck && state.speedMps < -.5 ? `You backed away from the ${service.resource === 'electric' ? 'charging' : 'refuelling'} truck. Call it again when ready.`
         : truck && partner.relativeSpeedMps > 3 ? `You slowed too sharply for the ${service.resource === 'electric' ? 'charging' : 'refuelling'} truck. Call it again when ready.`
-          : service.mode === 'mobile' ? 'The service truck lost the link. Call it again when ready.' : 'Station service interrupted. Stop beside the pumps.');
+          : service.mode === 'mobile' ? 'The support truck lost the link. Call it again when ready.' : 'Station service interrupted. Stop beside the pumps.');
       return;
     }
     // Nothing flows until the truck's nozzle is in the filler, nor while it is out again because the two drifted apart.

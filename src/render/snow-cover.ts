@@ -100,14 +100,26 @@ class SnowCoverPlugin extends MaterialPluginBase {
  }
 }
 
+/** How fast a shower whitens the ground and how fast a settled cover goes, share a second: seconds to settle in, minutes to melt. */
+export const SNOW_SETTLE_PER_S=.35,SNOW_MELT_PER_S=.012;
 /** The snow of one world: one amount and one origin shared by every surface it lies on. */
 export class SnowCover {
  private readonly state:SnowState={amount:0,x:0,z:0,plane:[0,0,0,-10]};private look:SceneryLook='summer';private fallen=0;
  /** Lets snow lie on these materials. Call it once for each, before they are first drawn. */
  on(kind:SnowKind,...materials:readonly Material[]):void{for(const material of materials)new SnowCoverPlugin(material,kind,this.state);}
  setLook(look:SceneryLook):void{this.look=look;this.settle();}
- /** Snow that has come down in this shower, 0 to 1. */
- setFallen(share:number):void{this.fallen=Math.min(1,Math.max(0,share));this.settle();}
+ /**
+  * Snow that has come down in this shower, 0 to 1. Given the step, it settles in over a few seconds and melts away over
+  * minutes: a shower that stops used to bare the ground in the frame it stopped, which no snow does.
+  */
+ setFallen(share:number,dt?:number):void{
+  const want=Math.min(1,Math.max(0,Number.isFinite(share)?share:0));
+  // No step: it lies at once, as a restored save or a test asks it to.
+  if(dt===undefined||!Number.isFinite(dt)||dt<=0){this.fallen=want;this.settle();return;}
+  const step=Math.min(1,dt);
+  this.fallen=Math.min(1,Math.max(0,this.fallen+Math.max(-SNOW_MELT_PER_S*step,Math.min(SNOW_SETTLE_PER_S*step,want-this.fallen))));
+  this.settle();
+ }
  private settle():void{this.state.amount=this.look==='christmas'?1:this.fallen;}
  /** Snow by height: the snow line above sea level, and a point of the scene whose height above sea level is known. */
  setHeight(lineM:number,at:Readonly<{x:number;y:number;z:number}>,heightM:number,up:Readonly<{x:number;y:number;z:number}>):void{

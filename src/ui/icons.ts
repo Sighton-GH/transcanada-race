@@ -16,6 +16,8 @@ const PATHS = {
   map: '<path d="M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2ZM9 4.5v13M15 6.5v13"/>',
   home: '<path d="M4 11 12 4.5 20 11M6.5 9.5V20h11V9.5"/>',
   sound: '<path d="M4 10v4h3.5L12 18V6L7.5 10ZM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
+  trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.5 10.5v6M13.5 10.5v6"/>',
+  help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.4 9.4a2.7 2.7 0 1 1 3.6 2.5c-.5.2-.8.7-.8 1.2v.4M12 16.6h.01"/>',
 } as const;
 export type IconName = keyof typeof PATHS;
 export const icon = (name: IconName) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;

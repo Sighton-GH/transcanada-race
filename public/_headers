@@ -2,6 +2,8 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
@@ -24,6 +26,8 @@
 /world/terrain-*
   Cache-Control: public, max-age=31536000, immutable
 /art/far-terrain/*
+  Cache-Control: public, max-age=31536000, immutable
+/art/mountain-tiles/*
   Cache-Control: public, max-age=31536000, immutable
 /world/stream-pilot/tile-*
   Cache-Control: public, max-age=31536000, immutable

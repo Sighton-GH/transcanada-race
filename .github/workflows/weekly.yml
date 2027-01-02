@@ -107,6 +107,12 @@ jobs:
         env:
           TCR_LEVELS: ${{ matrix.level }}
         run: npx playwright test --project=chromium tests/browser/levels.spec.ts
+      # The HUD layout check skips unless it is chromium, and the only job that used to run it was the
+      # other-browsers job, which is firefox and webkit. This job already builds the game and installs
+      # chromium, so the check runs here, once, at Medium: the HUD must not depend on the graphics level.
+      - name: The HUD keeps its place, its message and its instruments at every size
+        if: matrix.level == 'Medium'
+        run: npx playwright test --project=chromium --timeout=900000 tests/browser/hud-layout.spec.ts
       - name: Record bounded exact-build evidence in logs
         if: always()
         run: node scripts/ci-evidence.mjs
@@ -132,8 +138,17 @@ jobs:
         run: npm run build
       - name: Install this browser
         run: npx playwright install --with-deps ${{ matrix.browser }}
+      # Firefox has no WebGL at all on a headless runner: measured, getContext('webgl2') and getContext('webgl') both
+      # return null with every relevant pref forced, so the game only reaches its "neither renderer started" screen and
+      # all four specs fail. A virtual display gives it a GL path (docs/STATUS.md records the same finding). Both
+      # browsers then draw in software at a few frames a second (measured: ~0.04 simulated seconds per real second in
+      # WebKit), so the drive's 8.5 simulated seconds need minutes rather than the 45 s the helper allows by default.
+      # The stretch of road is left alone: cutting it short ends the loop before the car has braked to rest, which the
+      # spec asserts, and the whole spec needs longer than the four minutes a check with a graphics card takes.
       - name: Menus, map, driving, saving and reloading in this browser
-        run: npx playwright test --project=${{ matrix.browser }} tests/browser/game.spec.ts tests/browser/menu-layout.spec.ts tests/browser/hud-layout.spec.ts tests/browser/highway-map.spec.ts
+        env:
+          TCR_DRIVE_TIMEOUT_MS: '600000'
+        run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --timeout=900000 tests/browser/game.spec.ts tests/browser/menu-layout.spec.ts tests/browser/hud-layout.spec.ts tests/browser/highway-map.spec.ts
       - name: Record bounded exact-build evidence in logs
         if: always()
         run: node scripts/ci-evidence.mjs

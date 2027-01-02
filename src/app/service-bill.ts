@@ -88,6 +88,8 @@ const PART_NAMES: Readonly<Record<WearPart, readonly [string, string]>> = {
   engine: ['The engine is', 'has lost power and burns more'], tyres: ['The tyres are', 'have lost much of their grip'],
   brakes: ['The brakes are', 'take longer to stop you'], suspension: ['The suspension is', 'answers the wheel late'],
 };
+/** An electric car has a motor, and a worn one spends charge rather than fuel. */
+const MOTOR_NAME: readonly [string, string] = ['The motor is', 'has lost power and uses more charge'];
 
 /** Charges the player for fuel and charge as they flow, and tells them when a fill ends or a part has worn. */
 export class CarUpkeep {
@@ -115,13 +117,14 @@ export class CarUpkeep {
     if (was !== this.phase && this.phase === 'complete') {
       const amount = `${Math.round(this.units)} ${energyPrice(vehicle, true,requestedResource(vehicle)).unit === 'L' ? 'litres' : 'kWh'}`;
       if (vehicle.service.reason !== OUT_OF_MONEY) return this.units > 0 ? `Full: ${amount} for ${formatMoney(this.paid)}.` : null;
-      if (this.free && this.units >= .5) return `You are out of money, so ${Math.round(FREE_FILL * 100)}% of a full ${energyPrice(vehicle, true,requestedResource(vehicle)).unit === 'L' ? 'tank' : 'battery'} is free. Every kilometre you drive earns more.`;
+      if (this.free && this.paid === 0 && this.units >= .5) return `You are out of money, so ${Math.round(FREE_FILL * 100)}% of a full ${energyPrice(vehicle, true,requestedResource(vehicle)).unit === 'L' ? 'tank' : 'battery'} is free. Every kilometre you drive earns more.`;
       return this.units >= .5 ? `Out of money after ${amount} for ${formatMoney(this.paid)}. Every kilometre you drive earns more.` : 'You cannot pay for more yet. Every kilometre you drive earns money.';
     }
     for (const part of WEAR_PARTS) {
       const now = level(partWear(vehicle, part)), before = this.warned.get(part) ?? 0;
       this.warned.set(part, now);
-      if (now > before) return `${PART_NAMES[part][0]} ${now > 1 ? `nearly worn out and ${PART_NAMES[part][1]}` : 'half worn'}. New parts are cheapest at a fuel stop: about ${repairPriceText(vehicle, true)}.`;
+      const [opener, effect] = part === 'engine' && getVehicleDefinition(vehicle.definitionId).propulsion === 'electric' ? MOTOR_NAME : PART_NAMES[part];
+      if (now > before) return `${opener} ${now > 1 ? `nearly worn out and ${effect}` : 'half worn'}. New parts are cheapest at a fuel stop: about ${repairPriceText(vehicle, true)}.`;
     }
     return null;
   }

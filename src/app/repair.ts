@@ -14,7 +14,7 @@ export function requestRepair(vehicle: VehicleState, wallet: WalletState, atStat
     wallet.repairs++;
     return { ok:true, paid:false, free:true, cost:0, message:`Crash damage repaired for free at the fuel stop.${wear ? ` New parts for the worn ones cost about ${repairPriceText(vehicle, true)}: press Repair again.` : ''}` };
   }
-  if (wallet.credits < 1) return { ok:false, paid:false, reason:'funds', message: damage ? 'Earn $1 to start repairs or stop at a fuel station for a free repair.' : 'Earn some money first: every kilometre pays.' };
+  if (wallet.credits < 1) return { ok:false, paid:false, reason:'funds', message: damage ? 'Earn $1 to start repairs or pull in at a fuel stop for a free repair.' : 'Earn some money first: every kilometre pays.' };
   wallet.repairs++;
   return { ok:true, paid:true, free:false, message: damage ? wear ? `Repairing the crash damage, then the worn parts, for about ${repairPriceText(vehicle, atStation)}. Press Repair again to stop.` : 'Repairing at $120 per second. Press Repair again to stop.'
     : `Replacing worn parts for about ${repairPriceText(vehicle, atStation)}${atStation ? '' : ', which is half as much again as at a fuel stop'}. Press Repair again to stop.` };

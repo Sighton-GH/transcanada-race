@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LIVE_SITE, PAGES, buildOrigin, headTags, robotsTxt, siteOrigin, sitemapXml } from '../scripts/site-metadata.mjs';
 import { externalRuntimeReferences } from '../scripts/runtime-references.mjs';
@@ -42,5 +42,51 @@ describe('what search engines read', () => {
   it('does not count a canonical address as something the game downloads', () => {
     expect(externalRuntimeReferences('<link rel="canonical" href="https://race.example.ca/">')).toEqual([]);
     expect(externalRuntimeReferences('<link rel="stylesheet" href="https://race.example.ca/a.css">')).toHaveLength(1);
+  });
+});
+
+describe('the pages the build ships', () => {
+  const shipped = ['index.html', 'about.html', 'public/404.html'];
+  it('gives every page a phone viewport, a title and Canadian English', () => {
+    for (const file of shipped) {
+      const html = readFileSync(file, 'utf8');
+      expect(html, file).toContain('<meta name="viewport" content="width=device-width');
+      expect(html, file).toMatch(/<title>[^<]+<\/title>/);
+      expect(html, file).toContain('<html lang="en-CA">');
+    }
+  });
+  it('names the browsers the game actually runs in', () => {
+    const about = readFileSync('about.html', 'utf8');
+    expect(about).toContain('WebAssembly');
+    for (const engine of ['Chrome or Edge 97', 'Firefox 102', 'Safari 16']) expect(about, engine).toContain(engine);
+  });
+  it('gives a browser that cannot read an SVG icon a raster one', () => {
+    for (const file of files) {
+      expect(readFileSync(file, 'utf8'), file).toContain('rel="icon" href="/icons/icon-192.png"');
+    }
+  });
+  it('points only at files the build actually ships', () => {
+    for (const page of files) {
+      const html = readFileSync(page, 'utf8');
+      for (const [, path] of html.matchAll(/(?:href|src)="(\/[^"]+)"/g)) {
+        if (path!.startsWith('/src/') || path!.startsWith('/assets/') || path === '/about' || path === '/') continue;
+        expect(existsSync(`public${path}`), `${page} links ${path}`).toBe(true);
+      }
+    }
+    const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8')) as { icons: { src: string }[] };
+    for (const icon of manifest.icons) expect(existsSync(`public${icon.src}`), `manifest icon ${icon.src}`).toBe(true);
+  });
+  it('lets every page be installed to a home screen', () => {
+    for (const file of files) {
+      const html = readFileSync(file, 'utf8');
+      expect(html, file).toContain('rel="manifest" href="/manifest.webmanifest"');
+      expect(html, file).toContain('rel="apple-touch-icon" href="/icons/icon-180.png"');
+    }
+  });
+  it('keeps a description from closing the structured-data script', () => {
+    const html = '<title>A game</title><meta name="description" content="Fast </script> cars">';
+    const ld = (headTags(html, 'index.html', null) as Tag[]).find(t => t.attrs.type === 'application/ld+json')!.children!;
+    expect(ld).not.toContain('</script>');
+    expect(JSON.parse(ld).description).toBe('Fast </script> cars');
   });
 });

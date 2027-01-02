@@ -3,8 +3,15 @@ import {trafficRoad} from './far-traffic';
 import type {WorldRoute} from '../world/route';
 import type {WorldGroundActor} from './world-actors';
 import type {WeatherState} from '../race/types';
-export function usableSight(fog:number,wet:number,speed:number,delay:number){
- return Math.max(12,350-275*fog-80*wet-speed*delay);
+import {weatherGrip} from '../race/weather';
+/**
+ * Metres of road a driver can pick a reason to slow down from. Fog and spray take it; falling snow takes it too, and by
+ * more than the haze it puts in the air: a rival's driver is down to 58 m in heavy snow (driverSight, src/ai/physical-agents.ts),
+ * so a civilian that still planned on 226 m was driving to a picture nobody else had.
+ */
+export const SNOW_SIGHT_M=170;
+export function usableSight(fog:number,wet:number,speed:number,delay:number,snow=0){
+ return Math.max(12,350-275*fog-80*wet-SNOW_SIGHT_M*Math.min(1,Math.max(0,snow))-speed*delay);
 }
 interface View {route:WorldRoute; m:number; direction:number; clear:number; time:number}
 /** What a driver could see of the road ahead at the last look: good for the next few metres, a twelfth of that distance at most. */
@@ -44,10 +51,19 @@ export function standsAt(b:WorldGroundActor,route:WorldRoute){
  const road=trafficRoad(route,b.progressM,b.direction),{x,z}=b.vehicle.position;
  return (x-road.x)*Math.cos(road.heading)-(z-road.z)*Math.sin(road.heading);
 }
+/**
+ * How hard a driver plans to slow down, metres a second squared: the tyres' share of a dry road's braking, which is what the
+ * car will actually give (weatherGrip, src/race/weather.ts). Snow used to be missing from this, so a civilian planned a
+ * dry-road stop behind a wreck in a snowstorm and slid into it.
+ */
+export function queueDecel(heavy:boolean,w:Pick<WeatherState,'temperatureC'|'wetness'|'kind'|'intensity'>):number{
+ const grip=weatherGrip(w as WeatherState),ice=w.temperatureC<0&&w.wetness>.2;
+ return (heavy?3.1:5.4)*(ice?Math.min(grip,.32):grip);
+}
 export function queueLook(a:WorldGroundActor,all:WorldGroundActor[],route:WorldRoute,w:WeatherState,time:number){
  const v=Math.max(0,a.vehicle.speedMps),d=a.direction,m=a.progressM;
  const id=a.id.charCodeAt(a.id.length-1),delay=.36+(id%7)*.1+((Math.floor(time/3)+id)%17===0?1.25:0);
- const sight=sightAt(a,route,usableSight(w.fog,w.wetness,v,delay),time);
+ const sight=sightAt(a,route,usableSight(w.fog,w.wetness,v,delay,w.kind==='snow'?w.intensity:0),time);
  a.sightM=sight;
  const heavy=a.vehicle.definitionId.startsWith('traffic-tr')||cargoKind(a.vehicle.definitionId)>=0;
  const previous=a.queue;
@@ -61,7 +77,7 @@ export function queueLook(a:WorldGroundActor,all:WorldGroundActor[],route:WorldR
   if(b.direction!==d){if(gap<85&&b.incident)watching=true;continue}
   const inLane=Math.abs(a.laneOffsetM-(b.incident&&b.vehicle.speedMps<1?standsAt(b,route):b.laneOffsetM))<(b.incident?2.4:2.55);
   if(!inLane&&!b.incident)continue;
-  const decel=(heavy?3.1:5.4)*(w.temperatureC<0&&w.wetness>.2?.32:1-w.wetness*.35);
+  const decel=queueDecel(heavy,w);
   // Behind a crash there is space left to turn out and drive round it.
   const room=Math.max(0,gap-(heavy?15:9)-(b.incident?heavy?9:6:0)-v*delay);
   // Past a scene beside the lane: slowly, as the law asks (about 60% of the usual speed, 70 km/h at most), never at a crawl.

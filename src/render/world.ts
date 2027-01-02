@@ -68,6 +68,8 @@ import {farClimate} from '../world/climate';
 import {snowCover} from '../world/snow-line';
 import {LandGround,LAND_ATTRIBUTE} from './land-ground';
 import {LandCards,CARD_LAYER_PX,CARD_LAYER_PX_SMALL} from './land-cards';
+/** How long the far-tree pictures may take before the procedural variants stand in for them. */
+const LAND_CARDS_PICTURES_WAIT_MS=1500;
 import type {LandCardPart} from '../world/land-scatter';
 import {LandThingsMaterial} from './land-things';
 import {LandTrains} from './land-trains';
@@ -260,7 +262,20 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const forest=new Forest(scene,root);casters.add(forest.shadowMesh);forest.verge.land=land;bindScannedMesh(forest.verge.banks.mesh,shoulderSurface);
  /** Longitude, latitude and height above the sea of a stretch: what decides which kinds of tree grow there. */
  const forestGround=(interval:readonly [number,number]):ForestGround=>{const p=route.sample(Math.min(route.length,Math.max(0,(interval[0]+interval[1])/2)));return {lon:p.lon,lat:p.lat,seaOffsetM:p.height+17-p.y};};
- const cards=land?new LandCards(scene,FOLIAGE_SPECIES.map((_,i)=>{const canvas=Object.assign(document.createElement('canvas'),{width:256,height:256});paintFoliageVariant(i,canvas.getContext('2d')!,256);return canvas;}),profile.shadows===0?CARD_LAYER_PX_SMALL:CARD_LAYER_PX):null;if(cards){snow.on('conifer',cards.material);void farTreePictures(FOLIAGE_SPECIES.length).then(pictures=>cards.repaint(pictures)).catch(()=>undefined);}
+ // The far-tree cards are painted once, from the real tree pictures: painting the procedural variants first and
+ // repainting them when the pictures arrived cost a second pass of eighteen canvas layers, and getImageData in
+ // paintCardLayers was measured at about 20 s of the startup on a software renderer. A slow picture download must
+ // not leave the hillside bare, so after LAND_CARDS_PICTURES_WAIT_MS the variants stand in, as they used to, and the
+ // pictures repaint them when they arrive.
+ let cards:LandCards|null=null;
+ if(land){
+  const px=profile.shadows===0?CARD_LAYER_PX_SMALL:CARD_LAYER_PX;
+  const paint=(species:readonly HTMLCanvasElement[])=>{if(scene.isDisposed)return;cards=new LandCards(scene,species,px);snow.on('conifer',cards.material);};
+  const procedural=()=>paint(FOLIAGE_SPECIES.map((_,i)=>{const canvas=Object.assign(document.createElement('canvas'),{width:256,height:256});paintFoliageVariant(i,canvas.getContext('2d')!,256);return canvas;}));
+  let settled=false;
+  const waited=setTimeout(()=>{if(settled)return;settled=true;procedural();},LAND_CARDS_PICTURES_WAIT_MS);
+  void farTreePictures(FOLIAGE_SPECIES.length).then(pictures=>{if(settled){cards?.repaint(pictures);return;}settled=true;clearTimeout(waited);paint(pictures);}).catch(()=>{if(settled)return;settled=true;clearTimeout(waited);procedural();});
+ }
  const things=land?new LandThingsMaterial(scene):null;if(things)snow.on('object',things.material);const parked=land?new ParkedCars(scene,root):null;if(parked)snow.on('object',parked.material);const trains=things?new LandTrains(things,root):null,animals=things?new LandAnimals(things,root):null;
  // In the Hope drive the bootstrap grid covers only the launch area. Anchor
  // estimated conifers to the actual resident triangles, with no effect on physics.

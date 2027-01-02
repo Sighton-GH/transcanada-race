@@ -1,5 +1,6 @@
 import type { CampaignState } from './types';
-import { getStandings } from './campaign';
+import { campaignWallet, getStandings } from './campaign';
+import { formatMoney } from './wallet';
 
 /** Vehicle fields that the result screen reads; kept narrow so saves and tests can supply them. */
 export interface ResultVehicle {
@@ -9,8 +10,8 @@ export interface ResultVehicle {
 
 /**
  * G14.06 result fields: rank, elapsed time, distance, peak speed, energy,
- * damage and retries. Values come from the authoritative campaign ledger;
- * nothing is estimated for the screen.
+ * damage, retries and the money the drive earned and spent. Values come from
+ * the authoritative campaign ledger; nothing is estimated for the screen.
  */
 export interface RaceResultSummary {
   rank: number | null;
@@ -23,12 +24,16 @@ export interface RaceResultSummary {
   collisions: number;
   damagePercent: number | null;
   retries: number;
+  /** Money the wallet took in and paid out over the campaign, for the result line. */
+  earned: number;
+  spent: number;
 }
 
 const finite = (value: number, fallback = 0) => Number.isFinite(value) ? value : fallback;
 
 export function summariseRace(state: CampaignState, vehicle?: ResultVehicle): RaceResultSummary {
   const standings = getStandings(state);
+  const wallet = campaignWallet(state);
   const place = standings.findIndex(row => row.id === 'player') + 1;
   const structure = vehicle ? (vehicle.destroyed ? 1 : Math.min(1, Math.max(0, finite(vehicle.damage.structure)))) : null;
   return {
@@ -42,6 +47,8 @@ export function summariseRace(state: CampaignState, vehicle?: ResultVehicle): Ra
     collisions: Math.max(0, Math.round(finite(state.stats.collisions))),
     damagePercent: structure === null ? null : Math.round(structure * 100),
     retries: Math.max(0, Math.round(finite(state.stats.retries))),
+    earned: Math.max(0, finite(wallet.earned)),
+    spent: Math.max(0, finite(wallet.spent)),
   };
 }
 
@@ -64,6 +71,8 @@ export function formatRaceResult(summary: RaceResultSummary): string {
     summary.damagePercent !== null ? `Damage ${summary.damagePercent}%` : null,
     `Collisions ${summary.collisions}`,
     `Retries ${summary.retries}`,
+    `Earned ${formatMoney(summary.earned)}`,
+    `Spent ${formatMoney(summary.spent)}`,
   ];
   return parts.filter((part): part is string => part !== null).join(' • ');
 }

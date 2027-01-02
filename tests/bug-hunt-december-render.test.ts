@@ -56,7 +56,7 @@ describe('downloads', () => {
     const headers = readFileSync('public/_headers', 'utf8'), kept = headers.split(/\n(?=\/)/).filter(rule => rule.includes('immutable')).map(rule => rule.split('\n')[0]!);
     expect(headers.match(/^\//gm)!.length).toBeLessThan(80); // Cloudflare reads at most 100 rules.
     const covers = (path: string) => kept.some(rule => new RegExp(`^${rule.replace(/[.]/g, '\\.').replace(/:\w+/g, '[^/]+').replace('*', '.*')}$`).test(path));
-    for (const folder of ['trees', 'ground', 'far-terrain', 'materials']) for (const file of readdirSync(`public/art/${folder}`)) { expect(file).toMatch(/[0-9a-f]{12,}\./); expect(covers(`/art/${folder}/${file}`), file).toBe(true); }
+    for (const folder of ['trees', 'ground', 'far-terrain', 'materials', 'mountain-tiles', 'fonts']) for (const file of readdirSync(`public/art/${folder}`)) { expect(file).toMatch(/[0-9a-f]{12,}\./); expect(covers(`/art/${folder}/${file}`), file).toBe(true); }
     for (const path of ['/world/land/cell-1_m2-abc.json', '/world/legs/golden-banff/stream-pilot/tile-ab.bin', '/world/legs/golden-banff/terrain-ab.json', '/map/highway-1-map-ab.json']) expect(covers(path), path).toBe(true);
     for (const path of ['/world/route-manifest.json', '/world/stream-pilot/manifest.json', '/world/legs/golden-banff/route-manifest.json', '/world/legs/golden-banff/stream-pilot/manifest.json', '/index.html']) expect(covers(path), path).toBe(false);
     const rules = routeRules('public'); expect(rules).toMatch(/^\/world\/route-[0-9a-f]+\.json\n {2}Cache-Control: public, max-age=31536000, immutable\n/); expect(rules).not.toContain('manifest');

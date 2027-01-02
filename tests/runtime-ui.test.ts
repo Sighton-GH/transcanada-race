@@ -7,6 +7,7 @@ import { WorldRoute } from '../src/world/route';
 import type { WorldManifest } from '../src/world/route';
 import { geodesicDistance } from '../src/world/geodesy';
 import { createCampaign } from '../src/race/campaign';
+import { formatRaceResult, summariseRace } from '../src/race/results';
 import { ReplayRecorder, type ReplayData } from '../src/race/replay';
 import { decodeReplayFile, MAX_REPLAY_FILE_BYTES } from '../src/race/replay-file';
 import { Blob as NodeBlob } from 'node:buffer';
@@ -112,6 +113,20 @@ it('G04/G16 changes the Hope objective after launch and at the finish',()=>{
  expect(document.querySelector('#hud-clock')!.textContent).toBe('11:00 PT');
  game.ui.pause('Result',{arrived:true,canResume:false,canRestore:true,canSave:false});
  expect(document.querySelector('#dialog-title')!.textContent).toBe('Welcome to Hope.');
+});
+it('shows money in the pause list and what the drive earned and spent on the result line',()=>{
+ const {game}=runtime();
+ const rows=()=>[...document.querySelectorAll('.dialog-body dl.results > div')].map(row=>[row.querySelector('dt')?.textContent,row.querySelector('dd')?.textContent]);
+ game.ui.hudUpdate(game.vehicle,game.campaign,false,1000);
+ game.ui.pause('Paused',{canResume:true,canRestore:true,canSave:true});
+ expect(rows()).toContainEqual(['Money','$0']);
+ Object.assign(game.campaign.wallet!,{credits:4120,earned:4240,spent:120});
+ game.ui.hudUpdate(game.vehicle,game.campaign,false,2000);
+ game.ui.pause(`Hope preview complete at Douglas Street, km 154.000 • ${formatRaceResult(summariseRace(game.campaign,game.vehicle))}.`,{arrived:true,canResume:false,canRestore:true,canSave:false});
+ expect(document.querySelector('#dialog-title')!.textContent).toBe('Welcome to Hope.');
+ expect(rows()).toContainEqual(['Earned','$4,240']);
+    expect(rows()).toContainEqual(['Spent','$120']);
+ expect(rows()).toContainEqual(['Place','1/16']);
 });
 it.each([{complete:false,status:'coverage-end',mode:'paused'},{complete:true,status:'racing',mode:'driving'}])(
  'pauses at the excerpt safety buffer only with incomplete coverage ($complete)',({complete,status,mode})=>{
@@ -260,6 +275,12 @@ describe('lifecycle and reachable interactions',()=>{
  it('has a reachable stationary replenishment action with compatibility and location checks',async()=>{
   const h=runtime();expect(document.querySelector('[data-action="station-service"]')).not.toBeNull();h.game.vehicle.fuelL*=.5;
   await h.call('action','station-service');expect(h.game.vehicle.service.mode).toBe('stationary');expect(h.game.vehicle.service.phase).toBe('requested');
+  // In the words the HUD uses, not "replenishment".
+  expect(document.querySelector('#toast')!.textContent).toBe('Station service requested. Continue driving and the car fills up.');
+  // Asked again while it is already on its way: say that, not that the tank is full.
+  h.game.ui.dismissToast(document.querySelector('#toast')!.textContent!);
+  await h.call('action','station-service');
+  expect(document.querySelector('#toast')!.textContent).toBe('Station service is already on its way.');
  });
  it.each(['loaded','failed','paused'] as const)('G03/G16 waits for required road coverage before advancing (%s)',async outcome=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl();
@@ -303,6 +324,26 @@ describe('lifecycle and reachable interactions',()=>{
   h.game.vehicle.verticalSpeedMps=-20;expect(h.call<boolean>('canSave')).toBe(false);
   await h.call('action','resume');
   expect(attempts).toBe(2);expect(h.get('mode')).toBe('driving');expect(timers.callbacks.size).toBe(1);h.set('movingHandoff',false);
+ });
+ it('does not leave Continue waiting for ever on road work that never settles',async()=>{
+  // The road ahead can be handed a preparation that never finishes (a main-thread tile build on a low-memory device).
+  // Continue must stop waiting, say so, and stay usable instead of leaving the drive on a dead button.
+  const h=runtime();h.set('running',true);h.set('movingHandoff',true);
+  const pilot={fitsOccupied:()=>true,hasInstalledCollision:()=>true,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn(),diagnostics:()=>({ids:[]}),
+   readiness:()=>({ready:false,requiredTileIds:['next']}),
+   prepareCoverage:vi.fn(()=>new Promise<never>(()=>{}))};
+  h.set('streamingPilot',pilot);
+  vi.useFakeTimers({toFake:['setTimeout']});
+  try{
+   let returned=false;
+   const resuming=h.call('action','resume').then(()=>{returned=true;});
+   await vi.advanceTimersByTimeAsync(16000);
+   await resuming;
+   expect(returned).toBe(true);
+   expect(h.get('mode')).toBe('paused');
+   expect(String(h.get('pauseReason'))).toContain('taking longer than it should');
+   expect(pilot.prepareCoverage).toHaveBeenCalled();
+  }finally{vi.useRealTimers();h.set('movingHandoff',false);}
  });
  it('G03/G16 keeps a pending prefetch through a ready optional shrink and still requests missing safety coverage',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl();
@@ -813,7 +854,7 @@ describe('keyboard driving reaches the simulation (G08.01; DOM fixture, stub phy
   const keys=document.querySelector('#drive-keys')!.textContent!;
   for(const part of ['W','S','A','D','Shift','+W','Nitro','Space','Handbrake','R','reverse'])expect(keys).toContain(part);
   v.nitroActive=true;v.nitro=60;h.game.ui.hudUpdate(v,h.game.campaign,false,10_000);
-  expect(document.querySelector('#nitro-label')!.textContent).toBe('NITRO · BOOST');
+  expect(document.querySelector('#nitro-label')!.textContent).toBe('BOOST');
   expect(document.querySelector('#nitro-gauge')!.classList.contains('nitro-active')).toBe(true);expect(hud.classList.contains('boosting')).toBe(true);
   v.nitroActive=false;v.nitro=0;v.nitroCooldownS=3.2;h.game.ui.hudUpdate(v,h.game.campaign,false,20_000);
   expect(document.querySelector('#nitro-label')!.textContent).toBe('NITRO · 4 S');expect(hud.classList.contains('boosting')).toBe(false);
@@ -892,8 +933,17 @@ describe('leaving a drive for the menu',()=>{
   await h.call('action','home');expect(h.store.save).toHaveBeenCalledOnce();
  });
  it('says so when the car cannot be saved where it stands',async()=>{
-  const h=runtime();h.set('canSave',()=>true);await h.call('action','save');h.set('canSave',()=>false);h.game.campaign.elapsedS=90;h.game.campaign.worldUtcMs=h.game.campaign.startUtcMs+90_000;h.game.pause();
+  const h=runtime();h.set('canSave',()=>true);await h.call('action','save');
+  // The save's own message has had its time, as it does on the page before the player presses Home: toasts queue now,
+  // so the next one is shown when this one goes.
+  h.game.ui.dismissToast(document.querySelector('#toast')!.textContent!);
+  h.set('canSave',()=>false);h.game.campaign.elapsedS=90;h.game.campaign.worldUtcMs=h.game.campaign.startUtcMs+90_000;h.game.pause();
   await h.call('action','home');expect(h.store.save).toHaveBeenCalledOnce();expect(document.querySelector('#toast')!.textContent).toContain('last save');
+ });
+ it('says so when a drive with no saved copy cannot be saved where it stands',async()=>{
+  // Nothing on disk: leaving here loses the drive outright, and Continue will not be in the menu to offer it back.
+  const h=runtime();h.set('canSave',()=>false);h.game.campaign.elapsedS=90;h.game.campaign.worldUtcMs=h.game.campaign.startUtcMs+90_000;h.game.pause();
+  await h.call('action','home');expect(h.store.save).not.toHaveBeenCalled();expect(document.querySelector('#toast')!.textContent).toContain('not been saved yet');
  });
 });
 describe('two tabs and one saved drive',()=>{
@@ -902,7 +952,7 @@ describe('two tabs and one saved drive',()=>{
  function shared(h:ReturnType<typeof runtime>){
   const box:{current:GameSnapshot<VehicleState>|null;known:GameSnapshot<VehicleState>|null}={current:null,known:null};
   h.set('store',{close:vi.fn(),changedElsewhere:async()=>box.current!==box.known,load:async()=>{box.known=box.current;return box.current&&{snapshot:structuredClone(box.current),usedBackup:false};},
-   save:async(s:GameSnapshot<VehicleState>,{keepOthers=false}={})=>{if(keepOthers&&box.current!==box.known)throw new SaveError('conflict','Another tab has saved a drive since. Pause to choose which one to keep.');box.current=box.known=structuredClone(s);}});
+   save:async(s:GameSnapshot<VehicleState>,{keepOthers=false}={})=>{if(keepOthers&&box.current!==box.known)throw new SaveError('conflict','This browser holds a saved drive that this game has not opened. Pause to choose which one to keep.');box.current=box.known=structuredClone(s);}});
   h.set('canSave',()=>true);h.set('checkpoint',h.call('snapshot'));return box;
  }
  it('keeps the other tab\'s newer drive, says so, and saves over it only when the player says so',async()=>{
@@ -910,9 +960,19 @@ describe('two tabs and one saved drive',()=>{
   const other=structuredClone(box.current!);other.campaign.elapsedS=500;other.campaign.worldUtcMs=other.campaign.startUtcMs+500_000;box.current=other;
   drive(h,60);h.game.pause();expect(document.querySelector('[data-action="save-here"]')).toBeNull();
   await h.call('action','save');
-  expect(box.current).toBe(other);expect(document.querySelector('.dialog-pause')!.textContent).toContain('Another tab');
+  expect(box.current).toBe(other);
+  // The same dialog serves a save that could not be read at the start, so it names no cause it cannot know.
+  expect(document.querySelector('.dialog-pause')!.textContent).toContain('This browser holds a saved drive that this game has not opened');
+  expect(document.querySelector('.dialog-pause')!.textContent).not.toContain('Another tab');
+  expect(document.querySelector('[data-action="save-other"]')!.textContent).toBe('Open the saved drive');
   expect(document.querySelector('[data-action="save-here"]')).not.toBeNull();expect(document.querySelector('[data-action="save-other"]')).not.toBeNull();
+  // Two messages are queued ahead of this one (the first save's, then the conflict's): let them go, the way the timer
+  // does on the page, so this reads the message this step produced.
+  const drain=()=>{const toast=document.querySelector<HTMLElement>('#toast')!;let guard=0;
+    while(!toast.hidden&&guard++<10)h.game.ui.dismissToast(toast.textContent!);};
+  drain();
   await h.call('action','save-here');expect(box.current!.campaign.elapsedS).toBe(60);expect(document.querySelector('[data-action="save-here"]')).toBeNull();
+  expect(document.querySelector('#toast')!.textContent).toContain('The drive it replaced is kept');
   drive(h,70);await h.call('action','save');expect(box.current!.campaign.elapsedS).toBe(70);
  });
  it('opens the other tab\'s drive instead when the player chooses that',async()=>{
@@ -965,8 +1025,8 @@ it('G06/G07/G17 says on the driving display what slows the car and what helps, a
  h.game.campaign.pursuit.heat=90;h.game.campaign.pursuit.stage='intense';hud({throttleHeld:true});expect(line('#pursuit-status')).toMatch(/LEVEL/);expect(line('#slow-status')).toBeNull();
  Object.assign(v.damage,{loss:.71,powertrain:.6,aero:1,structure:.5,body:.6});hud();expect(line('#slow-status')).toBe('SLOWED BY CRASH DAMAGE · PRESS J TO REPAIR');expect(document.querySelector('#condition-value')!.textContent).toBe('29%');
  hud({},true);expect(line('#slow-status')).toBe('SLOWED BY CRASH DAMAGE · REPAIRING');wallet.credits=0;hud();expect(line('#slow-status')).toMatch(/FREE REPAIR AT A FUEL STOP$/);
- v.temperatureC=207;hud();expect(line('#heat-status')).toBe('ENGINE OVERHEATED · 207°C');
- v.collapse={front:.5,rear:0,left:0,right:0,coolant:0};hud();expect(line('#slow-status')).toBe('ENGINE HAS NO COOLANT · FREE REPAIR AT A FUEL STOP');expect(line('#heat-status')).toBe('ENGINE OVERHEATED · 207°C · STOP TO COOL IT');delete v.collapse;v.temperatureC=60;
+ v.temperatureC=207;hud();expect(line('#heat-status')).toBe('OVERHEATED · 207°C');
+ v.collapse={front:.5,rear:0,left:0,right:0,coolant:0};hud();expect(line('#slow-status')).toBe('NO COOLANT · FREE REPAIR AT A FUEL STOP');expect(line('#heat-status')).toBe('OVERHEATED · 207°C · STOP TO COOL IT');delete v.collapse;v.temperatureC=60;
  // The corner assist's line stays a moment after the bend.
  hud({throttleHeld:true,cornerAssist:true});expect(line('#hold-status')).toBe('CORNER ASSIST · SLOWING FOR THE BEND');hud({throttleHeld:true});expect(line('#hold-status')).not.toBeNull();hud({throttleHeld:true});expect(line('#hold-status')).toBeNull();
 });

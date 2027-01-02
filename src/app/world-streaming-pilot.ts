@@ -71,7 +71,19 @@ export type { PilotSection } from './race-section-tiles';
 type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'planStreamedRoadMarkings' | 'prepareStreamedRoadMarkings' | 'stageStreamedSurface' | 'stageSteps'>>;
 type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
 type PilotCoverageMode = 'fixed' | 'handoff';
+/** How much work is done before the frame is handed back, in milliseconds. */
 const PREPARATION_SLICE_MS = 20;
+/** Handing the frame back must never cost more than the work it interrupts: past this, the preparation runs on. */
+const YIELD_COST_FLOOR_MS = 250;
+/**
+ * Whether the preparation should hand the frame back again. It exists so the page keeps drawing while a tile is
+ * prepared, but on a device whose frames take longer than the work itself every hand-back costs more than it saves:
+ * a 1.5 s frame against 20 ms of work turned 2 s of tile preparation into 36 s of waiting. Healthy devices never reach
+ * the floor, so they are unchanged; a slow one stops paying for frames it cannot afford.
+ */
+export function handBackFrame(handBackMs: number, workMs: number, floorMs = YIELD_COST_FLOOR_MS): boolean {
+  return handBackMs <= Math.max(floorMs, workMs);
+}
 /** Time one frame gives to creating the colliders and buffers of a tile that is ready. */
 const STAGING_SLICE_MS = 4;
 /** A package that runs on past the next section's start keeps this much road past the join (half a 12 m mesh row). */
@@ -598,16 +610,19 @@ async function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLeas
   const terrain = leases.find(lease => lease.kind === 'terrain');
   if (!osm || !terrain?.mesh.interval || !vegetationForRoute(route)) return [];
   // A metro tile holds several hundred footprints: hand the frame back every PREPARATION_SLICE_MS.
-  let sliceStart = slice ? performance.now() : 0;
+  let sliceStart = slice ? performance.now() : 0, lastAt = sliceStart, handBackMs = 0, workMs = 0;
   const run = async <T>(steps: Generator<void, T, void>): Promise<T> => {
     let step = steps.next();
     while (!step.done) {
-      if (slice && performance.now() - sliceStart >= PREPARATION_SLICE_MS) {
+      const now = performance.now();
+      workMs += now - lastAt; lastAt = now;
+      if (slice && now - sliceStart >= PREPARATION_SLICE_MS && handBackFrame(handBackMs, workMs)) {
         await yieldForPresentation(slice.tileSignal);
         assertActive(slice.signal);
         assertActive(slice.tileSignal);
-        sliceStart = performance.now();
-      }
+        handBackMs += performance.now() - now;
+        sliceStart = performance.now(); lastAt = sliceStart; workMs = 0;
+      } else if (slice && now - sliceStart >= PREPARATION_SLICE_MS) { sliceStart = now; workMs = 0; }
       step = steps.next();
     }
     return step.value;
@@ -692,13 +707,19 @@ export function roadMemory(device: { deviceMemory?: number; maxTouchPoints?: num
 type InstallArguments = [route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode?: PilotCoverageMode, chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading, worldFetch?: typeof fetch, sections?: readonly PilotSection[], startWorkshop?: () => TileWorkshop | null];
 /** Call between small pieces of work: it lets the screen draw once `sliceMs` have gone into them. */
 function paced(sliceMs: number, ...signals: AbortSignal[]): () => Promise<void> {
-  let sliceStart = performance.now();
+  let sliceStart = performance.now(), lastAt = sliceStart, handBackMs = 0, workMs = 0;
   return async () => {
     for(const signal of signals)if(signal.aborted)assertActive(signal);
-    if (performance.now() - sliceStart < sliceMs) return;
+    const now = performance.now();
+    workMs += now - lastAt; lastAt = now;
+    if (now - sliceStart < sliceMs) return;
+    // Staging a tile hands the frame back all the way through; on a device whose frames cost more than the work they
+    // interrupt, that turns a few hundred milliseconds of work into tens of seconds of waiting. Stop paying for them.
+    if (!handBackFrame(handBackMs, workMs)) { sliceStart = now; workMs = 0; return; }
     await yieldForPresentation(signals[0]!, 1);
     signals.forEach(assertActive);
-    sliceStart = performance.now();
+    handBackMs += performance.now() - now;
+    sliceStart = performance.now(); lastAt = sliceStart; workMs = 0;
   };
 }
 const ROUTE_ORIGIN: Readonly<Vec3> = { x: 0, y: 0, z: 0 };
@@ -814,9 +835,15 @@ export class WorldStreamingPilot {
       const counts: InstallationCounts = { peakInstalledTiles: 0 };
       const meshOrigins = new Map<string, Geodetic>();
       const rendererRef: { current: PilotRenderer | null } = { current: renderer };
-      const roadside = roadsideFor(route, worldFetch);
+      // Scenery only, and only for the road the player is on: each file is fetched the first time a tile of its
+      // section needs it (they are 0.3 to 1.2 MB each), not all seven when the world is installed.
+      let roadside: Promise<OsmRoadside | null> | undefined;
+      const roadsideNow = () => (roadside ??= roadsideFor(route, worldFetch));
       // A joined race route reads each section's roadside file from that section's folder.
-      const sectionRoadside = new Map((sections ?? []).map(section => [section, roadsideFor(section.route, section.fetch)] as const));
+      const sectionRoadside = new Map((sections ?? []).map(section => {
+        let started: Promise<OsmRoadside | null> | undefined;
+        return [section, () => (started ??= roadsideFor(section.route, section.fetch))] as const;
+      }));
       const sectionLand = new Map((sections ?? []).map(section => [section, new LandUseMap(new LandCells(section.route.id, stallLimited(section.fetch, SCENERY_WAIT_MS)))] as const));
       let workshop: TileWorkshop | null = null;
       const releaseGround = (id:string, ground: GroundNeighbour | undefined, lineSheet: LineSheet | undefined) => () => {
@@ -979,7 +1006,7 @@ export class WorldStreamingPilot {
         };
         return stage;
       };
-      const readHere = sectionTiles ? sectionTileReader(sectionTiles, localTiles) : undefined;
+      const readHere = sectionTiles ? sectionTileReader(sectionTiles, localTiles, sections) : undefined;
       // The page knows the whole route's rows, the worker has the pavement: the lines are planned here and laid there.
       const askWorkshop = (tile: { readonly id: string; readonly startChainage: number; readonly endChainage: number }, stop: AbortSignal) => {
         const interval = [tile.startChainage, tile.endChainage] as const, lines = workshop?.ready ? rendererRef.current?.planStreamedRoadMarkings?.(interval, ROUTE_ORIGIN) : undefined;
@@ -1042,15 +1069,20 @@ export class WorldStreamingPilot {
           const canYield = !!grading && typeof window !== 'undefined';
           let sliceStart = canYield ? performance.now() : 0;
           let step = steps.next();
+          let handBackMs = 0, workMs = 0;
           while (!step.done) {
-            if (canYield && performance.now() - sliceStart >= PREPARATION_SLICE_MS) {
+            if (canYield && performance.now() - sliceStart >= PREPARATION_SLICE_MS && handBackFrame(handBackMs, workMs)) {
               markPreparation?.('yield');
+              const handBackAt = performance.now();
               await yieldForPresentation(context.signal);
+              handBackMs += performance.now() - handBackAt;
               assertActive(signal);
               sliceStart = performance.now();
               markPreparation?.('resume');
             }
+            const stepAt = performance.now();
             step = steps.next();
+            workMs += performance.now() - stepAt;
           }
           let leases = step.value;
           const madeGround = leases.find(lease => lease.kind === 'terrain')?.groundNeighbour;
@@ -1068,7 +1100,7 @@ export class WorldStreamingPilot {
             const ground = leases.find(l => l.kind === 'terrain');
             const scenery = sceneryFor(ownRoute.id);
             if (ground) ground.mesh = { ...ground.mesh, groundCover: groundCoverGroups(scenery, ownRoute, ground.mesh.positions, ground.mesh.indices, ground.anchor, [local.startChainage, local.endChainage]) };
-            const osm = await withoutWaiting(sectionRoadside.get(section) ?? Promise.resolve(null), SCENERY_WAIT_MS);
+            const osm = await withoutWaiting(sectionRoadside.get(section)?.() ?? Promise.resolve(null), SCENERY_WAIT_MS);
             assertActive(signal);
             assertActive(context.signal);
             // The mapped land: keeps the trees off fields, streets and water, and grows what stands beyond them.
@@ -1135,7 +1167,7 @@ export class WorldStreamingPilot {
               lease.accountedBytes = lease.kind === 'building' || lease.kind === 'roof' ? buildingAccounting(lease.mesh, lease.mesh.facades ?? []) : surfaceAccounting(lease.mesh.positions.length, lease.mesh.indices.length, lease.uvs.length).totalBytes;
             }
           } else {
-            const osm = await roadside;
+            const osm = await roadsideNow();
             assertActive(signal);
             layBankRails(route, leases, null);
             assertActive(context.signal);

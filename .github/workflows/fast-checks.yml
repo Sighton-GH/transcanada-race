@@ -1,0 +1,35 @@
+# On every push to main and on every pull request: the checks that take minutes, so a wrong type, a lint slip or
+# a missing requirement is known straight away. The suite, the build and the browser drive stay in verify.yml,
+# which needs a quiet head to finish (docs/plans/tests-and-checks.md). Its own concurrency group, so a fast run
+# can never cancel the long one.
+name: Fast checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: fast-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  types-and-lint:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Install exact dependencies
+        run: npm ci
+      - name: Types
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Requirements audit
+        run: npm run audit:requirements

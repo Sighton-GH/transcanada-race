@@ -119,7 +119,11 @@ function stepVehicleState(state: VehicleState, input: VehicleInput, environment:
     const ratioAt = (gear: number) => def.gearRatios[gear - 1] ?? 1;
     const rpmIn = (gear: number) => absSpeed / def.wheelRadiusM * ratioAt(gear) * def.finalDrive * tuning.finalDrive * 60 / (2 * Math.PI);
     const upshiftRpm = def.redlineRpm * (throttle > 0.85 ? 0.92 : 0.36 + 0.6 * throttle);
-    if (state.gear < def.gearRatios.length && rpm > upshiftRpm && rpmIn(state.gear + 1) > Math.max(def.idleRpm * 1.4, def.redlineRpm * 0.33)) shift(1);
+    // The brake is not a request for a taller gear. Lifting off drops the upshift threshold to 36% of redline,
+    // so a car braking out of a hard pull climbed three or four gears in the first half-second of the stop and
+    // left the engine at the bottom of its range, then stepped all the way back down as the speed fell. On the
+    // brakes the box holds its gear and follows the road speed down.
+    if (brake < 0.05 && state.gear < def.gearRatios.length && rpm > upshiftRpm && rpmIn(state.gear + 1) > Math.max(def.idleRpm * 1.4, def.redlineRpm * 0.33)) shift(1);
     else if (state.gear > 1 && (rpm < def.redlineRpm * 0.3 || (throttle > 0.9 && rpmIn(state.gear - 1) < def.redlineRpm * 0.8))) shift(-1);
   } else {
     if (input.shiftUp) shift(1);
@@ -309,8 +313,13 @@ function stepVehicleState(state: VehicleState, input: VehicleInput, environment:
     const pinch=frontLoad>0?(pinchLeft*capacity[0]!+pinchRight*capacity[1]!)/frontLoad:0;
     axleFx.front=clamp(axleFx.front+scrubForce(pinch,speed,frontMax),-frontLimit,frontLimit);
   }
-  const frontLateralBudget = brakeBoost!==1?lateralReserve(frontMax,frontAxis,axleFx.front):Math.sqrt(Math.max(0, frontMax ** 2 - Math.min(frontMax, Math.abs(axleFx.front)) ** 2));
-  const rearLateralBudget = brakeBoost!==1||launch!==1?lateralReserve(rearMax,rearAxis,axleFx.rear):Math.sqrt(Math.max(0, rearMax ** 2 - Math.min(rearMax, Math.abs(axleFx.rear)) ** 2));
+  // A locked wheel is sliding, and a sliding tyre keeps only a fraction of its side force. The lock above already
+  // costs longitudinal grip; without a matching loss sideways it gave grip back, and a car braking on the floor
+  // with ABS off turned tighter than the same car with ABS (1.40 g against 0.95 g at 60 km/h, 81 degrees of
+  // heading against 39). Locked, all four wheels should plough straight on.
+  const lockedGrip = brakeLock ? .15 : 1;
+  const frontLateralBudget = lockedGrip*(brakeBoost!==1?lateralReserve(frontMax,frontAxis,axleFx.front):Math.sqrt(Math.max(0, frontMax ** 2 - Math.min(frontMax, Math.abs(axleFx.front)) ** 2)));
+  const rearLateralBudget = lockedGrip*(brakeBoost!==1||launch!==1?lateralReserve(rearMax,rearAxis,axleFx.rear):Math.sqrt(Math.max(0, rearMax ** 2 - Math.min(rearMax, Math.abs(axleFx.rear)) ** 2)));
   // Tyres that hardly roll still resist sliding sideways, whatever the pedals: without this a car stopped
   // across a hill slid down it as on ice. Only the steering's share fades out as the front wheels stop rolling.
   const hold = 1 - lowSpeedFactor;

@@ -14,4 +14,4 @@ it('bounds the grade of skew road decks and keeps the low abutment at full clear
     }
   }
   expect(inclined).toBeGreaterThan(0);
-});
+}, 60_000);

@@ -27,6 +27,7 @@ import {drawnSpecies,forestMix,formOf,FOREST_SPECIES,habitOf,type ForestMix,type
 import type {TreeSpecies} from '../../world/vegetation-spec';
 import {trials} from '../../trials/pack-1'
 import {TREE_FILES,TREE_SHEET,TREE_TABLE} from '../generated/trees';
+import {treeSheetUrl} from './tree-sheets';
 import {CHANGE_ENDS,ForestPlugin,LYING_RISE,nearReachOf,smoothEdges,type ForestState} from './forest-shaders';
 import {FILL_STRIDE} from './forest-fill';
 import {Verge} from './verge';
@@ -475,26 +476,37 @@ export class Forest {
   const changed=look!==this.look;this.look=look;this.lon=lon;this.state.snowAll=look==='christmas'?1:this.fallen;this.state.snowLineM=look==='christmas'?0:snowLineM(look,lon,lat);if(changed){this.verge.setLook(look);this.redress();}
  }
  private nearHalf:boolean|null=null;
+ /** Which ask for each sheet slot is the current one: an ask that finishes after a newer one is dropped. */
+ private readonly sheetAsks=new Map<string,number>();
  private loadSheets(half:boolean):void{
   if(this.disposed)return;
   // The one step up or down in picture size happens when the new pictures are there; until then the old ones stay.
   const pair=(form:'far'|'near',colour:'farColour'|'nearColour',shape:'farShape'|'nearShape',first:boolean)=>{
    for(const [kind,slot] of [['colour',colour],['shape',shape]] as const){
     const old=this.state[slot],key=`${half?'half-':''}${form}-${kind}` as keyof typeof TREE_FILES;
+    const ask=(this.sheetAsks.get(slot)??0)+1;this.sheetAsks.set(slot,ask);
     const pending=this.pendingSheets.get(slot);
     if(pending&&pending!==old){this.sheets.delete(pending);pending.dispose();}
     this.pendingSheets.delete(slot);
     // A quick switch back can reuse the active sheet. Never install a
     // superseded load, even when the user has selected its size again.
     if(old?.name===key)continue;
-    const t:Texture=new Texture(TREE_FILES[key].url,this.scene,false,false,Texture.TRILINEAR_SAMPLINGMODE,()=>{
-     if(this.disposed||this.pendingSheets.get(slot)!==t)return;
-     this.pendingSheets.delete(slot);
-     this.state[slot]=t;
-     if(old){this.sheets.delete(old as Texture);old.dispose();}
-    });
-    t.name=key;t.anisotropicFilteringLevel=4;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;
-    this.pendingSheets.set(slot,t);this.sheets.add(t);if(first)this.state[slot]=t;
+    const install=(source:string)=>{
+     if(this.disposed||this.sheetAsks.get(slot)!==ask)return;
+     const t:Texture=new Texture(source,this.scene,false,false,Texture.TRILINEAR_SAMPLINGMODE,()=>{
+      if(this.disposed||this.pendingSheets.get(slot)!==t)return;
+      this.pendingSheets.delete(slot);
+      this.state[slot]=t;
+      if(old){this.sheets.delete(old as Texture);old.dispose();}
+     });
+     t.name=key;t.anisotropicFilteringLevel=4;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;
+     this.pendingSheets.set(slot,t);this.sheets.add(t);if(first)this.state[slot]=t;
+    };
+    // The half-size far sheets are also the ones the card painter cuts trees from (look/tree-pictures.ts): one
+    // download serves both, so the shared ask goes first and this texture is built from the same bytes.
+    const shared=key==='half-far-colour'||key==='half-far-shape'?key:null;
+    if(shared)void treeSheetUrl(shared).then(install,()=>install(TREE_FILES[key].url));
+    else install(TREE_FILES[key].url);
    }
   };
   if(this.half!==half){const first=this.half===null;this.half=half;pair('far','farColour','farShape',first);

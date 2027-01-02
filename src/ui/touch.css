@@ -96,6 +96,8 @@ html.touch .hud .region-now{margin:0;gap:9px;font-size:calc(12.5px*var(--text-sc
 html.touch .hud .toast{padding:6px 11px;font-size:calc(13.5px*var(--text-scale,1));line-height:1.3}
 html.touch .hud .sound-caption{font-size:calc(13px*var(--text-scale,1));padding:2px 8px 2px 6px}
 html.touch .hud .story{padding:6px 4px 7px 10px;gap:4px}
+/* The story's dismiss button asks for 44px but is a flex item, so a narrow card squeezes it to 34; hold the width. */
+html.touch .hud .story button{min-width:44px}
 html.touch .hud .story small{font-size:calc(11.5px*var(--text-scale,1))}
 html.touch .hud .story p{font-size:calc(13.5px*var(--text-scale,1));line-height:1.3;margin:0}
 html.touch .hud .story button{width:44px;height:44px;margin:-6px 0}
@@ -136,8 +138,27 @@ html.touch .hud .resources i{top:calc(15px*var(--text-scale,1));height:4px}
 /* The limiter, cruise and performance show while they are on. */
 html.touch .hud .speed-controls{flex-wrap:wrap;margin-top:4px;font-size:calc(12px*var(--text-scale,1));line-height:1.2;gap:2px 10px;white-space:nowrap}
 @media (max-height:599px) and (min-aspect-ratio:1/1){
+  /* Keeping the story's dismiss button at 44 px takes 10 px off its text, so the last line wraps one line lower and
+     reaches the steering pad on a screen this short. The card gives up its right padding and its inner gap, and the
+     column closes up a little, so the words stay whole and the card ends well above the pad (measured at 844x390). */
+  html.touch .hud .story{padding-right:0;gap:0}
+  html.touch .hud .hud-left{gap:2px}
+  /* The corner map never grows past the room above the steering pad. */
+  html.touch .hud .map-card{max-height:calc(100dvh - var(--edge-t) - var(--edge-b) - var(--pedal-h) - 26px - 10px);overflow:hidden}
   html.touch .replay-overlay .dialog{max-height:72dvh}
   html.touch .replay-overlay :is(.dialog-footer .footer-note,.dialog-header){display:none}
+}
+/* A short screen on its side, at large text, has no room above the steering pad for the town's line and a sound caption:
+   they give way as the systems do, and the town, the race and any message stay (measured at 568x320, 640x360 and 568x375;
+   at 390 px tall the column still clears the pad, so nothing is hidden there). */
+@media (max-height:379px) and (min-aspect-ratio:1/1){
+  html.touch .hud .place-card .objective,html.touch .hud .sound-caption{display:none}
+}
+/* Held upright in a short window (split screen, a small browser): the place card's description is what reaches the
+   instruments there, so it gives way as it already does on its side. The town name, the race position and the
+   instruments all stay. */
+@media (max-height:535px) and (max-aspect-ratio:1/1){
+  html.touch .hud .place-card .objective{display:none}
 }
 /* The town's sign goes over the name of the place the car is at, which says the same a moment later. */
 html.touch .place-sign{top:var(--edge-t);left:calc(var(--edge-l) + 114px);transform:none;animation:none;min-width:130px;padding:2px 14px 4px;outline-width:2px}
@@ -151,9 +172,19 @@ html.touch .crash-banner{max-width:min(420px,80vw);padding:12px 18px;font-size:c
 html.touch .dialog{padding-left:env(safe-area-inset-left);padding-bottom:env(safe-area-inset-bottom)}
 html.touch :is(.row,.bindings-grid label){min-height:52px}
 html.touch .segments button{min-height:44px}
+html.touch .menu-footer :is(button,a){min-height:44px}
+/* A short window shrinks the dialog's close button to 40 px (style.css); on a touch screen it is the only way out of a dialog. */
+html.touch .close{width:44px;height:44px}
+/* A thumb needs 44 px to land on a slider, not the 24 px track a mouse uses. */
+html.touch input[type=range]{height:44px}
+/* The app's own touch target is 44px: the menus' lists and number fields reach it too, not 42. */
+html.touch :is(select,input:not([type=range],[type=checkbox],[type=radio],[type=hidden])){min-height:44px}
 
 /* Large text grows the instruments only a little where a phone has no room for more: their numbers would run together. */
 @media (max-width:700px){html.touch{--dials-scale:min(var(--text-scale,1),1.08)}html.touch .hud .telemetry{--text-scale:var(--dials-scale)}}
+/* On the shortest screens on their side the map keeps to its picture, so it ends above the steering pad. */
+@media (max-height:359px) and (min-aspect-ratio:1/1){html.touch .hud .map-card>div{display:none}}
+
 /* The smallest phones on their side: a shorter steering pad leaves the instruments their numbers. */
 @media (max-width:620px) and (min-aspect-ratio:1/1){html.touch{--pad-w:29vw}}
 @media (max-width:700px) and (min-aspect-ratio:1/1){html.touch .hud .speed{font-size:calc(33px*var(--text-scale,1))}html.touch .hud .telemetry-head{font-size:calc(15px*var(--text-scale,1))}}
@@ -182,6 +213,9 @@ html.touch .segments button{min-height:44px}
   .touch-top button{width:52px;height:52px}.touch-sheet{top:calc(var(--edge-t) + 62px)}
 }
 
+/* A narrow window on its side puts the instruments between the steering buttons and the pedals: the buttons take
+   the room the steering pad has there, so they stop short of it. */
+@media (max-width:620px) and (min-aspect-ratio:1/1){html.touch .touch-arrows>div{width:calc((var(--pad-w) - var(--gap))/2)}}
 /* Held upright: hands at the bottom, the speed above them, the road in between. */
 @media (max-aspect-ratio:1/1){
   html.touch .touch-arrows>div{width:calc((100vw - var(--edge-l) - var(--edge-r) - 2*var(--pedal-w) - 2*var(--gap) - 14px)/2);max-width:120px}
@@ -218,6 +252,17 @@ html.touch .segments button{min-height:44px}
 @media (max-width:380px){html.touch{--pedal-w:76px}}
 /* The smallest: the race goes under the place, on one line, and the buttons stay clear of the map. */
 @media (max-width:350px) and (max-aspect-ratio:1/1){
+  /* At this width with the largest text, the two columns of label and value leave the value touching its label
+     ("NITRO100%"). The speed number's gutter gives up 22 px instead, so the readings keep a real gap and the
+     strip stays exactly as tall as it was. */
+  html.touch .hud .telemetry{--speed-w:calc(96px*var(--text-scale,1))}
+  /* The gear buttons take the steering pad's width, so their right edge cannot slip under the handbrake. */
+  html.touch .touch-gears button{width:calc((var(--pad-w) - var(--gap))/2)}
+  /* Watching: the strip is pushed up to clear the watch banner and Take control, and the autopilot instruction
+     then wraps under it. The banner carries the same instruction, so only that one message gives way. */
+  /* #toast is a sibling of .hud in the page, but setMode() moves it into #hud-notices while driving
+     (interface.ts:271), which is the only time .hud.watching exists: match it in both places. */
+  html.touch .hud.watching #toast.watch-hint,html.touch .hud.watching ~ #toast.watch-hint{display:none}
   .touch-top{gap:4px}.touch-top button{width:44px}
   html.touch .hud .place-card{grid-column:2/4}
   html.touch .hud .race-position{display:flex;align-items:baseline;gap:10px;grid-column:2/4;grid-row:2;justify-self:end}
