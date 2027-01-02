@@ -25,14 +25,14 @@ type Kind='spark'|'debris'|'smoke';
 interface Particle{mesh:InstancedMesh;velocity:Vector3;spin:Vector3;ageS:number;lifeS:number;active:boolean;size:number;/** Smoke only: how light it is and how thick at its thickest, and which way up it is drawn. */shade:number;thick:number}
 export const CRASH_POOL={spark:28,debris:18,smoke:36} as const;
 
-/** Small deterministic generator so bursts look the same in replays and tests. */
-function generator(seed:number){let s=seed>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};}
-
 export class CrashEffects{
  private readonly pools:Record<Kind,Particle[]>={spark:[],debris:[],smoke:[]};
  private readonly sources:Mesh[]=[];
  private readonly materials:StandardMaterial[]=[];
- private readonly random=generator(0x5eed);
+ private randomSeed=0x5eed;
+ private random(){this.randomSeed=(Math.imul(this.randomSeed,1664525)+1013904223)>>>0;return this.randomSeed/4294967296;}
+ private restoreLive?:()=>void;
+ private replayShift?:Vector3;
  private readonly picture:RawTexture;
  /** Where it is seen from: puffs right before the eye are left out, and none hang inside the car. */eye:Vector3|null=null;
  private smokeDebt=0;
@@ -90,8 +90,32 @@ export class CrashEffects{
   for(let i=0;i<b.debris;i++)this.launch('debris',contact,spray(1.6,1.3).scale(speed*.55*(.5+this.random())),1.2+this.random()*1.2,.6+this.random()*.8);
   if(b.severity>.35)for(let i=0;i<Math.round(2+4*b.severity);i++)this.launch('smoke',contact.add(new Vector3(0,.3,0)),new Vector3((this.random()-.5)*1.2,.8+this.random(),(this.random()-.5)*1.2),1.6+this.random(),.5+b.severity*.4,.85,.30);
  }
+ /** Borrow the existing bounded mesh pool for a replay without retaining any
+  * unrecorded live particles. Keep the exact live visual/PRNG state to return. */
+ beginReplay(){
+  if(this.disposed||this.restoreLive)return;
+  const shift=this.replayShift=Vector3.Zero(),seed=this.randomSeed,debt=this.smokeDebt,spill=this.spillClock,drop=this.drop;
+  const saveMesh=(mesh:Mesh|InstancedMesh,alwaysShift=false)=>{
+   const position=mesh.position.clone(),scale=mesh.scaling.clone(),rotation=mesh.rotation.clone(),turn=mesh.rotationQuaternion?.clone()??null,enabled=mesh.isEnabled(false);
+   return ()=>{mesh.position.copyFrom(position);if(enabled||alwaysShift)mesh.position.subtractInPlace(shift);mesh.scaling.copyFrom(scale);mesh.rotationQuaternion=null;mesh.rotation.copyFrom(rotation);if(turn)mesh.rotationQuaternion=turn;mesh.setEnabled(enabled);};
+  };
+  const patches=this.wet.map(patch=>saveMesh(patch,true)),particles=Object.values(this.pools).flatMap(pool=>pool.map(p=>{
+   const mesh=saveMesh(p.mesh),velocity=p.velocity.clone(),spin=p.spin.clone(),{ageS,lifeS,active,size,shade,thick}=p,color=(p.mesh.instancedBuffers?.color as Color4|undefined)?.clone();
+   return ()=>{Object.assign(p,{ageS,lifeS,active,size,shade,thick});p.velocity.copyFrom(velocity);p.spin.copyFrom(spin);mesh();if(color)(p.mesh.instancedBuffers.color as Color4).copyFrom(color);};
+  }));
+  this.restoreLive=()=>{this.randomSeed=seed;this.smokeDebt=debt;this.spillClock=spill;this.drop=drop;for(const restore of particles)restore();for(const restore of patches)restore();};
+  this.resetReplay();
+ }
+ /** A new replay or seek starts with no effects from any other instant. */
+ resetReplay(){
+  if(!this.restoreLive)return;
+  this.randomSeed=0x5eed;this.smokeDebt=this.spillClock=this.drop=0;
+  for(const patch of this.wet)patch.setEnabled(false);
+  for(const pool of Object.values(this.pools))for(const p of pool){p.active=false;p.mesh.setEnabled(false);}
+ }
+ endReplay(){this.restoreLive?.();this.restoreLive=undefined;this.replayShift=undefined;}
  /** Keep particles in place when the renderer moves its floating origin. */
- shift(delta:Vector3){for(const patch of this.wet)patch.position.subtractInPlace(delta);for(const pool of Object.values(this.pools))for(const p of pool)if(p.active)p.mesh.position.subtractInPlace(delta);}
+ shift(delta:Vector3){this.replayShift?.addInPlace(delta);for(const patch of this.wet)patch.position.subtractInPlace(delta);for(const pool of Object.values(this.pools))for(const p of pool)if(p.active)p.mesh.position.subtractInPlace(delta);}
  /**
   * Advance particles; emit bonnet smoke from a damaged or overheating engine. `bonnet` is the
   * render-space point above the engine (null hides the smoke source, e.g. in the cockpit view).
@@ -134,7 +158,7 @@ export class CrashEffects{
   if(vent){bonnet.x+=ahead.z*vent;bonnet.z-=ahead.x*vent}
   while(this.smokeDebt>=1){this.smokeDebt-=1;this.launch('smoke',bonnet.add(new Vector3((this.random()-.5)*.5,.05,(this.random()-.5)*.4)).subtract(ahead.scale(state.speedMps*step*this.random())),new Vector3((this.random()-.5)*.5,1+this.random()*.7+speed*.10,(this.random()-.5)*.5).add(ahead.scale(along)),(2+this.random()*1.6)/Math.min(3,quick),.42+Math.min(.4,rate*.04),shade*(.85+this.random()*.3),white?.14:.24+.30*wreck);}
  }
- dispose(){if(this.disposed)return;this.disposed=true;for(const patch of this.wet)patch.dispose();for(const pool of Object.values(this.pools))for(const p of pool)p.mesh.dispose();for(const s of this.sources)s.dispose();for(const m of this.materials)m.dispose();this.picture.dispose();}
+ dispose(){if(this.disposed)return;this.disposed=true;this.restoreLive=undefined;this.replayShift=undefined;for(const patch of this.wet)patch.dispose();for(const pool of Object.values(this.pools))for(const p of pool)p.mesh.dispose();for(const s of this.sources)s.dispose();for(const m of this.materials)m.dispose();this.picture.dispose();}
 }
 /** A soft round cloud with uneven edges, white with its shape in the alpha. */
 function puffPicture(scene:Scene):RawTexture{

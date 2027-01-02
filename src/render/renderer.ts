@@ -158,7 +158,7 @@ export class GameRenderer {
  private readonly autoDevice:string;private readonly load:FrameLoad;private rememberedAtS=0;
  private pendingVisualUpdate:{state:VehicleState;campaign:CampaignState}|null=null;private disposed=false;private disposeFailure:AggregateError|null=null;
  private playerDefinition:VehicleDefinition;/** 0 simple cars, 1 (Medium) full shapes with solid glass in traffic, 2 all. */private carTier=2;/** The detail the other cars are built at: while driving it follows Auto's level a moment later. */private carDetail=2;/** How far off the other cars keep their small parts (ActorDetail). */private carReach=1;private playerSimple=false;
- private crashEffects:CrashEffects|null=null;private crashView:CrashView|null=null;
+ private crashEffects:CrashEffects|null=null;private crashView:CrashView|null=null;private replayCrashTime:number|null=null;
  private readonly preparationAbort=new AbortController();
  private mirrors:CockpitMirrors|null=null;
  private warmupTask:Promise<void>|null=null;private warming=false;private profiling=false;private resizePending=false;private traceHead=0;private drawTrace:{mode:CameraMode;cpuMs:number;atMs:number}[]=[];
@@ -372,7 +372,13 @@ export class GameRenderer {
  /** Put the watch camera back behind the car (the camera key in watch mode). */
  resetWatchCamera(){this.letOrbitOut();if(this.mode==='watch')this.watchRig.reset(this.orbit);}
  get cameraMode(){return this.mode;}
- setReplayFrame(frame:ReplayFrame|null){this.replayFrame=frame;this.presentedCrewFrame=undefined;this.nextCrewFrame=undefined;}
+ setReplayFrame(frame:ReplayFrame|null){
+  if(frame&&!this.replayFrame){this.crashEffects?.beginReplay();this.replayCrashTime=frame.timeS;}
+  else if(!frame&&this.replayFrame){this.crashEffects?.endReplay();this.replayCrashTime=null;}
+  this.replayFrame=frame;this.presentedCrewFrame=undefined;this.nextCrewFrame=undefined;
+ }
+ resetReplayCrashEffects(){this.crashEffects?.resetReplay();this.replayCrashTime=null;}
+
  replayCrewPresentation(runId:string,timeS:number){return freshReplayCrews(this.presentedCrewFrame,runId,timeS);}
  /** Compile the actual view before starting its authoritative clock. Shader stalls must not consume race time. */
  warmup(restoredActorBudget?:RestoredVisualBudget,startupMark?:(phase:string)=>void){
@@ -566,7 +572,15 @@ export class GameRenderer {
    if(crash)this.camera.position.addInPlaceFromFloats(crash.shake.x,crash.shake.y,crash.shake.z);
    this.keepOutside(pos,target,!!crash?.orbit,dt);}
   this.holdOrbit();
-  if(this.crashEffects&&this.mode!=='menu'){const def=getVehicleDefinition(state.definitionId);this.crashEffects.eye=this.scene.activeCamera?.position??null;this.crashEffects.update(dt,state,Vector3.TransformCoordinates(bonnetLocal(def),player.root.computeWorldMatrix(true)),pos.y-def.cogHeightM);}
+  if(this.crashEffects&&this.mode!=='menu'){
+   const def=getVehicleDefinition(state.definitionId);this.crashEffects.eye=this.scene.activeCamera?.position??null;let effectDt=dt;
+   if(this.replayFrame){const at=this.replayFrame.timeS,delta=this.replayCrashTime===null?0:at-this.replayCrashTime;this.replayCrashTime=at;
+    // Replay smoke still uses the recorded damage/heat, but never advances
+    // when the cursor is stopped or carries future particles into a seek.
+    if(delta<0||delta>.25){this.crashEffects.resetReplay();effectDt=0;}else effectDt=delta;
+   }
+   this.crashEffects.update(effectDt,state,Vector3.TransformCoordinates(bonnetLocal(def),player.root.computeWorldMatrix(true)),pos.y-def.cogHeightM);
+  }
   this.pendingVisualUpdate={state,campaign};
  }
  /** Takes the chase camera, or the one that circles a wreck, out of walls, ground and trucks (camera-room.ts). Kept in chaseOffset as a turn of the view is. */

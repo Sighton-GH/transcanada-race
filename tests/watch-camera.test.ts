@@ -232,3 +232,45 @@ it('does not put the paused live car crash camera jolt into an unrelated replay 
  expect(Vector3.Distance(camera.position,normal)).toBeLessThan(1e-8);
  renderer.setReplayFrame(null);renderer.update(state,campaign,0);expect(Vector3.Distance(camera.position,normal)).toBeGreaterThan(1);
  });
+
+it('isolates live sparks and smoke from replay, holds a stopped picture and restores the live particles',async()=>{
+ const {ArrivalFrameGate}=await import('../src/ui/photo-options');const {CrashEffects}=await import('../src/render/crash-effects');
+ const {CrashSequence}=await import('../src/app/crash-sequence');
+ const {renderer,state,campaign,scene}=rendererFixture(),effects=new CrashEffects(scene);Object.assign(renderer,{arrival:new ArrivalFrameGate(),crashEffects:effects});
+ try{
+  renderer.setCamera('cockpit');state.damage.cooling=.9;state.temperatureC=90;for(let i=0;i<4;i++)renderer.update(state,campaign,.1);
+  const clean=structuredClone(state);clean.damage.cooling=0;const crash=new CrashSequence();crash.impact(25,'front',state.position,state.heading);renderer.setCrash(crash.view(0),crash.drainBursts());renderer.update(state,campaign,.05);
+  const picture=()=>scene.meshes.filter(m=>/^(crash-(spark|debris|smoke)-\d+|coolant-patch)$/.test(m.name)&&m.isEnabled()).map(m=>({name:m.name,p:m.position.asArray(),scale:m.scaling.asArray(),q:m.rotationQuaternion?.asArray(),euler:m.rotation.asArray()}));
+  const live=picture();expect(live.length).toBeGreaterThan(0);expect(effects.counts.spark).toBeGreaterThan(0);expect(live.some(m=>m.name==='coolant-patch')).toBe(true);
+  const frame=(timeS:number)=>({timeS,worldUtcMs:campaign.worldUtcMs,progressM:0,vehicles:[],weather:campaign.weather,events:[]});
+  renderer.setReplayFrame(frame(0));renderer.update(clean,campaign,.05);expect(picture()).toEqual([]);
+  // Existing replay smoke comes from the recorded state, rather than the live crash.
+  const wreck=structuredClone(clean);wreck.destroyed=true;
+  for(const t of [.1,.2,.3,.4]){renderer.setReplayFrame(frame(t));renderer.update(wreck,campaign,.1);}
+  const paused=picture();expect(effects.counts.smoke).toBeGreaterThan(0);expect(effects.counts.spark).toBe(0);
+  for(let i=0;i<10;i++){renderer.setReplayFrame(frame(.4));renderer.update(wreck,campaign,.1);}
+  expect(picture()).toEqual(paused);
+  renderer.setReplayFrame(frame(0));renderer.update(clean,campaign,.1);expect(picture()).toEqual([]);
+  for(const t of [.1,.2,.3,.4]){renderer.setReplayFrame(frame(t));renderer.update(wreck,campaign,.1);}
+  expect(picture()).toEqual(paused); // deterministic traversal after a backward seek
+  renderer.resetReplayCrashEffects();renderer.setReplayFrame(frame(.4));renderer.update(wreck,campaign,.1);expect(picture()).toEqual([]); // explicit scrub to the same time
+  renderer.setOrigin({x:32,y:0,z:64});renderer.setReplayFrame(null);renderer.update(state,campaign,0);
+  expect(picture()).toEqual(live.map(m=>({...m,p:[m.p[0]!-32,m.p[1]!,m.p[2]!-64]})));
+ }finally{effects.dispose();}
+});
+
+it('borrows no additional meshes and preserves the live particle random stream through replay',async()=>{
+ const {CrashEffects}=await import('../src/render/crash-effects');const {CrashSequence}=await import('../src/app/crash-sequence');
+ const engineA=new NullEngine(),engineB=new NullEngine(),sceneA=new Scene(engineA),sceneB=new Scene(engineB),a=new CrashEffects(sceneA),b=new CrashEffects(sceneB);
+ try{
+  const v=createVehicleState('atlas-v16',{x:40,y:2,z:90});v.damage.cooling=.9;v.temperatureC=100;const at=new Vector3(40,2,90);
+  const crash=new CrashSequence(),burst=crash.impact(25,'front',v.position,v.heading)!;
+  for(const e of [a,b]){e.burst(burst,at,v.heading);for(let j=0;j<4;j++)e.update(.1,v,at.clone(),1);}
+  const meshes=sceneA.meshes.length;
+  a.beginReplay();const wreck=structuredClone(v);wreck.destroyed=true;for(let j=0;j<10;j++)a.update(.1,wreck,at.clone(),1);a.endReplay();
+  expect(sceneA.meshes).toHaveLength(meshes);
+  for(const e of [a,b]){e.burst(burst,at,v.heading);for(let j=0;j<4;j++)e.update(.1,v,at.clone(),1);}
+  const snapshot=(scene:Scene)=>scene.meshes.filter(m=>m.isEnabled()).map(m=>({name:m.name,p:m.position.asArray(),scale:m.scaling.asArray(),q:m.rotationQuaternion?.asArray(),rotation:m.rotation.asArray(),colour:Reflect.get(m,'instancedBuffers')?.color?.asArray?.()}));
+  expect(snapshot(sceneA)).toEqual(snapshot(sceneB));expect(a.counts).toEqual(b.counts);
+ }finally{a.dispose();b.dispose();engineA.dispose();engineB.dispose();}
+});
