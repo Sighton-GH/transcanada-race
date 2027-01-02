@@ -461,7 +461,10 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
       const from=vehicle[key],to=target[key];
       if(from!==undefined||to!==undefined&&t>0)vehicle[key]=lerp(from??0,to??0,t);
     }
-    if(vehicle.loading!==undefined&&target.loading!==undefined)vehicle.loading=lerp(vehicle.loading,target.loading,t);
+    // An empty flatbed omits its zero loading progress; once loading begins,
+    // follow its recorded tilt. A completed load can reset to absence without
+    // reversing through a fake unloading animation.
+    if(target.loading!==undefined&&(vehicle.loading!==undefined||t>0))vehicle.loading=lerp(vehicle.loading??0,target.loading,t);
     if (vehicle.presentation && target.presentation) {
       for (const key of ['accelerationMps2', 'fuelL', 'batteryKwh', 'nitro', 'temperatureC', 'brakeTemperatureC'] as const) vehicle.presentation[key] = lerp(vehicle.presentation[key], target.presentation[key], t);
       if (vehicle.presentation.service.phase === target.presentation.service.phase) vehicle.presentation.service.phaseTimeS = lerp(vehicle.presentation.service.phaseTimeS, target.presentation.service.phaseTimeS, t);
