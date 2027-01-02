@@ -18,6 +18,7 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
 import type {Scene} from '@babylonjs/core/scene';
 import {FOLIAGE_SPECIES,paintFoliageVariant} from './coastal-foliage';
+import {HILL_TREE_SHEET as SHEET,HILL_CELL_PX as CELL_PX,HILL_ATLAS_COLUMNS as COLUMNS,mountainRowColumn,mountainRowLeafy,paintMountainRows} from './hill-forest-atlas';
 import {LAND_COVER,LAND_NOISE_PX,LAND_PLACE,landLookUniforms,hillNoisePixels,LAND_LOOK_UNIFORMS,type LandState} from './land-shader';
 import {sortedOffsets} from './look/blade-order';
 import {TREE_LINE_M} from '../world/land-cover';
@@ -26,10 +27,7 @@ import {TREE_LINE_M} from '../world/land-cover';
 export const HILL_TREES_FROM_M=140;
 /** Ground for one tree at full detail, square metres. */
 const TREE_M2=120;
-/** What is painted on the sheet, by column; the first four keep their needles. */
-const SHEET=['douglas-fir','western-hemlock','engelmann-spruce','ponderosa-pine','red-alder','trembling-aspen'] as const,CELL_PX=128;
-/** Far off a card holds a row of trees instead of one: `group` metres wide, from the last columns of the sheet (conifers, then leafy trees). */
-const GROUPS=[[0,2,1,0,2,1,2],[4,5,4,0,5,1]] as const,COLUMNS=SHEET.length+GROUPS.length;
+/** Far mountain cards hold rows from a separate atlas; hill cards still depict single trees. */
 export interface ForestKind {/** Ground for one card at full detail, square metres. */readonly cardM2:number;/** Width of a row of trees, or 0 for single ones. */readonly group:number;/** Nearest to the pavement, metres. */readonly fromM:number;readonly layerMask?:number}
 export const HILL_TREES:ForestKind={cardM2:TREE_M2,group:0,fromM:HILL_TREES_FROM_M},FAR_TREES:ForestKind={cardM2:1900,group:44,fromM:830};
 /** Per vertex: metres to the side and up from the tree's foot, its shade, and leafy (1) or not. */
@@ -94,7 +92,7 @@ baseColor=${v4}(pow(shown,vec3(1./2.2)),baseColor.a);}\n`,wgsl)};
 interface Ground {readonly mesh:Mesh}
 interface Stand {mesh:Mesh;full:number;key?:string}
 export class HillForest {
- readonly material:StandardMaterial;private readonly sheet:DynamicTexture;private readonly stands=new Set<Stand>();private readonly jobs:Array<{run:Generator<void,void,void>;held:()=>boolean}>=[];private painted=0;private share=0;
+ readonly material:StandardMaterial;private readonly sheet:DynamicTexture;private readonly stands=new Set<Stand>();private readonly jobs:Array<{run:Generator<void,void,void>;held:()=>boolean}>=[];private painted=0;private share=0;private groupSource?:HTMLCanvasElement;
  constructor(private readonly scene:Scene,state:LandState,private readonly kind:ForestKind=HILL_TREES){
   this.sheet=new DynamicTexture('hill-forest-sheet',{width:CELL_PX*COLUMNS,height:CELL_PX},scene,true);this.sheet.hasAlpha=true;
   const m=new StandardMaterial('hill-forest',scene);m.diffuseColor=Color3.White();m.specularColor=Color3.Black();m.ambientColor=new Color3(1,1,1);m.backFaceCulling=false;m.diffuseTexture=this.sheet;m.useAlphaFromDiffuseTexture=true;m.transparencyMode=Material.MATERIAL_ALPHATEST;m.alphaCutOff=.3;
@@ -125,14 +123,21 @@ export class HillForest {
  private paint(i:number):void{
   const sheet=this.sheet.getContext();
   if(i>=SHEET.length){
-   // A row: the trees already painted, side by side and overlapping.
-   const row=GROUPS[i-SHEET.length]!,image=this.sheet.getContext().canvas;
-   row.forEach((from,k)=>{const tall=.6+.4*Math.abs(Math.sin(k*2.3+i)),w=CELL_PX/row.length*1.7,x=i*CELL_PX+Math.min(CELL_PX-w,Math.max(0,(k+.5)/row.length*CELL_PX-w/2));sheet.drawImage(image as never,from*CELL_PX+CELL_PX*.14,0,CELL_PX*.72,CELL_PX,x,CELL_PX*(1-tall),w,CELL_PX*tall);});
-   this.sheet.update();return;
+   if(!this.kind.group||!this.groupSource)return;
+   // Use all eight existing GPU cells for rows, not single trees which the
+   // far forest never draws. One family per frame, then release the CPU strip.
+   const leafy=i>SHEET.length;
+   paintMountainRows(sheet as unknown as CanvasRenderingContext2D,this.groupSource,leafy);
+   this.sheet.update();
+   if(leafy)this.groupSource=undefined;
+   return;
   }
   const canvas=typeof document==='undefined'?null:document.createElement('canvas'),ctx=canvas?.getContext('2d',{willReadFrequently:true});if(!canvas||!ctx)return;canvas.width=canvas.height=CELL_PX;
   paintFoliageVariant(FOLIAGE_SPECIES.findIndex(s=>s.key===SHEET[i]),ctx as CanvasRenderingContext2D,CELL_PX);
-  sheet.drawImage(canvas as never,i*CELL_PX,0);this.sheet.update();
+  if(this.kind.group){
+   if(!this.groupSource){this.groupSource=document.createElement('canvas');this.groupSource.width=CELL_PX*SHEET.length;this.groupSource.height=CELL_PX;}
+   this.groupSource.getContext('2d')?.drawImage(canvas,i*CELL_PX,0);
+  }else{sheet.drawImage(canvas as never,i*CELL_PX,0);this.sheet.update();}
  }
  private *plant(grounds:readonly Ground[],key:string,done:(stand:Stand)=>void):Generator<void,void,void>{
   const {kind}=this,trees:number[]=[];let work=0;const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
@@ -153,7 +158,7 @@ export class HillForest {
      const x=at(p,3,0),y=at(p,3,1),z=at(p,3,2);point.x=x+mesh.position.x;point.z=z+mesh.position.z;point.tilt=1-Math.min(1,Math.abs(at(n,3,1)));point.sunny=-at(n,3,2);for(let j=0;j<4;j++){point.place[j]=at(place,4,j);point.cover[j]=at(cover,4,j);}
      const here=treesAt(point);if(here.trees<.35+rand()*.35)continue;
      const leafy=here.leafy>rand(),dry=point.place[1]!,rockies=point.place[3]!,wet=point.place[2]!,pick=rand();
-     const drawn=kind.group?SHEET.length+(leafy?1:0):leafy?rockies+dry+wet*.4>rand()?5:4:dry>.5?pick<.55?3:0:rockies>rand()?2:wet>.5?pick<.4?2:pick<.7?1:0:pick<.5?0:1;
+     const drawn=kind.group?mountainRowColumn(leafy,pick):leafy?rockies+dry+wet*.4>rand()?5:4:dry>.5?pick<.55?3:0:rockies>rand()?2:wet>.5?pick<.4?2:pick<.7?1:0:pick<.5?0:1;
      const tall=(leafy?11+9*rand():dry>.5?12+13*rand():14+18*rand()*(1-rockies*.35))*(.55+.45*Math.min(1,here.trees*1.3));
      const crownTone=rand()
      const crownHeight=kind.group?tall*(.84+.4*crownTone):tall
@@ -178,7 +183,7 @@ export class HillForest {
    for(let c=0;c<4;c++){
     const v=k*4+c,right=c===1||c===2,top=c>1;positions[v*3]=trees[o]!;positions[v*3+1]=trees[o+1]!-.6;positions[v*3+2]=trees[o+2]!;for(let j=0;j<3;j++)normals[v*3+j]=trees[o+11+j]!;
     uvs[v*2]=(column+(right!==turn?.985:.015))/COLUMNS;uvs[v*2+1]=top?.995:.005;for(let j=0;j<4;j++)place[v*4+j]=trees[o+6+j]!;
-    card[v*4]=right?half:-half;card[v*4+1]=top?tall*1.03:0;card[v*4+2]=shade;card[v*4+3]=column===4||column===5||column===COLUMNS-1?1:0;
+    card[v*4]=right?half:-half;card[v*4+1]=top?tall*1.03:0;card[v*4+2]=shade;card[v*4+3]=(kind.group?mountainRowLeafy(column):column===4||column===5)?1:0;
    }
    const j=k*6;
    indices[j]=indices[j+3]=k*4;indices[j+1]=k*4+1;indices[j+2]=indices[j+4]=k*4+2;indices[j+5]=k*4+3;
@@ -190,5 +195,5 @@ export class HillForest {
   const wide=12+kind.group/2;mesh.setBoundingInfo(new BoundingInfo(new Vector3(min[0]!-wide,min[1]!-2,min[2]!-wide),new Vector3(max[0]!+wide,max[1]!+40,max[2]!+wide)));
   done({mesh,full:count});
  }
- dispose():void{for(const s of this.stands)s.mesh.dispose(false,false);this.stands.clear();this.jobs.length=0;this.material.dispose();this.sheet.dispose();}
+ dispose():void{for(const s of this.stands)s.mesh.dispose(false,false);this.stands.clear();this.jobs.length=0;this.groupSource=undefined;this.material.dispose();this.sheet.dispose();}
 }
