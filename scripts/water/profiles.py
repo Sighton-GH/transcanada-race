@@ -12,6 +12,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra,connected_components
 from scipy.optimize import isotonic_regression
 from scipy.ndimage import median_filter,gaussian_filter1d
+from native_pond_stage import native_stage
 
 import os
 spec=json.load(open(os.environ.get('TCR_ROUTE','tools/legs/highway-1.json')))
@@ -193,6 +194,13 @@ def compile_leg(leg, road_dir):
             xy=sh.get_coordinates(sh.line_interpolate_point(line,np.linspace(0,line.length,count)))
         if own.query(xy)[0].min()>2800 and (brook or g.area<1e6):skips+=1;return
         width=np.full(len(xy),2.) if brook else np.maximum(3.,sh.distance(sh.points(xy),g.boundary))
+        # A retained native survey can support a specifically fingerprinted
+        # still pond without the ordinary distant-terrain estimation path.
+        if not brook:
+            native=native_stage(leg['routeId'],g,xy)
+            if native is not None:
+                keep(xy,np.full(len(xy),native),width,0)
+                return
         dist,idx=tree.query(xy,k=7 if brook else 16)
         h=np.percentile(p[idx,2],35 if brook else 20,axis=1)
         ok=dist[:,0]<np.clip(width*.9,90,150)

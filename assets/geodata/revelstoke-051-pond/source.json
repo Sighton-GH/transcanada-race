@@ -1,0 +1,50 @@
+{
+  "sourceUrl": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif",
+  "sourceETag": "\"1bf055857edce86b1311967c8d88395e-9997\"",
+  "sourceBytes": 83854027098,
+  "license": "https://open.canada.ca/en/open-government-licence-canada",
+  "sourceBlock": {
+    "row": 225,
+    "column": 65,
+    "byteOffset": 68144985502,
+    "bytes": 1117034,
+    "compressedSha256": "1c1c4586e7728b9da476b40844d25dd34482463191f424c7b0cc7577d6a41f6f",
+    "pixelSha256": "c7ff904f823a58d0ce0e95d5dd8aba8288a481a0e715500c3246cbc82feb2982"
+  },
+  "cropSha256": "b262f2c9a616e214c9af82c90924e8c09db8310b0fa5eba3e25346e2d5eef250",
+  "cropShape": [
+    29,
+    29
+  ],
+  "cropGlobalWindow": [
+    115418,
+    33377,
+    115447,
+    33406
+  ],
+  "transform": [
+    30,
+    0,
+    -2500020,
+    0,
+    -30,
+    4000020
+  ],
+  "sourceCRS": "EPSG:3979",
+  "heightDatum": "CGVD2013 orthometric metres",
+  "nodata": -32767,
+  "routeId": "hwy1-revelstoke-golden-dev-v1",
+  "cell": "4,3",
+  "rawLandRow": 38,
+  "rawLandRowSha256": "d0ba121c5b88f2f03b582b5028c21d4837d01b9f89105467a0432eb66fb6c862",
+  "ring": 0,
+  "ringSha256": "c3b2220c9683b593fdd6913e6ad6f7839cc68d4aa7ec7771f8bf42d22ea438b2",
+  "ringBounds": [
+    16955.0,
+    14605.5,
+    17136.5,
+    14770.0
+  ],
+  "oldProfileStageCentiM": 98622,
+  "sourceEvidence": "Actual tile051 9 hanging edges max7.5561856m. Native terrain 30m pixel centers inside this exact mapped ring establish an estimated source-consistent still-water level using the existing profile 30th percentile; not a survey of the free water surface. Do not alter neighboring ponds or lake terrain based on this crop alone."
+}
