@@ -341,3 +341,30 @@ it('rehearses roadworks with receiving signs and instanced lamps and releases ev
   release();expect(scene.meshes.filter(m=>m.name.startsWith('warm-'))).toHaveLength(0);
  }finally{works.dispose();scene.dispose();engine.dispose();}
 });
+
+describe('WebGPU warmup queue completion',()=>{
+  const prepareQueue=()=>{
+    const h=fixture();Reflect.set(h.renderer,'api','WebGPU');Reflect.set(h.renderer,'mode','menu');let complete:()=>void=()=>undefined;
+    const receipt=new Promise<void>(resolve=>{complete=resolve;}),done=vi.fn(()=>receipt);Reflect.set(h.engine,'_device',{queue:{onSubmittedWorkDone:done}});
+    return {h,complete,done};
+  };
+  it('never marks a silent WebGPU command queue ready after its bounded preparation wait',async()=>{
+    const {h,complete,done}=prepareQueue(),mark=vi.fn(),ready=h.renderer.warmup(undefined,mark);void ready.catch(()=>undefined);
+    try{await vi.advanceTimersByTimeAsync(100);expect(done).toHaveBeenCalledOnce();expect(mark).not.toHaveBeenCalledWith('warmup:queue-done');
+      await vi.advanceTimersByTimeAsync(10_000);await expect(ready).rejects.toThrow(/rendering completion timed out/i);expect(mark).not.toHaveBeenCalledWith('warmup:queue-done');}
+    finally{complete();}
+  });
+  it('clears the queue deadline and cannot certify a completion after device loss',async()=>{
+    const {h,complete,done}=prepareQueue(),mark=vi.fn(),ready=h.renderer.warmup(undefined,mark);void ready.catch(()=>undefined);await vi.advanceTimersByTimeAsync(100);expect(done).toHaveBeenCalledOnce();const timers=vi.getTimerCount();
+    h.preparationAbort.abort(new Error('Graphics context was lost'));await expect(ready).rejects.toThrow(/context was lost/i);await Promise.resolve();expect(vi.getTimerCount()).toBeLessThan(timers);
+    complete();await Promise.resolve();expect(mark).not.toHaveBeenCalledWith('warmup:queue-done');
+  });
+  it('reports a rejected or missing WebGPU queue receipt as a recoverable graphics completion failure',async()=>{
+    const {h,done}=prepareQueue();done.mockRejectedValueOnce(new Error('device refused receipt'));const ready=h.renderer.warmup();void ready.catch(()=>undefined);await vi.advanceTimersByTimeAsync(100);await expect(ready).rejects.toThrow(/frame completion failed/i);
+    Reflect.set(h.engine,'_device',{});const retry=h.renderer.warmup();void retry.catch(()=>undefined);await vi.advanceTimersByTimeAsync(100);await expect(retry).rejects.toThrow(/frame completion failed/i);
+  });
+  it('clears the queue deadline when the graphics completion actually arrives',async()=>{
+    const {h,complete,done}=prepareQueue(),mark=vi.fn(),ready=h.renderer.warmup(undefined,mark);await vi.advanceTimersByTimeAsync(100);expect(done).toHaveBeenCalledOnce();const timers=vi.getTimerCount();expect(timers).toBeGreaterThan(0);
+    complete();await ready;expect(mark).toHaveBeenCalledWith('warmup:queue-done');expect(vi.getTimerCount()).toBeLessThan(timers);
+  });
+});

@@ -449,7 +449,14 @@ export class GameRenderer {
    // actually signals. Chromium's finish() is only a flush, not this barrier.
    if(this.api==='WebGL 2'){const gl=this.canvas.getContext('webgl2');if(!gl)throw new Error('WebGL context disappeared during preparation.');await waitForWebGLCompletion(gl,assertLive);startupMark?.('warmup:fence-ready');this.frameQueue?.clear();}
    // The same on WebGPU. Without it the clock started while the graphics card still had seconds of work, and the first picture came late enough to stop the drive.
-   else{const done=gpuDone(this.engine);if(done)await Promise.race([done(),new Promise(resolve=>setTimeout(resolve,GPU_WAIT_MS))]);assertLive();startupMark?.('warmup:queue-done');}
+   else{
+    const done=gpuDone(this.engine);if(!done)throw new Error('WebGPU frame completion failed: the command queue is unavailable.');
+    let deadline:ReturnType<typeof setTimeout>|undefined;
+    const timeout=new Promise<never>((_resolve,reject)=>{deadline=setTimeout(()=>reject(new Error('WebGPU rendering completion timed out.')),GPU_WAIT_MS);});
+    try{await Promise.race([Promise.resolve().then(done).catch(error=>{throw new Error('WebGPU frame completion failed.',{cause:error});}),timeout,cancelled]);}
+    finally{clearTimeout(deadline);}
+    assertLive();startupMark?.('warmup:queue-done');
+   }
   });
   const task=Promise.race([preparing,cancelled]).finally(()=>{stopObserving();signal.removeEventListener('abort',cancel);if(this.warmupTask===task){this.warming=this.waterPicture.rehearsing=false;this.warmupTask=null;}});this.warmupTask=task;return task;
  }
