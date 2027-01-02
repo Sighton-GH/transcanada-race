@@ -139,13 +139,14 @@ test.describe('a small window with a keyboard', () => {
       await expect(page.locator('.driving-shortcuts'), `the shortcut row at ${at}`).toBeHidden();
       await expect(page.locator('.control-floor'), `the drive and pause hint at ${at}`).toBeVisible();
       const clash = await page.evaluate(() => {
-        const box = (selector: string) => { const el = document.querySelector<HTMLElement>(selector); if (!el || !el.checkVisibility()) return null; const r = el.getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right }; };
+        const box = (selector: string) => { const el = document.querySelector<HTMLElement>(selector); if (!el || !el.checkVisibility()) return null; const r = el.getBoundingClientRect(); return { selector, t: r.top, b: r.bottom, l: r.left, r: r.right }; };
         const hints = ['#watch-banner', '.drive-keys', '.control-floor'].map(box).filter(Boolean);
         const panels = ['.map-card', '.telemetry'].map(box).filter(Boolean);
         const problems: string[] = [];
         for (const one of hints) for (const two of panels) {
           const across = Math.min(one!.r, two!.r) - Math.max(one!.l, two!.l), down = Math.min(one!.b, two!.b) - Math.max(one!.t, two!.t);
-          if (across > 1 && down > 1) problems.push(`a hint runs ${Math.round(down)} px into a panel`);
+          // Name both, so a failure in the log says what to move instead of only how far.
+          if (across > 1 && down > 1) problems.push(`${one!.selector} runs ${Math.round(down)} px into ${two!.selector}`);
         }
         return problems;
       });

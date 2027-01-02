@@ -36,16 +36,16 @@ export function slowReason(vehicle: Readonly<VehicleState>, context: SlowContext
   if (electric ? vehicle.batteryKwh <= 0 : vehicle.fuelL <= 0) return `${electric ? 'BATTERY EMPTY' : 'OUT OF FUEL'} · ${keys ? `PRESS ${keys.service} FOR THE TRUCK` : 'MORE, THEN SUPPORT TRUCK'}`;
   // A crushed nose lets the coolant out, and an engine without any only creeps on.
   const coolant = vehicle.collapse?.coolant ?? 1;
-  if (coolant <= 0) return `ENGINE HAS NO COOLANT · ${repair}`;
+  if (coolant <= 0) return `NO COOLANT · ${repair}`;
   if (WHEEL_IDS.some(id => wheelOff(vehicle, id))) return `A WHEEL IS OFF · ${repair}`;
-  if (coolant < 1 && vehicle.collapse!.front > .18) return `RADIATOR LEAKS, ENGINE WILL OVERHEAT · ${repair}`;
+  if (coolant < 1 && vehicle.collapse!.front > .18) return `COOLANT LEAK, WILL OVERHEAT · ${repair}`;
   const flats = Object.keys(vehicle.damage.flats ?? {}).length, crash = crashLoss(vehicle), damaged = crash >= SLOWED_FROM;
   if (flats) return `SLOWED BY ${flats > 1 ? 'FLAT TYRES' : 'A FLAT TYRE'}${damaged ? ' AND DAMAGE' : ''} · ${repair}`;
   const heat = 1 - heatLimpFactor(vehicle.temperatureC), wear = 1 - wearFactors(vehicle.wear).power;
   if (damaged && crash >= Math.max(heat, wear)) return `SLOWED BY CRASH DAMAGE · ${repair}`;
-  if (heat >= SLOWED_FROM && heat >= wear) return 'SLOWED BY ENGINE HEAT · STOP OR EASE OFF TO COOL IT';
+  if (heat >= SLOWED_FROM && heat >= wear) return 'SLOWED BY HEAT · STOP OR EASE OFF TO COOL IT';
   // Worn parts are never free.
-  if (wear >= SLOWED_FROM) return `SLOWED BY A WORN ENGINE · ${context.repairing || context.credits >= 1 ? repair : 'EARN MONEY FOR NEW PARTS'}`;
+  if (wear >= SLOWED_FROM) return `SLOWED BY WORN PARTS · ${context.repairing || context.credits >= 1 ? repair : 'EARN MONEY FOR NEW PARTS'}`;
   // A hybrid whose battery is flat has its engine alone.
   if (def.propulsion === 'hybrid' && vehicle.batteryKwh <= 0) return 'HYBRID BATTERY EMPTY · EASE OFF TO CHARGE IT';
   return null;

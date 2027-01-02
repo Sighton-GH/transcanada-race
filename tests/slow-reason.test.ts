@@ -44,14 +44,14 @@ describe('what slows the car is said on the driving display', () => {
   it('warns while a crushed nose loses its coolant, and says so once there is none', () => {
     const leaking = car(); leaking.collapse = { front: .42, rear: 0, left: 0, right: 0, coolant: 1 };
     const seen: string[] = []; for (let i = 0; i < 120 * 150; i++) { stepVehicle(leaking, GAS); const line = slowReason(leaking, context); if (line && line !== seen.at(-1)) seen.push(line); }
-    expect(seen).toEqual(['RADIATOR LEAKS, ENGINE WILL OVERHEAT · PRESS G TO REPAIR', 'ENGINE HAS NO COOLANT · PRESS G TO REPAIR']);
+    expect(seen).toEqual(['COOLANT LEAK, WILL OVERHEAT · PRESS G TO REPAIR', 'NO COOLANT · PRESS G TO REPAIR']);
     expect(leaking.speedMps).toBeLessThan(speedAfter(car(), 60) * .5); expect(leaking.speedMps).toBeGreaterThan(15);
     restoreDamage(leaking); expect(slowReason(leaking, context)).toBeNull();
   });
   it('says when a wheel is off', () => { const three = car(); three.damage.loose = Array<number>(42).fill(0); three.damage.loose[6] = 1; expect(slowReason(three, context)).toBe('A WHEEL IS OFF · PRESS G TO REPAIR'); });
   it('names heat, a worn engine, an empty tank and an empty battery', () => {
-    const hot = car(); hot.temperatureC = 130; expect(slowReason(hot, context)).toBe('SLOWED BY ENGINE HEAT · STOP OR EASE OFF TO COOL IT');
-    const worn = car(); worn.wear = { engine: .9, brakes: 0, suspension: 0 }; expect(slowReason(worn, context)).toBe('SLOWED BY A WORN ENGINE · PRESS G TO REPAIR'); expect(slowReason(worn, { ...context, credits: 0 })).toMatch(/EARN MONEY FOR NEW PARTS$/);
+    const hot = car(); hot.temperatureC = 130; expect(slowReason(hot, context)).toBe('SLOWED BY HEAT · STOP OR EASE OFF TO COOL IT');
+    const worn = car(); worn.wear = { engine: .9, brakes: 0, suspension: 0 }; expect(slowReason(worn, context)).toBe('SLOWED BY WORN PARTS · PRESS G TO REPAIR'); expect(slowReason(worn, { ...context, credits: 0 })).toMatch(/EARN MONEY FOR NEW PARTS$/);
     const dry = car(); dry.fuelL = 0; expect(slowReason(dry, context)).toBe('OUT OF FUEL · PRESS F FOR THE TRUCK');
     const electric = createVehicleState(VEHICLES.find(v => v.propulsion === 'electric')!); expect(slowReason(electric, context)).toBeNull(); electric.batteryKwh = 0; expect(slowReason(electric, context)).toMatch(/^BATTERY EMPTY ·/);
     const hybrid = createVehicleState(VEHICLES.find(v => v.propulsion === 'hybrid')!); expect(slowReason(hybrid, context)).toBeNull(); hybrid.batteryKwh = 0; expect(slowReason(hybrid, context)).toBe('HYBRID BATTERY EMPTY · EASE OFF TO CHARGE IT');

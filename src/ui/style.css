@@ -240,6 +240,23 @@ section>.secondary{margin-top:18px;width:max-content}
 .sound-caption{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 8px;font-size:.98rem;background:var(--glass);border-radius:4px}
 .sound-caption .icon{color:var(--accent)}
 .story{display:flex;gap:10px;padding:10px 6px 11px 13px;background:#0f1214d9;border-left:3px solid var(--sign);border-radius:4px;text-shadow:none}
+/* The left column stops above the corner map instead of running under it: with a message and the sound line above it the
+   story used to draw under the map, so the column is bounded by the map and the story keeps what is left and scrolls. */
+html:not(.touch) .hud .hud-left{bottom:calc(24px + var(--map-w) + 72px)}
+html:not(.touch) .hud .story{min-height:0;overflow-y:auto}
+/* A short window gives the map a smaller square, so two whole lines of the story still fit above it. */
+@media (max-height:520px){
+  html:not(.touch) .hud{--map-w:112px}
+  html:not(.touch) .hud .hud-left{bottom:calc(24px + var(--map-w) + 36px)}
+}
+/* At large text the column cannot hold the place, a message, the sound line and the story above the map, and the story
+   is what the player is reading. While a beat is on screen the map and the key hints step aside and the story takes the
+   column down to the bottom of the window; they come back when the beat ends. */
+@media (max-height:760px){
+  html:not(.touch).large-text .hud:has(#story:not([hidden])) .map-card{display:none}
+  html:not(.touch).large-text .hud:has(#story:not([hidden])) .hud-help{display:none}
+  html:not(.touch).large-text .hud:has(#story:not([hidden])) .hud-left{bottom:24px}
+}
 .story small{font-size:.82rem;font-weight:700;letter-spacing:.04em;color:var(--good)}
 .story p{font-size:1rem;line-height:1.35;margin-top:2px}
 .story button{align-self:flex-start;width:32px;height:32px;display:grid;place-items:center;color:var(--muted)}
@@ -635,8 +652,14 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
   .drive-keys{display:none}
   /* The key strip is gone here too, so the one-line floor stands in for it. It keeps clear of the instrument panel,
      which is wide at this shape, by taking the room the dials leave. */
-  html:not(.touch) .hud .control-floor{display:flex;margin-left:calc(var(--map-w) + 12px);margin-right:calc(var(--dials-w) + 12px)}
+  html:not(.touch) .hud .control-floor{display:flex}
   .replay-overlay .dialog{max-height:70vh}
+}
+/* Those margins are for the wide layout, where the hint column spans the window and the floor has to be pushed clear of
+   the map and the instruments. At 820 px and under the column is already inset between them, so the same margins pushed
+   the floor out over the corner map instead: at 640 by 380 it ran 40 px into it. */
+@media (max-height:560px) and (min-width:821px){
+  html:not(.touch) .hud .control-floor{margin-left:calc(var(--map-w) + 12px);margin-right:calc(var(--dials-w) + 12px)}
 }
 
 /* Less motion, by the player's setting or the system's. */

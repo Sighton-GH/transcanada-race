@@ -10,7 +10,7 @@ const PANELS = ['.place-card', '.race-position', '#pursuit-status', '#heat-statu
 /** Fills the overlay as a chase with a story, a message, a sound caption and a hot engine does, then lists what overlaps or leaves the screen. */
 const crowd = (page: Page) => page.evaluate(() => {
   const show = (selector: string, text?: string) => { const el = document.querySelector<HTMLElement>(selector)!; el.hidden = false; if (text) (el.querySelector('p,span:last-child') ?? el).textContent = text; return el; };
-  show('#story'); show('#sound-caption', 'Siren to the left'); show('#pursuit-status').textContent = 'WANTED ★★★ · 3 UNITS'; show('#heat-status').textContent = 'ENGINE HOT · 128°C';
+  show('#story'); show('#sound-caption', 'Siren to the left'); show('#pursuit-status').textContent = 'WANTED ★★★ · 3 UNITS'; show('#heat-status').textContent = 'HOT · 128°C';
   show('#slow-status').textContent = 'SLOWED BY FLAT TYRES AND DAMAGE · FREE REPAIR AT A FUEL STOP'; show('#hold-status').textContent = 'CORNER ASSIST · SLOWING FOR THE BEND';
   show('#toast').textContent = 'Refuelling truck called. Hold a steady speed: it pulls up beside you.';
 });

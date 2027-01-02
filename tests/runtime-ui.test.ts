@@ -1025,8 +1025,8 @@ it('G06/G07/G17 says on the driving display what slows the car and what helps, a
  h.game.campaign.pursuit.heat=90;h.game.campaign.pursuit.stage='intense';hud({throttleHeld:true});expect(line('#pursuit-status')).toMatch(/LEVEL/);expect(line('#slow-status')).toBeNull();
  Object.assign(v.damage,{loss:.71,powertrain:.6,aero:1,structure:.5,body:.6});hud();expect(line('#slow-status')).toBe('SLOWED BY CRASH DAMAGE · PRESS J TO REPAIR');expect(document.querySelector('#condition-value')!.textContent).toBe('29%');
  hud({},true);expect(line('#slow-status')).toBe('SLOWED BY CRASH DAMAGE · REPAIRING');wallet.credits=0;hud();expect(line('#slow-status')).toMatch(/FREE REPAIR AT A FUEL STOP$/);
- v.temperatureC=207;hud();expect(line('#heat-status')).toBe('ENGINE OVERHEATED · 207°C');
- v.collapse={front:.5,rear:0,left:0,right:0,coolant:0};hud();expect(line('#slow-status')).toBe('ENGINE HAS NO COOLANT · FREE REPAIR AT A FUEL STOP');expect(line('#heat-status')).toBe('ENGINE OVERHEATED · 207°C · STOP TO COOL IT');delete v.collapse;v.temperatureC=60;
+ v.temperatureC=207;hud();expect(line('#heat-status')).toBe('OVERHEATED · 207°C');
+ v.collapse={front:.5,rear:0,left:0,right:0,coolant:0};hud();expect(line('#slow-status')).toBe('NO COOLANT · FREE REPAIR AT A FUEL STOP');expect(line('#heat-status')).toBe('OVERHEATED · 207°C · STOP TO COOL IT');delete v.collapse;v.temperatureC=60;
  // The corner assist's line stays a moment after the bend.
  hud({throttleHeld:true,cornerAssist:true});expect(line('#hold-status')).toBe('CORNER ASSIST · SLOWING FOR THE BEND');hud({throttleHeld:true});expect(line('#hold-status')).not.toBeNull();hud({throttleHeld:true});expect(line('#hold-status')).toBeNull();
 });
