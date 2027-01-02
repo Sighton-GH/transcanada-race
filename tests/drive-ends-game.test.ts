@@ -33,6 +33,7 @@ it('wrecks the car in a crash, plays it out, and puts the player back at the las
   const crashReplay=game.recorder.snapshot() as ReplayData;
   expect(crashReplay.frames.at(-1)!.timeS).toBe(game.campaign.elapsedS);
   expect(crashReplay.frames.at(-1)!.vehicles.find(v=>v.id==='player')?.destroyed).toBe(true);
+  expect(crashReplay.frames.at(-1)!.impacts?.some(hit=>hit.timeS===game.campaign.elapsedS&&hit.deltaVMps>=1.5)).toBe(true);
   expect(game.canSave()).toBe(false);
   // The wreck moves in slow motion and then stands still; the race clock does not run. The road at the checkpoint is laid
   // while the wreck plays, so the car can be back before the 1,200 steps are over: look at the clock then.

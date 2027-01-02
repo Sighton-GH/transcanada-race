@@ -26,7 +26,7 @@ import type { RouteMetadata } from '../src/race/types';
 import { RACE_SECTIONS } from '../src/race/legs';
 const mocks=vi.hoisted(()=>({createRenderer:vi.fn(),audioUnlock:vi.fn(async():Promise<void>=>undefined),audioPause:vi.fn(async():Promise<void>=>undefined)}));
 vi.mock('../src/render/renderer',()=>({GameRenderer:{create:mocks.createRenderer}}));
-vi.mock('../src/audio/engine',()=>({GameAudio:class{nodeCount=0;unlock=mocks.audioUnlock;pause=mocks.audioPause;setPlaybackHold=vi.fn();update=vi.fn();playUI=vi.fn();diagnostics=vi.fn(()=>({nodes:0,spatialIds:[],state:'locked',running:false,muted:false}));updateSettings=vi.fn();dispose=vi.fn(async()=>undefined);captureStream=vi.fn();}}));
+vi.mock('../src/audio/engine',()=>({GameAudio:class{nodeCount=0;unlock=mocks.audioUnlock;pause=mocks.audioPause;setPlaybackHold=vi.fn();update=vi.fn();playUI=vi.fn();playImpact=vi.fn(()=>true);finishReplayImpact=vi.fn(async()=>undefined);diagnostics=vi.fn(()=>({nodes:0,spatialIds:[],state:'locked',running:false,muted:false}));updateSettings=vi.fn();dispose=vi.fn(async()=>undefined);captureStream=vi.fn();}}));
 const fixtures:TransCanadaGame[]=[];
 function routeFixture(){
  const origin={lat:49.3,lon:-123.2,height:5};let chainage=0;
@@ -885,6 +885,75 @@ describe('runtime audio integration without browser sound acceptance',()=>{
   for(const frame of data.frames)for(const vehicle of frame.vehicles)delete vehicle.wheelSound;
   await h.call('openReplay',data);await h.call('action','replay-play');
   const legacy=at(0);expect(legacy.sound.road.slip).toBeUndefined();expect(legacy.sound.road.contact).toBe(1);
+ });
+
+ it('plays only actual recorded collision cues once as replay time crosses them',async()=>{
+  const h=runtime(),v=h.game.vehicle,physics=h.get('physics') as {step:ReturnType<typeof vi.fn>;impactCount:number;lastImpact?:unknown},p=h.route.sample(100);
+  v.position={x:p.x,y:p.y+.7,z:p.z};h.set('mode','driving');
+  Object.assign(h.game.campaign,{paused:false,progressM:100,validatedProgressM:100});
+  h.call<void>('recordReplayFrame',{throttle:0,brake:0,steer:0});
+  physics.step.mockImplementationOnce(()=>{
+   applyCollision(v,{deltaVMps:12,side:'left'});
+   physics.impactCount++;
+   physics.lastImpact={deltaVMps:12,side:'left',position:{...v.position},atFault:false,otherActorId:null};
+  });
+  h.call<void>('step',1/120);
+  const hit=h.game.campaign.elapsedS;
+  const audio=h.get('audio') as {playImpact:ReturnType<typeof vi.fn>;finishReplayImpact:ReturnType<typeof vi.fn>};
+  expect(audio.playImpact).toHaveBeenCalledWith(12,'left',false);
+  for(let i=0;i<14;i++)h.call<void>('step',1/120);
+  h.game.pause();
+  const data=(h.get('recorder') as ReplayRecorder).snapshot();
+  expect.soft(data.frames.flatMap(f=>f.impacts??[])).toEqual([{timeS:hit,deltaVMps:12,side:'left'}]);
+  audio.playImpact.mockClear();await h.call('action','replay');await h.call('action','replay-play');
+  h.call('renderReplay',.016,hit/2);expect.soft(audio.playImpact).not.toHaveBeenCalled();
+  let ready=false;
+  h.set('loadReplayRoad',()=>{h.set('replayRoadIsReady',ready);return Promise.resolve();});
+  expect(h.call<boolean>('renderReplay',.016,hit)).toBe(false);expect.soft(audio.playImpact).not.toHaveBeenCalled();
+  ready=true;expect(h.call<boolean>('renderReplay',.016,hit)).toBe(true);
+  expect.soft(audio.playImpact).toHaveBeenCalledExactlyOnceWith(12,'left',false);
+  h.call('renderReplay',.016,hit);h.call('renderReplay',.016,hit+.02);expect.soft(audio.playImpact).toHaveBeenCalledTimes(1);
+  const cursor=document.createElement('input');cursor.id='replay-cursor';cursor.value='0';
+  await h.call('change',{target:cursor});h.call('renderReplay',.016,0);expect.soft(audio.playImpact).toHaveBeenCalledTimes(1);
+  await h.call('action','replay-play');h.call('renderReplay',.016,hit+.02);expect.soft(audio.playImpact).toHaveBeenCalledTimes(2);
+  const legacy=structuredClone(data);for(const f of legacy.frames)delete f.impacts;
+  await h.call('openReplay',legacy);await h.call('action','replay-play');h.call('renderReplay',.016,hit+.02);
+  expect(audio.playImpact).toHaveBeenCalledTimes(2);
+ });
+
+ it('flushes a last real impact when pausing before the periodic frame and preserves its terminal sound tail',async()=>{
+  const h=runtime(),v=h.game.vehicle,p=h.route.sample(100);
+  v.position={x:p.x,y:p.y+.7,z:p.z};h.set('mode','driving');
+  Object.assign(h.game.campaign,{paused:false,progressM:100,validatedProgressM:100});
+  h.call<void>('recordReplayFrame',{throttle:0,brake:0,steer:0});
+  const physics=h.get('physics') as {step:ReturnType<typeof vi.fn>;impactCount:number;lastImpact?:unknown};
+  physics.step.mockImplementationOnce(()=>{
+   applyCollision(v,{deltaVMps:12,side:'rear'});physics.impactCount++;
+   physics.lastImpact={deltaVMps:12,side:'rear',position:{...v.position},atFault:false,otherActorId:null};
+  });
+  h.call<void>('step',1/120);const hit=h.game.campaign.elapsedS;
+  h.game.pause();
+  const data=(h.get('recorder') as ReplayRecorder).snapshot();
+  expect(data.frames).toHaveLength(2);expect(data.frames.at(-1)!.impacts).toEqual([{timeS:hit,deltaVMps:12,side:'rear'}]);
+  await h.call('action','replay');await h.call('action','replay-play');
+  const audio=h.get('audio') as {playImpact:ReturnType<typeof vi.fn>;finishReplayImpact:ReturnType<typeof vi.fn>};
+  audio.playImpact.mockClear();mocks.audioPause.mockClear();h.set('running',true);h.set('lastFrame',1000);
+  h.call<void>('tick',1016);
+  h.set('running',false);
+  expect(audio.playImpact).toHaveBeenCalledExactlyOnceWith(12,'rear',false);
+  expect(audio.finishReplayImpact).toHaveBeenCalledOnce();expect(mocks.audioPause).not.toHaveBeenCalled();
+  expect(h.get('replayPlaying')).toBe(false);
+  // Scrub/exit still use the normal immediate audio pause; that cancels
+  // any retained tail instead of leaving it to play into a new scene.
+  const cursor=document.createElement('input');cursor.id='replay-cursor';cursor.value='0';
+  await h.call('change',{target:cursor});expect(mocks.audioPause).toHaveBeenCalledOnce();
+  mocks.audioUnlock.mockClear();await h.call('action','replay-play');expect(mocks.audioUnlock).toHaveBeenCalledOnce();
+  mocks.audioPause.mockClear();await h.call('action','replay-exit');expect(mocks.audioPause).toHaveBeenCalled();
+  const ordinary=structuredClone(data);for(const f of ordinary.frames)delete f.impacts;
+  await h.call('openReplay',ordinary);await h.call('action','replay-play');
+  audio.finishReplayImpact.mockClear();mocks.audioPause.mockClear();h.set('running',true);h.set('lastFrame',1100);
+  h.call<void>('tick',1116);h.set('running',false);
+  expect(audio.finishReplayImpact).not.toHaveBeenCalled();expect(mocks.audioPause).toHaveBeenCalledOnce();
  });
  it('cancels a delayed replay audio unlock after focus loss',async()=>{
   const h=runtime();recordDrive(h);await h.call('action','replay');let unlock:()=>void=()=>undefined;mocks.audioUnlock.mockImplementationOnce(()=>new Promise<void>(resolve=>{unlock=resolve;}));

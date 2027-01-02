@@ -53,6 +53,7 @@ export class GameAudio {
   /** Called only by a user action. Ordinary simulation/render updates cannot create or resume a context. */
   async unlock():Promise<void>{
     if(this.disposed)throw new Error('Audio has been disposed');
+    this.cancelReplayImpactTail();
     if(!this.context)this.initialize();
     const context=this.context!,generation=++this.generation;this.wantRunning=true;
     await context.resume();
@@ -160,8 +161,9 @@ export class GameAudio {
   private applyVolumes():void{
     if(!this.context)return;const s=this.settings;
     this.busValue(this.master.gain,this.running&&!this.playbackHeld&&!s.muted?s.master:0);
-    for(const bus of ['engine','vehicles','environment','siren','ui'] as const)this.busValue(this.buses[bus]!.gain,s[bus]);
-    this.busValue(this.buses.music!.gain,s.musicEnabled?s.music:0);
+    const tail=this.replayImpactTail!==undefined;
+    for(const bus of ['engine','vehicles','environment','siren','ui'] as const)this.busValue(this.buses[bus]!.gain,tail&&bus!=='vehicles'?0:s[bus]);
+    this.busValue(this.buses.music!.gain,!tail&&s.musicEnabled?s.music:0);
     this.compressor.threshold.setTargetAtTime(s.reducedAudio?-14:-6,this.context.currentTime,.04);this.compressor.ratio.setTargetAtTime(s.reducedAudio?8:3,this.context.currentTime,.04);
   }
   /** Keep the gesture-unlocked graph silent while a replay cannot advance. */
@@ -186,7 +188,7 @@ export class GameAudio {
   private random():number{this.popSeed=(Math.imul(this.popSeed,1664525)+1013904223)>>>0;return this.popSeed/4294967296;}
   private get economy(){return this.settings.quality==='Minimum'||this.settings.quality==='Low';}
   update(frame:AudioFrame,scene?:SpatialAudioScene):void{
-    if(!this.context||!this.running||this.context.state!=='running')return;
+    if(!this.context||!this.running||this.context.state!=='running'||this.replayImpactTail!==undefined)return;
     const c=this.context,time=c.currentTime,s=this.settings,reduced=s.reducedAudio,inside=frame.cockpit?.6:1,speedMps=Math.abs(frame.speedMps),speed=Math.min(1.5,speedMps/90),rpm=Math.max(300,frame.rpm),load=Math.max(0,Math.min(1,frame.throttle));
     if(frame.scrape)this.rub(frame.scrape,frame.cockpit);
     const cut=!!scene?.cut||this.lastControl<0;
@@ -365,16 +367,16 @@ export class GameAudio {
   }
   /** Short interface tone. The race start counts with a low beep on 3, 2, 1 and a longer high tone at GO. */
   playUI(kind:'confirm'|'service'|'error'|'countdown'|'go'='confirm'):void{
-    if(!this.context||!this.running||this.context.state!=='running')return;
+    if(!this.context||!this.running||this.context.state!=='running'||this.replayImpactTail!==undefined)return;
     const time=this.context.currentTime,voice=this.voices.ui!,start=kind==='countdown'||kind==='go';
     this.frequency('ui',{confirm:650,service:480,error:240,countdown:440,go:880}[kind],.005);
     const level=(this.settings.reducedAudio?.025:.06)*(start?1.6:1),length=kind==='go'?.42:kind==='countdown'?.16:.075;
     voice.gain.gain.cancelScheduledValues(time);voice.gain.gain.setValueAtTime(0,time);voice.gain.gain.linearRampToValueAtTime(level,time+.006);if(start)voice.gain.gain.setValueAtTime(level,time+length*.6);voice.gain.gain.linearRampToValueAtTime(0,time+length);
   }
   /** One-shot collision burst from the physics contact's velocity change (G32.06). */
-  private impactUntil=0;
+  private impactUntil=0;private replayImpactTail?:ReturnType<typeof setTimeout>;
   playImpact(deltaVMps:number,side:ImpactSide,cockpit:boolean):boolean{
-    if(!this.context||!this.running||this.context.state!=='running')return false;
+    if(!this.context||!this.running||this.context.state!=='running'||this.replayImpactTail!==undefined)return false;
     const sound=impactSound(deltaVMps,side,{cockpit,reducedAudio:this.settings.reducedAudio});if(!sound)return false;
     const time=this.context.currentTime,voice=this.voices.impact!,parameter=voice.gain.gain;
     this.impactUntil=time+sound.attackS+sound.decayS;
@@ -390,7 +392,31 @@ export class GameAudio {
     voice.filter!.frequency.cancelScheduledValues(time);voice.filter!.frequency.setTargetAtTime(sound.lowpassHz,time,.05);
     parameter.cancelScheduledValues(time);parameter.setTargetAtTime(sound.gain,time,.04);parameter.setTargetAtTime(0,time+.12,.09);
   }
+  /** Let only a just-played terminal collision finish its bounded envelope.
+   * No engine, traffic, ambience, music or previous room echo follows the
+   * stopped replay. A seek, exit, unlock or dispose cancels this tail now. */
+  async finishReplayImpact():Promise<void>{
+    if(this.replayImpactTail!==undefined)return;
+    const c=this.context;
+    if(!c||!this.running||c.state!=='running'){await this.pause();return;}
+    const time=c.currentTime,left=Math.min(.6,Math.max(0,this.impactUntil-time));
+    if(left<=0){await this.pause();return;}
+    for(const p of [...Object.entries(this.voices).filter(([key])=>key!=='impact').map(([,v])=>v.gain.gain),...this.envelopes,this.intakeDepth.gain,this.bounce.gain,this.wet.gain]){
+      p.cancelScheduledValues(time);p.setValueAtTime(0,time);
+    }
+    this.spatial?.silence();
+    const generation=this.generation;
+    const timer=setTimeout(()=>{if(this.replayImpactTail!==timer||generation!==this.generation)return;this.replayImpactTail=undefined;void this.pause().catch(error=>console.warn('Replay impact tail pause failed',error));},Math.ceil(left*1000));
+    this.replayImpactTail=timer;this.applyVolumes();
+  }
+  private cancelReplayImpactTail():void{
+    if(this.replayImpactTail===undefined)return;
+    clearTimeout(this.replayImpactTail);this.replayImpactTail=undefined;this.impactUntil=0;
+    const time=this.context?.currentTime,impact=this.voices.impact?.gain.gain;
+    if(time!==undefined&&impact){impact.cancelScheduledValues(time);impact.setValueAtTime(0,time);}
+  }
   async pause():Promise<void>{
+    this.cancelReplayImpactTail();
     this.generation++;this.wantRunning=false;this.running=false;this.playbackHeld=false;this.lastControl=-1;this.bridge=undefined;this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.slipTime=0;this.stripPhase=0;this.impactUntil=0;this.nextCall=0;this.musicNext=0;this.lastUpdate=null;
     if(!this.context)return;const time=this.context.currentTime;
     this.master.gain.cancelScheduledValues(time);this.master.gain.setValueAtTime(0,time);
@@ -412,6 +438,6 @@ export class GameAudio {
     for(const track of this.recordDestination?.stream.getTracks()??[])track.stop();this.recordDestination=null;
   }
   async dispose():Promise<void>{
-    if(this.disposed)return;this.disposed=true;this.generation++;this.wantRunning=false;this.running=false;this.releaseNodes();const context=this.context;this.context=null;if(context&&context.state!=='closed')await context.close();
+    if(this.disposed)return;this.cancelReplayImpactTail();this.disposed=true;this.generation++;this.wantRunning=false;this.running=false;this.releaseNodes();const context=this.context;this.context=null;if(context&&context.state!=='closed')await context.close();
   }
 }

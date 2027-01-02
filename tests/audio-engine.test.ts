@@ -195,3 +195,43 @@ it('does not let a paused previous crash suppress scraping in a different replay
  expect(impact.events.slice(before).some(e=>e.kind==='target'&&e.value===gain)).toBe(true);
  await audio.dispose();
 });
+
+it('lets only a real terminal collision finish its audio envelope and suspends within .6 seconds',async()=>{
+ vi.useFakeTimers();
+ const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());
+ try{
+  await audio.unlock();c.currentTime=2;audio.update(frame,scene(0,[{...actor('warning'),siren:true}]));audio.playImpact(18,'front',false);
+  const voices=Reflect.get(audio,'voices') as Record<string,{gain:NodeDouble}>,impact=voices.impact.gain.gain;
+  const scheduled=[...impact.events];
+  await audio.finishReplayImpact();
+  expect(impact.events).toEqual(scheduled);
+  const oldUi=[...voices.ui.gain.gain.events];
+  audio.playUI('go');
+  expect.soft(voices.ui.gain.gain.events).toEqual(oldUi);
+  expect.soft(audio.playImpact(12,'rear',false)).toBe(false);
+  expect.soft(impact.events).toEqual(scheduled);
+  expect(Object.entries(voices).filter(([key])=>key!=='impact').every(([,voice])=>voice.gain.gain.value===0)).toBe(true);
+  expect(audio.diagnostics().spatialIds).toEqual([]);
+  const buses=Reflect.get(audio,'buses') as Record<string,NodeDouble>;
+  expect(Object.entries(buses).filter(([key])=>key!=='vehicles').every(([,node])=>node.gain.value===0)).toBe(true);
+  expect(buses.vehicles.gain.value).toBeGreaterThan(0);
+  audio.update(frame,scene(.1,[actor('must-not-play')]));expect(audio.diagnostics().spatialIds).toEqual([]);
+  await vi.advanceTimersByTimeAsync(300);expect(c.state).toBe('running');
+  await vi.advanceTimersByTimeAsync(300);expect(c.state).toBe('suspended');expect(impact.value).toBe(0);
+ }finally{await audio.dispose();vi.useRealTimers();}
+});
+it('cancels a pending replay impact tail on seek/pause or restart without muting the next drive',async()=>{
+ vi.useFakeTimers();
+ const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());
+ try{
+  await audio.unlock();audio.playImpact(18,'front',false);await audio.finishReplayImpact();
+  const impact=(Reflect.get(audio,'voices') as Record<string,{gain:NodeDouble}>).impact.gain.gain;
+  await audio.unlock();
+  expect(impact.value).toBe(0);expect(c.state).toBe('running');
+  await vi.advanceTimersByTimeAsync(650);expect(c.state).toBe('running');expect(c.suspend).not.toHaveBeenCalled();
+  audio.playImpact(18,'front',false);await audio.finishReplayImpact();await audio.pause();
+  expect(impact.value).toBe(0);expect(c.state).toBe('suspended');
+  await audio.unlock();await vi.advanceTimersByTimeAsync(650);expect(c.state).toBe('running');
+  await audio.finishReplayImpact();expect(c.state).toBe('suspended'); // no actual impact remains
+ }finally{await audio.dispose();vi.useRealTimers();}
+});

@@ -13,6 +13,7 @@ import { assertJsonValue, ROAD_GEOMETRY_VERSION, validRoadGeometryVersion, type 
 import { clamp } from './random';
 import { validScenePlan, type RoadScenePlan } from '../world/road-scenes';
 import type { RecoveryCue } from './recovery-visuals';
+import { MAX_REPLAY_IMPACTS_PER_FRAME, validReplayImpact, validReplayImpacts, type ReplayImpact } from './replay-impacts';
 import { validReplayWheelSound, sampleWheelSound, type ReplayWheelSound } from './replay-wheel-sound';
 import { MAX_REPLAY_CREW_ACTORS, sampleReplayCrew, validReplayCrew, type ReplayCrew } from './replay-crew';
 import { validRecordedRoadFilm, type RecordedRoadFilm } from './replay-road-film';
@@ -66,6 +67,8 @@ export interface ReplayAircraft {
 import {validCargo,type CargoPose} from '../world/scene-loads';
 export interface ReplayFrame {
   cargo?:CargoPose[];
+  /** Player collisions since the preceding sampled frame, at physical drive-clock time. */
+  impacts?: ReplayImpact[];
   surroundings?:import("./surroundings").Surroundings;
   timeS: number; worldUtcMs: number; progressM: number; pursuitHeat?: number;
   season?: 'spring' | 'summer' | 'autumn' | 'winter';
@@ -143,6 +146,7 @@ export class ReplayRecorder {
   private data: ReplayData;
   private nextSampleS = 0;
   private frameBytes: number[] = [];
+  private pendingImpacts:ReplayImpact[]=[];
   private bytes = 0;
   private identities = new Map<string, { model: string; frames: number }>();
   constructor(datasetId: string, routeHash: string, sampleHz = 10, capacity = MAX_REPLAY_FRAMES, sourceRevision?:string) {
@@ -151,6 +155,13 @@ export class ReplayRecorder {
     this.data = { version: 1, canyonVersion: ROAD_GEOMETRY_VERSION, ...(sourceRevision && {sourceRevision}), datasetId, routeHash, sampleHz, capacity, frames: [] };
   }
   shouldRecord(timeS: number): boolean { return within(timeS, 0, REPLAY_NUMERIC_LIMITS.timeS) && timeS + 1e-9 >= this.nextSampleS && timeS > (this.data.frames.at(-1)?.timeS ?? -1); }
+  /** Queue one actually observed physics impact until the next sampled frame. */
+  noteImpact(impact:ReplayImpact):boolean{
+    const previous=this.pendingImpacts.at(-1)?.timeS??this.data.frames.at(-1)?.timeS??-1;
+    if(!validReplayImpact(impact)||impact.timeS<=previous||this.pendingImpacts.length>=MAX_REPLAY_IMPACTS_PER_FRAME)return false;
+    this.pendingImpacts.push({...impact});return true;
+  }
+  hasPendingImpact(timeS:number):boolean{return (this.pendingImpacts[0]?.timeS??Infinity)<=timeS;}
   /** Terminal stops can retain their last physical frame before the next periodic sample. */
   record(frame: ReplayFrame, terminal = false): boolean {
     validateFrame(frame);
@@ -158,12 +169,16 @@ export class ReplayRecorder {
     if (last && frame.timeS < last.timeS) throw new Error('Replay time must be monotonic; start a new recorder after checkpoint restore');
     if (!terminal && frame.timeS + 1e-9 < this.nextSampleS) return false;
     if (last && frame.timeS === last.timeS) return false;
+    const due=this.pendingImpacts.findIndex(impact=>impact.timeS>frame.timeS),count=due<0?this.pendingImpacts.length:due;
+    if(count)frame={...frame,impacts:[...this.pendingImpacts.slice(0,count),...(frame.impacts??[])]};
+    if(!validReplayImpacts(frame.impacts,frame.timeS,last?.timeS??-1))throw new Error('Invalid replay impact times');
     const identities = sceneIdentities(frame);
     for (const [id, model] of identities) if (this.identities.has(id) && this.identities.get(id)!.model !== model) throw new Error(`Replay identity "${id}" changes model`);
     // A tenth of a millimetre is plenty for a picture, and the shorter numbers leave room for a longer replay.
     const size = { bytes: 1 }, detached = shortened(frame, '', size) as ReplayFrame, bytes = size.bytes;
     if (bytes > MAX_REPLAY_BYTES - 2048) throw new Error('One replay frame exceeds the supported scene budget');
     this.data.frames.push(detached); this.frameBytes.push(bytes); this.bytes += bytes;
+    if(count)this.pendingImpacts.splice(0,count);
     for (const [id, model] of identities) this.identities.set(id, { model, frames: (this.identities.get(id)?.frames ?? 0) + 1 });
     while (this.data.frames.length > this.data.capacity || this.bytes > MAX_REPLAY_BYTES - 2048) {
       const removed = this.data.frames.shift()!; this.bytes -= this.frameBytes.shift() ?? 0;
@@ -183,7 +198,7 @@ export class ReplayRecorder {
     return true;
   }
   snapshot(): ReplayData { return structuredClone(this.data); }
-  clear(): void { this.data.frames.length = 0; this.frameBytes.length = 0; this.bytes = 0; this.nextSampleS = 0; this.identities.clear(); }
+  clear(): void { this.data.frames.length = 0; this.frameBytes.length = 0; this.bytes = 0; this.nextSampleS = 0; this.identities.clear(); this.pendingImpacts.length=0; }
   export(): string {
     const text = JSON.stringify(this.data);
     if (new TextEncoder().encode(text).byteLength > MAX_REPLAY_BYTES) throw new Error('Replay exceeds supported storage size');
@@ -204,6 +219,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   if(!validCargo(frame.cargo))throw new Error('Invalid replay load');
   if(frame.surroundings!==undefined&&!validSurroundings(frame.surroundings))throw new Error('Invalid replay surroundings');
   if (frame.roadScenes !== undefined && !validScenePlan(frame.roadScenes)) throw new Error('Invalid replay road scenes');
+  if (!validReplayImpacts(frame.impacts,frame.timeS)) throw new Error('Invalid replay impact cues');
   if (frame.roadSignals !== undefined) {
     if (!frame.roadScenes || !Array.isArray(frame.roadSignals) || frame.roadSignals.length > 128) throw new Error('Invalid replay road signals');
     const signals = new Set<string>();
@@ -332,6 +348,7 @@ export function importReplay(text: string, datasetId: string, routeHash: string)
     try { validateFrame(frame); }
     catch (error) { throw new Error(`Replay frame ${index + 1}: ${error instanceof Error ? error.message : 'Invalid recorded scene'}`, { cause: error }); }
     if (frame.timeS <= previous) throw new Error('Replay frames are not in increasing time order');
+    if(!validReplayImpacts(frame.impacts,frame.timeS,previous))throw new Error('Invalid replay impact times');
     for (const [id, model] of sceneIdentities(frame)) {
       if (identities.has(id) && identities.get(id) !== model) throw new Error(`Replay identity "${id}" changes model`);
       identities.set(id, model);
@@ -378,6 +395,24 @@ function sampleArticulation(vehicle: ReplayVehicle, target: ReplayVehicle, t:num
     for(let i=0;i<17;i++)if(i<3||i>6)a[k+i]=lerp(a[k+i],b[k+i],t);
     a[k+3]=q.x;a[k+4]=q.y;a[k+5]=q.z;a[k+6]=q.w;
   }
+}
+/** Find sparse cues in the newly displayed interval. A cue can belong to
+ * the frame after its time; no global scanning, state mutation or inference
+ * from damage. Seeking (including backwards) never crosses an event. */
+export function replayImpactsBetween(data:ReplayData,from:number,to:number):ReplayImpact[]{
+  if(!(Number.isFinite(from)&&Number.isFinite(to)&&to>from))return [];
+  const frames=data.frames,result:ReplayImpact[]=[];
+  if(!frames.length)return result;
+  from=Math.max(from,frames[0]!.timeS);to=Math.min(to,frames.at(-1)!.timeS);
+  if(to<=from)return result;
+  let low=0,high=frames.length;
+  while(low<high){const mid=(low+high)>>1;if(frames[mid]!.timeS<=from)low=mid+1;else high=mid;}
+  for(let i=low;i<frames.length;i++){
+    const frame=frames[i]!;
+    for(const impact of frame.impacts??[])if(impact.timeS>from&&impact.timeS<=to)result.push({...impact});
+    if(frame.timeS>=to)break;
+  }
+  return result;
 }
 /** Playback consumes recorder/import-validated data, produces detached render
  * data, and never accepts a live CampaignState. */
