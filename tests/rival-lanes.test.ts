@@ -33,6 +33,18 @@ describe('racing lanes', () => {
     // Too close and too fast to be across in time: it slows down behind the car first.
     const late = start(); chooseRacingLane(late, twoWay({ speedMps: 80, wantedMps: 85 }), [car('slow', 60, 1.9, 28)]); expect(late.index).toBe(0);
   });
+  it('checks the full nose-to-tail queue regardless of obstacle order before borrowing an oncoming lane', () => {
+    const first = car('first', 90, 1.9, 35), middle = car('middle', 116, 1.9, 35), last = car('last', 142, 1.9, 35);
+    const truck = car('truck', 650, -1.9, 28, -1);
+    for (const queue of [[first, middle, last], [last, middle, first], [middle, first, last]]) {
+      const own = lane(0, 1.9);
+      chooseRacingLane(own, twoWay(), [...queue, truck]);
+      expect(own.index).toBe(0);
+    }
+    const clear = lane(0, 1.9);
+    chooseRacingLane(clear, twoWay(), [last, middle, first]);
+    expect(clear.index).toBe(1);
+  });
   it('does not pull out in front of a faster racer that is already passing', () => {
     const slow = car('slow', 40, 1.9, 18), at = { speedMps: 22, wantedMps: 60 }, clear = lane(0, 1.9); chooseRacingLane(clear, twoWay(at), [slow]); expect(clear.index).toBe(1);
     const passed = lane(0, 1.9); chooseRacingLane(passed, twoWay(at), [slow, car('fast', -45, -1.9, 50)]); expect(passed.index).toBe(0);
