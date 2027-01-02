@@ -1373,3 +1373,21 @@ it('takes ownership of an installed replay road from a pending gameplay prefetch
   expect(prepare).toHaveBeenCalledOnce();
  }finally{h.set('movingHandoff',false);}
 });
+
+
+it('attempts each game teardown once even when audio and streamed collision cleanup fail',async()=>{
+ const h=runtime(),audioError=new Error('injected audio close'),roadError=new Error('injected collision retirement');
+ const audio=h.get('audio') as {dispose():Promise<void>},originalAudioDispose=audio.dispose,audioDispose=vi.fn(async()=>{throw audioError;});audio.dispose=audioDispose;
+ const streamingDispose=vi.fn().mockImplementationOnce(()=>{throw roadError;});h.set('streamingPilot',{dispose:streamingDispose});
+ const physics=h.get('physics') as {dispose:ReturnType<typeof vi.fn>;releaseVehicle:ReturnType<typeof vi.fn>};physics.releaseVehicle=vi.fn();h.set('movingHandoff',true);
+ const actors=h.get('worldActors') as {reset:ReturnType<typeof vi.fn>},agents=h.get('physicalAgents') as {clear:ReturnType<typeof vi.fn>},uiDispose=vi.spyOn(h.game.ui,'dispose');
+ // This test owns a deliberately failing game disposal rather than the common successful afterEach.
+ fixtures.splice(fixtures.indexOf(h.game),1);
+ try{
+  const failure=await h.game.dispose().then(()=>null,error=>error);
+  expect(failure).toBeInstanceOf(AggregateError);expect((failure as AggregateError).errors).toEqual([audioError,roadError]);
+  for(const [name,dispose] of Object.entries({audio:audioDispose,streaming:streamingDispose,physics:physics.dispose,vehicle:physics.releaseVehicle,actors:actors.reset,agents:agents.clear,store:h.store.close,renderer:h.renderer.dispose,ui:uiDispose}))expect(dispose,name).toHaveBeenCalledOnce();
+  const repeated=await h.game.dispose().then(()=>null,error=>error);expect(repeated).toBe(failure);
+  for(const [name,dispose] of Object.entries({audio:audioDispose,streaming:streamingDispose,physics:physics.dispose,vehicle:physics.releaseVehicle,actors:actors.reset,agents:agents.clear,store:h.store.close,renderer:h.renderer.dispose,ui:uiDispose}))expect(dispose,name).toHaveBeenCalledOnce();
+ }finally{audio.dispose=originalAudioDispose;uiDispose.mockRestore();h.set('streamingPilot',null);h.set('movingHandoff',false);await h.game.dispose().catch(()=>undefined);}
+});

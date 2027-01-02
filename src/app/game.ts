@@ -1433,5 +1433,27 @@ export class TransCanadaGame {
  }
  private canProfileRendering(){return this.ready&&!this.transitionBusy&&!this.profileBusy&&['menu','paused'].includes(this.mode)&&this.clock.paused&&this.campaign.paused;}
  diagnostics(){const frames=[...this.metrics].sort((a,b)=>a-b),percentile=(p:number)=>frames.length?frames[Math.min(frames.length-1,Math.floor(frames.length*p))]:null;const streamingPilot=this.streamingPilot?{...this.streamingPilot.diagnostics(this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350).chainage),originShifts:this.streamingOriginShifts,collisionOrigin:vector(this.physics.origin),coverageError:this.handoffRequest?.error??null}:null;return {release:RELEASE_ID,mode:this.mode==='driving'&&this.campaign.paused?'resuming':this.mode,readyToDrive:this.mode==='driving'&&!this.campaign.paused&&!this.clock.paused,canProfileRendering:this.canProfileRendering(),frameTrace:this.stallFrameTrace?[...this.stallFrameTrace]:[...this.frameTrace],errors:this.errorCount,clockSteps:this.clock.totalSteps,stalls:this.clock.stalls,lastStall:this.clock.lastStall,stallContext:this.stallContext,simulationSeconds:this.campaign.elapsedS,simulationRate:this.simulationRate.diagnostics(),clock:{hitches:this.clock.hitches,droppedMs:this.clock.droppedMs},routeMetres:this.route.length,fullRoute:this.route.fullRouteComplete,worldHash:this.manifest.route.sha256,frameMs:{samples:frames.length,median:percentile(.5),p95:percentile(.95),p99:percentile(.99)},render:this.renderer?.diagnostics(),audioNodes:this.audio.nodeCount,audio:this.audio.diagnostics(),lastSaveS:this.lastAutoSaveS,physicsPosition:vector(this.vehicle.position),impactCount:this.physics.impactCount,lastImpact:structuredClone(this.physics.lastImpact),rivals:this.campaign.rivals.length,physicalRivals:this.physicalAgents?[...this.physicalAgents.physicalRivalIds]:[],actors:this.physicalAgents?{...this.physicalAgents.counts,events:this.physicalAgents.events.slice(-16)}:null,traffic:this.campaign.traffic.agents.length,streamingPilot};}
- async dispose(){this.lifecycle++;this.running=false;cancelAnimationFrame(this.frame);this.input.dispose();this.touch.dispose();this.driveTab.set(false);void this.wakeLock.set(false);this.stopSimulation();if(this.movingHandoff){this.worldActors?.reset();this.physicalAgents?.clear(this.campaign.rivals);this.physics?.releaseVehicle();}this.abort.abort();await this.audio.dispose();this.store.close();this.worldActors?.reset();this.physicalAgents?.clear(this.campaign.rivals);this.streamingPilot?.dispose();this.physics?.dispose();this.renderer?.dispose();this.ui.dispose();}
+ private disposal:Promise<void>|null=null;
+ dispose():Promise<void>{
+  if(this.disposal)return this.disposal;
+  // Publish the promise before any cleanup can call back into dispose. Closing downstream devices
+  // makes retrying the entire teardown unsafe, so repeated callers receive the same result.
+  let finish!:()=>void,fail!:(reason:unknown)=>void;
+  this.disposal=new Promise<void>((resolve,reject)=>{finish=resolve;fail=reject;});
+  void this.disposeGame().then(finish,fail);return this.disposal;
+ }
+ private async disposeGame():Promise<void>{
+  this.lifecycle++;this.running=false;
+  const failures:unknown[]=[];const close=(operation:()=>void)=>{try{operation();}catch(error){failures.push(error);}};
+  close(()=>cancelAnimationFrame(this.frame));close(()=>this.input.dispose());close(()=>this.touch.dispose());
+  close(()=>this.driveTab.set(false));close(()=>{void this.wakeLock.set(false);});close(()=>this.stopSimulation());
+  const removeActors=()=>{close(()=>this.worldActors?.reset());close(()=>this.physicalAgents?.clear(this.campaign.rivals));};
+  const moving=this.movingHandoff;
+  // Release moving bodies before aborting streamed road collision: no live body should lose its support.
+  if(moving){removeActors();close(()=>this.physics?.releaseVehicle());}
+  close(()=>this.abort.abort());try{await this.audio.dispose();}catch(error){failures.push(error);}
+  close(()=>this.store.close());if(!moving)removeActors();
+  close(()=>this.streamingPilot?.dispose());close(()=>this.physics?.dispose());close(()=>this.renderer?.dispose());close(()=>this.ui.dispose());
+  if(failures.length)throw new AggregateError(failures,`Game teardown incomplete: ${String(failures[0])}`);
+ }
 }
