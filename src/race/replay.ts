@@ -1,5 +1,5 @@
 import {validCollapse} from '../vehicles/crumple';
-import { validSourceRevision } from '../world/source-revision';
+import { validSourceRevision,validGeometrySupportHash } from '../world/source-revision';
 import {validSurroundings} from './surroundings';
 import {validFlats} from "../vehicles/puncture";
 import {validTrailerPoses,validHitches} from "../vehicles/traffic-rigs";
@@ -91,6 +91,7 @@ export interface ReplayFrame {
 export interface ReplayData {
   canyonVersion?: RoadGeometryVersion;
   sourceRevision?: string;
+  tankHillSupportSha256?:string;
   version: 1; datasetId: string; routeHash: string; sampleHz: number;
   capacity: number; frames: ReplayFrame[];
 }
@@ -153,10 +154,11 @@ export class ReplayRecorder {
   private pendingImpacts:ReplayImpact[]=[];
   private bytes = 0;
   private identities = new Map<string, { model: string; frames: number }>();
-  constructor(datasetId: string, routeHash: string, sampleHz = 10, capacity = MAX_REPLAY_FRAMES, sourceRevision?:string) {
+  constructor(datasetId: string, routeHash: string, sampleHz = 10, capacity = MAX_REPLAY_FRAMES, sourceRevision?:string,tankHillSupportSha256?:string) {
     if (!identifier(datasetId) || !identifier(routeHash) || !Number.isFinite(sampleHz) || sampleHz < 1 || sampleHz > 30 || !Number.isSafeInteger(capacity) || capacity < 2 || capacity > MAX_REPLAY_FRAMES) throw new Error('Invalid replay configuration');
     if(!validSourceRevision(sourceRevision))throw new Error('Invalid source revision');
-    this.data = { version: 1, canyonVersion: ROAD_GEOMETRY_VERSION, ...(sourceRevision && {sourceRevision}), datasetId, routeHash, sampleHz, capacity, frames: [] };
+    if(!validGeometrySupportHash(tankHillSupportSha256))throw new Error('Invalid Tank Hill support receipt');
+    this.data = { version: 1, canyonVersion: ROAD_GEOMETRY_VERSION, ...(sourceRevision && {sourceRevision}),...(tankHillSupportSha256&&{tankHillSupportSha256}), datasetId, routeHash, sampleHz, capacity, frames: [] };
   }
   shouldRecord(timeS: number): boolean { return within(timeS, 0, REPLAY_NUMERIC_LIMITS.timeS) && timeS + 1e-9 >= this.nextSampleS && timeS > (this.data.frames.at(-1)?.timeS ?? -1); }
   /** Queue one actually observed physics impact until the next sampled frame. */
@@ -335,9 +337,10 @@ function validatePresentation(p: ReplayVehiclePresentation, vehicle: ReplayVehic
   if ([service.phaseTimeS, service.cooldownS].some(value => !within(value, 0, REPLAY_NUMERIC_LIMITS.timeS))) throw new Error('Invalid replay service time');
   if ([service.deliveredL, service.deliveredKwh].some(value => !within(value, 0, REPLAY_NUMERIC_LIMITS.resourceAmount))) throw new Error('Invalid replay service resource amount');
 }
-export function importReplay(text: string, datasetId: string, routeHash: string): ReplayData {
-  if (new TextEncoder().encode(text).byteLength > MAX_REPLAY_BYTES) throw new Error('Replay exceeds supported storage size');
-  const data = JSON.parse(text) as ReplayData;
+/** Validate an already-detached recording without another clone/parse.
+ * Historical geometry may rotate valid input into an invalid component. */
+export function validateReplayData(data:ReplayData,datasetId:string,routeHash:string,checkSize=true):void{
+  if(checkSize&&new TextEncoder().encode(JSON.stringify(data)).byteLength>MAX_REPLAY_BYTES)throw new Error('Replay exceeds supported storage size');
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid replay document');
   // Each frame retains the save codec's 100k-node/48-level JSON safety limits.
   // Applying its 100k-node cap to the entire ring rejected valid recorder output
@@ -346,6 +349,7 @@ export function importReplay(text: string, datasetId: string, routeHash: string)
   if (data.version !== 1) throw new Error('Unsupported replay version');
   if (!validRoadGeometryVersion(data.canyonVersion)) throw new Error('Unsupported replay road geometry version');
   if(!validSourceRevision(data.sourceRevision))throw new Error('Invalid source revision');
+  if(!validGeometrySupportHash(data.tankHillSupportSha256))throw new Error('Invalid Tank Hill support receipt');
   if (!identifier(data.datasetId) || !identifier(data.routeHash) || data.datasetId !== datasetId || data.routeHash !== routeHash) throw new Error('Replay belongs to a different world dataset');
   if (!Number.isInteger(data.capacity) || data.capacity < 2 || data.capacity > MAX_REPLAY_FRAMES || !Number.isFinite(data.sampleHz) || data.sampleHz < 1 || data.sampleHz > 30 || !Array.isArray(data.frames) || data.frames.length > data.capacity) throw new Error('Invalid replay bounds');
   let previous = -1;
@@ -361,7 +365,10 @@ export function importReplay(text: string, datasetId: string, routeHash: string)
     }
     previous = frame.timeS;
   }
-  return structuredClone(data);
+}
+export function importReplay(text:string,datasetId:string,routeHash:string):ReplayData{
+  if(new TextEncoder().encode(text).byteLength>MAX_REPLAY_BYTES)throw new Error('Replay exceeds supported storage size');
+  const data=JSON.parse(text) as ReplayData;validateReplayData(data,datasetId,routeHash,false);return structuredClone(data);
 }
 function lerp(a: number, b: number, t: number): number { return a * (1 - t) + b * t; }
 function lerpAngle(a: number, b: number, t: number): number {

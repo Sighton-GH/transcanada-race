@@ -71,7 +71,7 @@ export function buildStructures(source, route) {
   const groups = new Map();
   for (const f of source.features) {
     const p = f.properties;
-    if (!['BRIDGE', 'TUNNEL'].includes(p.BMIS_STRUCTURE_TYPE)) continue;
+    if (!['BRIDGE', 'TUNNEL'].includes(p.BMIS_STRUCTURE_TYPE) || p.BMIS_STRUCT_STATUS_TYPE_DESC === 'NO LONGER EXISTS') continue;
     const pts = points(f.geometry);
     if (pts.length < 2) continue;
     const ends = [pts[0], pts.at(-1)].map(([lon, lat]) => project({ lat, lon }));

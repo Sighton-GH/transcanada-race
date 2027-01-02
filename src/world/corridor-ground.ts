@@ -1,3 +1,4 @@
+import {TANK_HILL} from './generated/tank-hill';
 import {railOverpassGrades} from './generated/rail-overpass-grades';
 import { deckBoundaryStations, mappedDeckSides } from './directional-bridges';
 import { commonBridgeBoundaryStations,mappedCommonBridgeAt } from './common-bridge-overrides';
@@ -356,6 +357,12 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
         return pair([x-nx,y+FORMATION_M,z-nz],[x+nx,y+FORMATION_M,z+nz]);});
       for(const set of [bodies,layout])set.chain(rows,SUPPORT|CAP|LEVEL|FLAT_START|FLAT_END);
     }
+  }
+  if(route.data.tankHillModel&&TANK_HILL.scope[1]>start-600&&TANK_HILL.scope[0]<end+600){
+    const bed=TANK_HILL.railBed;
+    const rows=bed.map(([x,z,y],i)=>{const a=bed[Math.max(0,i-1)]!,b=bed[Math.min(bed.length-1,i+1)]!,dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,nx=dz/l*3.6,nz=-dx/l*3.6;
+      return pair([x-nx,y+FORMATION_M,z-nz],[x+nx,y+FORMATION_M,z+nz]);});
+    for(const set of [bodies,layout])set.chain(rows,SUPPORT|CAP|LEVEL|FLAT_START|FLAT_END);
   }
   for (const road of input.roadsAcross ?? []) for (const set of [bodies, layout]) set.chain(road, SUPPORT | CAP);
   yield;

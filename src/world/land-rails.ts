@@ -4,6 +4,8 @@ import { CAR_REACH_M } from './solid-land';
 import type { RailDeck } from './clear-of-pavement';
 import { lyttonRailClearance, type LyttonRailClearance } from './lytton-rail-clearance';
 import { edgeBetween, walk, type Ground } from './land-wires';
+import {TANK_HILL} from './generated/tank-hill';
+import {tankHillRailOpening,tankHillRailProfile,drawTankHillRailCulverts} from './tank-hill-rail-support';
 
 /** One stretch of track on a tile. */
 export interface RailPiece {
@@ -36,12 +38,29 @@ export function layTracks({ route, interval, cells, bounds, anchor, beyondVerge,
     if (!track.length) return;
     const n = line.x.length - 1, before = track.at(-1)!, end = { x: line.x[n]!, z: line.z[n]! }, rest = Math.hypot(end.x - before.x, end.z - before.z);
     if (rest > .5) track.push({ ...end, dx: (end.x - before.x) / rest, dz: (end.z - before.z) / rest, s: before.s + rest });
+    const tank=route?.data.tankHillModel&&route.id===TANK_HILL.routeId&&number===10?
+      (x:number,z:number)=>tankHillRailProfile(route,x,z):undefined;
+    // Exact source-opening knots keep ballast and train samples continuous
+    // where a 6m regular step would otherwise jump across a narrow brook.
+    if(tank){
+      const knots=TANK_HILL.railCulverts.flatMap(c=>c.opening),inserted:typeof track=[];
+      for(let k=1;k<track.length;k++){
+        const a=track[k-1]!,b=track[k]!,qa=tank(a.x,a.z),qb=tank(b.x,b.z);
+        inserted.push(a);
+        if(!qa||!qb||Math.abs(qb.offsetM-qa.offsetM)<.01)continue;
+        for(const t of knots.map(d=>(d-qa.offsetM)/(qb.offsetM-qa.offsetM)).filter(t=>t>.005&&t<.995).sort((a,b)=>a-b)){
+          const dx=a.dx+(b.dx-a.dx)*t,dz=a.dz+(b.dz-a.dz)*t,length=Math.hypot(dx,dz)||1;inserted.push({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,dx:dx/length,dz:dz/length,s:a.s+(b.s-a.s)*t});
+        }
+      }
+      inserted.push(track.at(-1)!);track.splice(0,track.length,...inserted);
+    }
+    const localTank=tank?(x:number,z:number)=>{const q=tank(x+anchor.x,z+anchor.z);return q&&{...q,y:q.y-anchor.y};}:undefined;
     const length = track.at(-1)!.s || 1, near = (p: { x: number; z: number }) => p.x >= bounds.x0 && p.x < bounds.x1 && p.z >= bounds.z0 && p.z < bounds.z1 && p.x >= cell.x - 12 && p.x < cell.x + 4096 + 12 && p.z >= cell.z - 12 && p.z < cell.z + 4096 + 12;
     let run: TrackPoint[] = [];
     const add = (p: { x: number; z: number; dx: number; dz: number; s: number }, y: number) => run.push({ x: p.x - anchor.x, y, z: p.z - anchor.z, dx: p.dx, dz: p.dz, s: p.s });
     const finish = () => {
       if (run.length > 1) {
-        layRun(out, run, !!bridge, (x,z)=>ground(x+anchor.x,z+anchor.z), (x, z) => railDeck(x + anchor.x, z + anchor.z), beyondVerge(run[run.length >> 1]!.x + anchor.x, run[run.length >> 1]!.z + anchor.z) < CAR_REACH_M, local);
+        layRun(out, run, !!bridge, (x,z)=>ground(x+anchor.x,z+anchor.z), (x, z) => railDeck(x + anchor.x, z + anchor.z), beyondVerge(run[run.length >> 1]!.x + anchor.x, run[run.length >> 1]!.z + anchor.z) < CAR_REACH_M, local,localTank);
         const points = new Float32Array(run.length * 3), along = new Float32Array(run.length); run.forEach((p, k) => { points[k * 3] = p.x; points[k * 3 + 1] = p.y + RAIL_TOP_M; points[k * 3 + 2] = p.z; along[k] = number === undefined ? p.s : from + (to - from) * p.s / length; });
         rails.push({ main: !siding, line: number ?? -1, points, along });
       }
@@ -55,9 +74,10 @@ export function layTracks({ route, interval, cells, bounds, anchor, beyondVerge,
     });
     finish();
   });
+  drawTankHillRailCulverts(route,interval,anchor,ground,beyondVerge,out);
 }
 
-function layRun(out: ThingBuilder, run: TrackPoint[], bridge: boolean, ground:Ground, railDeck: RailDeck, near: boolean, lytton?:LyttonRailClearance): void {
+function layRun(out: ThingBuilder, run: TrackPoint[], bridge: boolean, ground:Ground, railDeck: RailDeck, near: boolean, lytton?:LyttonRailClearance,tank?:(x:number,z:number)=>{offsetM:number;y:number}|undefined): void {
   const raw = run.map(p => p.y), n = run.length; let deepest = 0;
   for (let k = 0; k < n; k++) {
     // The window closes toward the ends, so that the next tile, which does the same, meets it.
@@ -72,11 +92,19 @@ function layRun(out: ThingBuilder, run: TrackPoint[], bridge: boolean, ground:Gr
     if (held.every(Boolean)) deepest = 0;
   }
   if(lytton)for(let k=0;k<n;k++){const p=run[k]!;p.y=lytton.height(p.x,p.z,p.y);deepest=Math.max(deepest,p.y-raw[k]!);}
+  const modelDeck=tank?new Uint8Array(n):undefined;
+  if(tank)for(let k=0;k<n;k++){
+    const p=run[k]!,q=tank(p.x,p.z);if(!q)continue;
+    p.y=q.y;
+    if(tankHillRailOpening(q.offsetM)&&p.y-raw[k]!>.25)modelDeck![k]=1;
+  }
   const middle = run[n >> 1]!; out.begin(middle.x, middle.z, false);
   const row = (off: number, up: number) => run.map(p => [p.x + p.dz * off, p.y + up, p.z - p.dx * off] as Corner), along = run.map(p => p.s), join = (a: Corner[], b: Corner[]) => a.map((p, k) => [p, b[k]!] as const);
-  const over = bridge && deepest > 2.5, foot = over ? .1 : -.35, l0 = row(over ? -1.9 : -2.7, foot), l1 = row(-1.5, .34), r1 = row(1.5, .34), r0 = row(over ? 1.9 : 2.7, foot);
+  const over = bridge && deepest > 2.5;
+  const outer=(side:number)=>run.map((p,k)=>{const deck=over||!!modelDeck?.[k],off=side*(deck?1.9:2.7);return [p.x+p.dz*off,p.y+(deck?.1:-.35),p.z-p.dx*off] as Corner;});
+  const l0=outer(-1),l1=row(-1.5,.34),r1=row(1.5,.34),r0=outer(1);
   if(!over)for(const edge of [l0,r0])edge.forEach((v,k)=>{
-    if(!held[k])v[1]=Math.min(v[1],(ground(v[0],v[2])??raw[k])-.15);
+    if(!held[k]&&!modelDeck?.[k])v[1]=Math.min(v[1],(ground(v[0],v[2])??raw[k])-.15);
   });
   out.strip(join(l0, l1), BALLAST, FACE.track, [-2.7, -1.5], along); out.strip(join(l1, r1), BALLAST, FACE.track, [-1.5, 1.5], along); out.strip(join(r1, r0), BALLAST, FACE.track, [1.5, 2.7], along);
   if (!over) return;

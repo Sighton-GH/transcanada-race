@@ -3,19 +3,6 @@ import type { OverpassSpec } from '../highway-structures';
 export const eastDecks: Readonly<Record<string, readonly OverpassSpec[]>> = {
   "hwy1-hope-cache-creek-dev-v1": [
     {
-      "id": "mot-01418",
-      "name": "Tank Hill Cpr U/P",
-      "structureNumber": "01418",
-      "kind": "rail",
-      "chainageM": 120839,
-      "skewDeg": 90,
-      "lengthM": null,
-      "widthM": 16,
-      "alongFromM": 120828,
-      "alongToM": 120850,
-      "status": "modelled"
-    },
-    {
       "id": "mot-01490",
       "name": "Nicomen Cpr U/P",
       "structureNumber": "01490",

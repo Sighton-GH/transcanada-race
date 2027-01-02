@@ -1,4 +1,5 @@
 import {hasRailOverpassGrades,railOverpassRise} from './rail-overpass-grade';
+import {applyTankHillModel,tankHillExactStations,tankHillBlendEased} from './tank-hill';
 import {LAKE_LOUISE_ALIGNMENT_FROM_M,LAKE_LOUISE_ROUTE_ID} from './generated/lake-louise-v9-westbound';
 import { applyLaneSurvey, sourceLaneTransferStations } from './lane-survey';
 import { alignments } from './generated/alignments';
@@ -69,6 +70,8 @@ export interface RoutePackage {
   eased?: boolean;
   /** Stations were moved onto the mapped road (applyAlignments) and keep the package's chainage, with the same tolerance. */
   moved?: boolean;
+  /** Source-constrained reconstructed Tank Hill; absent on all historical raw packages. */
+  tankHillModel?: boolean;
   /** Where a divided package hands over to a two-way road: its median closes over the MEDIAN_OPENING_M before this chainage. */
   undividedFromM?: number;
 }
@@ -579,7 +582,7 @@ export function prepareHopeCorridor(data: RoutePackage, aligned = true): Smoothi
 
 /** Moves a package's stations onto the mapped through road (scripts/hwy1/alignments.mjs), in place.
  * Every station keeps its chainage. The fifth number, where there is one, is a change of height in mm. */
-export type PreviousAlignment='rogers-v3'|'yoho-v4'|'west-pass-v5'|'savona-v6'|'golden-west-v7'|'golden-north-v8'|'lake-louise-v9'|'lake-rail-v10';
+export type PreviousAlignment='rogers-v3'|'yoho-v4'|'west-pass-v5'|'savona-v6'|'golden-west-v7'|'golden-north-v8'|'lake-louise-v9'|'lake-rail-v10'|'tank-hill-v17';
 function applyAlignments(data: RoutePackage,legacy?:PreviousAlignment): void {
   const current=alignments[data.id]??[];
   const patches=legacy==='golden-west-v7'&&data.id==='hwy1-revelstoke-golden-dev-v1'?current.flatMap(p=>p.from===GOLDEN_WEST_V7_ALIGNMENT[0]!.from?GOLDEN_WEST_V7_ALIGNMENT:[p]):current;
@@ -628,11 +631,15 @@ export function easeCorridor(data: RoutePackage,legacy?:PreviousAlignment): Easi
   if(!data.eased&&hasRailOverpassGrades(data.id)&&legacy!=='lake-louise-v9'&&legacy!=='lake-rail-v10'){
     for(const p of data.points){const rise=railOverpassRise(data.id,p.chainage);if(rise){p.height+=rise;data.moved=true;}}
   }
+  const priorTankHill=!data.eased&&!legacy&&data.id==='hwy1-hope-cache-creek-dev-v1'?{...data,points:data.points.map(p=>({...p}))}:undefined;
+  if(!data.eased&&!legacy)applyTankHillModel(data);
   // Smoothing preserves the package footprint. Fit the surveyed through
   // lanes only when building the streamed, eased road.
   if (!data.eased) applyLaneSurvey(data);
   const { points, report } = easeLine(data);
-  data.points = !data.eased ? sourceLaneTransferStations(data.id,points) : points;
+  if(priorTankHill)applyLaneSurvey(priorTankHill);
+  const bounded=priorTankHill?tankHillBlendEased(easeLine(priorTankHill).points,points):points;
+  data.points = !data.eased ? sourceLaneTransferStations(data.id,data.tankHillModel?tankHillExactStations(bounded):bounded) : points;
   report.added+=data.points.length-points.length;report.stations=data.points.length;
   data.eased = true;
   return report;

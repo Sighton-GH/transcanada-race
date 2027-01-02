@@ -3,7 +3,8 @@ import {loads} from '../world/scene-loads';
 import {stoppedBy} from '../ai/dispatch';
 import {roadAudio} from '../audio/surroundings';
 import {parkDamage} from "../vehicles/garage-damage";
-import {migrateCanyonSave,migrateCanyonReplay} from '../world/canyon-migration';
+import {migrateCanyonSave,migrateCanyonReplay,prepareCanyonSave,prepareCanyonReplay} from '../world/canyon-migration';
+import {ownTankHillSupportMarker} from '../world/tank-hill-pose-migration';
 import {roadDownload} from '../ui/road-download';
 import {Recorder} from '../diagnostics/recorder';
 import {clearVerge} from './verge-probe';
@@ -276,7 +277,7 @@ export class TransCanadaGame {
   this.physicalAgents=new PhysicalAgentCoordinator(this.physics,this.route,{maxActors:this.physics.maxAgents});this.renderer.setPhysicalStates(this.physicalAgents.states);this.centreOrigin();
   this.worldActors=new WorldActorManager(this.physicalAgents,this.route,{terrainHeightAt:(x,z)=>this.terrain.sampleHeight(x,z)});this.renderer.setWorldActors(this.worldActors.scene);this.ui.mapTraffic=()=>this.worldActors.scene.ground.values();this.ui.cameraMode=()=>this.renderer.cameraMode;
   this.audioScenes=new AudioSceneBuilder(this.physics);
-  this.recorder=new ReplayRecorder(this.route.id,this.manifest.route.sha256,undefined,undefined,SOURCE_REVISION);
+  this.recorder=new ReplayRecorder(this.route.id,this.manifest.route.sha256,undefined,undefined,SOURCE_REVISION,ownTankHillSupportMarker(this.route));
   try{if(await this.readSave())this.checkpoint=checkpointFromSave(this.saved!);}catch(e){if(!signal.aborted)this.ui.toast(e instanceof Error?e.message:'Save unavailable');}
   if(signal.aborted)return;this.applySettings();this.renderer.update(this.vehicle,this.campaign,1/60,this.physics.body.rotation());startupMark?.('warmup:begin');await this.renderer.warmup(undefined,startupMark);if(signal.aborted)return;startupMark?.('warmup:end');this.ready=true;if(this.race)this.ui.setRace({sections:this.race.sections});this.ui.ready(this.route,this.manifest,this.renderer.api);this.ui.setMode('menu');if(new URLSearchParams(location.search).has('leg'))this.ui.toast('The race is one stage from Horseshoe Bay now, so the whole road is open.');
   if(this.renderer.fallbackReason)this.ui.toast(this.renderer.fallbackReason);this.running=true;this.frame=requestAnimationFrame(this.frameCallback);
@@ -299,38 +300,51 @@ export class TransCanadaGame {
   if(!stillCurrent())return;
   try{if(await this.store.changedElsewhere()&&stillCurrent())await this.readSave(stillCurrent);}catch(error){if(stillCurrent())console.warn('The save could not be read again',error);}
  }
- /** The race's save, or else the separate Horseshoe Bay to Hope drive's save carried over to the one-stage race. */
+ private wantsCanyonSave(snapshot:GameSnapshot<VehicleState>):boolean{return !!this.race||this.route.id==='nrn-bc-hope-offline-v1'&&[snapshot.canyonVersion,snapshot.recovery?.canyonVersion].some(v=>v!==undefined&&v>=2&&v<ROAD_GEOMETRY_VERSION);}
+ /** Before a store accepts or normalizes this file's source, identify each
+  * original primary/recovery independently. The adopted copy may then be
+  * migrated atomically without destroying the original raw identity. */
+ private async usableSave(snapshot:GameSnapshot<VehicleState>,original:GameSnapshot<VehicleState>,stillCurrent:()=>boolean){
+  if(!validateVehicleState(snapshot.vehicle))throw new Error('Saved vehicle state is invalid');
+  validateRestoreWorld(snapshot,this.route.frame);
+  if(this.wantsCanyonSave(snapshot)){
+   if(!stillCurrent())return snapshot;
+   const plan=await prepareCanyonSave(this.route,original);
+   if(!stillCurrent())return snapshot;
+   migrateCanyonSave(this.route,snapshot,SOURCE_REVISION,plan,result=>validateRestoreWorld(result,this.route.frame));
+  }
+  validateRestoreWorld(snapshot,this.route.frame);this.hopeFinish?.validateRestore(snapshot.campaign,snapshot.vehicle);return snapshot;
+ }
+ /** The race's save, or the separate Hope drive carried into this race.
+  * A geometry refusal counts as bad here too, so the backup remains usable. */
  private async loadSave(stillCurrent:()=>boolean):Promise<{snapshot:GameSnapshot<VehicleState>;usedBackup:boolean}|null>{
-  // A save this world cannot use counts as a bad one, so the store tries the backup.
-  const usable=(snapshot:GameSnapshot<VehicleState>)=>{
-   if(!validateVehicleState(snapshot.vehicle))throw new Error('Saved vehicle state is invalid');
-   validateRestoreWorld(snapshot,this.route.frame);this.hopeFinish?.validateRestore(snapshot.campaign,snapshot.vehicle);
-   return snapshot;
-  };
-  if(!this.race)return this.store.load({datasetId:this.route.id,routeHash:this.manifest.route.sha256},usable,stillCurrent);
-  const hashes=this.race.routeHashes,own=await this.store.load({datasetId:this.route.id},snapshot=>usable(adoptRouteHash(snapshot,hashes)),stillCurrent);
+  if(!this.race)return this.store.load({datasetId:this.route.id,routeHash:this.manifest.route.sha256},snapshot=>this.usableSave(snapshot,snapshot,stillCurrent),stillCurrent);
+  const hashes=this.race.routeHashes,own=await this.store.load({datasetId:this.route.id},snapshot=>this.usableSave(adoptRouteHash(snapshot,hashes),snapshot,stillCurrent),stillCurrent);
   if(own||!stillCurrent())return own;
   const hope=this.race.sections[0]!,legacy=new BrowserSaveStore<VehicleState>(HOPE_DRIVE_SAVE_STORE);
   try{
-   const old=await legacy.load({datasetId:hope.world.route.id,routeHash:hope.world.manifest.route.sha256});
+   const old=await legacy.load({datasetId:hope.world.route.id,routeHash:hope.world.manifest.route.sha256},undefined,stillCurrent);
    if(!old||!stillCurrent())return null;
    validateRestoreWorld(old.snapshot,hope.world.route.frame);
-   const snapshot=usable(migrateHopeSave(old.snapshot,hope.world.route,{route:this.route,routeHash:this.manifest.route.sha256}));
+   const converted=migrateHopeSave(old.snapshot,hope.world.route,{route:this.route,routeHash:this.manifest.route.sha256});
+   const snapshot=await this.usableSave(converted,converted,stillCurrent);if(!stillCurrent())return null;
    this.ui.toast('Your Horseshoe Bay to Hope drive carries on in the one-stage race.');
    return {snapshot,usedBackup:old.usedBackup};
   }catch(error){console.warn('The Horseshoe Bay to Hope save could not be carried over',error);return null;}
   finally{legacy.close();}
  }
- /** A save file for this world: on the race, one of the separate Hope drive is carried over. */
- private async decodeSaveFile(text:string):Promise<GameSnapshot<VehicleState>>{
-  if(!this.race)return decodeSave<VehicleState>(text,{datasetId:this.route.id,routeHash:this.manifest.route.sha256});
+ /** A raw file for this world. Keep original source provenance through
+  * asynchronous geometry preparation; abandoned imports cannot restore. */
+ private async decodeSaveFile(text:string,stillCurrent=()=>true):Promise<GameSnapshot<VehicleState>>{
+  if(!this.race){const snapshot=await decodeSave<VehicleState>(text,{datasetId:this.route.id,routeHash:this.manifest.route.sha256});return this.usableSave(snapshot,snapshot,stillCurrent);}
   const snapshot=await decodeSave<VehicleState>(text),hope=this.race.sections[0]!.world;
+  if(!stillCurrent())return snapshot;
   if(snapshot.datasetId===hope.route.id&&snapshot.routeHash===hope.manifest.route.sha256){
    validateRestoreWorld(snapshot,hope.route.frame);
-   return migrateHopeSave(snapshot,hope.route,{route:this.route,routeHash:this.manifest.route.sha256});
+   const converted=migrateHopeSave(snapshot,hope.route,{route:this.route,routeHash:this.manifest.route.sha256});return this.usableSave(converted,converted,stillCurrent);
   }
   if(snapshot.datasetId!==this.route.id)throw new Error('This save is from another road.');
-  return adoptRouteHash(snapshot,this.race.routeHashes);
+  return this.usableSave(adoptRouteHash(snapshot,this.race.routeHashes),snapshot,stillCurrent);
  }
  /** Route metadata of the section at a chainage; the base is kept for later sections. */
  private metadataBase:RouteMetadata|null=null;
@@ -1167,7 +1181,7 @@ export class TransCanadaGame {
   if(this.campaign.traffic.serial>0)return;
   this.syncRouteMetadata();openRoad(this.campaign,this.routeMetadata);this.worldActors.openRoad(this.campaign,{playerProgressM:this.campaign.progressM,routeMetadata:this.routeMetadata,elapsedS:this.campaign.elapsedS});this.physicalAgents.promoteTraffic(coverage);
  }
- private snapshot():GameSnapshot<VehicleState>{this.physicalAgents.synchronize(this.campaign.rivals);this.worldActors.synchronize(this.campaign);return {schemaVersion:1,canyonVersion: ROAD_GEOMETRY_VERSION,...(SOURCE_REVISION&&{sourceRevision:SOURCE_REVISION}),releaseId:RELEASE_ID,datasetId:this.route.id,routeHash:this.manifest.route.sha256,campaign:{...structuredClone(this.campaign),surroundings:this.physics.surroundings(this.campaign.elapsedS)},vehicle:{...structuredClone(this.vehicle),...(this.autopilotLimiter!==null?{limiterEnabled:this.autopilotLimiter}:{})},globalPosition:this.route.frame.toGlobal(this.vehicle.position),settingsRef:'settings:v1',runtime:{performanceMode:this.performanceMode,camera:this.drivingCamera}};}
+ private snapshot():GameSnapshot<VehicleState>{this.physicalAgents.synchronize(this.campaign.rivals);this.worldActors.synchronize(this.campaign);const tankHillSupportSha256=ownTankHillSupportMarker(this.route);return {schemaVersion:1,canyonVersion: ROAD_GEOMETRY_VERSION,...(SOURCE_REVISION&&{sourceRevision:SOURCE_REVISION}),...(tankHillSupportSha256&&{tankHillSupportSha256}),releaseId:RELEASE_ID,datasetId:this.route.id,routeHash:this.manifest.route.sha256,campaign:{...structuredClone(this.campaign),surroundings:this.physics.surroundings(this.campaign.elapsedS)},vehicle:{...structuredClone(this.vehicle),...(this.autopilotLimiter!==null?{limiterEnabled:this.autopilotLimiter}:{})},globalPosition:this.route.frame.toGlobal(this.vehicle.position),settingsRef:'settings:v1',runtime:{performanceMode:this.performanceMode,camera:this.drivingCamera}};}
  // Storage serializes transactions; serialize their application receipts too so a look-only edit cannot copy an older drive.
  private storeTail:Promise<void>|null=null;
  private queueStore<T>(operation:()=>Promise<T>):Promise<T>{
@@ -1195,7 +1209,12 @@ export class TransCanadaGame {
  }
  private async restore(snapshot:GameSnapshot<VehicleState>,retry=false,audioReady?:Promise<boolean>,beforeResume?:(restored:GameSnapshot<VehicleState>)=>Promise<void>){
   validateRestoreWorld(snapshot,this.route.frame);
-  if(this.race||this.route.id==='nrn-bc-hope-offline-v1'&&[snapshot.canyonVersion,snapshot.recovery?.canyonVersion].some(v=>v!==undefined&&v>=2&&v<ROAD_GEOMETRY_VERSION))migrateCanyonSave(this.route,snapshot,SOURCE_REVISION);
+  if(this.wantsCanyonSave(snapshot)){
+   const current=[snapshot,snapshot.recovery].every(item=>!item||item.canyonVersion===ROAD_GEOMETRY_VERSION);
+   if(current)migrateCanyonSave(this.route,snapshot,SOURCE_REVISION);
+   else{const generation=this.lifecycle,plan=await prepareCanyonSave(this.route,snapshot);if(this.abort.signal.aborted||generation!==this.lifecycle)return;migrateCanyonSave(this.route,snapshot,SOURCE_REVISION,plan,result=>validateRestoreWorld(result,this.route.frame));}
+   validateRestoreWorld(snapshot,this.route.frame);
+  }
   this.hopeFinish?.validateRestore(snapshot.campaign,snapshot.vehicle);
   this.hopeFinish?.resetDwell();
   if(this.rendererNeedsRecovery)await this.rebuildRenderer();
@@ -1476,7 +1495,10 @@ export class TransCanadaGame {
    if(!['paused','replay'].includes(this.mode)||this.transitionBusy)return;
    const file=target.files[0];if(file.size>MAX_REPLAY_FILE_BYTES)throw new Error('Replay file exceeds the supported size.');
    const generation=this.lifecycle;this.transitionBusy=true;
-   try{const data=await decodeReplayFile(await file.arrayBuffer(),this.route.id,this.manifest.route.sha256);if(generation!==this.lifecycle)return;if(this.race||this.route.id==='nrn-bc-hope-offline-v1'&&data.canyonVersion!==undefined&&data.canyonVersion>=2&&data.canyonVersion<ROAD_GEOMETRY_VERSION)migrateCanyonReplay(this.route,data,SOURCE_REVISION);if(await this.openReplay(data))this.ui.toast('Replay imported. Your paused drive is unchanged.');}
+   const mode=this.mode,modal=this.ui.modal,attached=target.isConnected,stillCurrent=()=>!this.abort.signal.aborted&&generation===this.lifecycle&&mode===this.mode&&modal===this.ui.modal&&(!attached||target.isConnected);
+   try{const bytes=await file.arrayBuffer();if(!stillCurrent())return;const data=await decodeReplayFile(bytes,this.route.id,this.manifest.route.sha256);if(!stillCurrent())return;
+    if(this.race||this.route.id==='nrn-bc-hope-offline-v1'&&data.canyonVersion!==undefined&&data.canyonVersion>=2&&data.canyonVersion<ROAD_GEOMETRY_VERSION){const plan=await prepareCanyonReplay(this.route,data);if(!stillCurrent())return;migrateCanyonReplay(this.route,data,SOURCE_REVISION,plan);}
+    if(await this.openReplay(data))this.ui.toast('Replay imported. Your paused drive is unchanged.');}
    finally{this.transitionBusy=false;target.value='';}
   }
   if(target.id==='import-save'&&target instanceof HTMLInputElement&&target.files?.[0]){
@@ -1487,7 +1509,7 @@ export class TransCanadaGame {
    this.transitionBusy=true;let handling=false;
    try{
     const text=await file.text();if(!stillCurrent())return;
-    const snapshot=await this.decodeSaveFile(text);if(!stillCurrent())return;
+    const snapshot=await this.decodeSaveFile(text,stillCurrent);if(!stillCurrent())return;
     validateRestoreWorld(snapshot,this.route.frame);
     const changed=await this.store.changedElsewhere();if(!stillCurrent())return;
     if(changed){

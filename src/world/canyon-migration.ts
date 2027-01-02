@@ -1,3 +1,5 @@
+import {assertTankHillSaveStageCoverage,assertTankHillReplayStageCoverage,selectTankHillSaveStage,selectTankHillReplayStage,prepareTankHillSaveStage,prepareTankHillReplayStage,migrateTankHillDetachedSaveStage,migrateTankHillReplayStage,ownTankHillSupportMarker,type TankHillSaveSelection} from './tank-hill-pose-migration';
+import {ownTankHillSourceState} from './tank-hill-historical-sources';
 import {migrateIr17SavedPose,migrateIr17RecordedPoses,preflightHistoricalIr17Save,preflightHistoricalIr17Replay} from './ir17-pose-migration';
 import {migratePortLanesPose} from './port-lanes-migration';
 import {migratePortNorthCollectorPose} from './port-collector-north-migration';
@@ -14,7 +16,7 @@ import type { WorldGroundActor } from '../ai/world-actors';
 import { alignments } from './generated/alignments';
 import { ROAD_GEOMETRY_VERSION, SaveError, type GameSnapshot } from '../storage/save';
 import type { VehicleState } from '../vehicles/types';
-import type { ReplayData } from '../race/replay';
+import {validateReplayData,type ReplayData} from '../race/replay';
 import type { Vec3, Quaternion, LocalFrame } from './geodesy';
 import { easeLine, easeCorridor, prepareHopeCorridor, WorldRoute,type PreviousAlignment } from './route';
 import { HOPE_ROUTE_ID } from './highway-lanes';
@@ -76,7 +78,7 @@ function move(
 ) {
   // IR17 needs original file provenance, so its v16 stage runs after the
   // previous per-pose versions, below, rather than using the v15 road line.
-  if(version===16)return;
+  if(version===16||version===17)return;
   if(version===15){migratePortLanesPose(route,progress,position,pose,traffic==='replay'?undefined:traffic,player||traffic&&traffic!=='replay'?85:1500);return;}
   if(version===14){migratePortNorthCollectorPose(route,progress,position,pose,player||traffic&&traffic!=='replay'?85:1500);return;}
   if(version===13){migratePortCollectorPose(route,progress,position,pose,traffic==='replay'?undefined:traffic,player||traffic&&traffic!=='replay'?85:1500);return;}
@@ -176,10 +178,39 @@ function migrationVersions(version:number|undefined):(number|undefined)[]{
  if(version!==undefined&&version>=2&&version<ROAD_GEOMETRY_VERSION)return Array.from({length:ROAD_GEOMETRY_VERSION-version},(_,i)=>version+i);
  return [version];
 }
-export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleState>, sourceRevision?:string) {
-  const unresolved=preflightHistoricalIr17Save(route,save);
+/** Read ORIGINAL version/hash/revision/marker before route hash adoption or
+ * any prior-stage mutation. The returned per-item plan is frozen. */
+export async function prepareCanyonSave(route:WorldRoute,save:GameSnapshot<VehicleState>):Promise<TankHillSaveSelection>{
+ const plan=selectTankHillSaveStage(route,save,ownTankHillSourceState);
+ if(plan.primary||plan.recovery)await prepareTankHillSaveStage(route,save,plan);
+ return plan;
+}
+export async function prepareCanyonReplay(route:WorldRoute,replay:ReplayData):Promise<boolean>{
+ const plan=selectTankHillReplayStage(route,replay,ownTankHillSourceState);
+ if(plan)await prepareTankHillReplayStage(route,replay);
+ return plan;
+}
+/** Commit a validated detached JSON transaction while preserving existing
+ * nested object identities held by physics/actor/UI callers. No mutation
+ * happens until every source stage and final validation has succeeded. */
+function commitDetached(target:object,source:object):void{
+ const t=target as Record<string,unknown>,s=source as Record<string,unknown>;
+ for(const key of Object.keys(t))if(!Object.hasOwn(s,key))delete t[key];
+ for(const key of Object.keys(s)){
+  const from=s[key],to=Object.hasOwn(t,key)?t[key]:undefined;
+  if(from&&to&&typeof from==='object'&&typeof to==='object'&&Array.isArray(from)===Array.isArray(to))commitDetached(to,from);
+  else if(key==='__proto__')Object.defineProperty(t,key,{value:from,writable:true,enumerable:true,configurable:true});
+  else t[key]=from;
+ }
+ if(Array.isArray(target)&&Array.isArray(source))target.length=source.length;
+}
+export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleState>, sourceRevision?:string,tankPlan=selectTankHillSaveStage(route,save,ownTankHillSourceState),validateResult?:(snapshot:GameSnapshot<VehicleState>)=>void) {
+  const original=[save,save.recovery];
+  if(!tankPlan.primary&&!tankPlan.recovery&&original.every(item=>!item||item.canyonVersion===ROAD_GEOMETRY_VERSION))return;
+  const work=structuredClone(save);
+  const unresolved=preflightHistoricalIr17Save(route,work);
   if(unresolved)throw new SaveError('world',`Historical IR 17 geometry for the ${unresolved} could not be identified safely. The original save is retained; use its original clean source revision.`);
-  for (const item of [save, save.recovery]) {
+  for (const item of [work,work.recovery]) {
     if (!item || item.canyonVersion === ROAD_GEOMETRY_VERSION) continue;
     const priorPosition={...item.vehicle.position};
     for(const version of migrationVersions(item.canyonVersion)){
@@ -193,20 +224,36 @@ export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleS
     for(const actor of item.campaign.worldActors?.ground??[])migrateIr17SavedPose(route,actor.vehicle.position,actor.vehicle,item.canyonVersion,item.sourceRevision);
     const p=item.vehicle.position;
     if((item.canyonVersion!==2&&item.canyonVersion!==3&&item.canyonVersion!==4&&item.canyonVersion!==5&&item.canyonVersion!==6&&item.canyonVersion!==7&&item.canyonVersion!==8&&item.canyonVersion!==9&&item.canyonVersion!==10&&item.canyonVersion!==11&&item.canyonVersion!==12&&item.canyonVersion!==13&&item.canyonVersion!==14)||p.x!==priorPosition.x||p.y!==priorPosition.y||p.z!==priorPosition.z)item.globalPosition = route.frame.toGlobal(p);
-    item.canyonVersion = ROAD_GEOMETRY_VERSION;
-    // The recovery snapshot is persisted again without going through the
-    // new-snapshot writer. Its provenance must describe the geometry it now uses.
-    if(sourceRevision)item.sourceRevision=sourceRevision;else delete item.sourceRevision;
   }
+  assertTankHillSaveStageCoverage(route,work,tankPlan,ROAD_GEOMETRY_VERSION);
+  if(tankPlan.primary||tankPlan.recovery)migrateTankHillDetachedSaveStage(route,work,tankPlan);
+  const marker=ownTankHillSupportMarker(route);
+  for(const [i,item] of [work,work.recovery].entries()){
+    if(!item||original[i]?.canyonVersion===ROAD_GEOMETRY_VERSION)continue;
+    item.canyonVersion=ROAD_GEOMETRY_VERSION;
+    if(sourceRevision)item.sourceRevision=sourceRevision;else delete item.sourceRevision;
+    if(marker)item.tankHillSupportSha256=marker;else delete item.tankHillSupportSha256;
+  }
+  // Commit only after every old source stage, player/recovery/actor and
+  // absolute attachment could be safely established. No partial retag.
+  validateResult?.(work);commitDetached(save,work);
 }
 
-export function migrateCanyonReplay(route: WorldRoute, replay: ReplayData, sourceRevision?:string) {
+export function migrateCanyonReplay(route: WorldRoute, replay: ReplayData, sourceRevision?:string,tankPlan=selectTankHillReplayStage(route,replay,ownTankHillSourceState)) {
   if (replay.canyonVersion === ROAD_GEOMETRY_VERSION) return;
-  if(preflightHistoricalIr17Replay(route,replay))throw new Error('Historical IR 17 replay geometry could not be identified safely. The original recording is retained; use its original clean source revision.');
-  for (const frame of replay.frames) {
-    for (const car of frame.vehicles)for(const version of migrationVersions(replay.canyonVersion)){move(route,frame.progressM,car,car,car.id==='player',version,car.actorKind?'replay':undefined);if(version===undefined||version===1){migratePortMannPose(route,frame.progressM,car,car,undefined,car.id==='player'?85:1500);migratePacificRampPose(route,frame.progressM,car,car,car.id==='player'?85:1500);migratePortCollectorPose(route,frame.progressM,car,car,undefined,car.id==='player'?85:1500);migratePortNorthCollectorPose(route,frame.progressM,car,car,car.id==='player'?85:1500);migratePortLanesPose(route,frame.progressM,car,car,undefined,car.id==='player'?85:1500);}}
+  const work=structuredClone(replay);
+  if(preflightHistoricalIr17Replay(route,work))throw new Error('Historical IR 17 replay geometry could not be identified safely. The original recording is retained; use its original clean source revision.');
+  for (const frame of work.frames) {
+    for (const car of frame.vehicles)for(const version of migrationVersions(work.canyonVersion)){move(route,frame.progressM,car,car,car.id==='player',version,car.actorKind?'replay':undefined);if(version===undefined||version===1){migratePortMannPose(route,frame.progressM,car,car,undefined,car.id==='player'?85:1500);migratePacificRampPose(route,frame.progressM,car,car,car.id==='player'?85:1500);migratePortCollectorPose(route,frame.progressM,car,car,undefined,car.id==='player'?85:1500);migratePortNorthCollectorPose(route,frame.progressM,car,car,car.id==='player'?85:1500);migratePortLanesPose(route,frame.progressM,car,car,undefined,car.id==='player'?85:1500);}}
   }
-  migrateIr17RecordedPoses(route,replay,replay.canyonVersion,replay.sourceRevision);
-  replay.canyonVersion = ROAD_GEOMETRY_VERSION;
-  if(sourceRevision)replay.sourceRevision=sourceRevision;else delete replay.sourceRevision;
+  migrateIr17RecordedPoses(route,work,work.canyonVersion,work.sourceRevision);
+  assertTankHillReplayStageCoverage(route,work,tankPlan);
+  if(tankPlan)migrateTankHillReplayStage(route,work);
+  work.canyonVersion=ROAD_GEOMETRY_VERSION;
+  if(sourceRevision)work.sourceRevision=sourceRevision;else delete work.sourceRevision;
+  const marker=ownTankHillSupportMarker(route);if(marker)work.tankHillSupportSha256=marker;else delete work.tankHillSupportSha256;
+  // The public source helpers also support small synthetic pose-only test
+  // fixtures. Every full production envelope is revalidated before commit.
+  if(replay.version===1&&typeof replay.datasetId==='string'&&typeof replay.routeHash==='string')validateReplayData(work,replay.datasetId,replay.routeHash);
+  commitDetached(replay,work);
 }

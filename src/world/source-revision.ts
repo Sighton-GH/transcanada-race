@@ -4,3 +4,6 @@
 export function validSourceRevision(value: unknown): value is string|undefined {
   return value===undefined||(typeof value==='string'&&/^[0-9a-f]{40}$/.test(value));
 }
+
+/** Optional content hash identifying an exact versioned local support model. */
+export function validGeometrySupportHash(value:unknown):value is string|undefined{return value===undefined||(typeof value==='string'&&/^[0-9a-f]{64}$/.test(value));}

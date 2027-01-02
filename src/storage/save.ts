@@ -1,5 +1,5 @@
 import { validateVehicleState } from '../vehicles/state';
-import { validSourceRevision } from '../world/source-revision';
+import { validSourceRevision,validGeometrySupportHash } from '../world/source-revision';
 import type { CampaignState } from '../race/types';
 import { CHAPTERS } from '../race/story';
 import { validateWorldActors } from '../ai/world-actors';
@@ -9,7 +9,7 @@ import { validScenePlan } from '../world/road-scenes';
 import { validSurroundings, type Surroundings } from '../race/surroundings';
 export const SAVE_SCHEMA_VERSION = 1 as const;
 /** Geometry of the current sampled road: writers and diagnostic seed saves must agree. */
-const ROAD_GEOMETRY_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] as const;
+const ROAD_GEOMETRY_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] as const;
 export type RoadGeometryVersion = typeof ROAD_GEOMETRY_VERSIONS[number];
 export const ROAD_GEOMETRY_VERSION = ROAD_GEOMETRY_VERSIONS.at(-1)!;
 export function validRoadGeometryVersion(value: unknown): value is RoadGeometryVersion | undefined {
@@ -20,6 +20,8 @@ export interface GameSnapshot<TVehicle = unknown> {
   canyonVersion?: RoadGeometryVersion;
   /** Exact clean revision that wrote these poses, when available. */
   sourceRevision?: string;
+  /** Exact local Tank Hill geometry/support receipt, independent of a clean source build. */
+  tankHillSupportSha256?:string;
   schemaVersion: 1;
   releaseId: string;
   datasetId: string;
@@ -231,6 +233,7 @@ export function validateSnapshot(value: unknown, compatibility: SaveCompatibilit
   if (!isRecord(value) || value.schemaVersion !== SAVE_SCHEMA_VERSION) throw new SaveError('version', 'This save uses an unsupported version; it has not been overwritten');
   if (!validRoadGeometryVersion(value.canyonVersion)) throw new SaveError('version', 'Unsupported road geometry version; the existing save was preserved');
   if (!validSourceRevision(value.sourceRevision)) throw new SaveError('invalid', 'Invalid source revision');
+  if(!validGeometrySupportHash(value.tankHillSupportSha256))throw new SaveError('invalid','Invalid Tank Hill support receipt');
   for (const key of ['releaseId', 'datasetId', 'routeHash', 'settingsRef']) requireString(value[key], key);
   validateCampaign(value.campaign);
   if (value.campaign.datasetId !== null && value.campaign.datasetId !== value.datasetId) throw new SaveError('world', 'Campaign and save world identifiers disagree');

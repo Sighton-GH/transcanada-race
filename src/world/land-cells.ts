@@ -2,6 +2,7 @@
 import { readBoundedBytes } from './bounded-bytes';
 import { LAND_CELLS } from './generated/land-cells';
 import { LAND_CELL_M, OpenCell, type LandCell } from './land-map';
+import {withTankHillRails} from './tank-hill-rail-cells';
 import { withObservedCover } from './observed-land-cover';
 
 /** Opened cells kept: the nine round the car and those just left. */
@@ -50,6 +51,6 @@ export class LandCells {
     if (globalThis.crypto?.subtle && hex(await crypto.subtle.digest('SHA-256', data)) !== sha256) throw new Error('Land cell does not match its published sum');
     const cell = JSON.parse(new TextDecoder().decode(data)) as LandCell;
     if (cell.schema !== 'tcr-land-cell/1') throw new Error('Unknown land cell');
-    return new OpenCell(withObservedCover(this.routeId,cell));
+    return new OpenCell(withObservedCover(this.routeId,withTankHillRails(this.routeId,sha256,cell)));
   }
 }

@@ -1,10 +1,11 @@
+import {tankHillLaneWidth,tankHillSection,type TankHillRoute} from './tank-hill';
 import { HOPE_ROUTE_ID } from './highway-lanes';
 import { carriagewayWidthForLanes } from './carriageway';
 import { SURVEY } from './generated/lane-survey';
 import { sectionChainage } from './route-sections';
 import type { RouteCoordinate, RoutePackage } from './route';
 
-type Road = { readonly id?: string };
+type Road = TankHillRoute;
 type Counts = readonly [number, number][];
 type Transfers=readonly [number,number,number,number,"joins"|"leaves"|"through",number][];
 export type SourceLaneTransfer=readonly [fromM:number,toM:number,combinedWidthM:number];
@@ -79,6 +80,7 @@ export function sourceLaneTransferForWay(way:number,connection:"joins"|"leaves")
  * assign it west. The same decision is used for centre paint and drivers. */
 export function eastHasExtra(route: Road, s: number): boolean {
   if (!route.id) return true;
+  if(tankHillSection(route,s)!==undefined)return false;
   const { routeId, chainage } = sectionChainage(route.id, s);
   return !SURVEY[routeId]?.pass.some(([from,to]) => chainage >= from && chainage < to);
 }
@@ -117,6 +119,6 @@ export function applyLaneSurvey(data: RoutePackage): void {
       const blend = Math.min(1, Math.max(0, Math.min(s-200,end-s-1200)/600));
       w = point.width + blend*(w-point.width);
     }
-    point.width = w;
+    point.width = data.tankHillModel?(tankHillLaneWidth(s)??w):w;
   }
 }

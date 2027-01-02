@@ -62,6 +62,35 @@ export class SurfaceSampler {
     const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, length = Math.hypot(nx, ny, nz);
     return { height: this.height, normal: { x: nx / length, y: ny / length, z: nz / length }, surfaceIndex, triangleIndex: offset / 3, barycentric: [this.u, this.v, 1 - this.u - this.v] };
   }
+  /** Exact finite ray against the same indexed triangles. Historical
+   * articulated-wheel support cannot be inferred from a vertical height
+   * sample when the actual suspension ray leans across a triangle edge. */
+  ray(origin:Vec3,direction:Vec3,length:number):{distance:number;normal:Vec3;surfaceIndex:number;triangleIndex:number}|undefined{
+    if(!Number.isFinite(origin.x+origin.y+origin.z+direction.x+direction.y+direction.z+length)||length<0||Math.abs(Math.hypot(direction.x,direction.y,direction.z)-1)>1e-5)return;
+    const endX=origin.x+direction.x*length,endZ=origin.z+direction.z*length,cell=this.cell;
+    const x0=Math.max(0,Math.floor(Math.min(origin.x,endX)/cell)-this.x0),x1=Math.min(this.wide-1,Math.floor(Math.max(origin.x,endX)/cell)-this.x0),
+      z0=Math.max(0,Math.floor(Math.min(origin.z,endZ)/cell)-this.z0),z1=Math.min(this.deep-1,Math.floor(Math.max(origin.z,endZ)/cell)-this.z0);
+    const seen=new Set<number>();let hit:{distance:number;normal:Vec3;surfaceIndex:number;triangleIndex:number}|undefined;
+    for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+      const square=z*this.wide+x;
+      for(let k=this.start[square]!;k<this.start[square+1]!;k++){
+        const id=this.list[k]!;if(seen.has(id))continue;seen.add(id);
+        const surfaceIndex=this.surfaceOf[id]!,offset=this.offsetOf[id]!,{positions:p,indices:f}=this.surfaces[surfaceIndex]!,a=f[offset]!*3,b=f[offset+1]!*3,c=f[offset+2]!*3;
+        const ux=p[b]!-p[a]!,uy=p[b+1]!-p[a+1]!,uz=p[b+2]!-p[a+2]!,vx=p[c]!-p[a]!,vy=p[c+1]!-p[a+1]!,vz=p[c+2]!-p[a+2]!;
+        const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,area=Math.hypot(nx,ny,nz),den=nx*direction.x+ny*direction.y+nz*direction.z;
+        if(area<1e-9||Math.abs(den)<area*1e-10)continue;
+        const t=(nx*(p[a]!-origin.x)+ny*(p[a+1]!-origin.y)+nz*(p[a+2]!-origin.z))/den;
+        if(t<0||t>length||hit&&t>=hit.distance)continue;
+        const wx=origin.x+direction.x*t-p[a]!,wy=origin.y+direction.y*t-p[a+1]!,wz=origin.z+direction.z*t-p[a+2]!;
+        const uu=ux*ux+uy*uy+uz*uz,uv=ux*vx+uy*vy+uz*vz,vv=vx*vx+vy*vy+vz*vz,wu=wx*ux+wy*uy+wz*uz,wv=wx*vx+wy*vy+wz*vz,det=uu*vv-uv*uv;
+        if(det<1e-12)continue;
+        const s=(vv*wu-uv*wv)/det,r=(uu*wv-uv*wu)/det;
+        if(s< -1e-7||r< -1e-7||s+r>1+1e-7)continue;
+        hit={distance:t,normal:{x:nx/area,y:ny/area,z:nz/area},surfaceIndex,triangleIndex:offset/3};
+      }
+    }
+    return hit;
+  }
   /** What `find` found last. */
   private height = 0; private u = 0; private v = 0;
   /** The highest triangle under or over a point within the heights asked for, or -1. */

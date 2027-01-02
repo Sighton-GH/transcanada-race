@@ -1,3 +1,4 @@
+import {tankHillBridgeAt,tankHillBridgeBounds} from './tank-hill';
 import { rivers } from './generated/river-structures';
 import type { WorldRoute } from './route';
 
@@ -14,9 +15,10 @@ function exactCommonDecks(route:WorldRoute):readonly ExactCommonDeck[]{
 }
 /** Undefined retains existing route semantics outside the checked raw run. */
 export function mappedCommonBridgeAt(route:WorldRoute,s:number):boolean|undefined{
+ const tank=tankHillBridgeAt(route,s);if(tank!==undefined)return tank;
  if(!route.sections.length&&!routeIds.has(route.id))return;
  for(const d of exactCommonDecks(route))if(s>=d.scopeFrom-1e-6&&s<=d.scopeTo+1e-6)return s>=d.from-1e-6&&s<=d.to+1e-6;
 }
 export function commonBridgeBoundaryStations(route:WorldRoute,start:number,end:number):number[]{
- return exactCommonDecks(route).flatMap(d=>[d.from,d.to]).filter(s=>s>=start&&s<=end);
+ return [...tankHillBridgeBounds(route,start,end),...exactCommonDecks(route).flatMap(d=>[d.from,d.to]).filter(s=>s>=start&&s<=end)];
 }

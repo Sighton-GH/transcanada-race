@@ -26,13 +26,13 @@ it('dispatches exact live v2 and published own v15/v16 IR17 poses once, without 
   expect(b.y-k).toBeCloseTo(a.y-h,4);
  };
  const checkGlobal=(p:Vec3,g:{lat:number;lon:number;height:number})=>{const q=route.frame.toGlobal(p);expect(g.lat).toBeCloseTo(q.lat,9);expect(g.lon).toBeCloseTo(q.lon,9);expect(g.height).toBeCloseTo(q.height,5);};
- expect(ROAD_GEOMETRY_VERSION).toBe(17);
+ expect(ROAD_GEOMETRY_VERSION).toBeGreaterThanOrEqual(17);
  for(const [name,source] of [['pre-fix-v15',1],['published-v15',1],['pre-fix-v16',1],['live-v2-crop',0]] as const){
   const s=await saved(name),r=await recorded(name),was=structuredClone(s),recs=structuredClone(r);
   migrateCanyonSave(route,s,newRevision);migrateCanyonReplay(route,r,newRevision);
-  expect(s.canyonVersion).toBe(17);expect(r.canyonVersion).toBe(17);expect(s.sourceRevision).toBe(newRevision);expect(r.sourceRevision).toBe(newRevision);
+  expect(s.canyonVersion).toBe(ROAD_GEOMETRY_VERSION);expect(r.canyonVersion).toBe(ROAD_GEOMETRY_VERSION);expect(s.sourceRevision).toBe(newRevision);expect(r.sourceRevision).toBe(newRevision);
   check(was.vehicle.position,s.vehicle.position,source);checkGlobal(s.vehicle.position,s.globalPosition);
-  if(was.recovery){expect(s.recovery!.canyonVersion).toBe(17);expect(s.recovery!.sourceRevision).toBe(newRevision);check(was.recovery.vehicle.position,s.recovery!.vehicle.position,source);checkGlobal(s.recovery!.vehicle.position,s.recovery!.globalPosition);}
+  if(was.recovery){expect(s.recovery!.canyonVersion).toBe(ROAD_GEOMETRY_VERSION);expect(s.recovery!.sourceRevision).toBe(newRevision);check(was.recovery.vehicle.position,s.recovery!.vehicle.position,source);checkGlobal(s.recovery!.vehicle.position,s.recovery!.globalPosition);}
   for(let i=0;i<r.frames.length;i++)for(let j=0;j<r.frames[i]!.vehicles.length;j++)check(recs.frames[i]!.vehicles[j]!,r.frames[i]!.vehicles[j]!,source);
   const s2=await decodeSave<VehicleState>(await encodeSave(s),{datasetId,routeHash:hash}),r2=await decodeReplayFile(await encodeReplayFile(r),datasetId,hash);
   const unchangedS=JSON.stringify(s2),unchangedR=JSON.stringify(r2);

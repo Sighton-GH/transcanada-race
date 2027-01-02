@@ -1,0 +1,1092 @@
+{
+  "schemaVersion": 1,
+  "routeId": "hwy1-hope-cache-creek-dev-v1",
+  "routeSha256": "7a93ebd7e113db98074206b69e2934c02b331486d3ddf30fcdd749134468b155",
+  "sourceRoadWays": [
+    -1469475564,
+    -1436947782,
+    -1436947781
+  ],
+  "builtDeckLengthM": 279,
+  "contractProjectLengthM": 845,
+  "contractBridgeWidthM": 15.64,
+  "contractMaxGrade": 0.075,
+  "minRailClearanceM": 7.01,
+  "minPierRailClearanceM": 7.925,
+  "maxGirderDepthM": 2.2,
+  "westApproachWallM": 160.5,
+  "eastApproachWallM": 129.1,
+  "railCrossing": [
+    50.2550917,
+    -121.4472792
+  ],
+  "railWayIds": [
+    952824750,
+    89387594,
+    952824749,
+    89387595
+  ],
+  "railSource": {
+    "licence": "Contains information licensed under the Open Government Licence \u2013 British Columbia (2021 LidarBC, EMBC Skuppah / Lytton BC)",
+    "source": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092i/2021/pointcloud/bc_092i023_4_2_1_xyes_8_utm10_2021.laz",
+    "bytes": 281585287,
+    "sha256": "652b3ab57317459eaa3640f7828d05ea89db7152d2639686bfc759a3e231d03a",
+    "acquisition": "2021-07-29\u20132021-08-04 (pre-flood; use approaches only)",
+    "report": "https://nrs.objectstore.gov.bc.ca/gdwuts/metadata/accuracy_rpts/2021/op22bmrs021_summary.pdf",
+    "datum": "CGVD2013",
+    "railCoordinates": [
+      [
+        50.2581535,
+        -121.4662545
+      ],
+      [
+        50.258108,
+        -121.4652986
+      ],
+      [
+        50.2582293,
+        -121.4645476
+      ],
+      [
+        50.2586134,
+        -121.4629902
+      ],
+      [
+        50.2586286,
+        -121.462342
+      ],
+      [
+        50.2585123,
+        -121.4614171
+      ],
+      [
+        50.2583607,
+        -121.45933
+      ],
+      [
+        50.2571982,
+        -121.4561362
+      ],
+      [
+        50.2564249,
+        -121.4541678
+      ],
+      [
+        50.2559144,
+        -121.4521519
+      ],
+      [
+        50.2553281,
+        -121.4485075
+      ],
+      [
+        50.2551411,
+        -121.4474956
+      ],
+      [
+        50.2550917,
+        -121.4472792
+      ],
+      [
+        50.2550006,
+        -121.4469137
+      ],
+      [
+        50.2549592,
+        -121.4467194
+      ],
+      [
+        50.2548681,
+        -121.4458905
+      ],
+      [
+        50.2549136,
+        -121.4448543
+      ],
+      [
+        50.2549861,
+        -121.443839
+      ],
+      [
+        50.2550233,
+        -121.4429892
+      ],
+      [
+        50.2554084,
+        -121.4413734
+      ],
+      [
+        50.2557749,
+        -121.4388639
+      ],
+      [
+        50.2561579,
+        -121.4372513
+      ],
+      [
+        50.2566775,
+        -121.4357424
+      ],
+      [
+        50.2578327,
+        -121.4330969
+      ],
+      [
+        50.2584993,
+        -121.4307363
+      ],
+      [
+        50.2594087,
+        -121.427093
+      ],
+      [
+        50.2603346,
+        -121.4227925
+      ],
+      [
+        50.2607592,
+        -121.4210849
+      ],
+      [
+        50.2616406,
+        -121.4190421
+      ],
+      [
+        50.2623481,
+        -121.4173029
+      ],
+      [
+        50.2626351,
+        -121.4158863
+      ],
+      [
+        50.2627484,
+        -121.4145392
+      ],
+      [
+        50.26272,
+        -121.4136411
+      ],
+      [
+        50.2626392,
+        -121.4112758
+      ],
+      [
+        50.2626675,
+        -121.4100995
+      ],
+      [
+        50.26272,
+        -121.4092583
+      ],
+      [
+        50.2629182,
+        -121.4072851
+      ],
+      [
+        50.2632416,
+        -121.4060203
+      ],
+      [
+        50.2638399,
+        -121.405002
+      ],
+      [
+        50.2645555,
+        -121.4042305
+      ],
+      [
+        50.2655339,
+        -121.4034652
+      ],
+      [
+        50.266205,
+        -121.4028454
+      ],
+      [
+        50.2669892,
+        -121.4022509
+      ],
+      [
+        50.2675433,
+        -121.4019566
+      ],
+      [
+        50.2677591,
+        -121.40188
+      ]
+    ],
+    "profile": [
+      {
+        "offsetM": -550,
+        "groundCount": 151,
+        "groundMedian": 220.5800018310547,
+        "railCount": 374,
+        "rail95": 220.75
+      },
+      {
+        "offsetM": -540,
+        "groundCount": 129,
+        "groundMedian": 220.47999572753906,
+        "railCount": 395,
+        "rail95": 220.6529968261719
+      },
+      {
+        "offsetM": -530,
+        "groundCount": 166,
+        "groundMedian": 220.34500122070312,
+        "railCount": 397,
+        "rail95": 220.52000427246094
+      },
+      {
+        "offsetM": -520,
+        "groundCount": 118,
+        "groundMedian": 220.01000213623047,
+        "railCount": 510,
+        "rail95": 220.41000366210938
+      },
+      {
+        "offsetM": -510,
+        "groundCount": 129,
+        "groundMedian": 219.77000427246094,
+        "railCount": 467,
+        "rail95": 220.27999877929688
+      },
+      {
+        "offsetM": -500,
+        "groundCount": 178,
+        "groundMedian": 219.9600067138672,
+        "railCount": 628,
+        "rail95": 220.1699981689453
+      },
+      {
+        "offsetM": -490,
+        "groundCount": 163,
+        "groundMedian": 219.88999938964844,
+        "railCount": 773,
+        "rail95": 220.11000061035156
+      },
+      {
+        "offsetM": -480,
+        "groundCount": 134,
+        "groundMedian": 219.8300018310547,
+        "railCount": 643,
+        "rail95": 220.00999450683594
+      },
+      {
+        "offsetM": -470,
+        "groundCount": 109,
+        "groundMedian": 219.72999572753906,
+        "railCount": 550,
+        "rail95": 219.9199981689453
+      },
+      {
+        "offsetM": -460,
+        "groundCount": 70,
+        "groundMedian": 219.58999633789062,
+        "railCount": 617,
+        "rail95": 219.83999633789062
+      },
+      {
+        "offsetM": -450,
+        "groundCount": 129,
+        "groundMedian": 219.52000427246094,
+        "railCount": 401,
+        "rail95": 219.72999572753906
+      },
+      {
+        "offsetM": -440,
+        "groundCount": 108,
+        "groundMedian": 219.3800048828125,
+        "railCount": 394,
+        "rail95": 219.63999938964844
+      },
+      {
+        "offsetM": -430,
+        "groundCount": 119,
+        "groundMedian": 219.14999389648438,
+        "railCount": 393,
+        "rail95": 219.50999450683594
+      },
+      {
+        "offsetM": -420,
+        "groundCount": 144,
+        "groundMedian": 219.0250015258789,
+        "railCount": 415,
+        "rail95": 219.4029968261719
+      },
+      {
+        "offsetM": -410,
+        "groundCount": 174,
+        "groundMedian": 218.85000610351562,
+        "railCount": 522,
+        "rail95": 219.27999877929688
+      },
+      {
+        "offsetM": -400,
+        "groundCount": 200,
+        "groundMedian": 218.74000549316406,
+        "railCount": 764,
+        "rail95": 219.1699981689453
+      },
+      {
+        "offsetM": -390,
+        "groundCount": 200,
+        "groundMedian": 218.7100067138672,
+        "railCount": 679,
+        "rail95": 219.10100555419922
+      },
+      {
+        "offsetM": -380,
+        "groundCount": 158,
+        "groundMedian": 218.72999572753906,
+        "railCount": 731,
+        "rail95": 219.0800018310547
+      },
+      {
+        "offsetM": -370,
+        "groundCount": 143,
+        "groundMedian": 218.80999755859375,
+        "railCount": 699,
+        "rail95": 219.0399932861328
+      },
+      {
+        "offsetM": -360,
+        "groundCount": 120,
+        "groundMedian": 218.75999450683594,
+        "railCount": 497,
+        "rail95": 218.92999267578125
+      },
+      {
+        "offsetM": -350,
+        "groundCount": 120,
+        "groundMedian": 218.66500091552734,
+        "railCount": 505,
+        "rail95": 218.83799743652344
+      },
+      {
+        "offsetM": -340,
+        "groundCount": 125,
+        "groundMedian": 218.5500030517578,
+        "railCount": 601,
+        "rail95": 218.72000122070312
+      },
+      {
+        "offsetM": -330,
+        "groundCount": 98,
+        "groundMedian": 218.375,
+        "railCount": 713,
+        "rail95": 218.61000061035156
+      },
+      {
+        "offsetM": -320,
+        "groundCount": 109,
+        "groundMedian": 218.30999755859375,
+        "railCount": 702,
+        "rail95": 218.52000427246094
+      },
+      {
+        "offsetM": -310,
+        "groundCount": 131,
+        "groundMedian": 218.24000549316406,
+        "railCount": 583,
+        "rail95": 218.44000244140625
+      },
+      {
+        "offsetM": -300,
+        "groundCount": 128,
+        "groundMedian": 218.14999389648438,
+        "railCount": 468,
+        "rail95": 218.3300018310547
+      },
+      {
+        "offsetM": -290,
+        "groundCount": 158,
+        "groundMedian": 218.05999755859375,
+        "railCount": 445,
+        "rail95": 218.24000549316406
+      },
+      {
+        "offsetM": -280,
+        "groundCount": 110,
+        "groundMedian": 217.9499969482422,
+        "railCount": 468,
+        "rail95": 218.13999938964844
+      },
+      {
+        "offsetM": -270,
+        "groundCount": 107,
+        "groundMedian": 217.85000610351562,
+        "railCount": 448,
+        "rail95": 218.0500030517578
+      },
+      {
+        "offsetM": -260,
+        "groundCount": 134,
+        "groundMedian": 217.7899932861328,
+        "railCount": 433,
+        "rail95": 217.9600067138672
+      },
+      {
+        "offsetM": -250,
+        "groundCount": 121,
+        "groundMedian": 217.7100067138672,
+        "railCount": 523,
+        "rail95": 217.8800048828125
+      },
+      {
+        "offsetM": -240,
+        "groundCount": 148,
+        "groundMedian": 217.6199951171875,
+        "railCount": 1238,
+        "rail95": 217.7899932861328
+      },
+      {
+        "offsetM": -230,
+        "groundCount": 120,
+        "groundMedian": 217.52999877929688,
+        "railCount": 1497,
+        "rail95": 217.6999969482422
+      },
+      {
+        "offsetM": -220,
+        "groundCount": 89,
+        "groundMedian": 217.47999572753906,
+        "railCount": 349,
+        "rail95": 217.65599975585937
+      },
+      {
+        "offsetM": -210,
+        "groundCount": 0,
+        "groundMedian": null,
+        "railCount": 0,
+        "rail95": null
+      },
+      {
+        "offsetM": -200,
+        "groundCount": 73,
+        "groundMedian": 217.27999877929688,
+        "railCount": 225,
+        "rail95": 217.49000549316406
+      },
+      {
+        "offsetM": -190,
+        "groundCount": 114,
+        "groundMedian": 217.24000549316406,
+        "railCount": 413,
+        "rail95": 217.44000244140625
+      },
+      {
+        "offsetM": -180,
+        "groundCount": 138,
+        "groundMedian": 217.3300018310547,
+        "railCount": 529,
+        "rail95": 217.4199981689453
+      },
+      {
+        "offsetM": -170,
+        "groundCount": 123,
+        "groundMedian": 217.05999755859375,
+        "railCount": 418,
+        "rail95": 217.24000549316406
+      },
+      {
+        "offsetM": -160,
+        "groundCount": 96,
+        "groundMedian": 216.94000244140625,
+        "railCount": 460,
+        "rail95": 217.1300048828125
+      },
+      {
+        "offsetM": -150,
+        "groundCount": 109,
+        "groundMedian": 216.85000610351562,
+        "railCount": 529,
+        "rail95": 216.99000549316406
+      },
+      {
+        "offsetM": -140,
+        "groundCount": 99,
+        "groundMedian": 216.74000549316406,
+        "railCount": 480,
+        "rail95": 216.9199981689453
+      },
+      {
+        "offsetM": -130,
+        "groundCount": 106,
+        "groundMedian": 216.63999938964844,
+        "railCount": 358,
+        "rail95": 216.80300369262696
+      },
+      {
+        "offsetM": -120,
+        "groundCount": 95,
+        "groundMedian": 216.52999877929688,
+        "railCount": 303,
+        "rail95": 216.7100067138672
+      },
+      {
+        "offsetM": -110,
+        "groundCount": 107,
+        "groundMedian": 216.4499969482422,
+        "railCount": 296,
+        "rail95": 216.6025047302246
+      },
+      {
+        "offsetM": -100,
+        "groundCount": 77,
+        "groundMedian": 216.30999755859375,
+        "railCount": 330,
+        "rail95": 216.49000549316406
+      },
+      {
+        "offsetM": -90,
+        "groundCount": 86,
+        "groundMedian": 216.22999572753906,
+        "railCount": 327,
+        "rail95": 216.3969955444336
+      },
+      {
+        "offsetM": -80,
+        "groundCount": 131,
+        "groundMedian": 216.11000061035156,
+        "railCount": 360,
+        "rail95": 216.27999877929688
+      },
+      {
+        "offsetM": -70,
+        "groundCount": 153,
+        "groundMedian": 216.02000427246094,
+        "railCount": 583,
+        "rail95": 216.1989974975586
+      },
+      {
+        "offsetM": -60,
+        "groundCount": 196,
+        "groundMedian": 215.9199981689453,
+        "railCount": 745,
+        "rail95": 216.10000610351562
+      },
+      {
+        "offsetM": -50,
+        "groundCount": 140,
+        "groundMedian": 215.85000610351562,
+        "railCount": 777,
+        "rail95": 216.0
+      },
+      {
+        "offsetM": -40,
+        "groundCount": 147,
+        "groundMedian": 215.75,
+        "railCount": 491,
+        "rail95": 215.89999389648438
+      },
+      {
+        "offsetM": -30,
+        "groundCount": 98,
+        "groundMedian": 215.66000366210938,
+        "railCount": 387,
+        "rail95": 215.8000030517578
+      },
+      {
+        "offsetM": -20,
+        "groundCount": 104,
+        "groundMedian": 215.60000610351562,
+        "railCount": 334,
+        "rail95": 215.72999572753906
+      },
+      {
+        "offsetM": -10,
+        "groundCount": 36,
+        "groundMedian": 215.5,
+        "railCount": 347,
+        "rail95": 215.64999389648438
+      },
+      {
+        "offsetM": 0,
+        "groundCount": 43,
+        "groundMedian": 208.3000030517578,
+        "railCount": 748,
+        "rail95": 215.58999633789062
+      },
+      {
+        "offsetM": 10,
+        "groundCount": 94,
+        "groundMedian": 208.0,
+        "railCount": 1928,
+        "rail95": 215.58999633789062
+      },
+      {
+        "offsetM": 20,
+        "groundCount": 44,
+        "groundMedian": 207.76000213623047,
+        "railCount": 584,
+        "rail95": 215.5800018310547
+      },
+      {
+        "offsetM": 30,
+        "groundCount": 113,
+        "groundMedian": 215.3800048828125,
+        "railCount": 263,
+        "rail95": 215.5800018310547
+      },
+      {
+        "offsetM": 40,
+        "groundCount": 106,
+        "groundMedian": 215.36000061035156,
+        "railCount": 250,
+        "rail95": 215.52999877929688
+      },
+      {
+        "offsetM": 50,
+        "groundCount": 100,
+        "groundMedian": 215.36000061035156,
+        "railCount": 256,
+        "rail95": 215.53249740600586
+      },
+      {
+        "offsetM": 60,
+        "groundCount": 127,
+        "groundMedian": 215.3800048828125,
+        "railCount": 286,
+        "rail95": 215.55999755859375
+      },
+      {
+        "offsetM": 70,
+        "groundCount": 138,
+        "groundMedian": 215.3699951171875,
+        "railCount": 314,
+        "rail95": 215.5399932861328
+      },
+      {
+        "offsetM": 80,
+        "groundCount": 113,
+        "groundMedian": 215.41000366210938,
+        "railCount": 366,
+        "rail95": 215.57000732421875
+      },
+      {
+        "offsetM": 90,
+        "groundCount": 83,
+        "groundMedian": 215.39999389648438,
+        "railCount": 345,
+        "rail95": 215.5800018310547
+      },
+      {
+        "offsetM": 100,
+        "groundCount": 76,
+        "groundMedian": 215.22999572753906,
+        "railCount": 435,
+        "rail95": 215.60000610351562
+      },
+      {
+        "offsetM": 110,
+        "groundCount": 93,
+        "groundMedian": 215.2100067138672,
+        "railCount": 476,
+        "rail95": 215.57000732421875
+      },
+      {
+        "offsetM": 120,
+        "groundCount": 91,
+        "groundMedian": 215.30999755859375,
+        "railCount": 503,
+        "rail95": 215.55999755859375
+      },
+      {
+        "offsetM": 130,
+        "groundCount": 108,
+        "groundMedian": 215.25999450683594,
+        "railCount": 562,
+        "rail95": 215.5500030517578
+      },
+      {
+        "offsetM": 140,
+        "groundCount": 110,
+        "groundMedian": 215.14999389648438,
+        "railCount": 583,
+        "rail95": 215.5
+      },
+      {
+        "offsetM": 150,
+        "groundCount": 129,
+        "groundMedian": 215.11000061035156,
+        "railCount": 634,
+        "rail95": 215.5
+      },
+      {
+        "offsetM": 160,
+        "groundCount": 176,
+        "groundMedian": 215.07500457763672,
+        "railCount": 569,
+        "rail95": 215.50999450683594
+      },
+      {
+        "offsetM": 170,
+        "groundCount": 133,
+        "groundMedian": 215.1300048828125,
+        "railCount": 1348,
+        "rail95": 215.52999877929688
+      },
+      {
+        "offsetM": 180,
+        "groundCount": 128,
+        "groundMedian": 215.16000366210938,
+        "railCount": 436,
+        "rail95": 215.5
+      },
+      {
+        "offsetM": 190,
+        "groundCount": 135,
+        "groundMedian": 215.1999969482422,
+        "railCount": 308,
+        "rail95": 215.52999877929688
+      },
+      {
+        "offsetM": 200,
+        "groundCount": 100,
+        "groundMedian": 215.2949981689453,
+        "railCount": 297,
+        "rail95": 215.52999877929688
+      },
+      {
+        "offsetM": 210,
+        "groundCount": 149,
+        "groundMedian": 215.3800048828125,
+        "railCount": 615,
+        "rail95": 215.61000061035156
+      },
+      {
+        "offsetM": 220,
+        "groundCount": 141,
+        "groundMedian": 215.38999938964844,
+        "railCount": 905,
+        "rail95": 215.61000061035156
+      },
+      {
+        "offsetM": 230,
+        "groundCount": 100,
+        "groundMedian": 215.38999938964844,
+        "railCount": 400,
+        "rail95": 215.6300048828125
+      },
+      {
+        "offsetM": 240,
+        "groundCount": 169,
+        "groundMedian": 215.39999389648438,
+        "railCount": 1468,
+        "rail95": 215.57000732421875
+      },
+      {
+        "offsetM": 250,
+        "groundCount": 119,
+        "groundMedian": 215.44000244140625,
+        "railCount": 742,
+        "rail95": 215.6199951171875
+      },
+      {
+        "offsetM": 260,
+        "groundCount": 104,
+        "groundMedian": 215.41000366210938,
+        "railCount": 798,
+        "rail95": 215.6199951171875
+      },
+      {
+        "offsetM": 270,
+        "groundCount": 97,
+        "groundMedian": 215.41000366210938,
+        "railCount": 257,
+        "rail95": 215.61000061035156
+      },
+      {
+        "offsetM": 280,
+        "groundCount": 95,
+        "groundMedian": 215.41000366210938,
+        "railCount": 286,
+        "rail95": 215.6199951171875
+      },
+      {
+        "offsetM": 290,
+        "groundCount": 99,
+        "groundMedian": 215.3800048828125,
+        "railCount": 435,
+        "rail95": 215.66300201416016
+      },
+      {
+        "offsetM": 300,
+        "groundCount": 142,
+        "groundMedian": 215.30500030517578,
+        "railCount": 986,
+        "rail95": 215.67999267578125
+      },
+      {
+        "offsetM": 310,
+        "groundCount": 140,
+        "groundMedian": 215.25999450683594,
+        "railCount": 504,
+        "rail95": 215.65850219726562
+      },
+      {
+        "offsetM": 320,
+        "groundCount": 106,
+        "groundMedian": 215.33499908447266,
+        "railCount": 384,
+        "rail95": 215.67999267578125
+      },
+      {
+        "offsetM": 330,
+        "groundCount": 88,
+        "groundMedian": 215.40499877929688,
+        "railCount": 308,
+        "rail95": 215.67999267578125
+      },
+      {
+        "offsetM": 340,
+        "groundCount": 102,
+        "groundMedian": 215.3800048828125,
+        "railCount": 326,
+        "rail95": 215.64999389648438
+      },
+      {
+        "offsetM": 350,
+        "groundCount": 93,
+        "groundMedian": 215.36000061035156,
+        "railCount": 427,
+        "rail95": 215.6300048828125
+      }
+    ],
+    "osmWays": [
+      {
+        "id": 952824750,
+        "version": 7,
+        "fromNode": 8819270076,
+        "toNode": 1036819087,
+        "points": 12
+      },
+      {
+        "id": 89387594,
+        "version": 11,
+        "fromNode": 1036819087,
+        "toNode": 1036818921,
+        "points": 3
+      },
+      {
+        "id": 952824749,
+        "version": 6,
+        "fromNode": 1036818921,
+        "toNode": 8819270075,
+        "points": 5
+      },
+      {
+        "id": 89387595,
+        "version": 11,
+        "fromNode": 8819270075,
+        "toNode": 1036819059,
+        "points": 28
+      }
+    ],
+    "landCells": [
+      {
+        "file": "cell-1_3-b47abdfef534.json",
+        "sha256": "b47abdfef53442bc9fbcbfa4f0fb7a7bfd8400cfd40bb8a5aafb6ead3e0f6a57"
+      },
+      {
+        "file": "cell-2_3-336de61f51c9.json",
+        "sha256": "336de61f51c9068fd655c1da131514c1a046f66602b9d93a022f992fb48c11af"
+      }
+    ],
+    "railLandLine": 10,
+    "railLandWindow": [
+      154180,
+      155350
+    ],
+    "railLandBlendM": 70,
+    "westAdjacent": {
+      "source": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092i/2021/pointcloud/bc_092i023_4_1_2_xyes_8_utm10_2021.laz",
+      "bytes": 274370379,
+      "sha256": "1e28acbd6284fad117d2d8b3f5aefb6e43279f83e04f1fea7d165db638553f58",
+      "acquisition": "2021-07-29 to 2021-08-04",
+      "report": "https://nrs.objectstore.gov.bc.ca/gdwuts/metadata/accuracy_rpts/2021/op22bmrs021_summary.pdf",
+      "datum": "CGVD2013",
+      "roiBoundsUTM": [
+        610150,
+        610540,
+        5568150,
+        5568330
+      ],
+      "sampleSplitEasting": 610475.6,
+      "decodedPointCount": 76918182,
+      "retainedROI": 1679969
+    },
+    "railSupportSourceDistanceM": [
+      -620,
+      420
+    ],
+    "railObservedCoreM": [
+      -500,
+      300
+    ],
+    "modelTieIn": {
+      "receiptSha256": "f3d70feedd9d406e470c7582819158a09f8ab6a1d8a17a3df25b0be710da6bfb",
+      "receiptDescription": "Actual first Tank Hill native terrain mesh before rail alignment/profile extension; endpoints retain existing model elevations, not new survey",
+      "ends": [
+        {
+          "offsetM": -620,
+          "x": 7541.707821845108,
+          "z": 14154.66014846241,
+          "nativeY": -17.213281636009345
+        },
+        {
+          "offsetM": 420,
+          "x": 8532.450644537805,
+          "z": 13983.418991701677,
+          "nativeY": -19.76669354808315
+        }
+      ]
+    },
+    "osmSourceSnapshotSha256": "f11b1324a71d3bffc0acd9198d96792b30764d31b816338882f91e7f479b311d",
+    "osmLicence": "OpenStreetMap contributors, ODbL 1.0",
+    "osmWayTimestamp": "2026-03-08T21:36:05Z",
+    "railCreekSources": [
+      {
+        "way": 116615071,
+        "coordinates": [
+          [
+            50.2541322,
+            -121.4468144
+          ],
+          [
+            50.2542932,
+            -121.4466967
+          ],
+          [
+            50.2545609,
+            -121.4465884
+          ],
+          [
+            50.2550152,
+            -121.4462095
+          ],
+          [
+            50.2556419,
+            -121.4459937
+          ],
+          [
+            50.2557772,
+            -121.4460156
+          ]
+        ]
+      },
+      {
+        "way": 116614764,
+        "coordinates": [
+          [
+            50.2539414,
+            -121.4453055
+          ],
+          [
+            50.2544256,
+            -121.4451209
+          ],
+          [
+            50.2546478,
+            -121.4449321
+          ],
+          [
+            50.2554596,
+            -121.4444843
+          ],
+          [
+            50.2557,
+            -121.4442787
+          ]
+        ]
+      },
+      {
+        "way": 116614864,
+        "version": 1,
+        "coordinates": [
+          [
+            50.2540567,
+            -121.4431961
+          ],
+          [
+            50.2541109,
+            -121.4431804
+          ],
+          [
+            50.2550722,
+            -121.443038
+          ],
+          [
+            50.2558656,
+            -121.4431427
+          ]
+        ]
+      }
+    ]
+  },
+  "sources": [
+    "https://news.gov.bc.ca/releases/2025TT0102-000922",
+    "https://acecbcawards.com/the-tank-hill-project-bc-highway-reinstatement-program/",
+    "https://www.infrastructurebc.com/wp-content/uploads/2025/01/BCHRP-CCC-HW1-Tank-Hill-Execution-Version_Redacted.pdf#page=73",
+    "https://www2.gov.bc.ca/assets/gov/transportation-infrastructure-projects/2021-flood-road-recovery-projects/highway-1-fraser-canyon/2025-12-highway-1-newsletter.pdf"
+  ],
+  "licence": "OSM road/rail linework \u00a9 OpenStreetMap contributors, ODbL 1.0; LidarBC sample-derived elevations OGL\u2013BC; source design dimensions, not surveyed final deck",
+  "creekSources": [
+    {
+      "way": 116615071,
+      "coordinates": [
+        [
+          50.2541322,
+          -121.4468144
+        ],
+        [
+          50.2542932,
+          -121.4466967
+        ],
+        [
+          50.2545609,
+          -121.4465884
+        ],
+        [
+          50.2550152,
+          -121.4462095
+        ],
+        [
+          50.2556419,
+          -121.4459937
+        ],
+        [
+          50.2557772,
+          -121.4460156
+        ]
+      ]
+    },
+    {
+      "way": 116614764,
+      "coordinates": [
+        [
+          50.2539414,
+          -121.4453055
+        ],
+        [
+          50.2544256,
+          -121.4451209
+        ],
+        [
+          50.2546478,
+          -121.4449321
+        ],
+        [
+          50.2554596,
+          -121.4444843
+        ],
+        [
+          50.2557,
+          -121.4442787
+        ]
+      ]
+    }
+  ]
+}

@@ -83,7 +83,7 @@ export class BrowserSaveStore<TVehicle = unknown> {
   }
   /** `accept` brings a save up to date for this world, or throws when it cannot be used here: the backup is tried then too.
    * An abandoned menu read must not acknowledge an unseen save; only a still-current reader can permit later overwrites. */
-  async load(compatibility: SaveCompatibility = {}, accept: (snapshot: GameSnapshot<TVehicle>) => GameSnapshot<TVehicle> = snapshot => snapshot, stillCurrent: () => boolean = () => true): Promise<{ snapshot: GameSnapshot<TVehicle>; usedBackup: boolean } | null> {
+  async load(compatibility: SaveCompatibility = {}, accept: (snapshot: GameSnapshot<TVehicle>) => GameSnapshot<TVehicle>|Promise<GameSnapshot<TVehicle>> = snapshot => snapshot, stillCurrent: () => boolean = () => true): Promise<{ snapshot: GameSnapshot<TVehicle>; usedBackup: boolean } | null> {
     const generation = this.connectionGeneration, current = () => generation === this.connectionGeneration && stillCurrent();
     const pair = await this.pair(generation);
     let refused: string | null = null;
@@ -92,12 +92,12 @@ export class BrowserSaveStore<TVehicle = unknown> {
     if (pair.current === null && pair.backup === null) { acknowledge(); return null; }
     let primaryError: unknown;
     if (pair.current !== null) {
-      try { const snapshot = accept(await decodeSave<TVehicle>(pair.current, compatibility)); return acknowledge() ? { snapshot, usedBackup: false } : null; }
+      try { const decoded=await decodeSave<TVehicle>(pair.current,compatibility);if(!current())return null;const snapshot=await accept(decoded);return acknowledge() ? { snapshot, usedBackup: false } : null; }
       catch (error) { primaryError = error; refused = pair.current; }
     }
     if (!current()) return null;
     if (pair.backup !== null) {
-      try { const snapshot = accept(await decodeSave<TVehicle>(pair.backup, compatibility)); return acknowledge() ? { snapshot, usedBackup: true } : null; }
+      try { const decoded=await decodeSave<TVehicle>(pair.backup,compatibility);if(!current())return null;const snapshot=await accept(decoded);return acknowledge() ? { snapshot, usedBackup: true } : null; }
       catch (error) { primaryError ??= error; }
     }
     if (!acknowledge()) return null;
