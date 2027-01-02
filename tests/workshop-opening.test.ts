@@ -57,3 +57,52 @@ it('cleans up a failed tile send immediately rather than timing out a dead reque
     expect(port.terminate).not.toHaveBeenCalled();
   } finally { workshop.dispose(); vi.useRealTimers(); }
 });
+
+it('falls back safely when the optional geometry worker cannot accept a standing tile', async () => {
+  const port = fakePort(), workshop = new TileWorkshop(port, 1000);
+  try {
+    vi.mocked(port.postMessage).mockImplementationOnce(() => { throw new Error('Worker transport unavailable'); });
+    expect(() => workshop.stand('launch')).not.toThrow();
+    expect(workshop.diagnostics.state).toBe('broken');
+    expect(port.terminate).toHaveBeenCalledOnce();
+    expect(await workshop.prepare('next', new AbortController().signal)).toBeNull();
+  } finally { workshop.dispose(); }
+});
+
+it('does not let a failed optional release poison live collision retirement', async () => {
+  const port = fakePort(), workshop = new TileWorkshop(port, 1000);
+  try {
+    port.onmessage!({ data: { type: 'ready' } } as MessageEvent<WorkshopReply>);
+    const preparing = workshop.prepare('old', new AbortController().signal);
+    port.onmessage!({ data: { type: 'done', id: 1, tile: { surfaces: [], trunks: [] } } } as MessageEvent<WorkshopReply>);
+    const made = await preparing;
+    vi.mocked(port.postMessage).mockImplementationOnce(() => { throw new Error('Worker transport unavailable'); });
+    expect(() => made!.release()).not.toThrow();
+    expect(workshop.diagnostics.state).toBe('broken');
+    expect(port.terminate).toHaveBeenCalledOnce();
+  } finally { workshop.dispose(); }
+});
+
+it('does not leave a cancelled tile request pending when its release message throws', async () => {
+  const port = fakePort(), workshop = new TileWorkshop(port, 1000);
+  try {
+    port.onmessage!({ data: { type: 'ready' } } as MessageEvent<WorkshopReply>);
+    const controller = new AbortController(), pending = workshop.prepare('cancelled', controller.signal);
+    vi.mocked(port.postMessage).mockImplementationOnce(() => { throw new Error('Worker transport unavailable'); });
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(workshop.diagnostics).toMatchObject({ state: 'broken', waiting: 0 });
+  } finally { workshop.dispose(); }
+});
+
+
+it('lets a page-prepared tile depart even if the worker cannot receive its release', async () => {
+  const port = fakePort(), workshop = new TileWorkshop(port, 1000);
+  try {
+    workshop.stand('old');
+    vi.mocked(port.postMessage).mockImplementationOnce(() => { throw new Error('Worker transport unavailable'); });
+    expect(() => workshop.leave('old')).not.toThrow();
+    expect(workshop.diagnostics.state).toBe('broken');
+    expect(port.terminate).toHaveBeenCalledOnce();
+  } finally { workshop.dispose(); }
+});

@@ -106,21 +106,27 @@ export class TileWorkshop {
     if (reply?.type !== 'done') { this.counts.here++; return null; }
     this.counts.prepared++;
     const { id } = reply;
-    return { ...(reply.tile as WorkshopTile), release: () => { if (this.state === 'ready') this.port.postMessage({ type: 'release', id }); } };
+    return { ...(reply.tile as WorkshopTile), release: () => { if (this.state === 'ready') this.control({ type: 'release', id }); } };
   }
   /** The page prepared this tile itself. Its ground is a neighbour the worker's next tiles have to meet. */
   stand(tileId: string): void {
     if (this.state === 'broken' || this.standing.has(tileId)) return;
     const id = this.nextId++;
     this.standing.set(tileId, id);
-    this.port.postMessage({ type: 'stand', id, tileId });
+    this.control({ type: 'stand', id, tileId });
   }
   /** A tile given to `stand` has gone. */
   leave(tileId: string): void {
     const id = this.standing.get(tileId);
     if (id === undefined) return;
     this.standing.delete(tileId);
-    if (this.state !== 'broken') this.port.postMessage({ type: 'release', id });
+    this.control({ type: 'release', id });
+  }
+  /** Optional bookkeeping must never prevent collision startup, cancellation or retirement. A failed
+   * control send makes the worker unsafe to reuse; terminate it and let the page prepare future tiles. */
+  private control(message: Extract<WorkshopRequest, { type: 'stand' | 'release' }>): void {
+    if (this.state === 'broken') return;
+    try { this.port.postMessage(message); } catch (error) { this.fail(String(error)); }
   }
   private ask(type: 'read' | 'prepare', tileId: string, signal: AbortSignal, paint?: PlannedPaint): Promise<WorkshopReply | null> {
     if (signal.aborted) return Promise.reject(new DOMException('Tile preparation cancelled', 'AbortError'));
@@ -132,7 +138,7 @@ export class TileWorkshop {
       const finish = () => { clearTimeout(timer); signal.removeEventListener('abort', cancel); this.waiting.delete(id); };
       const cancel = () => {
         finish();
-        this.port.postMessage({ type: 'release', id });
+        this.control({ type: 'release', id });
         reject(new DOMException('Tile preparation cancelled', 'AbortError'));
       };
       const timer = setTimeout(() => { this.fail(`no answer for ${SILENT_MS / 1000} s`); }, SILENT_MS);
