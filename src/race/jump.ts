@@ -40,6 +40,8 @@ export function carAt(vehicle: Readonly<VehicleState>, route: GridRoute, progres
   for (const key of ['fuelUsedL', 'energyUsedKwh', 'energyRegeneratedKwh', 'distanceM', 'peakSpeedMps', 'elapsedS', 'limiterEnabled', 'limiterTargetMps', 'cruiseTargetMps'] as const) (next as unknown as Record<string, unknown>)[key] = vehicle[key];
   next.damage = structuredClone(vehicle.damage); next.assists = { ...vehicle.assists }; next.tuning = { ...vehicle.tuning }; next.cosmetics = { ...vehicle.cosmetics };
   if (vehicle.wear) next.wear = { ...vehicle.wear }; else delete next.wear;
+  // A relocation or checkpoint recovery is not a car wash; keep the saved cosmetic film.
+  if (vehicle.film) next.film = { ...vehicle.film };
   for (const id of WHEEL_IDS) next.wheels[id].wear = vehicle.wheels[id].wear;
   return next;
 }

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createCampaign, getStandings, hasPolice, isRace, jumpTo, landingM, mayJump, mayUseAutopilot, openRoad, raceStarted, setPolice, setTimeOfDay, skyUtcMs, stepCampaign, JUMP_FINISH_ROOM_M } from '../src/race';
 import type { CampaignOptions, CampaignState, PlayerTelemetry, RouteMetadata } from '../src/race';
 import { summariseRace } from '../src/race/results';
+import { checkpointStart } from '../src/race/checkpoint-start';
+import { collectFilm } from '../src/vehicles/road-film';
 import { DIVIDED_FREEWAY_LANES } from '../src/ai/traffic';
 import { decodeSave, encodeSave, validateSnapshot, type GameSnapshot } from '../src/storage/save';
 import { VEHICLES, createVehicleState, getVehicleDefinition, validateVehicleState, type VehicleState } from '../src/vehicles';
@@ -57,6 +59,22 @@ describe('going on from another place', () => {
     expect(vehicle.position.z).toBe(150_250); expect(Math.abs(vehicle.position.x)).toBeLessThan(5.5); expect(vehicle.heading).toBe(0);
     expect(campaign).toMatchObject({ status: 'racing', progressM: 150_250, validatedProgressM: 150_250, nextCheckpointM: 160_000, elapsedS: from.elapsedS, worldUtcMs: from.worldUtcMs, weather: from.weather, jumps: 1, police: true, runId: from.runId });
     expect(campaign.pursuit).toMatchObject({ stage: 'calm', heat: 0, difficulty: from.pursuit.difficulty }); expect(campaign.traffic.agents).toEqual([]); expect(campaign.worldActors).toBeUndefined(); expect(campaign.wallet!.credits).toBe(777); expect(skyUtcMs(campaign)).toBe(skyUtcMs(from));
+  });
+  it('preserves actual collected road film across a map jump and checkpoint recovery', () => {
+    const car=used(), env={precipitation:{kind:'snow' as const,wetness:1,intensity:1},ambientTemperatureC:-4};
+    for(let i=0;i<100;i++)collectFilm(car,env,30,1);
+    car.speedMps=0;for(let i=0;i<90;i++)collectFilm(car,env,0,1);
+    const saved=JSON.parse(JSON.stringify(car)) as VehicleState;
+    expect(validateVehicleState(saved)).toBe(true);expect(saved.film!.dirt).toBeGreaterThan(0);expect(saved.film!.snow).toBeGreaterThan(0);expect(saved.film!.bonnet).toBeGreaterThan(0);
+    const jumped=jumpTo(free(),saved,road,150_000).vehicle;
+    const run=free();run.progressM=100_000;const recovered=checkpointStart(run,saved,road,()=>false);
+    for(const result of [jumped,recovered]){
+      expect(result.film).toEqual(saved.film);expect(result.film).not.toBe(saved.film);expect(validateVehicleState(result)).toBe(true);
+    }
+    expect(jumped.fuelL).toBe(getVehicleDefinition(carId).fuelCapacityL);expect(recovered.fuelL).toBe(saved.fuelL);
+    expect(recovered.temperatureC).toBe(saved.temperatureC);expect(jumped.temperatureC).toBeLessThan(saved.temperatureC);
+    delete saved.film;expect(jumpTo(free(),saved,road,150_000).vehicle.film).toBeUndefined();
+    expect(checkpointStart(run,saved,road,()=>false).film).toBeUndefined();
   });
   it('pays for nothing that was jumped over, forward or back, and counts on from there', () => {
     const { campaign } = jumpTo(driven(), used(), road, 150_250, meta.chapters), credits = campaign.wallet!.credits; step(campaign); expect(campaign.checkpointEvents).toEqual([]); expect(campaign.wallet!.credits - credits).toBeLessThan(5); expect(campaign.story.visible).toBe(false);
