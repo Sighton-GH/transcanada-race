@@ -9,6 +9,10 @@
 - The IR17 geometry v17 migration has actual positive proof on published v15/v16 and distinguishable live v2. The older audit versions v3–14, including a same-integer-version v12 profile change, need exact source-family/formed-ground provenance before broader compatibility is claimed. Ambiguous source-less exports must not be guessed or silently presented as verified.
 - Additional active work: worker/page lazy-terrain mesh parity, long replay-render integration, and the exact local combined peer branch; no release gates waived.
 
+## Schkam Lake residual stage and unsupported bank (2 January 2027; G02, G03, G16, G23)
+
+The complete source-outline repair recovered five missing actual mapped wet probes while preserving two adjacent wet controls, four dry banks and all70 dry lane samples exactly. Current generated stages at recovered points vary141.4702–144.4427m WGS84 ellipsoid while the existing controls remain141.4699–141.4701m. This is a still-water lake; retain source stage accuracy as an independent issue, not a surveyed stage claim. Existing tile001 hanging edges improve7(max7.44374m) to4(max6.36116m), tile002 remains zero; source bank support and uphill diagnostics (2.68764m/.375802m) remain open. All pavement diagnostics unchanged, no hardware visual acceptance inferred.
+
 ## Burnaby Lake stage and visual verification (2 January 2027; G02, G03, G16, G23)
 
 Complete source-outline repair restores six missing actual water probes while preserving both mapped source islands, two dry banks and all115 identical dry road samples. Newly recovered estimated WGS84 ellipsoid stages vary −7.6714 to−7.0032m, a natural still-water body requires source-backed level review; do not infer a surveyed absolute stage. No hanging edges, uphill maxima tile15 .31085m and tile16 .48060m retained, pre-existing pavement diagnostics unchanged. Exact shoreline/hardware visual acceptance is not claimed.

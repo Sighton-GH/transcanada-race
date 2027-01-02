@@ -111,5 +111,20 @@
     "replace": {
       "5,-4": "e7b973a6f1feb42f51cec851a65e2124c6caa32055d85382dbff0af9333ea348"
     }
+  },
+  {
+    "routeId": "hwy1-hope-cache-creek-dev-v1",
+    "sectionId": "hope-cache-creek",
+    "sourceFile": "assets/geodata/osm-roadside/hwy1-hope-cache-creek/raw/chunk-000.json.gz",
+    "sourceSha256": "416a6cd7166bd6660d38ae13693e8f41b8992ea3863fb41790a0c209d149a747",
+    "outerRings": 1,
+    "relationId": 6796077,
+    "members": 5,
+    "innerRings": 0,
+    "replace": {
+      "1,-20": "cb6546f4bb88de3412111214598d8b0ff1f21c9a85caec8cee922f4119cd9aa1"
+    },
+    "source": "https://www.openstreetmap.org/relation/6796077",
+    "evidence": "Schkam Lake (Lake of the Woods) cell1,-20 raw and fitted row12 matches all 24 unique old non-rim vertices to within 0.4553m of the complete pinned simplified projected shoreline. Five complete ways form one closed outer ring, no inner rings. The three open pieces incorrectly reject 128.5m of odd scanline bands; 0.5m source-plan comparison recovers 34740.84 of34743.12m² legitimate water in those bands (99.9934%, buffered-cell area IoU99.90796%). Adjacent cell2,-20 already even; source correction reduces overlap disagreement from8235.25 to20.5m² and does not change adjacent water or the unrelated Fraser River row11. No stage change or surveyed height inferred."
   }
 ]
