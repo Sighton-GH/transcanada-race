@@ -16,6 +16,9 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { ChaseFollow } from '../src/render/chase-camera';
 import { MouseLook } from '../src/render/mouse-look';
 import { GameRenderer } from '../src/render/renderer';
+import { ArrivalFrameGate } from '../src/ui/photo-options';
+import { EyeAdaptation } from '../src/render/look/exposure';
+import { RouteClockCache } from '../src/world/time-zones';
 import { WebGLFrameQueue } from '../src/render/frame-queue';
 import { defaultSettings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
@@ -50,14 +53,14 @@ function fixture() {
   const preparationAbort = new AbortController();
   const physicalStates = new Map<string, ReturnType<typeof createVehicleState>>();
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
-  Object.assign(renderer, { seatMotion: new SeatMotion(),
+  Object.assign(renderer, { seatMotion: new SeatMotion(),arrival:new ArrivalFrameGate(),panelClock:new RouteClockCache(),panelTime:'--:--',people:{update:vi.fn(),recordedCrews:()=>new Map(),dispose:vi.fn()},
     look: new MouseLook(), stopLook: () => undefined, chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
     engine, scene, camera, orbit, canvas, api: 'WebGL 2', fallbackReason: '', settings, mode: 'chase',
-    route: { sample: () => ({ lat: 49.37, lon: -123.27 }) }, origin: Vector3.Zero(),
-    player: { root, cockpitEye: new Vector3(0, 0.7, 0), meshes: [], update: playerUpdate, setWeather: playerSetWeather, dispose: vi.fn() },
+    route: { undividedAt:()=>false,sample: () => ({ lat: 49.37, lon: -123.27,x:0,y:0,z:0,width:8,heading:0,height:0,structure:'road' }) }, origin: Vector3.Zero(),
+    player: { root, cockpitEye: new Vector3(0, 0.7, 0), meshes: [], update: playerUpdate, setWeather: playerSetWeather,setLights:vi.fn(), dispose: vi.fn() },
     world: { snow: { amount: 0 }, root: new TransformNode('world', scene), water, trees: [tree], update: worldUpdate, setAmbience: vi.fn(), dispose: vi.fn() },
     weather: { update: weatherUpdate, dispose: vi.fn() }, sky,
-    ...atmosphereStub(), aircraftLight: { intensity: 0 },
+    ...atmosphereStub(), eye:new EyeAdaptation(), aircraftLight: { intensity: 0 },
     supportTruck: new SupportTruckVisual(scene), roadScenes: new RoadScenesVisual(scene, null as unknown as WorldRoute),
     npc: new Map(), npcDetail: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates, worldActors: { ground: new Map(), helicopter: null },
     preparedActorRunId: null, preparedActorIds: new Set<string>(), preparedActorBudget: null,
