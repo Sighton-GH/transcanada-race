@@ -58,3 +58,48 @@ it.each(['abort','throw'] as const)('switches to memory after a persistent journ
     expect(JSON.parse(await blob.text()).entries.map((entry:{at:number})=>entry.at)).toEqual([1,2,3]);
   }finally{vi.clearAllTimers();vi.useRealTimers();vi.unstubAllGlobals();vi.resetModules();}
 });
+
+function journalWrites(){
+ const request:{onsuccess?:()=>void;result?:unknown}={},read:{onsuccess?:()=>void;result?:unknown}={},output:unknown[]=[];
+ const close=vi.fn(),writes:{oncomplete?:()=>void;onabort?:()=>void;abort:ReturnType<typeof vi.fn>;put:ReturnType<typeof vi.fn>;delete:ReturnType<typeof vi.fn>}[]=[];
+ const transaction=vi.fn((_name:string,mode?:string)=>{
+  if(mode!=='readwrite')return {objectStore:()=>({openCursor:()=>read})};
+  const write={abort:vi.fn(),put:vi.fn(),delete:vi.fn()};writes.push(write);return Object.assign(write,{objectStore:()=>write});
+ });request.result={close,transaction};vi.stubGlobal('self',{});vi.stubGlobal('indexedDB',{open:()=>request});vi.stubGlobal('postMessage',(data:unknown)=>output.push(data));
+ const open=()=>{request.onsuccess?.();read.result=null;read.onsuccess?.();};
+ const send=(data:unknown)=>self.onmessage!({data} as MessageEvent);
+ return {open,send,writes,close,output};
+}
+it('bounds native journal write transactions while storage is silent and keeps the whole journal downloadable',async()=>{
+ vi.resetModules();vi.useFakeTimers();const f=journalWrites();
+ try{await import('../src/diagnostics/journal.worker');f.open();for(let at=1;at<=100;at++)await f.send({at,event:'drive'});
+  expect(f.writes).toHaveLength(1);await f.send('save');expect(JSON.parse(await (f.output.find(value=>value instanceof Blob) as Blob).text()).entries).toHaveLength(100);
+  await vi.advanceTimersByTimeAsync(5000);expect(f.writes[0]!.abort).toHaveBeenCalledOnce();expect(f.close).toHaveBeenCalledOnce();expect(f.output.filter(value=>value==='volatile')).toHaveLength(1);
+  f.writes[0]!.oncomplete?.();await f.send({at:101,event:'drive'});expect(f.writes).toHaveLength(1);await f.send('save');expect(JSON.parse(await (f.output.filter(value=>value instanceof Blob).at(-1) as Blob).text()).entries).toHaveLength(101);
+ }finally{vi.clearAllTimers();vi.useRealTimers();vi.unstubAllGlobals();vi.resetModules();}
+});
+it('batches healthy queued journal writes in order instead of opening a transaction for every event',async()=>{
+ vi.resetModules();vi.useFakeTimers();const f=journalWrites();
+ try{await import('../src/diagnostics/journal.worker');f.open();await f.send({at:1,event:'one'});await f.send({at:2,event:'two'});await f.send({at:3,event:'three'});
+  expect(f.writes).toHaveLength(1);expect(f.writes[0]!.put).toHaveBeenCalledWith({at:1,event:'one'},1);
+  f.writes[0]!.oncomplete?.();expect(f.writes).toHaveLength(2);expect(f.writes[1]!.put.mock.calls).toEqual([[{at:2,event:'two'},2],[{at:3,event:'three'},3]]);
+  f.writes[1]!.oncomplete?.();await vi.advanceTimersByTimeAsync(5000);expect(f.close).not.toHaveBeenCalled();expect(f.output).not.toContain('volatile');
+ }finally{vi.clearAllTimers();vi.useRealTimers();vi.unstubAllGlobals();vi.resetModules();}
+});
+it('falls back to memory without approaching an unlimited write backlog during a dense event burst',async()=>{
+ vi.resetModules();vi.useFakeTimers();const f=journalWrites();
+ try{await import('../src/diagnostics/journal.worker');f.open();for(let at=1;at<=1100;at++)await f.send({at,event:'transfer'});
+  expect(f.writes).toHaveLength(1);expect(f.writes[0]!.abort).toHaveBeenCalledOnce();expect(f.close).toHaveBeenCalledOnce();expect(f.output.filter(value=>value==='volatile')).toHaveLength(1);await f.send('save');expect(JSON.parse(await (f.output.find(value=>value instanceof Blob) as Blob).text()).entries).toHaveLength(1100);
+ }finally{vi.clearAllTimers();vi.useRealTimers();vi.unstubAllGlobals();vi.resetModules();}
+});
+it('coalesces old detail and mark retirement into the healthy batch instead of preserving evicted rows',async()=>{
+ vi.resetModules();vi.useFakeTimers();const f=journalWrites();
+ try{const {stride}=await import('../src/diagnostics/journal');await import('../src/diagnostics/journal.worker');f.open();
+  for(let at=1;at<=241;at++){const rows=new Float64Array(stride);rows[0]=at;rows[1]=16;await f.send({rows,used:stride});}
+  for(let at=242;at<=246;at++)await f.send({at,event:'mark',image:'picture'});
+  expect(f.writes).toHaveLength(1);f.writes[0]!.oncomplete?.();const batch=f.writes[1]!;
+  const byKey=new Map(batch.put.mock.calls.map(([entry,key])=>[key,entry]));expect(byKey.get(1)).toMatchObject({at:1,summary:expect.any(Object)});expect(byKey.get(1)).not.toHaveProperty('rows');
+  expect(byKey.get(242)).not.toHaveProperty('image');expect(byKey.get(242)).not.toHaveProperty('rows');expect(byKey.get(246)).toMatchObject({image:'picture',rows:expect.any(Float64Array)});
+  batch.oncomplete?.();await vi.advanceTimersByTimeAsync(5000);expect(f.output).not.toContain('volatile');
+ }finally{vi.clearAllTimers();vi.useRealTimers();vi.unstubAllGlobals();vi.resetModules();}
+});

@@ -7,6 +7,11 @@ const entries:Entry[]=[];
 const detail:{entry:Entry;key:number}[]=[];
 let db:IDBDatabase|undefined;
 let serial=0;
+/** Only one native journal write at a time, with bounded key updates waiting behind it. */
+const WRITE_WAIT_MS=4000,MAX_QUEUED_KEYS=1024;
+const queued=new Map<number,Entry|null>();
+interface ActiveWrite {tx:IDBTransaction;timer:ReturnType<typeof setTimeout>}
+let activeWrite:ActiveWrite|null=null;
 /** Diagnostics must remain downloadable even if IndexedDB is blocked or stops answering. */
 const ready=new Promise<void>(resolve=>{
   let settled=false;
@@ -43,9 +48,23 @@ const ready=new Promise<void>(resolve=>{
 function stopPersistence(){
   const current=db;
   if(!current)return;
-  db=undefined;
+  db=undefined;queued.clear();
+  const active=activeWrite;activeWrite=null;
+  if(active){clearTimeout(active.timer);try{active.tx.abort();}catch{/* The native transaction already ended. */}}
   current.close();
   postMessage('volatile');
+}
+function flushWrites(){
+  if(!db||activeWrite||!queued.size)return;
+  try{
+    const tx=db.transaction('journal','readwrite');
+    const active:ActiveWrite={tx,timer:setTimeout(()=>{if(activeWrite===active)stopPersistence();},WRITE_WAIT_MS)};activeWrite=active;
+    tx.onabort=()=>{if(activeWrite===active)stopPersistence();};
+    tx.oncomplete=()=>{if(activeWrite!==active)return;clearTimeout(active.timer);activeWrite=null;flushWrites();};
+    const store=tx.objectStore('journal');
+    for(const [key,entry] of queued){if(entry)store.put(entry,key);else store.delete(key);}
+    queued.clear();
+  }catch{stopPersistence();}
 }
 function persist(entry:Entry){
   entries.push(entry);
@@ -64,17 +83,14 @@ function persist(entry:Entry){
       if(++marks===5){expired=i;delete entries[i].rows;delete entries[i].image;break;}
     }
   }
-  try{
-    if(!db)return;
-    const tx=db.transaction('journal','readwrite');
-    tx.onabort=stopPersistence;
-    const store=tx.objectStore('journal');
-    store.put(entry,serial);
-    store.delete(serial-12000);
-    // Older chunks retain their statistics and stalls. Marks own their own copy.
-    if(old)store.put(old.entry,old.key);
-    if(expired>=0)store.put(entries[expired],serial-entries.length+1+expired);
-  }catch{stopPersistence();}
+  if(!db)return;
+  queued.set(serial,entry);
+  if(serial>12000)queued.set(serial-12000,null);
+  // Older chunks retain their statistics and stalls. Marks own their own copy.
+  if(old)queued.set(old.key,old.entry);
+  if(expired>=0)queued.set(serial-entries.length+1+expired,entries[expired]!);
+  if(queued.size>MAX_QUEUED_KEYS){stopPersistence();return;}
+  flushWrites();
 }
 function download(){
   const chunks:Uint8Array<ArrayBuffer>[]=[], encoder=new TextEncoder();
