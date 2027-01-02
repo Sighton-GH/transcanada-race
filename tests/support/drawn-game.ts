@@ -64,28 +64,43 @@ function site(books: Books): typeof fetch {
     return new Response(Uint8Array.from(readFileSync(`public${path}`)));
   };
 }
+function restoreProperties(target:object,keys:readonly string[]):()=>void {
+  const before=keys.map(key=>[key,Object.getOwnPropertyDescriptor(target,key)] as const);
+  return ()=>{
+    for(const [key,descriptor] of before){if(descriptor)Object.defineProperty(target,key,descriptor);else Reflect.deleteProperty(target,key);}
+  };
+}
 /** The game at its menu, drawn once. `draw()` runs one frame of the page as it stands; `steps` first drives that many fixed steps. */
 export async function drawnGame(settings: Record<string, unknown> = {}, store = new MemoryStore(), width = 1280, height = 720) {
   const books = new Books(), proto = HTMLCanvasElement.prototype as any, contexts = new WeakMap<object, Record<string, unknown>>();
-  localStorage.setItem(SETTINGS, JSON.stringify({ version: 1, api: 'webgl2', ...settings }));
-  proto.getContext = function (this: HTMLCanvasElement, type: string) { let own = contexts.get(this); if (!own) contexts.set(this, own = {}); return type === '2d' ? own.flat ??= flat(this) : type === 'webgl2' ? own.gl ??= standIn(this, books) : null; };
-  proto.getBoundingClientRect = () => ({ left: 0, top: 0, right: width, bottom: height, width, height, x: 0, y: 0 }); proto.toBlob = (done: (b: Blob) => void) => done(new Blob(['picture'], { type: 'image/png' }));
-  for (const [name, size] of [['clientWidth', width], ['offsetWidth', width], ['clientHeight', height], ['offsetHeight', height]] as const) Object.defineProperty(proto, name, { configurable: true, get: () => size });
-  const context = Object.assign(class {}, GL); vi.stubGlobal('WebGL2RenderingContext', context); vi.stubGlobal('WebGLRenderingContext', context);
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} }); vi.stubGlobal('Path2D', class { moveTo() {} lineTo() {} closePath() {} arc() {} addPath() {} });
-  // Pictures arrive at once; one that the site does not have is noted and fails, as in a browser.
-  vi.stubGlobal('Image', class { width = 1024; height = 1024; naturalWidth = 1024; naturalHeight = 1024; complete = true; on: Record<string, Array<(e: unknown) => void>> = {}; onload?: (e: unknown) => void; onerror?: (e: unknown) => void; from = '';
-    addEventListener(type: string, then: (e: unknown) => void) { (this.on[type] ??= []).push(then); } removeEventListener() {} decode() { return Promise.resolve(); } get src() { return this.from; }
-    set src(from: string) { this.from = from; const path = from.replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0]!, local = path.startsWith('/'), there = !local || existsSync(`public${path}`); if (local) { books.asked.add(path); if (!there) books.missing.push(path); } queueMicrotask(() => { const type = there ? 'load' : 'error'; this[`on${type}`]?.({}); for (const then of this.on[type] ?? []) then({}); }); } });
-  const made = await realGame(store, site(books)), { game } = made; let now = performance.now();
-  // The test drives; the page's own clock stands still.
-  game.clock.advance = () => undefined; game.clock.hold = () => undefined;
-  const draw = async (frames = 1, steps = 2, each?: () => void) => {
-    for (let i = 0; i < frames; i++) {
-      for (let s = 0; s < steps && game.mode === 'driving'; s++) { if (game.step(1 / 120) === false) await new Promise(r => setTimeout(r, 1)); else game.recordPresentation(1 / 120); }
-      const raf = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = () => 0; game.running = true; now += Math.max(17, steps * 1000 / 120); try { game.tick(now); } finally { game.running = false; globalThis.requestAnimationFrame = raf; }
-      each?.(); if (i % 5 === 4) await new Promise(r => setTimeout(r, 0));
-    }
-  };
-  return { ...made, books, draw };
+  // Preserve the previous descriptors, including inherited canvas properties
+  // and pre-existing test stubs. vi.restoreAllMocks does not undo assignments
+  // or stubGlobal calls. Attach cleanup to the real game's fixture scope.
+  const restoreCanvas=restoreProperties(proto,['getContext','getBoundingClientRect','toBlob','clientWidth','offsetWidth','clientHeight','offsetHeight']);
+  const restoreGlobals=restoreProperties(globalThis,['WebGL2RenderingContext','WebGLRenderingContext','ResizeObserver','Path2D','Image','fetch']);
+  let restored=false;
+  const cleanup=()=>{if(restored)return;restored=true;restoreCanvas();restoreGlobals();};
+  try {
+    localStorage.setItem(SETTINGS, JSON.stringify({ version: 1, api: 'webgl2', ...settings }));
+    proto.getContext = function (this: HTMLCanvasElement, type: string) { let own = contexts.get(this); if (!own) contexts.set(this, own = {}); return type === '2d' ? own.flat ??= flat(this) : type === 'webgl2' ? own.gl ??= standIn(this, books) : null; };
+    proto.getBoundingClientRect = () => ({ left: 0, top: 0, right: width, bottom: height, width, height, x: 0, y: 0 }); proto.toBlob = (done: (b: Blob) => void) => done(new Blob(['picture'], { type: 'image/png' }));
+    for (const [name, size] of [['clientWidth', width], ['offsetWidth', width], ['clientHeight', height], ['offsetHeight', height]] as const) Object.defineProperty(proto, name, { configurable: true, get: () => size });
+    const context = Object.assign(class {}, GL); vi.stubGlobal('WebGL2RenderingContext', context); vi.stubGlobal('WebGLRenderingContext', context);
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} }); vi.stubGlobal('Path2D', class { moveTo() {} lineTo() {} closePath() {} arc() {} addPath() {} });
+    // Pictures arrive at once; one that the site does not have is noted and fails, as in a browser.
+    vi.stubGlobal('Image', class { width = 1024; height = 1024; naturalWidth = 1024; naturalHeight = 1024; complete = true; on: Record<string, Array<(e: unknown) => void>> = {}; onload?: (e: unknown) => void; onerror?: (e: unknown) => void; from = '';
+      addEventListener(type: string, then: (e: unknown) => void) { (this.on[type] ??= []).push(then); } removeEventListener() {} decode() { return Promise.resolve(); } get src() { return this.from; }
+      set src(from: string) { this.from = from; const path = from.replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0]!, local = path.startsWith('/'), there = !local || existsSync(`public${path}`); if (local) { books.asked.add(path); if (!there) books.missing.push(path); } queueMicrotask(() => { const type = there ? 'load' : 'error'; this[`on${type}`]?.({}); for (const then of this.on[type] ?? []) then({}); }); } });
+    const made = await realGame(store, site(books),cleanup), { game } = made; let now = performance.now();
+    // The test drives; the page's own clock stands still.
+    game.clock.advance = () => undefined; game.clock.hold = () => undefined;
+    const draw = async (frames = 1, steps = 2, each?: () => void) => {
+      for (let i = 0; i < frames; i++) {
+        for (let s = 0; s < steps && game.mode === 'driving'; s++) { if (game.step(1 / 120) === false) await new Promise(r => setTimeout(r, 1)); else game.recordPresentation(1 / 120); }
+        const raf = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = () => 0; game.running = true; now += Math.max(17, steps * 1000 / 120); try { game.tick(now); } finally { game.running = false; globalThis.requestAnimationFrame = raf; }
+        each?.(); if (i % 5 === 4) await new Promise(r => setTimeout(r, 0));
+      }
+    };
+    return { ...made, books, draw };
+  } catch(error){cleanup();throw error;}
 }
