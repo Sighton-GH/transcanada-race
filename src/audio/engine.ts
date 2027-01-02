@@ -34,7 +34,7 @@ export class GameAudio {
   private readonly nodes=new Set<AudioNode>();private readonly sources=new Set<AudioScheduledSourceNode>();
   private voices:Record<string,Voice>={};private buses:Partial<Record<Bus,GainNode>>={};private spatial:SpatialAudioMixer|null=null;
   private settings:Settings;private previousGear:number|null=null;
-  private running=false;private playbackHeld=false;private wantRunning=false;private generation=0;private disposed=false;
+  private running=false;private playbackHeld=false;private wantRunning=false;private generation=0;private resumedGeneration=0;private correctingGeneration:number|null=null;private disposed=false;
   private noiseBuffer:AudioBuffer|null=null;private recordDestination:MediaStreamAudioDestinationNode|null=null;
   // Player engine graph.
   private engineMixGain!:GainNode;private engineTone!:BiquadFilterNode;private engineCabin!:BiquadFilterNode;private environmentCabin!:BiquadFilterNode;
@@ -56,9 +56,25 @@ export class GameAudio {
     this.cancelReplayImpactTail();
     if(!this.context)this.initialize();
     const context=this.context!,generation=++this.generation;this.wantRunning=true;
+    await this.resumeDesired(context,generation);
+  }
+  private async resumeDesired(context:AudioContext,generation:number):Promise<void>{
     await context.resume();
-    if(this.disposed||generation!==this.generation||!this.wantRunning){if(!this.wantRunning&&context.state!=='closed'&&context.state!=='suspended')await context.suspend();return;}
-    this.running=true;this.musicNext=0;this.lastUpdate=null;this.applyVolumes();
+    if(this.disposed||context!==this.context)return;
+    if(generation!==this.generation||!this.wantRunning){if(!this.wantRunning)await this.suspendDesired(context,this.generation);return;}
+    this.running=true;this.resumedGeneration=generation;this.musicNext=0;this.lastUpdate=null;this.applyVolumes();
+  }
+  private async suspendDesired(context:AudioContext,generation:number):Promise<void>{
+    const state=()=>context.state;if(state()==='closed'||state()==='suspended')return;
+    await context.suspend();
+    // A completed, newer user unlock may have been overtaken by this old hardware request.
+    // Do not start sound for a denied or still-pending unlock, or override a later pause/disposal.
+    const current=this.generation;
+    if(this.disposed||context!==this.context||current===generation||!this.wantRunning||!this.running||this.resumedGeneration!==current||state()!=='suspended'||this.correctingGeneration===current)return;
+    this.correctingGeneration=current;
+    try{await this.resumeDesired(context,current);}
+    catch(error){if(!this.disposed&&current===this.generation)this.running=false;throw error;}
+    finally{if(this.correctingGeneration===current)this.correctingGeneration=null;}
   }
   private initialize():void{
     const c=this.createContext();this.context=c;
@@ -417,13 +433,13 @@ export class GameAudio {
   }
   async pause():Promise<void>{
     this.cancelReplayImpactTail();
-    this.generation++;this.wantRunning=false;this.running=false;this.playbackHeld=false;this.lastControl=-1;this.bridge=undefined;this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.slipTime=0;this.stripPhase=0;this.impactUntil=0;this.nextCall=0;this.musicNext=0;this.lastUpdate=null;
-    if(!this.context)return;const time=this.context.currentTime;
+    const generation=++this.generation;this.wantRunning=false;this.running=false;this.playbackHeld=false;this.lastControl=-1;this.bridge=undefined;this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.slipTime=0;this.stripPhase=0;this.impactUntil=0;this.nextCall=0;this.musicNext=0;this.lastUpdate=null;
+    if(!this.context)return;const context=this.context,time=context.currentTime;
     this.master.gain.cancelScheduledValues(time);this.master.gain.setValueAtTime(0,time);
     for(const parameter of [...Object.values(this.voices).map(voice=>voice.gain.gain),...this.envelopes]){parameter.cancelScheduledValues(time);parameter.setValueAtTime(0,time);}
     this.engineMixGain.gain.cancelScheduledValues(time);this.engineMixGain.gain.setValueAtTime(1,time);this.intakeDepth.gain.cancelScheduledValues(time);this.intakeDepth.gain.setValueAtTime(0,time);
     for(const g of [this.bounce,this.wet]){g.gain.cancelScheduledValues(time);g.gain.setValueAtTime(0,time);}
-    this.spatial?.silence();if(this.context.state!=='closed'&&this.context.state!=='suspended')await this.context.suspend();
+    this.spatial?.silence();await this.suspendDesired(context,generation);
   }
   /** A real post-mix stream for browser waveform evidence; creating it never starts sound. */
   captureStream():MediaStream|null{

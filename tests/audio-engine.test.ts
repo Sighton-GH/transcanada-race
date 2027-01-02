@@ -78,6 +78,44 @@ describe('bounded procedural audio scheduling and lifecycle (mock graph)',()=>{
   const gainNodes=c.nodes.filter(node=>node.kind==='gain'&&!node.connections.some(target=>target instanceof NodeDouble&&target.connections.some(next=>next instanceof NodeDouble&&next.kind==='compressor')));
   expect(gainNodes.some(node=>node.gain.value===0)).toBe(true);await audio.dispose();await audio.dispose();expect(c.close).toHaveBeenCalledOnce();expect(c.track.stop).toHaveBeenCalledOnce();await expect(audio.unlock()).rejects.toThrow(/disposed/);
  });
+ it('restores the latest running intent if an earlier hardware suspend settles after a newer unlock',async()=>{
+  const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());await audio.unlock();let settle:()=>void=()=>undefined;
+  c.suspend.mockImplementationOnce(()=>new Promise(resolve=>{settle=()=>{c.state='suspended';resolve();};}));
+  const pausing=audio.pause();await audio.unlock();expect(c.state).toBe('running');settle();await pausing;
+  expect(c.state).toBe('running');expect(audio.diagnostics().running).toBe(true);expect(c.resume).toHaveBeenCalledTimes(3);await audio.dispose();
+ });
+ it('lets the already pending newer unlock complete instead of issuing a duplicate resume',async()=>{
+  const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());await audio.unlock();let suspend:()=>void=()=>undefined,resume:()=>void=()=>undefined;
+  c.suspend.mockImplementationOnce(()=>new Promise(resolve=>{suspend=()=>{c.state='suspended';resolve();};}));const pausing=audio.pause();
+  c.resume.mockImplementationOnce(()=>new Promise(resolve=>{resume=()=>{c.state='running';resolve();};}));const unlocking=audio.unlock();
+  suspend();await pausing;expect(c.resume).toHaveBeenCalledTimes(2);resume();await unlocking;expect(c.state).toBe('running');expect(audio.diagnostics().running).toBe(true);await audio.dispose();
+ });
+ it('does not let a corrective resume defeat a still-newer pause',async()=>{
+  const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());await audio.unlock();let suspend:()=>void=()=>undefined,resume:()=>void=()=>undefined;
+  c.suspend.mockImplementationOnce(()=>new Promise(resolve=>{suspend=()=>{c.state='suspended';resolve();};}));const pausing=audio.pause();await audio.unlock();
+  c.resume.mockImplementationOnce(()=>new Promise(resolve=>{resume=()=>{c.state='running';resolve();};}));suspend();
+  await vi.waitFor(()=>expect(c.resume).toHaveBeenCalledTimes(3));await audio.pause();resume();await pausing;
+  expect(c.state).toBe('suspended');expect(audio.diagnostics().running).toBe(false);await audio.dispose();
+ });
+ it('shares one corrective resume across multiple old suspends and preserves the latest volume',async()=>{
+  const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());await audio.unlock();let first:()=>void=()=>undefined,second:()=>void=()=>undefined,resume:()=>void=()=>undefined;
+  c.suspend.mockImplementationOnce(()=>new Promise(resolve=>{first=()=>{c.state='suspended';resolve();};})).mockImplementationOnce(()=>new Promise(resolve=>{second=()=>{c.state='suspended';resolve();};}));
+  const a=audio.pause(),b=audio.pause();await audio.unlock();audio.updateSettings({...defaultSettings(),master:.42});
+  c.resume.mockImplementationOnce(()=>new Promise(resolve=>{resume=()=>{c.state='running';resolve();};}));first();await vi.waitFor(()=>expect(c.resume).toHaveBeenCalledTimes(3));second();await b;expect(c.resume).toHaveBeenCalledTimes(3);
+  resume();await a;const master=c.nodes.find(node=>node.kind==='gain'&&node.connections.some(target=>target instanceof NodeDouble&&target.kind==='compressor'))!;
+  expect(c.state).toBe('running');expect(master.gain.value).toBe(.42);await audio.dispose();
+ });
+ it('does not resume an audio graph disposed while an older suspension was pending',async()=>{
+  const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());await audio.unlock();let settle:()=>void=()=>undefined;
+  c.suspend.mockImplementationOnce(()=>new Promise(resolve=>{settle=()=>resolve();}));const pausing=audio.pause();await audio.unlock();
+  await audio.dispose();settle();await pausing;expect(c.resume).toHaveBeenCalledTimes(2);expect(c.close).toHaveBeenCalledOnce();expect(audio.nodeCount).toBe(0);
+ });
+ it('does not retry a newer unlock that the browser denied',async()=>{
+  const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());await audio.unlock();let suspend:()=>void=()=>undefined;
+  c.suspend.mockImplementationOnce(()=>new Promise(resolve=>{suspend=()=>{c.state='suspended';resolve();};}));const pausing=audio.pause();
+  c.resume.mockRejectedValueOnce(new Error('Not allowed'));await expect(audio.unlock()).rejects.toThrow('Not allowed');suspend();await pausing;
+  expect(c.resume).toHaveBeenCalledTimes(2);expect(c.state).toBe('suspended');expect(audio.diagnostics().running).toBe(false);await audio.dispose();
+ });
  it('resets reused rotor playback rate and does not create a gear transient on a replay cut',async()=>{
   const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());await audio.unlock();
   const moving={...actor('moving-car'),velocity:{x:-40,y:0,z:-40}};audio.update({...frame,gear:2},scene(0,[moving]));
