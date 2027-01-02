@@ -6,18 +6,19 @@ import type {Scene} from '@babylonjs/core/scene';
 import type {WorldRoute} from '../world/route';
 import {GEOID_M} from '../world/ground-cover';
 import {farClimate} from '../world/climate';
-import {mountainColumn,mountainRow,mountainTileAt,MountainTiles} from '../world/mountain-tiles';
+import {canUnpackMountains,mountainColumn,mountainRow,mountainTileAt,MountainTiles} from '../world/mountain-tiles';
 import {localVerticalAt} from '../world/race-vertical';
 import {createLandMaterial,createLandNoise,LAND_COVER,LAND_PLACE,LandState} from './land-shader';
 import {HillForest} from './hill-forest';
 import type {SceneryLook} from './scenery-look';
 
 /** Points of the ground described before the frame may have its turn. */
-const STEP_POINTS=400;
+const STEP_POINTS=400,COVER_RETRY_MS=1000;
+interface HillsidePart {ready:Promise<void>;needsRetry():boolean;retry():Promise<boolean>;release():void}
 /** The slopes of the streamed ground away from the road, with the same look as the far mountains (land-shader.ts). */
 export class HillsideLand {
  readonly material:StandardMaterial;readonly state=new LandState();readonly forest:HillForest;
- private readonly noise:RawTexture;private readonly tiles=new MountainTiles(undefined,6);
+ private readonly noise:RawTexture;private readonly tiles=new MountainTiles(undefined,6);private disposed=false;private readonly retries=new Set<ReturnType<typeof setTimeout>>();
  constructor(private readonly scene:Scene,private readonly route:WorldRoute){
   this.noise=createLandNoise(scene);this.material=createLandMaterial(scene,'hillside',this.state,this.noise);
   // It lies on the near ground where the two meet.
@@ -25,16 +26,23 @@ export class HillsideLand {
  }
  /** Tells the hillside meshes of a tile what stands where (the map's part follows when it is read) and plants them, a few hundred points at a step: a tile has tens of thousands. Returns what lets go of it. */
  *add(meshes:readonly Mesh[],interval:readonly [number,number],key:string,planted:(mesh:Mesh)=>boolean=()=>true):Generator<void,()=>void>{
-  let clear=()=>{},held=true;const beside=hillsideDistance(this.route,interval);
-  const parts:{ready:Promise<void>;release:()=>void}[]=[];
+  let clear=()=>{},held=true,retryTimer:ReturnType<typeof setTimeout>|undefined;const beside=hillsideDistance(this.route,interval),active=()=>held&&!this.disposed;
+  const parts:HillsidePart[]=[];
   try{for(const mesh of meshes)parts.push(yield* this.describe(mesh,beside));}
   catch(error){for(const p of parts)p.release();throw error;}
-  // Trees wait for the map, which knows woods from fields.
-  void Promise.all(parts.map(p=>p.ready)).then(()=>{if(held)clear=this.forest.add(meshes.filter(planted).map(mesh=>({mesh})),key);});
-  return ()=>{held=false;for(const p of parts)p.release();clear();};
+  const plant=()=>{clear=this.forest.add(meshes.filter(mesh=>!mesh.isDisposed()&&planted(mesh)).map(mesh=>({mesh})),key);};
+  // Keep the fallback forest visible through an outage, then replace it once if real mapped cover is recovered.
+  void Promise.all(parts.map(p=>p.ready)).then(()=>{
+   if(!active())return;plant();
+   if(canUnpackMountains()&&parts.some(p=>p.needsRetry())){retryTimer=setTimeout(()=>{
+    if(retryTimer!==undefined)this.retries.delete(retryTimer);retryTimer=undefined;if(!active())return;
+    void Promise.all(parts.map(p=>p.retry())).then(changes=>{if(active()&&changes.some(Boolean)){clear();plant();}}).catch(error=>console.warn('Hillside cover retry failed',error));
+   },COVER_RETRY_MS);this.retries.add(retryTimer);}
+  }).catch(error=>console.warn('Hillside cover unavailable',error));
+  return ()=>{if(!held)return;held=false;clearTimeout(retryTimer);if(retryTimer!==undefined)this.retries.delete(retryTimer);for(const p of parts)p.release();if(!this.disposed)clear();};
  }
- private *describe(mesh:Mesh,beside:(x:number,z:number)=>number):Generator<void,{ready:Promise<void>;release:()=>void}>{
-  const positions=mesh.getVerticesData(VertexBuffer.PositionKind);if(!positions)return {ready:Promise.resolve(),release:()=>{}};
+ private *describe(mesh:Mesh,beside:(x:number,z:number)=>number):Generator<void,HillsidePart>{
+  const positions=mesh.getVerticesData(VertexBuffer.PositionKind);if(!positions)return {ready:Promise.resolve(),needsRetry:()=>false,retry:async()=>false,release:()=>{}};
   const count=positions.length/3,place=new Float32Array(count*4),cover=new Float32Array(count*4),lat=new Float64Array(count),lon=new Float64Array(count),at=mesh.position,frame=this.route.frame;
   const wanted=new Map<string,NonNullable<ReturnType<typeof mountainTileAt>>>();
   for(let v=0;v<count;v++){
@@ -45,16 +53,22 @@ export class HillsideLand {
    const tile=mountainTileAt(Math.floor(mountainColumn(g.lon))>>8,Math.floor(mountainRow(g.lat))>>8);if(tile)wanted.set(`${tile[0]}/${tile[1]}`,tile);
   }
   mesh.setVerticesData(LAND_PLACE,place,false,4);
-  const map=()=>{for(let v=0;v<count;v++){const s=this.tiles.coverAt(lat[v]!,lon[v]!);if(s)cover.set(s,v*4);}};
-  const missing=[...wanted.values()].filter(t=>!this.tiles.get(t[0],t[1]));let held=true;map();mesh.setVerticesData(LAND_COVER,cover,true,4);
-  const ready=missing.length?Promise.all(missing.map(t=>this.tiles.load(t))).then(()=>{if(held&&!mesh.isDisposed()){map();mesh.updateVerticesData(LAND_COVER,cover);}}):Promise.resolve();
-  return {ready,release:()=>{held=false;}};
+  const map=()=>{let changed=false;for(let v=0;v<count;v++){const s=this.tiles.coverAt(lat[v]!,lon[v]!);if(s){for(let c=0;c<3;c++)if(cover[v*4+c]!==Math.fround(s[c]!))changed=true;cover.set(s,v*4);}}return changed;};
+  const missing=[...wanted.values()].filter(t=>!this.tiles.get(t[0],t[1]));let held=true,failed:typeof missing=[];const active=()=>held&&!this.disposed&&!mesh.isDisposed();map();mesh.setVerticesData(LAND_COVER,cover,true,4);
+  const ready=missing.length?Promise.all(missing.map(t=>this.tiles.load(t))).then(results=>{failed=missing.filter((_,i)=>!results[i]);if(active()){map();mesh.updateVerticesData(LAND_COVER,cover);}}):Promise.resolve();
+  const retry=async()=>{
+   if(!active()||!failed.length)return false;
+   const results=await Promise.all(failed.map(t=>this.tiles.load(t)));failed=[];
+   if(!active()||!results.some(Boolean)||!map())return false;
+   mesh.updateVerticesData(LAND_COVER,cover);return true;
+  };
+  return {ready,needsRetry:()=>failed.length>0,retry,release:()=>{held=false;}};
  }
  setLook(look:SceneryLook,focus?:Readonly<{x:number;y:number;z:number}>,fallen=0){
   this.state.look=look;this.state.fallen=fallen;if(focus)this.state.up=localVerticalAt(this.route.frame,focus).up;this.forest.update();
  }
  setRoot(root:Readonly<{x:number;z:number}>){this.state.setRoot(root);}
- dispose(){this.forest.dispose();this.material.dispose();this.noise.dispose();}
+ dispose(){if(this.disposed)return;this.disposed=true;for(const timer of this.retries)clearTimeout(timer);this.retries.clear();this.forest.dispose();this.material.dispose();this.noise.dispose();}
 }
 
 /** Share one road survey across the tile. Nearby vertices usually have the same
