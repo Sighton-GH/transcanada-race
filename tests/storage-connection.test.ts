@@ -13,6 +13,48 @@ it('saving works again after the browser closed the storage connection', async (
   const results: string[] = []; for (const t of [100, 200, 300]) results.push(await s.save(snap(t)).then(() => 'saved', e => `${e.name}: ${e.message}`));
   expect(results).toEqual(['saved', 'saved', 'saved']);
 });
+it('does not reopen storage for a write still queued when that store is closed', async () => {
+  const f = new FakeIDB(); vi.stubGlobal('indexedDB', f); const store = new BrowserSaveStore(); await store.save(snap(100));
+  const opens = f.opens, queued = store.save(snap(200)); store.close();
+  await expect(queued).rejects.toMatchObject({ code: 'unavailable' });expect(f.opens).toBe(opens);
+  // A deliberate fresh operation can reconnect; the abandoned queued write never replaced the old save.
+  expect((await store.load())!.snapshot.campaign.elapsedS).toBe(100);await store.save(snap(300),{keepOthers:true});expect((await store.load())!.snapshot.campaign.elapsedS).toBe(300);
+});
+it('does not retry an authorized replacement after closing the store while its original pair was being read', async () => {
+  const f = new FakeIDB(); vi.stubGlobal('indexedDB', f); const store = new BrowserSaveStore(), other = new BrowserSaveStore(); await store.save(snap(100));
+  const raw = store as any, pair = raw.pair.bind(raw); let release:()=>void=()=>undefined, obtained:()=>void=()=>undefined;
+  const gate=new Promise<void>(resolve=>{release=resolve;}), reading=new Promise<void>(resolve=>{obtained=resolve;});
+  vi.spyOn(raw,'pair').mockImplementationOnce(async(...args:unknown[])=>{const result=await pair(...args);obtained();await gate;return result;});
+  const replacing=store.save(snap(200));try{
+   await reading;store.close();await other.save(snap(500));release();
+   await expect(replacing).rejects.toMatchObject({code:'unavailable'});expect((await other.load())!.snapshot.campaign.elapsedS).toBe(500);
+  }finally{release();}
+});
+it('accepts a committed write receipt after close without resetting a newer connection’s known save', async () => {
+  const f=new FakeIDB();vi.stubGlobal('indexedDB',f);const store=new BrowserSaveStore(),other=new BrowserSaveStore();await store.save(snap(100));
+  const db=f.connections[0],transaction=db.transaction.bind(db);let release:()=>void=()=>undefined,committed:()=>void=()=>undefined,intercept=true;
+  const gate=new Promise<void>(resolve=>{release=resolve;}),written=new Promise<void>(resolve=>{committed=resolve;});
+  db.transaction=(name:string,mode:string)=>{
+   const tx=transaction(name,mode);if(mode==='readwrite'&&intercept){intercept=false;let complete:()=>void=()=>undefined;
+    Object.defineProperty(tx,'oncomplete',{set:(handler:()=>void)=>{complete=handler;},get:()=>()=>{committed();void gate.then(complete);}});
+   }return tx;
+  };
+  const saving=store.save(snap(200));try{
+   await written;store.close();expect((await other.load())!.snapshot.campaign.elapsedS).toBe(200);await other.save(snap(500));
+   expect((await store.load())!.snapshot.campaign.elapsedS).toBe(500);release();await saving;
+   await store.save(snap(600),{keepOthers:true});expect((await other.load())!.snapshot.campaign.elapsedS).toBe(600);
+  }finally{release();}
+});
+it('does not acknowledge a save if its connection closes between decoding and acceptance',async()=>{
+  const f=new FakeIDB();vi.stubGlobal('indexedDB',f);const store=new BrowserSaveStore(),other=new BrowserSaveStore();await store.load();await other.save(snap(500));
+  expect(await store.load({},snapshot=>{store.close();return snapshot;})).toBeNull();
+  await expect(store.save(snap(100),{keepOthers:true})).rejects.toMatchObject({code:'conflict'});expect((await other.load())!.snapshot.campaign.elapsedS).toBe(500);
+});
+it('does not reopen a closed store for a file import that was still decoding',async()=>{
+  const f=new FakeIDB();vi.stubGlobal('indexedDB',f);const store=new BrowserSaveStore();await store.save(snap(100));const text=await encodeSave(snap(500)),opens=f.opens;
+  const importing=store.import(text);store.close();await expect(importing).rejects.toMatchObject({code:'unavailable'});expect(f.opens).toBe(opens);
+  expect((await store.load())!.snapshot.campaign.elapsedS).toBe(100);
+});
 it('a save from a newer version of the game is not destroyed by an older one', async () => {
   const f = new FakeIDB(); vi.stubGlobal('indexedDB', f); const s = new BrowserSaveStore(); const text = JSON.parse(await encodeSave(snap(9000))); text.version = 2; const newer = JSON.stringify(text); f.data.set('current', newer); f.data.set('backup', newer);
   const message = await s.load().then(() => 'loaded', e => e.message); await s.save(snap(0));

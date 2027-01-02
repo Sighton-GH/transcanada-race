@@ -1153,23 +1153,23 @@ export class TransCanadaGame {
   void tail.then(()=>{if(this.storeTail===tail)this.storeTail=null;});return work;
  }
  /** Never over a drive that another tab has saved since, unless the player chose to (`replaceOther`). */
- private async persist(snapshot=this.snapshot(),replaceOther=false){
-  const saved=withRecovery(snapshot,this.checkpoint);return this.queueStore(()=>this.writeSave(saved,replaceOther));
+ private async persist(snapshot?:GameSnapshot<VehicleState>,replaceOther=false){
+  this.abort.signal.throwIfAborted();const saved=withRecovery(snapshot??this.snapshot(),this.checkpoint);return this.queueStore(()=>this.writeSave(saved,replaceOther));
  }
  private async writeSave(saved:GameSnapshot<VehicleState>,replaceOther=false){
-  try{await this.store.save(saved,{keepOthers:!replaceOther});}catch(error){
-   if(error instanceof SaveError&&error.code==='conflict'){this.otherSave=true;if(this.mode==='paused'&&this.ui.modal==='pause')this.showPause();}
+  this.abort.signal.throwIfAborted();try{await this.store.save(saved,{keepOthers:!replaceOther});}catch(error){
+   if(!this.abort.signal.aborted&&error instanceof SaveError&&error.code==='conflict'){this.otherSave=true;if(this.mode==='paused'&&this.ui.modal==='pause')this.showPause();}
    throw error;
   }
-  this.otherSave=false;this.saved=saved;this.ui.setContinue(true);this.lastAutoSaveS=saved.campaign.elapsedS;
+  if(this.abort.signal.aborted)return;this.otherSave=false;this.saved=saved;this.ui.setContinue(true);this.lastAutoSaveS=saved.campaign.elapsedS;
  }
  private async keepImported(snapshot:GameSnapshot<VehicleState>){
-  const saved=structuredClone(snapshot);return this.queueStore(async()=>{try{await this.store.save(saved,{keepOthers:true});}catch(error){
+  const saved=structuredClone(snapshot);return this.queueStore(async()=>{this.abort.signal.throwIfAborted();try{await this.store.save(saved,{keepOthers:true});}catch(error){
    // Another tab saved in this very moment: the imported drive goes on, and the pause menu asks.
-   if(error instanceof SaveError&&error.code==='conflict'){this.otherSave=true;return;}
+   if(error instanceof SaveError&&error.code==='conflict'){if(!this.abort.signal.aborted)this.otherSave=true;return;}
    throw error;
   }
-  this.otherSave=false;this.saved=saved;this.ui.setContinue(true);});
+  if(!this.abort.signal.aborted){this.otherSave=false;this.saved=saved;this.ui.setContinue(true);}});
  }
  private async restore(snapshot:GameSnapshot<VehicleState>,retry=false,audioReady?:Promise<boolean>,beforeResume?:(restored:GameSnapshot<VehicleState>)=>Promise<void>){
   validateRestoreWorld(snapshot,this.route.frame);

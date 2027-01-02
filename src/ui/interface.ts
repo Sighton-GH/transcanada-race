@@ -480,7 +480,7 @@ export class GameUI {
  dismissToast(text:string){if(this.toastElement.textContent===text){clearTimeout(this.toastTimer);this.toastElement.hidden=true;}}
  /** A sound in words, on a line of its own so it never takes the place of a message. */
  private caption(text:string){this.node('#sound-caption-text').textContent=text;const line=this.node('#sound-caption');line.hidden=false;clearTimeout(this.captionTimer);this.captionTimer=window.setTimeout(()=>{line.hidden=true;},4000);}
- toast(text:string){if(text.startsWith(SOUND_CAPTION)&&!this.hud.hidden){this.caption(text.slice(SOUND_CAPTION.length).replace(/Fictional s/g,'S'));return;}clearTimeout(this.toastTimer);this.toastElement.hidden=false;this.toastElement.textContent=text;this.toastTimer=window.setTimeout(()=>this.toastElement.hidden=true,5500);}
+ toast(text:string){if(this.abort.signal.aborted)return;if(text.startsWith(SOUND_CAPTION)&&!this.hud.hidden){this.caption(text.slice(SOUND_CAPTION.length).replace(/Fictional s/g,'S'));return;}clearTimeout(this.toastTimer);this.toastElement.hidden=false;this.toastElement.textContent=text;this.toastTimer=window.setTimeout(()=>this.toastElement.hidden=true,5500);}
  /** Why the game stopped by itself, folded away, to copy for whoever looks into it (src/app/stop-report.ts). */
  private stopDetails(details?:string){return details?`<details class="stop-details"><summary>Show details</summary><pre tabindex="0">${esc(details)}</pre></details><button class="secondary stop-copy" data-copy-details>Copy details</button>`:'';}
  private wireDetails(){

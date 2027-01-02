@@ -1232,6 +1232,19 @@ describe('two tabs and one saved drive',()=>{
   const load=vi.fn(async()=>null);Object.assign(h.store,{load});
   const reading=h.call('readOtherSave');h.set('transitionBusy',true);release(true);await reading;expect(load).not.toHaveBeenCalled();
  });
+ it('does not let an old queued Save Here overwrite a new tab after game disposal',async()=>{
+  const h=runtime();vi.stubGlobal('indexedDB',new FakeIDB());const store=new BrowserSaveStore<VehicleState>(),other=new BrowserSaveStore<VehicleState>();
+  h.set('store',store);h.set('canSave',()=>true);await h.call('persist');h.game.pause();drive(h,60);
+  const save=store.save.bind(store);let release:()=>void=()=>undefined,written:()=>void=()=>undefined;
+  const gate=new Promise<void>(resolve=>{release=resolve;}),receipt=new Promise<void>(resolve=>{written=resolve;});
+  const delayed=vi.spyOn(store,'save').mockImplementationOnce(async(...args)=>{await save(...args);written();await gate;});
+  const first=h.call('persist');await receipt;drive(h,80);const replacing=h.call('action','save-here'),continued=vi.spyOn(h.game.ui,'setContinue'),newer=h.call<GameSnapshot<VehicleState>>('snapshot');newer.campaign.elapsedS=500;newer.campaign.worldUtcMs=newer.campaign.startUtcMs+500_000;
+  try{
+   await h.game.dispose();await other.save(newer);
+   release();await Promise.all([first,replacing]);expect((await other.load())!.snapshot.campaign.elapsedS).toBe(500);
+   expect(delayed).toHaveBeenCalledOnce();expect(continued).not.toHaveBeenCalled();
+  }finally{release();other.close();}
+ });
  it('continues from the menu with what another tab has saved since',async()=>{
   const h=runtime(),box=shared(h);h.set('running',true);simulationTimerControl();await h.call('action','save');h.set('mode','menu');
   const other=structuredClone(box.current!);other.campaign.elapsedS=500;other.campaign.worldUtcMs=other.campaign.startUtcMs+500_000;box.current=other;
