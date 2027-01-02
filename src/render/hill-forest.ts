@@ -110,8 +110,16 @@ export class HillForest {
  /** Plants a tile's hillside meshes; a little each frame (`update`). Returns what clears them again. */
  add(grounds:readonly Ground[],key:string):()=>void{
   let held=true;const made:Stand[]=[];
-  this.jobs.push({held:()=>held,run:this.plant(grounds,key,stand=>{stand.key=key;made.push(stand);this.stands.add(stand);this.trim(stand);this.revision++;})});
-  return ()=>{held=false;for(const s of made){this.stands.delete(s);s.mesh.dispose(false,false);this.revision++;}};
+  const job={held:()=>held,run:this.plant(grounds,key,stand=>{stand.key=key;made.push(stand);this.stands.add(stand);this.trim(stand);this.revision++;})};
+  this.jobs.push(job);
+  return ()=>{
+   if(!held)return;held=false;
+   // Minimum skips update entirely. Retire the job here, including any
+   // suspended generator's geometry, rather than keeping unloaded terrain.
+   const at=this.jobs.indexOf(job);if(at!==-1){this.jobs.splice(at,1);job.run.return();}
+   for(const s of made)if(this.stands.delete(s)){s.mesh.dispose(false,false);this.revision++;}
+   made.length=0;
+  };
  }
  update(budgetMs=2):void{
   if(this.share<=0)return;
