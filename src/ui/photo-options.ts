@@ -48,6 +48,23 @@ export function garageViews(parent:HTMLElement){
  }
  parent.prepend(controls)
 }
+/** The certificate belongs to the live arrival, not an imported or scrubbed replay.
+ * A GPU-blocked finish can still owe its first drawable live frame. */
+export class ArrivalFrameGate{
+ private arrived=false;private pending=false;
+ observe(finished:boolean,replaying:boolean):boolean{
+  if(replaying)return false;
+  if(finished&&!this.arrived)this.pending=true;
+  const clear=!finished&&this.arrived;
+  if(!finished)this.pending=false;
+  this.arrived=finished;
+  return clear;
+ }
+ capture(replaying:boolean,draw:()=>void):boolean{
+  if(replaying||!this.pending)return false;
+  draw();this.pending=false;return true;
+ }
+}
 const arrivals=new WeakMap<HTMLCanvasElement,HTMLCanvasElement>()
 export function finishPhoto(source:HTMLCanvasElement){
  const shot=document.createElement('canvas')

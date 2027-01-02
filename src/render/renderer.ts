@@ -1,7 +1,7 @@
 import {shoulderContact} from './weather';
 import {crossSection as roadEdges,UNDIVIDED_SHOULDER_M} from '../world/carriageway';
 import {Showroom} from './showroom';
-import {photoOptions,garageCamera,finishPhoto,clearArrival} from '../ui/photo-options';
+import {photoOptions,garageCamera,finishPhoto,clearArrival,ArrivalFrameGate} from '../ui/photo-options';
 import {GroundReturn,dawnMist} from './look/daylight';
 import {SeatMotion} from "../vehicles/handling";
 import {winches} from "./car-winch";
@@ -526,7 +526,7 @@ export class GameRenderer {
   const player=this.player;player.root.position.set(state.position.x-this.origin.x,state.position.y-this.origin.y,state.position.z-this.origin.z);const pose=rotation??state.rotation,playerTurn=player.root.rotationQuaternion??new Quaternion();if(pose)playerTurn.set(pose.x,pose.y,pose.z,pose.w);else Quaternion.RotationYawPitchRollToRef(state.heading,0,0,playerTurn);player.root.rotationQuaternion=playerTurn;
   const forward=new Vector3(Math.sin(state.heading),0,Math.cos(state.heading)),pos=player.root.position;{const before=this.look.zoom.seat;this.look.update(dt,state.speedMps,this.settings.reducedMotion);if(this.look.zoom.seat!==before)this.applyFov();}
   if(this.mode==="cockpit"&&this.settings.cameraShake&&!this.settings.reducedMotion)this.seatMotion.step(getVehicleDefinition(state.definitionId).massKg,state.lateralAccelerationMps2,state.accelerationMps2,dt);else this.seatMotion.reset();
-  {const arrived=campaign.status==='finished';if(arrived&&!this.arrived)this.arrivalPending=true;if(!arrived){if(this.arrived)clearArrival(this.canvas);this.arrivalPending=false;}this.arrived=arrived;}
+  if(this.arrival.observe(campaign.status==='finished',!!this.replayFrame))clearArrival(this.canvas);
   this.letOrbitOut();
   this.showroom.show(this.garageView&&this.mode==='menu',player,this.playerDefinition,this.orbit);
   if(this.mode==='menu'){
@@ -706,8 +706,7 @@ export class GameRenderer {
  private pavementLeft=0;
  private pavementRight=0;
  private gravelWake=false;
- private arrivalPending=false
- private arrived=false
+ private readonly arrival=new ArrivalFrameGate()
  private readonly groundReturn=new GroundReturn()
  private heightProbe=(lat:number,lon:number)=>this.atmosphere.landHeight(lat,lon);
  private tailShare(){const picture=this.scene.imageProcessingConfiguration;return tailShare(picture.exposure,picture.applyByPostProcess);}
@@ -744,11 +743,10 @@ export class GameRenderer {
  render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;this.checkDisplay();if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;this.adaptive.prepared=this.preparedTier;if(this.levelDue&&this.adaptive.needsWhole(nowS)&&this.onLevelNeeded){this.onLevelNeeded();return false;}if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.adaptive.tier!==this.autoTier){this.setLevelWhileDriving();this.onLevelChange?.();}else if(!this.settings.resolutionLines&&Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}
   this.post.focus(this.mode==='photo'?photoOptions.focus:0,photoOptions.lens);
   this.applyVisualUpdates();this.post.beginFrame(frameMs/1000,this.weatherRain,this.sprayers.length);this.drawFrame();
-  if(this.arrivalPending){
+  this.arrival.capture(!!this.replayFrame,()=>{
    const photo=finishPhoto(this.canvas),shot=document.getElementById('arrival-frame')
    if(shot instanceof HTMLCanvasElement)shot.getContext('2d')?.drawImage(photo,0,0,shot.width,shot.height)
-   this.arrivalPending=false
-  }
+  })
   this.frameQueue?.submittedFrame();if(this.settings.quality==='Auto')this.load.submitted(startedMs);if(this.captureRequested){this.captureRequested=false;this.canvas.toBlob(blob=>{if(!blob||this.disposed)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`transcanada-race-${Date.now()}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);},'image/png');}return true;}
  capturePhoto(){this.captureRequested=true;}
  private traceSnapshot(){
