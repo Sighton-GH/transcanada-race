@@ -7,6 +7,7 @@ import { WorldRoute } from '../src/world/route';
 import type { WorldManifest } from '../src/world/route';
 import { geodesicDistance } from '../src/world/geodesy';
 import { createCampaign } from '../src/race/campaign';
+import type { Surroundings } from '../src/race/surroundings';
 import { ReplayRecorder, type ReplayData } from '../src/race/replay';
 import { decodeReplayFile, MAX_REPLAY_FILE_BYTES } from '../src/race/replay-file';
 import { Blob as NodeBlob } from 'node:buffer';
@@ -733,6 +734,55 @@ describe('portable replay controller integration',()=>{
   expect(h.renderer.update.mock.lastCall?.[0].definitionId).toBe('aurora-e');expect(h.call<GameSnapshot<VehicleState>>('snapshot')).toEqual(before);
   await h.call('action','replay-exit');expect(h.get('mode')).toBe('paused');expect(h.renderer.setCar.mock.lastCall?.[0].id).toBe('atlas-v16');
   expect(h.renderer.setReplayFrame).toHaveBeenLastCalledWith(null);expect(h.call<GameSnapshot<VehicleState>>('snapshot')).toEqual(before);expect(h.store.save).not.toHaveBeenCalled();
+ });
+
+ function replayDamageFixture(h:ReturnType<typeof runtime>) {
+  const scene=(at:number,wallX?:number):Surroundings=>({at,walls:wallX===undefined?[]:[{x:wallX,y:1,z:2,nx:1,nz:0,dv:12}],trees:[],land:[],props:[]});
+  const live=scene(9,90);
+  let current:Surroundings=structuredClone(live);
+  const snapshot=vi.fn(()=>structuredClone(current)),restore=vi.fn((s:Surroundings|undefined)=>{current=structuredClone(s??scene(0));});
+  Object.assign(h.get('physics') as object,{surroundings:snapshot,restoreSurroundings:restore});
+  const prepare=vi.fn(),update=vi.fn();
+  h.set('sceneSolids',{prepareRestore:prepare,update,clear:vi.fn()});
+  return {scene,live,snapshot,restore,prepare,update,current:()=>current};
+ }
+ it('switches same-timestamp replay scenery and restores the original live damage only on exit',async()=>{
+  const h=runtime(),a=recording(h),b=structuredClone(a),f=replayDamageFixture(h);
+  a.frames[0]!.surroundings=f.scene(0,11);b.frames[0]!.surroundings=f.scene(0,22);
+  await h.call('change',{target:inputFor(a).input});
+  expect(f.current().walls[0]!.x).toBe(11);
+  await h.call('change',{target:inputFor(b).input});
+  expect(f.current().walls[0]!.x).toBe(22);
+  expect(f.snapshot).toHaveBeenCalledOnce();
+  expect(f.prepare).toHaveBeenCalledTimes(2);
+  expect(f.update).toHaveBeenCalledTimes(2);
+  await h.call('action','replay-exit');
+  expect(f.current()).toEqual(f.live);
+  expect(f.restore).toHaveBeenLastCalledWith(f.live,true);
+ });
+ it('starts a recording without scenery snapshots clean instead of leaking the paused drive',async()=>{
+  const h=runtime(),data=recording(h),f=replayDamageFixture(h);
+  for(const frame of data.frames)delete frame.surroundings;
+  await h.call('change',{target:inputFor(data).input});
+  expect(f.current().walls).toEqual([]);
+  h.call('renderReplay',0,.5);
+  expect(f.restore).toHaveBeenCalledTimes(1);
+  await h.call('action','replay-exit');
+  expect(f.current()).toEqual(f.live);
+ });
+ it('seeks before the first recorded scenery without retaining future damage or rebuilding every frame',async()=>{
+  const h=runtime(),data=recording(h),f=replayDamageFixture(h);
+  delete data.frames[0]!.surroundings;
+  data.frames[1]!.surroundings=f.scene(1,33);
+  await h.call('change',{target:inputFor(data).input});
+  h.call('renderReplay',0,1);
+  expect(f.current().walls[0]!.x).toBe(33);
+  h.call('renderReplay',0,0);
+  expect(f.current().walls).toEqual([]);
+  h.call('renderReplay',0,.5);
+  expect(f.restore).toHaveBeenCalledTimes(3);
+  await h.call('action','replay-exit');
+  expect(f.current()).toEqual(f.live);
  });
  for(const invalid of ['world','player-model','missing-player','changed-identity','unknown-npc','progress','short-recording'] as const)it(`rejects ${invalid} before replacing the scene or paused drive`,async()=>{
   const h=runtime(),data=recording(h),before=h.call<GameSnapshot<VehicleState>>('snapshot');

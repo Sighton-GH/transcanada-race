@@ -672,7 +672,8 @@ export class TransCanadaGame {
  private damageTime=-10;
  private damageSeen='';
  private beforeReplayDamage?:import('../race/surroundings').Surroundings;
- private damageCursor=-1;
+ // undefined: new recording; null: no recorded roadside damage; number: last applied snapshot.
+ private damageCursor:number|null|undefined;
  private recordReplayFrame(input:VehicleInput){
   const pose=(id:string,vehicle:VehicleState):ReplayVehicle=>({id,carId:vehicle.definitionId,x:vehicle.position.x,y:vehicle.position.y,z:vehicle.position.z,heading:vehicle.heading,speedMps:vehicle.speedMps,steer:vehicle.steeringAngleRad,wheelAngle:vehicle.wheels.frontLeft.angleRad,damage:vehicle.damage.body,paint:vehicle.cosmetics.paint,presentation:captureVehiclePresentation(vehicle),...recordRoadFilm(vehicle.film),...replayDestruction(vehicle),...(vehicle.rotation?{rotation:{...vehicle.rotation}}:{}),wheels:Object.fromEntries(Object.entries(vehicle.wheels).map(([key,wheel])=>[key,{angleRad:wheel.angleRad,compressionM:wheel.compressionM,angularSpeedRad:wheel.angularSpeedRad}])),velocity:vehicleAudioVelocity(vehicle),sound:vehicleSound(vehicle,id==='player'?input.throttle:undefined)});
   const rivals=this.campaign.rivals.filter(rival=>this.physicalAgents.states.has(rival.id)&&Math.abs(rival.progressM-this.campaign.progressM)<600&&rival.status!=='queued').map(rival=>pose(rival.id,rival.vehicle));
@@ -811,12 +812,12 @@ export class TransCanadaGame {
   this.replayTime=at;
   const vehicle=replayVehicleState(player);
   const campaign={...this.campaign,elapsedS:frame.timeS,worldUtcMs:frame.worldUtcMs,weather:frame.weather,progressM:frame.progressM,season:frame.season??'summer',scenery:frame.scenery,sceneryNow:undefined,seasonNow:undefined,roadScenes:frame.roadScenes,timeOfDay:frame.skyUtcMs===undefined?undefined:{mode:'day' as const,utcMs:frame.skyUtcMs,atS:frame.timeS}};
-  const damage=frame.surroundings;
-  if(damage&&damage.at!==this.damageCursor){
+  const damage=frame.surroundings,damageAt=damage?.at??null;
+  if(damageAt!==this.damageCursor){
    this.beforeReplayDamage??=this.physics.surroundings(this.campaign.elapsedS);
    this.sceneSolids?.prepareRestore(frame.roadScenes);
-   this.damageCursor=damage.at;this.physics.restoreSurroundings(damage,true);
-   this.sceneSolids?.update(frame.roadScenes,frame.progressM);
+   this.physics.restoreSurroundings(damage,true);
+   this.sceneSolids?.update(frame.roadScenes,frame.progressM);this.damageCursor=damageAt;
   }
   this.renderer.setReplayFrame(frame);this.renderer.update(vehicle,campaign,dt,player.rotation);
   if(this.replayPlaying){const def=getVehicleDefinition(player.carId),sound=replayVehicleSound(player),scene=this.audioScenes.replay(frame,this.audioListener(player));this.audio.update({speedMps:player.speedMps,rpm:sound.rpm,redline:def.redlineRpm,throttle:sound.load,slip:sound.slip,nitro:sound.nitro,electric:def.propulsion==='electric',cylinders:def.cylinders,hybrid:def.propulsion==='hybrid',singleSpeed:def.gearRatios.length===1,crackle:def.turbocharged&&def.cylinders>=8,turbo:def.turbocharged?sound.turbo:0,gear:sound.gear,rain:rainOf(campaign),pursuit:(frame.pursuitHeat??0)/100,cockpit:this.renderer.cameraMode==='cockpit',...roadAudio(this.route,frame.progressM,player,def,campaign,this.renderer.world.trainM),timeS:frame.timeS},scene);this.audioCaptions(scene);}
@@ -827,7 +828,7 @@ export class TransCanadaGame {
  private restoreReplayVisual(){
   if(this.beforeReplayDamage){
    this.sceneSolids?.prepareRestore(this.campaign.roadScenes);
-   this.physics.restoreSurroundings(this.beforeReplayDamage,true);this.syncRoadScenes();this.beforeReplayDamage=undefined;this.damageCursor=-1}
+   this.physics.restoreSurroundings(this.beforeReplayDamage,true);this.syncRoadScenes();this.beforeReplayDamage=undefined;this.damageCursor=undefined}
   if(this.replayVisualCarId&&this.replayVisualCarId!==this.vehicle.definitionId)this.renderer.setCar(getVehicleDefinition(this.vehicle.definitionId));this.replayVisualCarId=null;}
  private async openReplay(data:ReplayData){
   if(this.replayExiting)return false;
@@ -842,6 +843,7 @@ export class TransCanadaGame {
   const generation=++this.lifecycle;this.clearTransientInput();this.replayPlaying=false;this.stopSimulation();this.input.setEnabled(false);setPaused(this.campaign,true);await this.audio.pause();if(generation!==this.lifecycle)return false;
   this.replayRoadFailure=null;await this.loadReplayRoad(data.frames[0]!.progressM,0);if(generation!==this.lifecycle)return false;
   const currentVisual=this.replayVisualCarId??this.vehicle.definitionId;if(currentVisual!==playerId)this.renderer.setCar(getVehicleDefinition(playerId));this.replayVisualCarId=playerId;
+  this.damageCursor=undefined; // another file may use the same snapshot times
   this.replay=data;this.mode='replay';this.ui.setMode('replay');this.renderer.setCamera('replay');this.audioScenes?.reset();this.lastAudioCaption='';this.nextAudioCaptionS=0;
   this.replayTime=data.frames[0]!.timeS;this.ui.replay(this.replayTime,data.frames.at(-1)!.timeS,this.replayTime);this.renderReplay(0);return true;
  }
