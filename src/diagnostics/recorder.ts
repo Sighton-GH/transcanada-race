@@ -71,6 +71,12 @@ export class Recorder {
     if(this.worker!==worker)return;this.worker=undefined;worker.onmessage=worker.onerror=null;
     try{worker.terminate();}catch{/* The browser has already retired it. */}
   }
+  /** Optional diagnostics must fail closed, never throw into driving or save actions. */
+  private send(message:unknown):boolean{
+    const worker=this.worker;if(!worker)return false;
+    try{worker.postMessage(message);return true;}
+    catch{this.retire(worker);this.stop(false);if(!this.signal.aborted)this.notify('Diagnostics worker unavailable.');return false;}
+  }
   private open(){
     if(this.signal.aborted)return;
     if(this.worker)return this.worker;
@@ -105,6 +111,7 @@ export class Recorder {
     this.show();document.body.append(this.badge);
     events.record=this.eventSink;
     this.event('start',{browser:navigator.userAgent,screen:[screen.width,screen.height,devicePixelRatio]});
+    if(!this.active)return;
     if(typeof PerformanceObserver!=='undefined'){
       this.observer=new PerformanceObserver(list=>{
         for(const entry of list.getEntries() as PerformanceResourceTiming[]){
@@ -115,23 +122,22 @@ export class Recorder {
     }
   }
   private stop(flush=true){
-    if(flush)this.flush();else this.used=0;this.active=false;this.badge?.remove();this.observer?.disconnect();
+    if(flush)this.flush();else this.used=0;this.active=false;this.badge?.remove();this.badge=undefined;this.observer?.disconnect();this.observer=undefined;
     this.detach?.();this.engine=undefined;this.detach=undefined;
     this.rows=new Float64Array(0);this.previous=this.pressed=0;this.mark=false;this.context='';this.nextFlush=this.shaders=0;
     if(events.record===this.eventSink)delete events.record;
   }
   event(event:string,value?:unknown){
-    if(this.active)this.worker?.postMessage({at:Date.now(),event,value});
+    if(this.active)this.send({at:Date.now(),event,value});
   }
   /** `details`: what Show details in the pause menu says, where the drive stopped by itself. */
   pause(reason:string,details?:string){
     this.event('pause',reason);if(details)this.event('stop',details);this.flush();this.previous=this.pressed=0;this.mark=false;
   }
   private flush(){
-    if(this.used)this.worker?.postMessage({rows:this.rows,used:this.used});
-    this.used=0;
+    const used=this.used;this.used=0;return !used||this.send({rows:this.rows,used});
   }
-  save(){this.flush();this.open()?.postMessage('save');}
+  save(){if(this.flush()&&this.open())this.send('save');}
   private attach(r:GameRenderer){
     this.detach?.();
     const engine:Timers=this.engine=r.engine;
@@ -141,7 +147,6 @@ export class Recorder {
       if(r.api==='WebGPU')engine.enableGPUTimingMeasurements=true;
       else engine.captureGPUFrameTime(true);
     }
-    this.event('renderer',{api:r.api,adapter:engine.getInfo?.(),timer});
     this.detach=()=>{
       engine.onBeforeShaderCompilationObservable.remove(shader);
       if(timer&&!engine.isDisposed){
@@ -149,11 +154,12 @@ export class Recorder {
         else engine.captureGPUFrameTime(false);
       }
     };
+    this.event('renderer',{api:r.api,adapter:engine.getInfo?.(),timer});
   }
   sample(t:FrameSample,r:GameRenderer,c:CampaignState,speed:number,settings:Settings,hz:number,release:string){
-    const begin=performance.now();
+    if(!this.active)return;const begin=performance.now();
     if(this.engine!==r.engine)this.attach(r);
-    const e=this.engine!,now=Date.now(),a=this.rows;
+    if(!this.active)return;const e=this.engine!,now=Date.now(),a=this.rows;
     if(this.lastPolice!==c.pursuit.stage||this.lastView!==r.cameraMode){
       this.lastPolice=c.pursuit.stage;this.lastView=r.cameraMode;
       this.nextFlush=0;
@@ -161,8 +167,8 @@ export class Recorder {
     if(now>=this.nextFlush){
       const context=JSON.stringify({release,settings,seed:c.seed,mode:c.mode,car:c.carId,season:c.season,weather:c.weather.kind,time:c.timeOfDay,view:r.cameraMode,police:c.pursuit.stage,size:[e.getRenderWidth(),e.getRenderHeight()]});
       if(context!==this.context){this.context=context;this.event('context',JSON.parse(context));}
-      this.nextFlush=now+1000;
-      this.flush();
+      if(!this.active)return;this.nextFlush=now+1000;
+      this.flush();if(!this.active)return;
     }
     let i=this.used;
     a[i++]=now;a[i++]=this.previous?t.atMs-this.previous:0;this.previous=t.atMs;
@@ -183,8 +189,7 @@ export class Recorder {
       const canvas=document.createElement('canvas');canvas.width=MARK_WIDTH;canvas.height=Math.round(MARK_WIDTH*r.canvas.height/Math.max(1,r.canvas.width));
       let image='';
       try{canvas.getContext('2d')?.drawImage(r.canvas,0,0,canvas.width,canvas.height);image=canvas.toDataURL('image/jpeg',.65);}catch{/* Keep the trace even if readback is blocked. */}
-      this.worker?.postMessage({at:now,event:'mark',metres:c.progressM,image});
-      this.notify('Moment marked.');
+      if(this.send({at:now,event:'mark',metres:c.progressM,image}))this.notify('Moment marked.');
     }
   }
 }
