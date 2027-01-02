@@ -1,5 +1,10 @@
 # Development status
 
+## Reject saves with spin outside the solver’s numeric representation (G06, G12)
+
+- A checksum-valid player or rival save could contain a finite JavaScript angular velocity (for example `1e100`) that Rapier converts to Infinity in its float32 body state. The new source validator rejects values that overflow at that boundary before a drive can be installed or persisted; ordinary recorded spin and legacy saves without it are unchanged.
+- `tests/runtime-save-angular.test.ts` reproduced two failures on f5acc6d3 (including Infinity in the actual Rapier body); the corrected source passed the 3 new tests and all 10 existing storage tests. Full release validation and real browser import evidence are still separate gates.
+
 
 
 

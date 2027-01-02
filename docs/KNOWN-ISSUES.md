@@ -2,6 +2,10 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Save body-spin overflow (1 January 2027; G06, G12)
+
+- A checksum-valid save with a finite angular velocity beyond float32 range entered Rapier as Infinity. Now: invalid player/rival spin is rejected before restoring or writing the snapshot. Actual Rapier boundary regression and ordinary/legacy spin tests pass on the local correction; browser and full candidate validation remain pending. No migration of valid saves is required.
+
 ## Roadside visual artifacts and interchange transitions (2 January 2027; G03, G15, G23, G29)
 
 - The dense-planting budget failure is addressed by an essential visible-card reserve, not by removing physics collisions. Source-backed tests confirm protected trees at several locations; further screenshots, moving-camera LOD transitions, partial foliage silhouettes and hardware performance remain under audit.
