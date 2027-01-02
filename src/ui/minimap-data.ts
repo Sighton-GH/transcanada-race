@@ -6,6 +6,7 @@
  */
 import { readBoundedBytes } from '../world/bounded-bytes';
 import { sha256 } from '../world/route';
+import { stallLimited } from '../world/stall-limited';
 
 export interface MapAssetDescriptor {
   url: string; sha256: string; bytes: number;
@@ -123,11 +124,13 @@ export function insideRings(rings: readonly Float32Array[], x: number, y: number
 }
 
 /** Loads and verifies the packaged map (src/ui/generated/highway-1-map.ts names it). */
-export async function loadMinimapData({ url, bytes, sha256: sum }: MapAssetDescriptor, fetcher: typeof fetch = fetch): Promise<MinimapData> {
+export async function loadMinimapData({ url, bytes, sha256: sum }: MapAssetDescriptor, fetcher: typeof fetch = fetch, signal?: AbortSignal): Promise<MinimapData> {
   // Not fetchVerifiedJson: that takes world packages only, and the map lies beside them, under /map/.
   if (!/^\/map\/[a-z0-9-]+\.json$/.test(url)) throw new Error('Invalid map address');
-  const answer = await fetcher(url); if (!answer.ok || !answer.body) throw new Error(`Map data unavailable (${answer.status})`);
-  const data = await readBoundedBytes(answer.body, bytes); if (await sha256(data.buffer) !== sum) throw new Error('Map data does not match its published sum');
+  const answer = await stallLimited(fetcher)(url, { signal, redirect: 'error', mode: 'same-origin' });
+  if (!answer.ok || !answer.body) { void answer.body?.cancel().catch(() => undefined); throw new Error(`Map data unavailable (${answer.status})`); }
+  const data = await readBoundedBytes(answer.body, bytes, signal); if (await sha256(data.buffer) !== sum) throw new Error('Map data does not match its published sum');
+  signal?.throwIfAborted();
   return new MinimapData(JSON.parse(new TextDecoder().decode(data)) as RawMap);
 }
 

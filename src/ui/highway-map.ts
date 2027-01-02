@@ -68,7 +68,15 @@ export class HighwayMap {
   private start = { x: 0, y: 0 };
   /** The place that is picked, metres along the road. */
   get placeM(): number { return this.atM; }
-  setData(data: MinimapData): void { this.map.setData(data); this.namePlaces(); this.wholeRoad(); }
+  setData(data: MinimapData): void {
+    if (!this.shown) return;
+    const whole = !this.width || this.view.radiusM >= this.widest() * .98, centre = this.map.mapGeo(this.view.x, this.view.y);
+    this.map.setData(data); this.namePlaces();
+    if (whole) { this.wholeRoad(); return; }
+    // The packaged map can use a slightly different plane; keep the geographic point and zoom the player chose.
+    [this.view.x,this.view.y] = this.map.mapXY(...centre);
+    this.view.radiusM = Math.min(this.widest(),Math.max(NEAREST_M,this.view.radiusM)); this.keepInReach(); this.options.zoomed?.(this.view.radiusM); this.redraw();
+  }
   private namePlaces(): void { this.view.places = this.options.places.flatMap(place => { const at = this.map.routeAt(place.atM); return at ? [{ name: place.name, x: at.x, y: at.y }] : []; }); }
   private resize(): void {
     if (!this.shown) return;

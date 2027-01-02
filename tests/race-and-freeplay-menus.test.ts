@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCampaign } from '../src/race';
 import { GameUI } from '../src/ui/interface';
 import { HighwayMap } from '../src/ui/highway-map';
+import { Minimap } from '../src/ui/minimap';
+import { HIGHWAY_1_MAP } from '../src/ui/generated/highway-1-map';
+import { fileFetch } from '../scripts/satellite-map.mjs';
 import { adjustControl } from '../src/ui/gamepad-menu';
 import { nearestPlace, raceFinish, racePlaces, RACE_SECTIONS } from '../src/race/legs';
 import { JUMP_FINISH_ROOM_M } from '../src/race/jump';
@@ -121,6 +124,58 @@ describe('the map to go on from', () => {
       minimap.mapData = {}; release(); await mapLoad; await Promise.resolve(); for (const frame of pendingFrames) frame(10);
       expect(press).not.toHaveBeenCalled(); expect(pick).not.toHaveBeenCalled(); expect(setData).not.toHaveBeenCalled(); expect(focus).not.toHaveBeenCalled();
     } finally { release(); vi.unstubAllGlobals(); }
+  });
+  function withVectorMap(){
+    vi.stubGlobal('Path2D',class{});vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype,'getBoundingClientRect').mockReturnValue({left:0,top:0,right:800,bottom:400,width:800,height:400,x:0,y:0,toJSON:()=>undefined});
+    vi.spyOn(globalThis,'requestAnimationFrame').mockReturnValue(1);
+    const minimap=new Minimap(document.createElement('canvas'));minimap.setRoute(points,finish.chainageM);Reflect.set(ui,'minimap',minimap);
+    const load=()=>(Reflect.get(ui,'loadMap') as ()=>void).call(ui),pending=()=>Reflect.get(ui,'mapLoad') as Promise<void>|null;
+    return {minimap,load,pending};
+  }
+  it('retries a failed packaged vector map with backoff and updates only the open map without resetting its zoom',async()=>{
+    const {minimap,load,pending}=withVectorMap();vi.useFakeTimers();let requests=0;
+    const fetcher=vi.fn(async()=>{requests++;return requests<3?new Response(null,{status:503}):fileFetch(HIGHWAY_1_MAP.url);});vi.stubGlobal('fetch',fetcher);
+    try{
+      load();await pending();expect(minimap.mapData).toBeNull();expect(fetcher).toHaveBeenCalledOnce();
+      open();const old=Reflect.get(ui,'highwayMap') as HighwayMap,oldSet=vi.spyOn(old,'setData');ui.closeModal();open();
+      const current=Reflect.get(ui,'highwayMap') as HighwayMap,currentSet=vi.spyOn(current,'setData');current.zoom(4);const radius=current.radiusM,selected=current.placeM;
+      const view=Reflect.get(current,'view') as {x:number;y:number},detail=Reflect.get(current,'map') as Minimap,centre=detail.mapGeo(view.x,view.y);
+      await vi.advanceTimersByTimeAsync(4999);expect(fetcher).toHaveBeenCalledTimes(1);await vi.advanceTimersByTimeAsync(1);await pending();expect(fetcher).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(9999);expect(fetcher).toHaveBeenCalledTimes(2);await vi.advanceTimersByTimeAsync(1);await pending();expect(fetcher).toHaveBeenCalledTimes(3);
+      expect(minimap.mapData!.roadCount).toBe(HIGHWAY_1_MAP.counts.roads);expect(currentSet).toHaveBeenCalledOnce();expect(oldSet).not.toHaveBeenCalled();
+      expect(current.radiusM).toBeCloseTo(radius,6);expect(current.placeM).toBe(selected);detail.mapGeo(view.x,view.y).forEach((value,i)=>expect(value).toBeCloseTo(centre[i]!,8));
+      await vi.advanceTimersByTimeAsync(120_000);expect(fetcher).toHaveBeenCalledTimes(3);
+    }finally{ui.dispose();vi.useRealTimers();vi.unstubAllGlobals();}
+  });
+  it('cancels a stalled vector map fetch on UI disposal without retrying or installing a late result',async()=>{
+    const {minimap,load,pending}=withVectorMap();vi.useFakeTimers();let resolve:(response:Response)=>void=()=>undefined;
+    const fetcher=vi.fn((_url:RequestInfo|URL,_init?:RequestInit)=>new Promise<Response>(done=>{resolve=done;}));vi.stubGlobal('fetch',fetcher);
+    try{
+      load();const request=pending()!;let settled=false;void request.then(()=>{settled=true;});expect(fetcher).toHaveBeenCalledOnce();ui.dispose();
+      await vi.advanceTimersByTimeAsync(0);expect(fetcher.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);expect(settled).toBe(true);
+      resolve(await fileFetch(HIGHWAY_1_MAP.url));await vi.advanceTimersByTimeAsync(120_000);expect(fetcher).toHaveBeenCalledOnce();expect(minimap.mapData).toBeNull();
+    }finally{resolve(new Response(null,{status:503}));ui.dispose();vi.useRealTimers();vi.unstubAllGlobals();}
+  });
+  it('gives up on a silent vector map fetch and retries successfully without a page reload',async()=>{
+    const {minimap,load,pending}=withVectorMap();vi.useFakeTimers();let release:(response:Response)=>void=()=>undefined,requests=0;
+    const fetcher=vi.fn((_url:RequestInfo|URL,_init?:RequestInit)=>++requests===1?new Promise<Response>(resolve=>{release=resolve;}):fileFetch(HIGHWAY_1_MAP.url));vi.stubGlobal('fetch',fetcher);
+    try{
+      load();const first=pending()!;await vi.advanceTimersByTimeAsync(20_001);await first;expect(fetcher.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);expect(minimap.mapData).toBeNull();
+      await vi.advanceTimersByTimeAsync(5000);await pending();expect(requests).toBe(2);expect(minimap.mapData!.roadCount).toBe(HIGHWAY_1_MAP.counts.roads);
+      release(await fileFetch(HIGHWAY_1_MAP.url));await vi.advanceTimersByTimeAsync(0);expect(requests).toBe(2);
+    }finally{release(new Response(null,{status:503}));ui.dispose();vi.useRealTimers();vi.unstubAllGlobals();}
+  });
+  it('caps repeated vector retries, then stops them when the UI is disposed',async()=>{
+    const {load,pending}=withVectorMap();vi.useFakeTimers();const fetcher=vi.fn(async()=>new Response(null,{status:503}));vi.stubGlobal('fetch',fetcher);
+    try{
+      load();await pending();let attempts=1;
+      for(const delay of [5000,10000,20000,40000,60000,60000]){
+        await vi.advanceTimersByTimeAsync(delay-1);expect(fetcher).toHaveBeenCalledTimes(attempts);
+        await vi.advanceTimersByTimeAsync(1);await pending();expect(fetcher).toHaveBeenCalledTimes(++attempts);
+      }
+      ui.dispose();await vi.advanceTimersByTimeAsync(180_000);expect(fetcher).toHaveBeenCalledTimes(attempts);
+    }finally{ui.dispose();vi.useRealTimers();vi.unstubAllGlobals();}
   });
   it('draws the picked town above the pin, clear of its 26-unit head', () => {
     const { element, map } = make(), pen = element.getContext('2d')!;

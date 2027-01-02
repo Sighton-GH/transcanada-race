@@ -69,6 +69,7 @@ const SOUND_CAPTION='[Sound] ';
 const DRIVE_KEYS_S=30;
 /** How long the keys along the bottom stay up after the mouse last moved, and at the start of a drive. */
 const AWAKE_MS=4000,AWAKE_START_MS=9000;
+const MAP_DATA_RETRY_MS=5000,MAP_DATA_RETRY_MAX_MS=60_000;
 /** Sections of the settings; the keyboard has a dialog of its own behind the same tabs. */
 const SETTINGS_TABS=[['graphics','Graphics'],['sound','Sound'],['driving','Driving help'],['comfort','Text and comfort'],['pad','Controller and touch'],['keys','Keyboard']] as const;
 const GARAGE_TABS=[['cars','Cars'],['paint','Paint and wheels'],['tuning','Tuning']] as const;
@@ -90,7 +91,7 @@ function focusKey(element:Element|null):string|null{
 const NO_3D_GRAPHICS=/WebGL ?2? (is unavailable|not supported)|(unable|failed) to (create|initialize) (a )?WebGL/i;
 export class GameUI {
  canvas:HTMLCanvasElement;private app:HTMLElement;private menu:HTMLElement;private hud:HTMLElement;private overlay:HTMLElement;private toastElement:HTMLElement;private toastTimer=0;
- private abort=new AbortController();private previousFocus:HTMLElement|null=null;private minimap:Minimap|null=null;private mapCostMs=0;private mapEveryMs=33;private mapZoom:MinimapZoom='near';private lastMap=0;private mapLoad:Promise<void>|null=null;private readonly places=new PlaceTracker();private currentArea:MapArea|null=null;private signTimer=0;private mapKeyFree=true;
+ private abort=new AbortController();private previousFocus:HTMLElement|null=null;private minimap:Minimap|null=null;private mapCostMs=0;private mapEveryMs=33;private mapZoom:MinimapZoom='near';private lastMap=0;private mapLoad:Promise<void>|null=null;private mapRetryTimer=0;private mapRetryMs=MAP_DATA_RETRY_MS;private readonly places=new PlaceTracker();private currentArea:MapArea|null=null;private signTimer=0;private mapKeyFree=true;
  /** World actors for police markers on the corner map; set by the game. */
  mapTraffic:(()=>Iterable<MapTrafficActor>)|null=null;
  /** Horseshoe Bay longitude, used until a route is loaded. */
@@ -238,8 +239,18 @@ export class GameUI {
  cycleMapZoom(){this.mapZoom=MINIMAP_ZOOMS[(MINIMAP_ZOOMS.indexOf(this.mapZoom)+1)%MINIMAP_ZOOMS.length]!;this.lastMap=0;try{localStorage.setItem('tcr-minimap-zoom',this.mapZoom);}catch{/* storage unavailable */}}
  get minimapZoom(){return this.mapZoom;}
  private loadMap(){
-  if(this.mapLoad||!this.minimap)return;
-  this.mapLoad=loadMinimapData(HIGHWAY_1_MAP).then(data=>{if(!this.abort.signal.aborted){this.minimap?.setData(data);this.lastMap=0;}}).catch((error:unknown)=>{if(!this.abort.signal.aborted)console.warn('The map has no towns and side roads',error);});
+  const map=this.minimap,signal=this.abort.signal;if(signal.aborted||this.mapLoad||this.mapRetryTimer||!map||map.mapData)return;
+  const current=()=>!signal.aborted&&this.minimap===map;
+  const loading:Promise<void>=loadMinimapData(HIGHWAY_1_MAP,fetch,signal).then(data=>{
+   if(!current())return;map.setData(data);this.lastMap=0;this.mapRetryMs=MAP_DATA_RETRY_MS;
+   // The dialog opened during a failure or retry may not be the one that was originally waiting.
+   this.highwayMap?.setData(data);
+  }).catch((error:unknown)=>{
+   if(!current())return;console.warn('The map has no towns and side roads yet',error);
+   const delay=this.mapRetryMs;this.mapRetryMs=Math.min(MAP_DATA_RETRY_MAX_MS,delay*2);
+   this.mapRetryTimer=window.setTimeout(()=>{this.mapRetryTimer=0;this.loadMap();},delay);
+  }).finally(()=>{if(this.mapLoad===loading)this.mapLoad=null;});
+  this.mapLoad=loading;
  }
  /** Draws the corner map (up to 30 times a second, less often where drawing it takes long: it gets a twelfth of the time at most) and shows the sign on entering a municipality. */
  private updateMap(vehicle:VehicleState,campaign:CampaignState,now:number){
@@ -395,7 +406,7 @@ export class GameUI {
   const canvas=this.overlay.querySelector<HTMLCanvasElement>('#highway-map')!;let map:HighwayMap|null=null;
   // Without a canvas to draw on, the slider and the towns still choose.
   if(typeof Path2D!=='undefined'&&canvas.getContext?.('2d')){map=this.highwayMap=new HighwayMap(canvas,{ground:this.land=new SatelliteMap(1920,96),zoomed:radiusM=>{stepKm=sliderStepKm(radiusM);slider.step=String(stepKm);},points:route.points,finishM:finish.chainageM,carM,carHeading:car.heading,lastM,places:named,data:this.minimap?.mapData??null,picked:atM=>show(atM)});
-   if(!this.minimap?.mapData)void this.mapLoad?.then(()=>{const data=this.minimap?.mapData;if(data&&this.highwayMap===map)map?.setData(data);});}
+   if(!this.minimap?.mapData)this.loadMap();}
   if(profile){
    const graph=this.overlay.querySelector<SVGSVGElement>('.map-picker svg[viewBox="0 0 240 42"]')
    graph?.addEventListener('click',e=>{
@@ -560,5 +571,5 @@ export class GameUI {
   nearFinish&&this.hopeDrive?approach:campaign.director.active?.description??update);
  set('hud-checkpoint',this.hopeDrive&&campaign.nextCheckpointM>HOPE_SCORING_CHAINAGE_M?'FINISH · HOPE 171.275 KM':this.route&&!this.hopeDrive&&!this.route.fullRouteComplete?`${(this.route.length/1000).toFixed(2)} KM MAPPED SECTION`:`NEXT SAVE · ${(campaign.nextCheckpointM/1000).toFixed(0)} KM`);}
  get hasStarted(){return this.started;}
- dispose(){this.closeHighwayMap();this.cornerLand?.dispose();this.cornerLand=null;clearTimeout(this.toastTimer);clearTimeout(this.captionTimer);clearTimeout(this.signTimer);this.gamepad.dispose();this.mapObserver?.disconnect();this.telemetryObserver?.disconnect();this.abort.abort();}
+ dispose(){this.closeHighwayMap();this.cornerLand?.dispose();this.cornerLand=null;clearTimeout(this.mapRetryTimer);this.mapRetryTimer=0;clearTimeout(this.toastTimer);clearTimeout(this.captionTimer);clearTimeout(this.signTimer);this.gamepad.dispose();this.mapObserver?.disconnect();this.telemetryObserver?.disconnect();this.abort.abort();}
 }

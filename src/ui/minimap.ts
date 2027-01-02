@@ -141,6 +141,7 @@ export class Minimap {
     return best;
   }
   mapXY(lon: number, lat: number): [number, number] { return [this.plane.x(lon), this.plane.y(lat)]; }
+  mapGeo(x: number, y: number): [number, number] { return [this.plane.lon0+x/this.plane.kx,this.plane.lat(y)]; }
 
   draw(frame: MinimapFrame, dpr = 1, currentArea: MapArea | null = null): void {
     const ctx = this.canvas.getContext('2d'); if (!ctx) return;
