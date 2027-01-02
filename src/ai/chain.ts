@@ -1,4 +1,5 @@
 import {cargoKind} from '../world/scene-loads';
+import {trafficRoad} from './far-traffic';
 import type {WorldRoute} from '../world/route';
 import type {WorldGroundActor} from './world-actors';
 import type {WeatherState} from '../race/types';
@@ -40,7 +41,7 @@ export function restartLimit(time:number,release:number,speed:number,heavy:boole
 }
 /** Where a vehicle stands across the road: the one that broke down half in a lane is not where it was heading. */
 export function standsAt(b:WorldGroundActor,route:WorldRoute){
- const road=route.sample(b.progressM),{x,z}=b.vehicle.position;
+ const road=trafficRoad(route,b.progressM,b.direction),{x,z}=b.vehicle.position;
  return (x-road.x)*Math.cos(road.heading)-(z-road.z)*Math.sin(road.heading);
 }
 export function queueLook(a:WorldGroundActor,all:WorldGroundActor[],route:WorldRoute,w:WeatherState,time:number){
