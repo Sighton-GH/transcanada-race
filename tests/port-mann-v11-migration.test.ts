@@ -5,6 +5,7 @@ import {PORT_MANN_V11,PORT_MANN_V11_ROWS} from '../src/world/generated/port-mann
 import {carriagewayLayout,crossSection} from '../src/world/carriageway';
 import {westboundProfile} from '../src/world/westbound';
 import {sharedCollectorRowAt} from '../src/world/road-links';
+import {cableSupportedSpans,signatureBridgesFor} from '../src/world/highway-structures';
 import {migrateCanyonSave,migrateCanyonReplay} from '../src/world/canyon-migration';
 import {createVehicleState} from '../src/vehicles';
 import {createCampaign} from '../src/race';
@@ -55,17 +56,21 @@ it('moves old five-through and displaced collector saves onto the corrected Port
 
 it('streams three through and two collector lanes on both decks without overlapping the traffic pavement',async()=>{
  const race=await raceWorld(),r=race.route,sec=race.sections[0]!,local=sec.world.route,transform=local.frame.transformTo(r.frame);
- const stations=[45000,45270,45505,45740,46000],range=[stations[0]!+sec.offsetM-5,stations.at(-1)!+sec.offsetM+5] as const,{tiles}=await drawnTiles([range]);
+ const signatures=signatureBridgesFor(local),bridge=signatures.find(b=>b.kind==='cable-stayed')!,[from,to]=cableSupportedSpans(local)[0]!;
+ const stations=[45000,45270,45505,45740,46000],range=[Math.min(stations[0]!,from)+sec.offsetM-5,Math.max(stations.at(-1)!,to)+sec.offsetM+5] as const,{tiles}=await drawnTiles([range]);
  const road=tiles.flatMap(t=>t.surfaces.filter(s=>s.kind==='road').map(s=>({anchor:t.anchor,sampler:new SurfaceSampler([s],16)})));
  const misses:unknown[]=[];let n=0;
+ const probe=(s:number,v:Vec3,kind:string)=>{const q=transform.point(v);if(!road.some(t=>t.sampler.sampleHeight(q.x-t.anchor.x,q.z-t.anchor.z,q.y-t.anchor.y-1,q.y-t.anchor.y+1)!==undefined))misses.push({s,kind,v});n++;};
  for(const s of stations){const p=local.sample(s),w=westboundProfile(local.id,s,p.width)!;
- const probe=(v:Vec3,kind:string)=>{const q=transform.point(v);if(!road.some(t=>t.sampler.sampleHeight(q.x-t.anchor.x,q.z-t.anchor.z,q.y-t.anchor.y-1,q.y-t.anchor.y+1)!==undefined))misses.push({s,kind,v});n++;};
- for(const l of carriagewayLayout(p.width).laneCentresM){for(const d of [l,w.centreM-l])probe({x:p.x+Math.cos(p.heading)*d,y:p.y,z:p.z-Math.sin(p.heading)*d},'through');}
- for(const side of [-1,1] as const){const row=sharedCollectorRowAt(local,s,side)!;const inner=local.project(row.x+row.nx*row.left,row.z+row.nz*row.left,s,20).lateral;const mainOuter=side===1?crossSection(p.width).pavedRightM:w.pavedOuterM;expect((inner-mainOuter)*side).toBeGreaterThan(.25);for(const l of [-1.8,1.8])probe({x:row.x+row.nx*l,y:row.y+row.tilt*l,z:row.z+row.nz*l},'collector');}
+ for(const l of carriagewayLayout(p.width).laneCentresM){for(const d of [l,w.centreM-l])probe(s,{x:p.x+Math.cos(p.heading)*d,y:p.y,z:p.z-Math.sin(p.heading)*d},'through');}
+ for(const side of [-1,1] as const){const row=sharedCollectorRowAt(local,s,side)!;const inner=local.project(row.x+row.nx*row.left,row.z+row.nz*row.left,s,20).lateral;const mainOuter=side===1?crossSection(p.width).pavedRightM:w.pavedOuterM;expect((inner-mainOuter)*side).toBeGreaterThan(.25);for(const l of [-1.8,1.8])probe(s,{x:row.x+row.nx*l,y:row.y+row.tilt*l,z:row.z+row.nz*l},'collector');}
  }
  // Across the central cable-supported span, neither collector has its
  // own row of low concrete piers. Check actual drawn structure vertices.
- const under:unknown[]=[];const from=45330,to=45680,joinedToLocal=r.frame.transformTo(local.frame),mid=local.sample((from+to)/2);
- for(const tile of tiles)for(const surface of tile.surfaces.filter(s=>s.kind==='structure'))for(let i=0;i<surface.positions.length;i+=3){const v=joinedToLocal.point({x:surface.positions[i]!+tile.anchor.x,y:surface.positions[i+1]!+tile.anchor.y,z:surface.positions[i+2]!+tile.anchor.z});if(Math.hypot(v.x-mid.x,v.z-mid.z)>240)continue;const q=local.project(v.x,v.z,(from+to)/2,250);if(q.chainage<from||q.chainage>to||v.y>q.sample.y-5)continue;for(const side of [-1,1] as const){const row=sharedCollectorRowAt(local,q.chainage,side);if(!row)continue;const lateral=(v.x-row.x)*row.nx+(v.z-row.z)*row.nz;if(lateral>=row.laneLeft&&lateral<=row.laneRight)under.push({s:q.chainage,side,y:v.y});}}
- console.log({n,misses,under,kinds:[...new Set(tiles.flatMap(t=>t.surfaces.map(s=>s.kind)))]});expect(n).toBe(50);expect(misses).toEqual([]);expect(under).toEqual([]);
+ // The old literal window extended north of the source-corrected cable unit,
+ // accidentally rejecting legitimate approach supports after the tower relocation.
+ const under:unknown[]=[];let approachPiers=0;expect(to-from).toBeGreaterThan(800);const joinedToLocal=r.frame.transformTo(local.frame),mid=local.sample((from+to)/2),radius=(to-from)/2+150;
+ for(const tile of tiles)for(const surface of tile.surfaces.filter(s=>s.kind==='structure'))for(let i=0;i<surface.positions.length;i+=3){const v=joinedToLocal.point({x:surface.positions[i]!+tile.anchor.x,y:surface.positions[i+1]!+tile.anchor.y,z:surface.positions[i+2]!+tile.anchor.z});if(Math.hypot(v.x-mid.x,v.z-mid.z)>radius)continue;const q=local.project(v.x,v.z,(from+to)/2,radius);if(q.chainage<from-80||q.chainage>to+12||bridge.towersM.some(t=>Math.abs(q.chainage-t)<15))continue;for(const side of [-1,1] as const){const row=sharedCollectorRowAt(local,q.chainage,side);if(!row)continue;const lateral=(v.x-row.x)*row.nx+(v.z-row.z)*row.nz;if(lateral>=row.laneLeft&&lateral<=row.laneRight){if(v.y<q.sample.y-5){if(q.chainage>from+12&&q.chainage<to-12)under.push({s:q.chainage,side,y:v.y});else if(q.chainage<from-4)approachPiers++;}}}}
+ const initial=n;for(let s=from+15;s<to-15;s+=25)for(const side of [-1,1] as const){const row=sharedCollectorRowAt(local,s,side)!;expect(row,`shared collector at ${s}/${side}`).toBeDefined();for(const o of [-1.8,1.8])probe(s,{x:row.x+row.nx*o,y:row.y+row.tilt*o,z:row.z+row.nz*o},'cable-unit collector');}
+ console.log({n,initial,misses,under,approachPiers,kinds:[...new Set(tiles.flatMap(t=>t.surfaces.map(s=>s.kind)))]});expect(approachPiers).toBeGreaterThan(0);expect(initial).toBe(50);expect(n-initial).toBeGreaterThan(110);expect(misses).toEqual([]);expect(under).toEqual([]);
 },240000);
