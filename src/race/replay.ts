@@ -398,6 +398,21 @@ function lerpRotation(a: Rotation, b: Rotation, t: number): Rotation {
   const x = lerp(a.x, b.x * sign, t), y = lerp(a.y, b.y * sign, t), z = lerp(a.z, b.z * sign, t), w = lerp(a.w, b.w * sign, t), norm = Math.hypot(x, y, z, w);
   return { x: x / norm, y: y / norm, z: z / norm, w: w / norm };
 }
+/** The physics engine records detached wheels and panels as world positions
+ * and unit turns. Smooth only a part present on both sides of the sample;
+ * attachment/release/repair and legacy omissions remain discrete. */
+function sampleLooseParts(a:DamageState|undefined,b:DamageState|undefined,t:number):void{
+ const from=a?.loose,to=b?.loose;if(!from||!to||t<=0)return;
+ for(let k=0;k<42;k+=7){
+  const na=Math.hypot(from[k+3],from[k+4],from[k+5],from[k+6]),nb=Math.hypot(to[k+3],to[k+4],to[k+5],to[k+6]);
+  if(na<=.5||nb<=.5||na>1.5||nb>1.5)continue;
+  const bound=REPLAY_NUMERIC_LIMITS.positionM;let valid=true;
+  for(let i=0;i<3;i++)if(!within(from[k+i],-bound,bound)||!within(to[k+i],-bound,bound)){valid=false;break;}
+  if(!valid)continue;
+  for(let i=0;i<3;i++)from[k+i]=lerp(from[k+i],to[k+i],t);
+  const q=lerpRotation({x:from[k+3],y:from[k+4],z:from[k+5],w:from[k+6]},{x:to[k+3],y:to[k+4],z:to[k+5],w:to[k+6]},t);from[k+3]=q.x;from[k+4]=q.y;from[k+5]=q.z;from[k+6]=q.w;
+ }
+}
 /** Trailer centres, rotations, velocities and suspension are captured in the
  * tractor's local frame. Smooth the same units only; legacy records without
  * physical trailer poses retain their existing steering-based approximation. */
@@ -499,6 +514,8 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
       if (vehicle.presentation.service.phase === target.presentation.service.phase) vehicle.presentation.service.phaseTimeS = lerp(vehicle.presentation.service.phaseTimeS, target.presentation.service.phaseTimeS, t);
       sampleTruck(vehicle.presentation.service, target.presentation.service, t, b.timeS - a.timeS);
     }
+    sampleLooseParts(vehicle.presentation?.damage,target.presentation?.damage,t);
+    sampleLooseParts(vehicle.hurt,target.hurt,t);
     // A washed/serviced car becomes clean at the recorded event, not before it.
     if (vehicle.film && target.film) for (const i of [0,1,2] as const) vehicle.film[i] = lerp(vehicle.film[i],target.film[i],t);
     if (vehicle.rotation && target.rotation) vehicle.rotation = lerpRotation(vehicle.rotation, target.rotation, t);
