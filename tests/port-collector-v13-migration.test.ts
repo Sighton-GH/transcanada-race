@@ -11,7 +11,6 @@ import {createCampaign} from '../src/race';
 import {createWorldActors,type WorldGroundActor} from '../src/ai/world-actors';
 import {trafficRoad} from '../src/ai/far-traffic';
 import {carriagewayLayout} from '../src/world/carriageway';
-import {westboundAt} from '../src/world/westbound';
 import type {VehicleState} from '../src/vehicles/types';
 import type {ReplayData,ReplayVehicle} from '../src/race/replay';
 

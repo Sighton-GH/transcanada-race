@@ -9,12 +9,12 @@ import {HOPE_ROUTE_ID} from '../src/world/highway-lanes';
 import {linkPavementAt} from '../src/world/road-links';
 
 it('retains only the positive directional, typed right-shoulder records at their projected source locations',async()=>{
- const src=JSON.parse(gunzipSync(readFileSync('assets/geodata/bc-mot-port-mann-guardrails-source.geojson.gz')).toString());
+ const src=JSON.parse(gunzipSync(readFileSync('assets/geodata/bc-mot-port-mann-guardrails-source.geojson.gz')).toString()) as {features:{properties:{CHRIS_GUARDRAIL_ID:string;CROSS_SECTION_POSITION:string;GUARDRAIL_TYPE:string};geometry:{coordinates:[number,number][]}}[]};
  expect(src.features).toHaveLength(19);
  const race=await raceWorld(),r=race.sections[0]!.world.route;
  for(const run of PORT_MANN_BARRIER_RUNS){
   const stations:number[]=[];
-  for(const f of src.features.filter((f:any)=>run.source.includes(f.properties.CHRIS_GUARDRAIL_ID))){
+  for(const f of src.features.filter(f=>run.source.includes(f.properties.CHRIS_GUARDRAIL_ID))){
    expect(f.properties.CROSS_SECTION_POSITION).toBe('Shoulder - Right');
    expect(Number(f.properties.GUARDRAIL_TYPE.slice(0,3))/1000).toBe(run.height);
    for(const [lon,lat] of f.geometry.coordinates){

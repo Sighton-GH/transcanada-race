@@ -8,8 +8,8 @@ import {fileURLToPath} from 'node:url';
 const root=resolve(process.argv[2]??'.'),revision='9afa5471b72a83fd920c2422b980bc071eba961c';
 if(execFileSync('git',['-C',root,'rev-parse','HEAD'],{encoding:'utf8'}).trim()!==revision||execFileSync('git',['-C',root,'status','--porcelain','--untracked-files=no'],{encoding:'utf8'}).trim())throw Error('Expected exact clean v15 revision');
 const b=await build({stdin:{contents:"export {loadWorld} from './src/world/load-world';export {linkPlans} from './src/world/road-links';export {westboundProfile,westboundAt} from './src/world/westbound';",resolveDir:root,loader:'ts'},bundle:true,format:'esm',platform:'node',write:false,logLevel:'silent'});
-const {loadWorld,linkPlans,westboundProfile,westboundAt}=await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].contents).toString('base64'));
-const route=(await loadWorld(async u=>new Response(Uint8Array.from(readFileSync(join(root,'assets/geodata/hope-drive/world',String(u).slice('/world/'.length))))),'hope-preview')).route;
+const {loadWorld,linkPlans,westboundAt}=await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].contents).toString('base64'));
+const route=(await loadWorld(async u=>new globalThis.Response(Uint8Array.from(readFileSync(join(root,'assets/geodata/hope-drive/world',String(u).slice('/world/'.length))))),'hope-preview')).route;
 const keys=['x','z','y','nx','nz','tilt','left','right','laneLeft','laneRight','s','u'],scales=[1000,1000,1000,100000,100000,100000,1000,1000,1000,1000,1000,1000];
 const groups=linkPlans(route,39800,49100),archive={};
 for(const group of groups)for(const link of group.links){
