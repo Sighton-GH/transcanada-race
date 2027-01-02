@@ -102,3 +102,14 @@ it('returns an interrupted far rival service to racing so it can retry', () => {
   expect(r.history.some(h => h.kind === 'service-start')).toBe(true);
   expect(r.status).toBe('servicing');
 });
+
+
+it('does not refuel a far rival at a station it already missed', () => {
+  const [rival] = createRivals(['atlas-v16']);
+  const r = rival!, v = r.vehicle, route: RouteMetadata = { id: 'missed-station-fixture', hash: 'x', lengthM: 20000, availableLengthM: 20000, complete: true, progressIsContinuous: true, roadSpeedMps: ROAD, servicePointsM: [500, 10000] };
+  r.status = 'racing'; r.progressM = 520; r.nextServiceM = 500; r.energy = .2; v.fuelL = 10;
+  stepRivals([r], 1 / 120, 1, route, 1);
+  expect(r.nextServiceM).toBe(10000);
+  expect(v.service.phase).toBe('idle');
+  expect(r.status).toBe('racing');
+});
