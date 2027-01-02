@@ -4,8 +4,8 @@
 
 ## Port Mann, source water boundaries and historical IR17 compatibility (2 January 2027; G02, G03, G06, G12, G15, G16, G23)
 
-- The false north-interchange flood is corrected in a matched candidate frame and independently probed streamed surfaces. Other incomplete source water relations remain to be reconstructed; the 95 incomplete polygons found in the source-only scan are not a measured count of visually flooded places. The positive collector guardrail inventories at the north and south approaches still require exact mesh and matched render validation.
-- Single-sample ghost-tree arrival is addressed and a later actual screenshot shows solid visible crowns, but the camera heading differed; a matched-view check and native hardware testing remain.
+- The false north-interchange flood is corrected in a matched candidate frame and independently probed streamed surfaces. North r309 and the south collector barriers are now shown in actual source-matched Minimum-detail screenshots and the 116 accepted streamed shoulder probes passed without lane obstructions. North r310 inventory geometry remains held pending exact lane-surface/adjacency diagnosis. Other incomplete source water relations remain to be reconstructed; the 95 incomplete polygons found in the source-only scan are not a measured count of visually flooded places.
+- Single-sample ghost-tree arrival is addressed; the same view was rendered again within 0.017° of the original camera heading and the dotted conifer is gone. Native hardware, other trees and complete route visual acceptance remain.
 - The IR17 geometry v17 migration has actual positive proof on published v15/v16 and distinguishable live v2. The older audit versions v3–14, including a same-integer-version v12 profile change, need exact source-family/formed-ground provenance before broader compatibility is claimed. Ambiguous source-less exports must not be guessed or silently presented as verified.
 - Additional active work: worker/page lazy-terrain mesh parity, long replay-render integration, and the exact local combined peer branch; no release gates waived.
 
