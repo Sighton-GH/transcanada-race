@@ -11,7 +11,7 @@ const pad = (over: Record<string, unknown> = {}, down: Record<number, number> = 
   connected: true, mapping: 'standard', index: 0, id: 'pad', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => button(down[i] ?? 0)), ...over,
 }) as unknown as Gamepad;
 const connect = (...pads: (Gamepad | null)[]) => vi.stubGlobal('navigator', Object.assign(Object.create(navigator) as Navigator, { getGamepads: () => pads }));
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = ''; });
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); vi.restoreAllMocks(); document.body.innerHTML = ''; });
 
 describe('G08 which device is the controller', () => {
   const hid = pad({ mapping: '', id: 'HID receiver', axes: [-1], buttons: [] });
@@ -59,7 +59,7 @@ describe('G08 menus from a controller', () => {
     vi.useFakeTimers();
     document.body.innerHTML = '<div id="menu"><button id="go">Go</button></div>';
     const root = document.querySelector<HTMLElement>('#menu')!, go = document.querySelector<HTMLElement>('#go')!, calls: string[] = [];
-    go.addEventListener('click', () => calls.push('click')); go.focus();
+    go.addEventListener('click', () => calls.push('click')); vi.spyOn(go,'getClientRects').mockReturnValue([box(0,0)] as unknown as DOMRectList);go.focus();
     let open = true;
     const menu = new GamepadMenu({ root: () => open ? root : null, back: () => calls.push('back'), start: () => calls.push('start') });
     connect(pad({}, { 0: 1 })); menu.poll(0); menu.poll(50); expect(calls).toEqual(['click']);
@@ -72,7 +72,7 @@ describe('G08 menus from a controller', () => {
     vi.useFakeTimers();
     document.body.innerHTML='<div id="menu"><button>Start</button></div>';
     const root=document.querySelector<HTMLElement>('#menu')!,button=root.querySelector('button')!,pressed=vi.fn();
-    button.addEventListener('click',pressed);button.focus();
+    button.addEventListener('click',pressed);vi.spyOn(button,'getClientRects').mockReturnValue([box(0,0)] as unknown as DOMRectList);button.focus();
     connect(pad({}, {0:1})); // The browser's connection event has already happened.
     const menu=new GamepadMenu({root:()=>root,back:()=>{},start:()=>{}});
     try {
@@ -88,7 +88,7 @@ describe('G08 menus from a controller', () => {
     vi.useFakeTimers();
     document.body.innerHTML='<div id="menu"><button>Go</button></div>';
     const root=document.querySelector<HTMLElement>('#menu')!,go=root.querySelector('button')!,pressed=vi.fn();
-    go.addEventListener('click',pressed);go.focus();
+    go.addEventListener('click',pressed);vi.spyOn(go,'getClientRects').mockReturnValue([box(0,0)] as unknown as DOMRectList);go.focus();
     connect(pad({index:0,id:'first'},{0:1}),pad({index:1,id:'second'}));
     const menu=new GamepadMenu({root:()=>root,back:()=>{},start:()=>{}});
     try {
@@ -111,6 +111,26 @@ describe('G08 menus from a controller', () => {
       expect(slider.value).toBe('0.5');expect(changed).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(confirm);
     } finally {menu.dispose();}
+  });
+  it('does not activate a focused button left in a hidden panel of the current menu', () => {
+    vi.useFakeTimers();document.body.innerHTML='<div id="menu"><section id="old"><button>Old action</button></section><button id="current">Current</button></div>';
+    const root=document.querySelector<HTMLElement>('#menu')!,old=root.querySelector<HTMLButtonElement>('#old button')!,current=root.querySelector<HTMLButtonElement>('#current')!,click=vi.fn();
+    for(const button of root.querySelectorAll('button'))vi.spyOn(button,'getClientRects').mockReturnValue([box(0,0)] as unknown as DOMRectList);
+    old.addEventListener('click',click);old.focus();root.querySelector<HTMLElement>('#old')!.hidden=true;
+    expect(document.activeElement).toBe(old);connect(pad({}, {0:1}));
+    const menu=new GamepadMenu({root:()=>root,back:()=>{},start:()=>{}});
+    try{menu.poll(0);expect(click).not.toHaveBeenCalled();expect(document.activeElement).toBe(current);}
+    finally{menu.dispose();vi.restoreAllMocks();}
+  });
+  it('does not adjust a focused slider left in a hidden tab of the current menu', () => {
+    vi.useFakeTimers();document.body.innerHTML='<div id="menu"><section id="old"><input type="range" min="0" max="1" step="0.1" value="0.5"></section><button id="current">Current</button></div>';
+    const root=document.querySelector<HTMLElement>('#menu')!,slider=root.querySelector<HTMLInputElement>('input')!,current=root.querySelector<HTMLButtonElement>('#current')!,changed=vi.fn();
+    for(const field of root.querySelectorAll<HTMLElement>('button,input'))vi.spyOn(field,'getClientRects').mockReturnValue([box(0,0)] as unknown as DOMRectList);
+    slider.addEventListener('change',changed);slider.focus();root.querySelector<HTMLElement>('#old')!.hidden=true;
+    expect(document.activeElement).toBe(slider);connect(pad({}, {15:1}));
+    const menu=new GamepadMenu({root:()=>root,back:()=>{},start:()=>{}});
+    try{menu.poll(0);expect(slider.value).toBe('0.5');expect(changed).not.toHaveBeenCalled();expect(document.activeElement).toBe(current);}
+    finally{menu.dispose();vi.restoreAllMocks();}
   });
   it('left and right change a slider or a list and tell the game', () => {
     document.body.innerHTML = '<input type="range" min="0" max="1" step="0.1" value="0.5"><select><option>One</option><option>Two</option></select>';

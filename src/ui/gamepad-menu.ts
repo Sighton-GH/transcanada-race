@@ -25,10 +25,14 @@ export function nextFocus(from: FocusBox, boxes: readonly FocusBox[], direction:
 }
 
 export const FOCUSABLE = 'button:not([disabled]),input:not([disabled]),select:not([disabled],[tabindex="-1"]),a[href]';
-const visible = (element: HTMLElement) => element.getClientRects().length > 0;
+const availableControl = (item: HTMLElement) => item.tabIndex >= 0 && !item.closest('[hidden],[inert],[aria-hidden="true"]') && item.getClientRects().length > 0;
 /** The same real, tabbable controls for keyboard focus traps and controller navigation. */
 export function focusableControls(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(item => item.tabIndex >= 0 && !item.closest('[hidden],[inert],[aria-hidden="true"]') && visible(item));
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(availableControl);
+}
+function activeControl(root:HTMLElement):HTMLElement|null {
+  const active=document.activeElement;
+  return active instanceof HTMLElement&&root.contains(active)&&active.matches(FOCUSABLE)&&availableControl(active)?active:null;
 }
 
 /** Moves the focus inside `root`; the first control when nothing there has it. */
@@ -95,9 +99,8 @@ export class GamepadMenu {
     if (!root) return;
     // Focus can remain on a setting behind a newly opened modal. Only the
     // active menu may consume adjustment inputs, just as for button presses.
-    const active = document.activeElement;
-    if (move && !((move === 'left' || move === 'right') && active && root.contains(active) && adjustControl(active, move === 'left' ? -1 : 1))) moveFocus(root, move);
-    if (press) { const active = document.activeElement; if (active instanceof HTMLElement && root.contains(active)) active.click(); else moveFocus(root, 'down'); }
+    if (move && !((move === 'left' || move === 'right') && adjustControl(activeControl(root), move === 'left' ? -1 : 1))) moveFocus(root, move);
+    if (press) { const active = activeControl(root); if (active) active.click(); else moveFocus(root, 'down'); }
     if (back) this.host.back();
   }
   dispose() { this.stop(); this.abort.abort(); }
