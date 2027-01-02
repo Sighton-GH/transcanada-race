@@ -98,6 +98,11 @@ export function migrateHopeSave<T extends Omit<GameSnapshot<VehicleState>, 'reco
     // like the player, not in a trailer or model's relative coordinates.
     const surroundings = c.surroundings;
     if (surroundings) {
+      // Wall scars are absolute route points with horizontal strike vectors.
+      surroundings.walls = surroundings.walls.map(hit => {
+        const n = transform.direction({ x: hit.nx, y: 0, z: hit.nz });
+        return { ...hit, ...transform.point(hit), nx: n.x, nz: n.z };
+      });
       if (surroundings.cargo) surroundings.cargo = surroundings.cargo.map(p => ({
         ...p, ...transform.point(p), q: transform.rotation(p.q),
         ...(p.velocity && { velocity: transform.direction(p.velocity) }),
