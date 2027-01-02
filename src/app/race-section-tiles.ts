@@ -79,15 +79,21 @@ export function shiftedTile(local: Readonly<NationalTileData>, descriptor: Reado
   return { ...local, startChainage: descriptor.startChainage, endChainage: descriptor.endChainage, samples, sourceSections };
 }
 
+/** Only tiles at a section boundary blend ground from an adjacent package. */
+export function sectionTileJoins(tile: Pick<NationalTileDescriptor, 'startChainage' | 'endChainage'>, section: PilotSection, previous?: PilotSection, next?: PilotSection) {
+  return { before: !!previous && tile.startChainage <= section.startM + 1e-6, after: !!next && tile.endChainage >= section.endM - 1e-6 };
+}
+
 /** Reads a joined tile from its section's package (checked against that package's own manifest). */
 export function sectionTileReader(tiles: ReadonlyMap<string, SectionTile>, locals: WeakMap<object, { tile: Readonly<NationalTileData>; source: SectionTile }>, sections: readonly PilotSection[] = []) {
   return async (descriptor: Readonly<NationalTileDescriptor>, _manifest: unknown, _url: string, options: { signal: AbortSignal; maximumCompressedBytes?: number; maximumContentBytes?: number }) => {
     const source = tiles.get(descriptor.id);
     if (!source) throw new Error(`Unknown race route tile ${descriptor.id}`);
-    // A section's terrain grades its own tiles; where two sections meet, the join is blended from both sides' ground
-    // (src/world/section-meeting.ts), so the sections either side are fetched too.
-    const at = sections.indexOf(source.section);
-    await Promise.all((at < 0 ? [source.section] : [sections[at - 1], source.section, sections[at + 1]]).filter(Boolean).map(section => section!.terrainReady?.()));
+    // A section's terrain grades its own tiles; only a real boundary tile blends ground with a neighbour
+    // (src/world/section-meeting.ts). Do not make unrelated terrain outages block interior collision.
+    const at = sections.indexOf(source.section), previous = at >= 0 ? sections[at - 1] : undefined, next = at >= 0 ? sections[at + 1] : undefined;
+    const joins = sectionTileJoins(descriptor, source.section, previous, next);
+    await Promise.all([joins.before ? previous : undefined, source.section, joins.after ? next : undefined].map(section => section?.terrainReady?.()));
     const fetcher: typeof fetch = (url, init) => source.section.fetch(url, { ...init, redirect: 'error', mode: 'same-origin' });
     const local = await readNationalPackage(source.descriptor, source.manifest, '/' + source.descriptor.path, { ...options, fetcher, cacheRoad: typeof caches !== 'undefined' });
     const joined = shiftedTile(local, descriptor, source.section.offsetM);

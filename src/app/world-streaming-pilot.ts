@@ -50,7 +50,7 @@ import { facadeSteps } from '../world/building-shapes';
 import { facadeBytes } from '../world/facade-mesh';
 import { roadSignsIn, signScreen } from '../world/road-signs';
 import { signTileMeshes } from '../world/road-sign-meshes';
-import { blendIntoJoin, cutPast, joinApron, joinedManifest, moveIntoFrame, sectionTileReader, type PilotSection, type SectionTile } from './race-section-tiles';
+import { blendIntoJoin, cutPast, joinApron, joinedManifest, moveIntoFrame, sectionTileJoins, sectionTileReader, type PilotSection, type SectionTile } from './race-section-tiles';
 import { JOIN_BLEND_M, joinOffset } from '../world/route-sections';
 import { sectionJoinBend } from '../world/race-world';
 import { groundCoverGroups } from '../world/ground-cover';
@@ -1061,7 +1061,7 @@ export class WorldStreamingPilot {
             const placedAt = (of: PilotSection | undefined, atM: number) => of && [...groundOfTiles.values()].find(g => g.route === of.route && g.placed && Math.abs(g.interval[atM === of.startM ? 0 : 1] + of.offsetM - atM) < 1)?.placed;
             beside.fromM = section_.startM - section_.offsetM;
             if (next) beside.toM = section_.endM - section_.offsetM;
-            beside.joins = { before: !!previous && tile.startChainage <= section_.startM + 1e-6, after: !!next && tile.endChainage >= section_.endM - 1e-6 };
+            beside.joins = sectionTileJoins(tile, section_, previous, next);
             const tilesAt = (atM: number) => [...descriptors.values()].filter(t => Math.abs(t.startChainage - atM) < 1 || Math.abs(t.endChainage - atM) < 1).map(t => t.endChainage - t.startChainage);
             beside.meets = { ...(beside.joins.before ? { before: sectionMeeting(previous!, section_, section_, tilesAt(section_.startM)) } : {}), ...(beside.joins.after ? { after: sectionMeeting(section_, next!, section_, tilesAt(section_.endM)) } : {}) };
             // The start of a section is bent onto the end of the one before it (blendIntoJoin).
