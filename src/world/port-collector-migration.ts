@@ -3,7 +3,8 @@
  * against the complete old group, not simply whichever new road is nearest. */
 import {collectorV13Segments,type CollectorV13Row} from './port-collector-v13-rows';
 import {crossSection} from './carriageway';
-import {linkPlans,type LinkRow} from './road-links';
+import {type LinkRow} from './road-links';
+import {portV15Groups,portV15Main} from './port-lanes-v15-history';
 import {westboundAt} from './westbound';
 import {ROAD_SURFACE_RISE_M} from './road-surface';
 import {HOPE_ROUTE_ID} from './highway-lanes';
@@ -46,11 +47,11 @@ export function migratePortCollectorPose(route:WorldRoute,progress:number,positi
  let best=Infinity,match:{id:string;row:Row;offset:number}|undefined;
  // Main through lanes did not move. Compete on the actual old surface
  // elevation rather than on distance to a nearby overlapping ramp.
- const project=r.project(local.x,local.z,hint,radius),s=project.chainage;
- for(const [i,p] of [r.sample(s),westboundAt(r,s)].entries()){
+ const project=r.project(local.x,local.z,hint,radius),s=project.chainage,main=portV15Main(s),source=r.sample(s);
+ for(const [i,p] of [source,westboundAt(r,s)].entries()){
   if(!p)continue;
-  const offset=((local.x-p.x)*Math.cos(p.heading)-(local.z-p.z)*Math.sin(p.heading))*(i===0?1:-1),c=crossSection(p.width);
-  const above=local.y-p.y-ROAD_SURFACE_RISE_M;
+  const offset=main?(i===0?project.lateral:main[2]-project.lateral):((local.x-p.x)*Math.cos(p.heading)-(local.z-p.z)*Math.sin(p.heading))*(i===0?1:-1),c=crossSection(main?.[i]??p.width);
+  const above=local.y-(main?source.y+(i===0?0:main[3]):p.y)-ROAD_SURFACE_RISE_M;
   if(offset>=c.pavedLeftM-.05&&offset<=c.pavedRightM+.05&&above>=-.35&&above<=3.5)best=Math.min(best,Math.abs(above-.8)+Math.abs(offset)*.01);
  }
  for(const {id,a,b} of collectorV13Segments(local.x,local.z)){
@@ -66,7 +67,7 @@ export function migratePortCollectorPose(route:WorldRoute,progress:number,positi
  }
  if(!match||!changed.has(match.id))return false;
  const old=match.row,target=mergeIds[match.id]??match.id;
- const plan=linkPlans(r,Math.max(FIRST,hint-radius),Math.min(LAST,hint+radius)).find(p=>p.spec.id===GROUP)?.links.find(l=>l.spec.id===target);
+ const plan=portV15Groups(r,14).find(p=>p.spec.id===GROUP)?.links.find(l=>l.spec.id===target);
  if(!plan)return false;
  let next:Row|undefined,distance=Infinity;
  for(let i=1;i<plan.rows.length;i++){

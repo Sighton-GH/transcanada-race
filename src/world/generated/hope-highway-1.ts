@@ -9,7 +9,7 @@ export const HOPE_HIGHWAY_1_CORRIDOR: CorridorSpec = {
   "laneSections": [
     {
       "fromM": 28600,
-      "toM": 44560,
+      "toM": 43629,
       "lanes": 4,
       "place": "Burnaby, Grandview to Cape Horn",
       "evidence": "OSM way 1276122679 at Sprott St: 4 through lanes plus an exit lane, HOV lane on the left",
@@ -18,14 +18,22 @@ export const HOPE_HIGHWAY_1_CORRIDOR: CorridorSpec = {
       ]
     },
     {
-      "fromM": 44560,
-      "toM": 46600,
+      "fromM": 43629,
+      "toM": 48121,
       "lanes": 3,
-      "place": "Port Mann Bridge through lanes",
-      "evidence": "Three through lanes on OSM ways 190721968 and 191165108; two separately mapped collector lanes in each direction complete the five-lane decks (TYLin, Port Mann Bridge project and BC opening announcement)."
+      "place": "Port Mann separated through lanes",
+      "evidence": "Eastbound mapped 3-lane through way 85633591 starts at 49.229105, -122.832972 (projected 43629.42 m); 1310964599 ends at 49.200025, -122.796748 (48121.04 m), followed by 4-lane 674082857. Westbound mapped 3-lane way 287723319 and bridge through ways 190721968 and 191165108. Collector ways are separate and must not be counted as mainline lanes.",
+      "osmWays": [
+        85633591,
+        1310964599,
+        674082857,
+        287723319,
+        190721968,
+        191165108
+      ]
     },
     {
-      "fromM": 46600,
+      "fromM": 48121,
       "toM": 63450,
       "lanes": 4,
       "place": "Surrey and Langley to 216 Street",

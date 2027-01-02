@@ -1,7 +1,8 @@
 /** Geometry v14→v15: the Mary Hill Bypass must clear the full adjacent
  * collector deck. Horizontal pavement coordinates and widths are unchanged. */
 import {PORT_NORTH_V14_ROWS} from './generated/port-collector-north-v14';
-import {groupIndex,linkPlans,type LinkPlan,type LinkRow} from './road-links';
+import {groupIndex,type LinkPlan,type LinkRow} from './road-links';
+import {portV15Groups,portV15Main} from './port-lanes-v15-history';
 import {crossSection} from './carriageway';
 import {westboundAt} from './westbound';
 import {ROAD_SURFACE_RISE_M} from './road-surface';
@@ -20,14 +21,14 @@ function rowIndex(plan:LinkPlan,row:LinkRow){
 export function migratePortNorthCollectorPose(route:WorldRoute,progress:number,position:Vec3,pose:Pose,radius=85):boolean{
  const section=route.sectionAt(progress),r=section.route,hint=progress-section.offsetM;
  if(r.id!==HOPE_ROUTE_ID||hint<FIRST-radius||hint>LAST+radius)return false;
- const local=route.frame.transformTo(r.frame).point(position),group=linkPlans(r,Math.max(FIRST,hint-radius),Math.min(LAST,hint+radius)).find(g=>g.spec.id===GROUP);
+ const local=route.frame.transformTo(r.frame).point(position),group=portV15Groups(r).find(g=>g.spec.id===GROUP);
  if(!group)return false;
  let best=Infinity,dy=0;
  // Main lanes and unmoved neighboring links are competing old surfaces
  // too: this protects vehicles on the through road or at a junction.
- const project=r.project(local.x,local.z,hint,radius),s=project.chainage;
- for(const [i,p] of [r.sample(s),westboundAt(r,s)].entries()){
-  if(!p)continue;const d=((local.x-p.x)*Math.cos(p.heading)-(local.z-p.z)*Math.sin(p.heading))*(i===0?1:-1),c=crossSection(p.width),above=local.y-p.y-ROAD_SURFACE_RISE_M;
+ const project=r.project(local.x,local.z,hint,radius),s=project.chainage,main=portV15Main(s),source=r.sample(s);
+ for(const [i,p] of [source,westboundAt(r,s)].entries()){
+  if(!p)continue;const d=main?(i===0?project.lateral:main[2]-project.lateral):((local.x-p.x)*Math.cos(p.heading)-(local.z-p.z)*Math.sin(p.heading))*(i===0?1:-1),c=crossSection(main?.[i]??p.width),above=local.y-(main?source.y+(i===0?0:main[3]):p.y)-ROAD_SURFACE_RISE_M;
   if(d>=c.pavedLeftM-.05&&d<=c.pavedRightM+.05&&above>=-.35&&above<=3.5)best=Math.min(best,Math.abs(above-.8)+Math.abs(d)*.01);
  }
  for(const hit of groupIndex(group).at(local.x,local.z,.05)){

@@ -10,6 +10,19 @@ import { canyon } from '../../src/world/generated/canyon.ts';
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
 const hope = read('tools/corridor/hope-highway-1.json');
 const { ways } = JSON.parse(gunzipSync(readFileSync('tools/road-links/highway-1-roads.json.gz')));
+const westSections=hope.westLaneSections??[];
+for(const [i,span] of westSections.entries()){if(!Number.isFinite(span.fromM)||!Number.isFinite(span.toM)||span.fromM>=span.toM||i>0&&span.fromM<westSections[i-1].toM||!Number.isInteger(span.lanes)||span.lanes<2||span.lanes>5||!span.osmWays?.length||!span.osmWays.every(id=>ways.some(w=>w.id===id&&Number(w.tags.lanes)===span.lanes)))throw Error('Invalid source westbound lane section '+i);}
+// A through-lane transfer is represented separately from ordinary lane count
+// changes: the collector is drawn as a link, so its lanes must not be counted
+// again in the main carriageway. Validate connected source ways.
+const eastTransfers=hope.eastLaneTransfers??[];
+for(const [i,t] of eastTransfers.entries()){
+ const find=id=>ways.find(w=>w.id===id),approach=find(t.approachWay),through=find(t.throughWay),collector=find(t.collectorWay);
+ const same=(a,b)=>a&&b&&a[0]===b[0]&&a[1]===b[1];
+ const joining=t.connection==='joins',leaving=t.connection==='leaves',throughOnly=t.connection==='through';
+ const n=Number(collector?.tags.lanes);
+ if(!Number.isFinite(t.fromM)||!Number.isFinite(t.toM)||t.fromM>=t.toM||(i&&(t.fromM<eastTransfers[i-1].toM||t.fromLanes!==eastTransfers[i-1].toLanes))||!Number.isInteger(t.fromLanes)||!Number.isInteger(t.toLanes)||Math.min(t.toLanes,t.fromLanes)<2||Number(approach?.tags.lanes)!==t.fromLanes||Number(through?.tags.lanes)!==t.toLanes||!same(approach?.points.at(-1),through?.points[0])||leaving&&(!same(approach?.points.at(-1),collector?.points[0])||t.fromLanes-t.toLanes!==n)||joining&&(!same(approach?.points.at(-1),collector?.points.at(-1))||t.toLanes-t.fromLanes!==n)||throughOnly&&t.collectorWay!==undefined||!joining&&!leaving&&!throughOnly)throw Error('Invalid source eastbound lane transfer '+i);
+}
 const cells = new Map();
 const connectors = new Set([402743065, 379462010, 479260234, 479260238]);
 for (const {id, tags, points} of ways) {
@@ -78,8 +91,10 @@ function survey(leg) {
     const count=checked?.lanes || n || Math.round((a.width-1.8)/3.6);
     const extra=!divided && n===3 && forward+backward===3 && (east.dir>0?backward:forward)===2;
     // Where the corridor survey was checked by hand it speaks for both directions: the map counts exit lanes too.
-    const opposite=divided && west && !checked ? Number(west.tags.lanes) || count : count;
-    samples.push({divided, count, opposite, extra});
+    const westChecked=opening&&westSections.find(span=>s>=span.fromM&&s<span.toM);
+    const oldWestThrough=opening&&eastTransfers.length&&s>=eastTransfers[0].fromM-720&&s<westSections[0].fromM?4:undefined;
+    const opposite=westChecked?.lanes??oldWestThrough??(divided && west && !checked ? Number(west.tags.lanes) || count : count);
+    samples.push({divided, count, opposite, extra,westPinned:!!westChecked});
   }
   const runs=(key)=>{
     const spans=[];
@@ -95,7 +110,7 @@ function survey(leg) {
   for(const [key,m] of [['divided',200],['count',90],['opposite',data.id===hope.routeId?500:90]]) {
     const spans=runs(key);
     spans.forEach(({a,b},i)=>{
-      if ((b-a)*STEP>=m) return;
+      if ((b-a)*STEP>=m||key==='opposite'&&samples.slice(a,b).some(p=>p.westPinned)) return;
       const before=spans[i-1],after=spans[i+1];
       const adjacent=before && (!after||before.b-before.a>after.b-after.a)?before:after;
       if(adjacent)for(let k=a;k<b;k++)samples[k][key]=adjacent.val;
@@ -117,12 +132,12 @@ function survey(leg) {
   const totals=runs('count').filter(r=>r.val===1).map(({a,b})=>[start(a),start(b)]);
   console.log(leg.id,'untagged',unknown*STEP,'one lane',JSON.stringify(totals),'west passing',JSON.stringify(pass),'divided',JSON.stringify(divided));
   const count=key=>runs(key).map(({a,val})=>[start(a),Math.min(5,Math.max(samples[a].divided&&data.id!==hope.routeId?1:2,val))]);
-  return {divided,east:count('count'),west:count('opposite'),pass};
+  return {divided,east:count('count'),west:count('opposite'),pass,...(data.id===hope.routeId&&eastTransfers.length?{eastTransfers:eastTransfers.map(t=>[t.fromM,t.toM,t.fromLanes,t.toLanes,t.connection,t.collectorWay??0])}:{})};
 }
 const table=Object.fromEntries(read('tools/legs/highway-1-legs.json').legs.map(leg=>[leg.routeId,survey(leg)]));
 const file='src/world/generated/lane-survey.ts';
 const content='// scripts/hwy1/lane-survey.mjs · © OpenStreetMap contributors (ODbL 1.0)\n'+
- 'type Pair = [number, number];\nexport const SURVEY: Record<string, { divided: Pair[]; east: Pair[]; west: Pair[]; pass: Pair[] }> = '+JSON.stringify(table)+';\n';
+ 'type Pair = [number, number];\nexport const SURVEY: Record<string, { divided: Pair[]; east: Pair[]; west: Pair[]; pass: Pair[]; eastTransfers?: [number,number,number,number,"joins"|"leaves"|"through",number][] }> = '+JSON.stringify(table)+';\n';
 if(process.argv.includes('--check')) {
   if(readFileSync(file,'utf8')!==content) throw Error('Rebuild '+file);
 } else writeFileSync(file,content);

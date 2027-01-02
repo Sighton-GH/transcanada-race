@@ -38,14 +38,14 @@ it('moves old five-through and displaced collector saves onto the corrected Port
   }
  }
  console.log({migrated:n,misses});expect(n).toBe(70);expect(misses).toEqual([]);
- const elsewhere=r.sample(47000),recorded:ReplayVehicle={id:'player',carId:'atlas-v16',x:elsewhere.x,y:elsewhere.y+.8,z:elsewhere.z,heading:elsewhere.heading,speedMps:20,steer:0,wheelAngle:0,damage:0};const unchanged={...recorded};migrateCanyonReplay(r,{canyonVersion:11,frames:[{progressM:47000,vehicles:[recorded]}]} as ReplayData);expect(recorded).toEqual(unchanged);
+ const elsewhere=r.sample(52000),recorded:ReplayVehicle={id:'player',carId:'atlas-v16',x:elsewhere.x,y:elsewhere.y+.8,z:elsewhere.z,heading:elsewhere.heading,speedMps:20,steer:0,wheelAngle:0,damage:0};const unchanged={...recorded};migrateCanyonReplay(r,{canyonVersion:11,frames:[{progressM:52000,vehicles:[recorded]}]} as ReplayData);expect(recorded).toEqual(unchanged);
  // An oncoming physical actor's lane target must also follow the relocated
  // pavement. It must not retain old lane constraints, while its relative
  // trailer motion and direction are unchanged.
  const s=45505,at=s+sec.offsetM,p=local.sample(s),old=PORT_MANN_V11_ROWS[(s-PORT_MANN_V11.first)/PORT_MANN_V11.step]!,d=old[1]-carriagewayLayout(old[2]).laneCentresM.at(-1)!;
  const point=transform.point({x:p.x+Math.cos(p.heading)*d,y:p.y+old[3]+.8,z:p.z-Math.sin(p.heading)*d});
  const rig=createVehicleState('traffic-semi',point);rig.heading=r.sample(at).heading+Math.PI;rig.speedMps=12;rig.lateralSpeedMps=3;rig.verticalSpeedMps=.2;rig.angularVelocity={x:.1,y:.2,z:.3};rig.trailerPoses=[0,.2,-8,0,0,0,1,3,0,12,.1,.2,.3,0,0,0,0];
- const campaign=createCampaign({carId:'atlas-v16'});campaign.progressM=47000;const v=createVehicleState('atlas-v16',elsewhere);const save:GameSnapshot<VehicleState>={canyonVersion:11,schemaVersion:1,releaseId:'v11',datasetId:r.id,routeHash:'v11',campaign,vehicle:v,globalPosition:r.frame.toGlobal(v.position),settingsRef:'settings'};
+ const campaign=createCampaign({carId:'atlas-v16'});campaign.progressM=52000;const v=createVehicleState('atlas-v16',elsewhere);const save:GameSnapshot<VehicleState>={canyonVersion:11,schemaVersion:1,releaseId:'v11',datasetId:r.id,routeHash:'v11',campaign,vehicle:v,globalPosition:r.frame.toGlobal(v.position),settingsRef:'settings'};
  const world=campaign.worldActors=createWorldActors(1),actor:WorldGroundActor={id:'west-truck',kind:'civilian',model:'semi',status:'cruising',vehicle:rig,progressM:at,laneOffsetM:d,direction:-1,targetSpeedMps:20,active:true,lane:0,bornS:0,emergencyLights:false,lightPhaseS:0,initialTargetSpeedMps:20,damageRecorded:0,lastImpactS:0,history:[],laneLimitsM:[-30,-2]};world.ground=[actor];save.recovery=structuredClone(save);
  const oldRecorded:ReplayVehicle={id:actor.id,actorKind:'civilian',model:'semi',carId:rig.definitionId,...point,heading:rig.heading,speedMps:20,steer:0,wheelAngle:0,damage:0};const distantReplay={canyonVersion:11,frames:[{progressM:at+600,vehicles:[oldRecorded]}]} as ReplayData;
  const original=structuredClone(rig);migrateCanyonSave(r,save);migrateCanyonReplay(r,distantReplay);

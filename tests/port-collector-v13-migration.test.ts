@@ -1,3 +1,5 @@
+import {portV15Groups,portV15Main} from '../src/world/port-lanes-v15-history';
+import {migratePortCollectorPose} from '../src/world/port-collector-migration';
 import {expect,it} from 'vitest';
 import {raceWorld} from './support/ground-tiles';
 import {linkPlans,groupIndex} from '../src/world/road-links';
@@ -37,11 +39,10 @@ it('moves v13 saves and replays from the old split collector pavements onto the 
  console.log({n,misses});expect(n).toBeGreaterThan(35);expect(misses).toEqual([]);
  // Existing main lanes and a wholly airborne pose were not on the moved ramp.
  for(const s of [46580,46610,46640,46670,46700,46730,46760,46830]){
-  const p=r.sample(s),w=westboundAt(r,s)!;
-  for(const base of [p,w])for(const d of carriagewayLayout(base.width).laneCentresM){
-   const off=base===w?-d:d,point=transform.point({x:base.x+Math.cos(base.heading)*off,y:base.y+.8,z:base.z-Math.sin(base.heading)*off});
-   const car:ReplayVehicle={id:'player',carId:'atlas-v16',...point,heading:base.heading,speedMps:10,steer:0,wheelAngle:0,damage:0},before={...car};
-   migrateCanyonReplay(route,{canyonVersion:13,frames:[{progressM:s+section.offsetM,vehicles:[car]}]} as ReplayData);expect(car).toEqual(before);
+  const p=r.sample(s),old=portV15Main(s)!;
+  for(const side of [1,-1] as const)for(const d of carriagewayLayout(old[side===1?0:1]).laneCentresM){
+   const off=(side===1?0:old[2])+side*d,point=transform.point({x:p.x+Math.cos(p.heading)*off,y:p.y+(side===1?0:old[3])+.8,z:p.z-Math.sin(p.heading)*off});
+   const before={...point};migratePortCollectorPose(route,s+section.offsetM,point,{heading:p.heading});expect(point).toEqual(before);
   }
  }
  const a=collectorV13Rows('r310')[600]!,point=transform.point({x:a[0],y:a[2]+30,z:a[1]}),car:ReplayVehicle={id:'player',carId:'atlas-v16',...point,heading:0,speedMps:0,steer:0,wheelAngle:0,damage:0},before={...car};
@@ -75,7 +76,7 @@ it('checks the old linked roads affected indirectly by the new fit across the co
  const race=await raceWorld(),route=race.route,section=race.sections[0]!,r=section.world.route,transform=r.frame.transformTo(route.frame),inverse=route.frame.transformTo(r.frame);
  const group=linkPlans(r,43000,48900).find(g=>g.spec.id==='44-45279')!,index=groupIndex(group),misses:unknown[]=[];let n=0;
  for(const id of ['r302','r312','r321','p10','p29','p113','r305']){
-  const plan=group.links.find(l=>l.spec.id===id)!,rows=collectorV13Rows(id);
+  const plan=portV15Groups(r,14).find(g=>g.spec.id===group.spec.id)!.links.find(l=>l.spec.id===id)!,rows=collectorV13Rows(id);
   expect(rows).toHaveLength(plan.rows.length);
   for(let i=2;i<rows.length-2;i+=Math.max(3,Math.floor(rows.length/40))){
    const a=rows[i]!,newRow=plan.rows[i]!,s=a[10];if(Math.abs(a[2]-newRow.y)<.05)continue;

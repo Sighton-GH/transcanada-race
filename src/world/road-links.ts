@@ -36,6 +36,7 @@ import { roadBeyond, runOn } from './road-beyond';
 import { ferryLot } from './ferry-terminal';
 import { servicePavement } from './service-pavement';
 import { flatM } from './flat';
+import type {SourceLaneTransfer} from './lane-survey';
 
 export type LinkCarriageway = 'with' | 'against';
 export type LinkKind = 'ramp' | 'road' | 'path' | 'rail';
@@ -52,6 +53,8 @@ export interface RoadLinkSpec {
   name?: string;
   /** Lanes in total, and whether they all run from the first point to the last. */
   lanes: number;
+  /** Source OSM lane counts on a shared-deck collector, by distance along the source link and way ID. */
+  laneBands?: ReadonlyArray<readonly [fromM:number,toM:number,lanes:number,wayId:number]>;
   oneway: boolean;
   /** [latitude, longitude, height of the land in the route's own heights], in the direction of travel. */
   points: ReadonlyArray<readonly [number, number, number]>;
@@ -75,6 +78,23 @@ export interface RoadLinkSpec {
   goesOn?: readonly [number, number];
   /** Length of the parallel lane beside the through lanes, where it is known. */
   parallelM?: number;
+  /** Modelled transfer length anchored to connected OSM carriageway/collector nodes. */
+  sourceLeaves?:SourceLaneTransfer;
+  sourceJoins?:SourceLaneTransfer;
+}
+/** The lane width of a reconstructed collector, not the chain's median lane count. The
+ * boundary distance comes from the source way; taper lengths are modelled, not surveyed. */
+export function linkLaneWidthAt(spec:RoadLinkSpec,sourceU:number):number {
+ const bands=spec.laneBands;if(!bands?.length)return spec.lanes*LINK_LANE_M;
+ const transition=40;let lanes=bands[0]![2];
+ for(let i=1;i<bands.length;i++){
+  const prev=bands[i-1]!,next=bands[i]!,boundary=(prev[1]+next[0])/2;
+  const half=Math.min(transition,Math.max(1,(prev[1]-prev[0])/2),Math.max(1,(next[1]-next[0])/2));
+  if(sourceU<boundary-half)break;
+  if(sourceU<=boundary+half){const t=Math.max(0,Math.min(1,(sourceU-boundary+half)/(2*half)));return (prev[2]+(next[2]-prev[2])*t*t*(3-2*t))*LINK_LANE_M;}
+  lanes=next[2];
+ }
+ return lanes*LINK_LANE_M;
 }
 export interface RoadLinkGroup {
   id: string;
@@ -128,6 +148,8 @@ export interface HighwayEnd {
   carriageway: LinkCarriageway;
   /** Chainages of the taper's start, the full-width lane's start, the gore and the nose. */
   taperM: number; parallelM: number; goreM: number; noseM: number;
+  /** Full mapped mainline block including the lane transferred to this link. */
+  sourceCombinedWidthM?:number;
 }
 export interface LinkPlan {
   spec: RoadLinkSpec;
@@ -167,7 +189,7 @@ export function hasRoadLinks(route: Pick<WorldRoute, 'id'>): boolean { return ro
 export function sharedCollectorRowAt(route:WorldRoute,s:number,side:1|-1):LinkRow|undefined{
  return collectorRowIn(route,s,side,linkPlans(route,s-10,s+10).flatMap(g=>g.links),true);
 }
-function collectorRowIn(route:WorldRoute,s:number,side:1|-1,links:readonly Pick<LinkPlan,'spec'|'rows'>[],requireBridge:boolean):LinkRow|undefined{
+export function collectorRowIn(route:WorldRoute,s:number,side:1|-1,links:readonly Pick<LinkPlan,'spec'|'rows'>[],requireBridge:boolean):LinkRow|undefined{
  const f=frameAt(route,s);let result:LinkRow|undefined,outer=-Infinity;
  for(const link of links){
   if(link.spec.kind==='path'||!link.spec.sharedDeck?.some(([a,b])=>s>=a&&s<=b))continue;
@@ -293,7 +315,7 @@ const CORNER_M = 9, LANE_CORNER_M = 5.5, GOES_ON_M = 22;
 const CORNER_ROW_M = 1.4;
 const smooth = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
 
-interface PathPoint { x: number; z: number; ground: number; s: number; d: number }
+interface PathPoint { x: number; z: number; ground: number; s: number; d: number; sourceU?:number }
 /** Chainage and lateral offset of a point, searched near `hint`. */
 function locate(route: WorldRoute, x: number, z: number, hint: number, reach: number): { s: number; d: number } {
   const p = route.project(x, z, Math.max(0, Math.min(route.length, hint)), reach);
@@ -338,18 +360,18 @@ function pathOf(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): { 
   const points = even.map((p, i) => {
     const at = locate(route, p.x, p.z, hint, i ? 120 : reach); hint = at.s;
     const f = frameAt(route, at.s), move = fit(route, group, at);
-    return { x: p.x + f.nx * move, z: p.z + f.nz * move, ground: p.ground, s: at.s, d: at.d + move };
+    return { x: p.x + f.nx * move, z: p.z + f.nz * move, ground: p.ground, s: at.s, d: at.d + move,sourceU:spec.laneBands?p.u*(spec.laneBands.at(-1)![1]/Math.max(.001,mapped)):undefined };
   });
   let fitted = 0; for (let i = 1; i < points.length; i++) fitted += flatM(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z);
   return { points, scale: mapped > 0 ? fitted / mapped : 1 };
 }
-function resample(raw: ReadonlyArray<{ x: number; z: number; ground: number }>, step: number): Array<{ x: number; z: number; ground: number }> {
+function resample(raw: ReadonlyArray<{ x: number; z: number; ground: number }>, step: number): Array<{ x: number; z: number; ground: number; u:number }> {
   const at = [0]; for (let i = 1; i < raw.length; i++) at.push(at[i - 1]! + flatM(raw[i]!.x - raw[i - 1]!.x, raw[i]!.z - raw[i - 1]!.z));
   const total = at.at(-1)!, n = Math.max(1, Math.round(total / step)), out = [];
   for (let k = 0, i = 1; k <= n; k++) {
     const u = total * k / n; while (i < raw.length - 1 && at[i]! < u) i++;
     const a = raw[i - 1]!, b = raw[i]!, t = Math.max(0, Math.min(1, (u - at[i - 1]!) / Math.max(1e-6, at[i]! - at[i - 1]!)));
-    out.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, ground: a.ground + (b.ground - a.ground) * t });
+    out.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, ground: a.ground + (b.ground - a.ground) * t,u });
   }
   return out;
 }
@@ -490,7 +512,7 @@ const ROOM_M = 3.5, TUNNEL_ROOM_M = 11;
  * straighter than the real one, and a street under its edge would be buried in it. Moves the
  * points outward, easing in and out, and leaves `keepStart` / `keepEnd` metres at the ends alone.
  */
-function makeRoom(route: WorldRoute, points: PathPoint[], half: number, keepStart: number, keepEnd: number, sharedDeck?: RoadLinkSpec['sharedDeck']): PathPoint[] {
+function makeRoom(route: WorldRoute, points: PathPoint[], half: number, keepStart: number, keepEnd: number, sharedDeck?: RoadLinkSpec['sharedDeck'], laneHalfAt?:(p:PathPoint)=>number): PathPoint[] {
   const n = points.length, us = [0], need = new Array<number>(n).fill(0);
   for (let i = 1; i < n; i++) us.push(us[i - 1]! + flatM(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z));
   const total = us[n - 1]!, info = points.map((p, i) => {
@@ -500,7 +522,8 @@ function makeRoom(route: WorldRoute, points: PathPoint[], half: number, keepStar
     // Unlike a separate frontage road, a collector runs against the same
     // bridge deck separator. Keep the inner shoulder and parapet clear,
     // without inventing a wide strip of land or displacing its mapped line.
-    const room=half+(tunnelTopAt(route,p.s,12)===undefined?ROOM_M:TUNNEL_ROOM_M),compact=half-RIGHT_SHOULDER_M+LEFT_SHOULDER_M+.65;
+    const width=laneHalfAt?.(p)??half;
+    const room=width+(tunnelTopAt(route,p.s,12)===undefined?ROOM_M:TUNNEL_ROOM_M),compact=width-RIGHT_SHOULDER_M+LEFT_SHOULDER_M+.65;
     return { f, right, left, along: Math.abs((b.x - a.x) * f.nx + (b.z - a.z) * f.nz) / l < .4, room:room+(compact-room)*shared };
   });
   for (let i = 0; i < n;) {
@@ -620,46 +643,55 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec, shar
   }
   if (path.length < 3) return null;
   const half = isBurnabyLakeOverpass(spec)?2.5:spec.lanes * LINK_LANE_M / 2, isRamp = spec.kind === 'ramp';
+  const halfAt=(p:PathPoint)=>spec.laneBands?linkLaneWidthAt(spec,p.sourceU??0)/2:half;
   const lead = { start: 0, end: 0 };
   const ends: { leaves?: HighwayEnd; joins?: HighwayEnd } = {};
   /** Takes the part beside the highway off the path's start and puts the painted taper, lane and gore there. Works on a path that starts at the highway. */
-  const attach = (points: PathPoint[], carriageway: LinkCarriageway, parallel: number): { points: PathPoint[]; end: HighwayEnd; added: number } => {
-    const side = carriageway === 'with' ? 1 : -1 as 1 | -1;
+  const attach = (points: PathPoint[], carriageway: LinkCarriageway, parallel: number,sourceTaper?:SourceLaneTransfer,leaving=true): { points: PathPoint[]; end: HighwayEnd; added: number } => {
+    const half=halfAt(points[0]!),side = carriageway === 'with' ? 1 : -1 as 1 | -1;
     const edge = spec.median ? innerEdge : highwaySide, outwardSign = spec.median ? -side : side;
     const outward = (p: PathPoint) => outwardSign * (p.d - edge(route, p.s, side).line) - half;
-    let gore = points.findIndex((p, i) => outward(p) > .25 && points.slice(i, i + 12).every(q => outward(q) > 0));
+    const laneAtSource=sourceTaper?.[leaving?1:0],sourceSide=leaving?1:-1;
+    const separate=(p:PathPoint,i:number)=>outward(p)>.25&&points.slice(i,i+12).every(q=>outward(q)>0);
+    let gore=points.findIndex((p,i)=>(laneAtSource===undefined||(p.s-laneAtSource)*sourceSide>=0)&&separate(p,i));
+    if(gore<0)gore=points.findIndex(separate);
     if (gore < 0) gore = Math.min(points.length - 2, 10);
     const rest = points.slice(gore), first = rest[0]!, away = Math.sign(rest[Math.min(rest.length - 1, 12)]!.s - first.s) || 1;
-    if (spec.median) {
+    // Known transfers draw one pavement block across a lane moving between
+    // the mainline and the auxiliary link. Both use the same interval.
+    const useSource=sourceTaper&&away===sourceSide&&laneAtSource!==undefined&&(first.s-laneAtSource)*away>=0;
+    const taperLength=useSource?sourceTaper[1]-sourceTaper[0]:TAPER_M;
+    if(useSource)parallel=Math.abs(first.s-laneAtSource!);
+    if (spec.median && !useSource) {
       // Reserve half the gap for the other direction, including room for
       // a separator. Shorten only the parallel stretch, keeping the taper.
-      for (let d = 0; d <= parallel + TAPER_M; d += ROW_M) {
+      for (let d = 0; d <= parallel + taperLength; d += ROW_M) {
         const s = Math.max(0, Math.min(route.length, first.s - away*d));
         const east = innerEdge(route, s, 1), west = innerEdge(route, s, -1);
         const edge = side > 0 ? east : west;
         const room = (east.paved - west.paved) / 2 - .7 + Math.abs(edge.paved-edge.line) - LEFT_SHOULDER_M;
-        if (room < 2*half) parallel = Math.max(0, Math.min(parallel, d - TAPER_M*(1-Math.max(0,room)/(2*half))));
+        if (room < 2*half) parallel = Math.max(0, Math.min(parallel, d - taperLength*(1-Math.max(0,room)/(2*half))));
       }
     }
     // Nor beyond the section's own end, where its taper would be cut off square.
-    parallel = Math.max(0, Math.min(parallel, (away > 0 ? first.s : route.length - first.s) - TAPER_M - 1));
+    parallel = Math.max(0, Math.min(parallel, (away > 0 ? first.s : route.length - first.s) - taperLength - 1));
     // No lane starts or ends inside a tunnel.
-    while (parallel > 20 && tunnelTopAt(route, first.s - away * (parallel + TAPER_M), 15) !== undefined) parallel -= 10;
-    if (tunnelTopAt(route, first.s - away * (parallel + TAPER_M), 5) !== undefined) buried = true;
+    while (parallel > 20 && tunnelTopAt(route, first.s - away * (parallel + taperLength), 15) !== undefined) parallel -= 10;
+    if (tunnelTopAt(route, first.s - away * (parallel + taperLength), 5) !== undefined) buried = true;
     // Ease the first stretch out from the edge line, so the ramp lane leaves it at a shallow angle.
-    const taperAt = Math.max(0, Math.min(route.length, first.s - away * (parallel + TAPER_M))), laneAt = first.s - away * parallel, before: PathPoint[] = [];
-    for (let d = parallel + TAPER_M; d > .5; d -= Math.min(ROW_M, d)) {
+    const taperAt = Math.max(0, Math.min(route.length, first.s - away * (parallel + taperLength))), laneAt = first.s - away * parallel, before: PathPoint[] = [];
+    for (let d = parallel + taperLength; d > .5; d -= Math.min(ROW_M, d)) {
       const s = Math.max(0, Math.min(route.length, first.s - away * d)), f = frameAt(route, s), at = edge(route, s, side).line + outwardSign * half;
-      before.push({ x: f.x + f.nx * at, z: f.z + f.nz * at, ground: f.y, s, d: at });
+      before.push({ x: f.x + f.nx * at, z: f.z + f.nz * at, ground: f.y, s, d: at,sourceU:points[0]!.sourceU });
     }
-    return { points: [...before, ...rest], added: gore, end: { carriageway, median: spec.median, taperM: taperAt, parallelM: laneAt, goreM: first.s, noseM: first.s } };
+    return { points: [...before, ...rest], added: gore, end: { carriageway, median: spec.median, taperM: taperAt, parallelM: laneAt, goreM: first.s, noseM: first.s,...(useSource&&{sourceCombinedWidthM:sourceTaper[2]}) } };
   };
   let buried = false;
-  if (spec.leaves) { const a = attach(path, spec.leaves, spec.parallelM ?? EXIT_LANE_M); path = a.points; ends.leaves = a.end; lead.start = 1; }
-  if (spec.joins) { const a = attach([...path].reverse(), spec.joins, spec.parallelM ?? ENTRY_LANE_M); path = a.points.reverse(); ends.joins = a.end; lead.end = 1; }
+  if (spec.leaves) { const a = attach(path, spec.leaves, spec.parallelM ?? EXIT_LANE_M,spec.sourceLeaves,true); path = a.points; ends.leaves = a.end; lead.start = 1; }
+  if (spec.joins) { const a = attach([...path].reverse(), spec.joins, spec.parallelM ?? ENTRY_LANE_M,spec.sourceJoins,false); path = a.points.reverse(); ends.joins = a.end; lead.end = 1; }
   if (buried) return null;
   if (!spec.median) path = makeRoom(route, path, half + (isRamp ? RIGHT_SHOULDER_M : spec.kind === 'road' ? ROAD_SHOULDER_M : 0),
-    ends.leaves ? leadM(path, ends.leaves, true) : spec.startsOn ? 8 : spec.meets === 'start' ? 5 : -40, ends.joins ? leadM(path, ends.joins, false) : spec.endsOn ? 8 : spec.meets === 'end' ? 5 : -40,spec.sharedDeck);
+    ends.leaves ? leadM(path, ends.leaves, true) : spec.startsOn ? 8 : spec.meets === 'start' ? 5 : -40, ends.joins ? leadM(path, ends.joins, false) : spec.endsOn ? 8 : spec.meets === 'end' ? 5 : -40,spec.sharedDeck,spec.laneBands?p=>halfAt(p)+(isRamp?RIGHT_SHOULDER_M:ROAD_SHOULDER_M):undefined);
   if(spec.sharedDeckPath){
     path=fitSharedPath(route,spec,path,sharedHosts);
     // A source-connected footpath ends on the finished centre of the
@@ -685,12 +717,12 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec, shar
     const u = stations[k]!; while (i < path.length - 1 && us[i]! < u) i++;
     const a = path[i - 1]!, b = path[i]!, t = Math.max(0, Math.min(1, (u - us[i - 1]!) / Math.max(1e-6, us[i]! - us[i - 1]!)));
     const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, p = locate(route, x, z, a.s + (b.s - a.s) * t, 60);
-    centre.push({ x, z, ground: a.ground + (b.ground - a.ground) * t, s: p.s, d: p.d }); at.push(u);
+    centre.push({ x, z, ground: a.ground + (b.ground - a.ground) * t, s: p.s, d: p.d,sourceU:a.sourceU!==undefined&&b.sourceU!==undefined?a.sourceU+(b.sourceU-a.sourceU)*t:undefined }); at.push(u);
   }
   for (let k = 0; k <= count; k++) {
     const p = centre[k]!, a = centre[Math.max(0, k - 1)]!, b = centre[Math.min(count, k + 1)]!, l = flatM(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / l, tz = (b.z - a.z) / l;
     const shoulders = isRamp ? [LEFT_SHOULDER_M, RIGHT_SHOULDER_M] : spec.kind === 'road' ? [ROAD_SHOULDER_M, ROAD_SHOULDER_M] : [.3, .3];
-    const w = isBurnabyLakeOverpass(spec)?2.2:spec.kind === 'path' ? (spec.sharedDeckPath?SHARED_WALK_HALF_M:1.6) : spec.kind === 'rail' ? 2.6 : half;
+    const w = isBurnabyLakeOverpass(spec)?2.2:spec.kind === 'path' ? (spec.sharedDeckPath?SHARED_WALK_HALF_M:1.6) : spec.kind === 'rail' ? 2.6 : halfAt(p);
     const shared=sharedPathTarget(route,spec,p,sharedHosts,false);
     if(shared&&Math.abs(shared.target-shared.d)<.65){
       const inner=(tz*shared.f.nx-tx*shared.f.nz)*shared.side>0?0:1;
@@ -716,7 +748,7 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec, shar
     const share = 1 - smooth(Math.abs(row.u - (k ? total : 0)) / Math.min(GOES_ON_M, total / 2)), w = spec.goesOn[k]!; if (share <= 0) continue;
     row.left += (-w - row.left) * share; row.right += (w - row.right) * share; row.laneLeft = Math.max(row.laneLeft, row.left + .3); row.laneRight = Math.min(row.laneRight, row.right - .3);
   }
-  for (const [end, atStart] of [[ends.leaves, true], [ends.joins, false]] as const) if (end) besideHighway(route, rows, centre, end, atStart, half);
+  for (const [end, atStart] of [[ends.leaves, true], [ends.joins, false]] as const) if (end) besideHighway(route, rows, centre, end, atStart, halfAt(centre[atStart?0:centre.length-1]!),spec.laneBands?halfAt:undefined);
   const bridges = (spec.bridges ?? []).map(([a, b]): [number, number] => {
     // Mapped metres to metres of the drawn line: from whichever end is not at the highway.
     const mapped = (total2(spec) || 1) * scale, off = spec.leaves ? total - mapped : 0;
@@ -733,19 +765,33 @@ function leadM(path: readonly PathPoint[], end: HighwayEnd, atStart: boolean): n
 function total2(spec: RoadLinkSpec): number { let n = 0; for (let i = 1; i < spec.points.length; i++) { const a = spec.points[i - 1]!, b = spec.points[i]!; n += flatM((b[0] - a[0]) * 111200, (b[1] - a[1]) * 111320 * Math.cos(a[0] * Math.PI / 180)); } return n; }
 
 /** The rows beside the through lanes: square to the highway, from its paved edge outward, with the taper's narrowing lane. */
-function besideHighway(route: WorldRoute, rows: LinkRow[], centre: readonly PathPoint[], end: HighwayEnd, atStart: boolean, half: number): void {
+function besideHighway(route: WorldRoute, rows: LinkRow[], centre: readonly PathPoint[], end: HighwayEnd, atStart: boolean, endHalf: number, halfAt?:(p:PathPoint)=>number): void {
   const side = end.carriageway === 'with' ? 1 : -1 as 1 | -1, n = rows.length, order = Array.from({ length: n }, (_, k) => atStart ? k : n - 1 - k), away = Math.sign(end.goreM - end.taperM) || 1;
   // Keep normals pointing to the driver's right on both carriageways.
   const edgeAt = end.median ? innerEdge : highwaySide, outSign = end.median ? -side : side;
   let nose = -1;
   for (const [i, k] of order.entries()) {
     const row = rows[k]!, p = centre[k]!, f = frameAt(route, p.s), edge = edgeAt(route, p.s, side), out = outSign * (p.d - edge.line);
-    const paved = outSign * (edge.paved - edge.line), inside = out - half, gone = (p.s - end.goreM) * away;
+    const gone = (p.s - end.goreM) * away,half=gone<0?endHalf:halfAt?.(p)??endHalf;
+    const paved = outSign * (edge.paved - edge.line), inside = out - half;
     if (inside - LEFT_SHOULDER_M - paved > NOSE_GAP_M || i > n * .8) { nose = i; end.noseM = p.s; break; }
     const share = Math.max(0, Math.min(1, (p.s - end.taperM) / (end.parallelM - end.taperM || 1)));
+    // Explicit source transfers use the width the existing mainline actually
+    // builds at this row, rather than a second, independently sampled taper.
+    // A median transfer reserves half the real median gap plus its separator:
+    // do not shift the whole mapped taper to accommodate a short narrow spot.
+    let transferWidth=2*half*share;
+    if(gone<0&&end.sourceCombinedWidthM!==undefined){
+      transferWidth=Math.max(0,Math.min(2*half,end.sourceCombinedWidthM-f.width));
+      if(end.median){
+        const east=innerEdge(route,p.s,1),west=innerEdge(route,p.s,-1);
+        const room=(east.paved-west.paved)/2-.7+Math.abs(edge.paved-edge.line)-LEFT_SHOULDER_M;
+        transferWidth=Math.min(transferWidth,Math.max(0,room));
+      }
+    }
     // The origin moves onto the highway's edge line; offsets run outward from it.
     row.x = f.x + f.nx * edge.line; row.z = f.z + f.nz * edge.line; row.nx = f.nx * side; row.nz = f.nz * side;
-    row.laneLeft = gone < 0 ? 0 : Math.max(0, inside); row.laneRight = gone < 0 ? 2 * half * share : Math.max(2 * half, inside + 2 * half);
+    row.laneLeft = gone < 0 ? 0 : Math.max(0, inside); row.laneRight = gone < 0 ? transferWidth : Math.max(2 * half, inside + 2 * half);
     row.left = paved; row.right = Math.max(paved, row.laneRight + RIGHT_SHOULDER_M); row.beside = true; row.hideLeft = true;
     if (end.median) {
       row.median = true;

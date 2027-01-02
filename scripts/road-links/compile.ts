@@ -1,4 +1,5 @@
 import rules from './active-rules';
+import {sourceLaneTransferForWay} from '../../src/world/lane-survey';
 /**
  * Turns mapped roads into the links src/world/road-links.ts draws: every ramp of an interchange,
  * the crossroads its ramps meet, and whatever passes over or under Highway 1.
@@ -665,8 +666,15 @@ function specOf(c: Chain): RoadLinkSpec {
   const spans=c.ways.filter(w=>(SHARED_COLLECTORS.has(w.id)||SHARED_PATHS.has(w.id))&&w.bridge).map(w=>[Math.floor(Math.min(...w.p.map(q=>q.s))),Math.ceil(Math.max(...w.p.map(q=>q.s)))] as const).sort((a,b)=>a[0]-b[0]);
   // A new OSM way on the same deck is not a physical road separation.
   for(const [a,b] of spans){const last=sharedDeck.at(-1);if(last&&a<=last[1]+1)last[1]=Math.max(last[1],b);else sharedDeck.push([a,b]);}
+  // A long shared collector has real auxiliary additions and lane drops; the
+  // length-weighted median alone silently turns those into the wrong lane count.
+  let laneU=0;
+  const laneBands=c.kind==='ramp'&&c.oneway&&c.ways.some(w=>SHARED_COLLECTORS.has(w.id))&&new Set(c.ways.map(w=>w.lanes)).size>1
+    ?c.ways.map(w=>{const from=laneU;laneU+=lengthOf(w.p);return [Math.round(from*10)/10,Math.round(laneU*10)/10,w.lanes,Math.floor(w.id)] as const;}):undefined;
+  const sourceLeaves=c.leaves==='with'?sourceLaneTransferForWay(Math.floor(c.ways[0]!.id),'leaves'):undefined;
+  const sourceJoins=c.joins==='with'?sourceLaneTransferForWay(Math.floor(c.ways.at(-1)!.id),'joins'):undefined;
   return {
-    id: c.id, kind: c.kind, ...(c.restrictedAccess?{restrictedAccess:true}:{}), ...(sharedDeck.length?{sharedDeck}:{}), ...(sharedPath(c)?{sharedDeckPath:true}:{}), ...(c.median ? { median: true } : {}), ...(c.name ? { name: c.name } : {}), lanes: c.lanes, oneway: c.oneway, level: c.level,
+    id: c.id, kind: c.kind, ...(sourceLeaves&&{sourceLeaves}), ...(sourceJoins&&{sourceJoins}), ...(c.restrictedAccess?{restrictedAccess:true}:{}), ...(sharedDeck.length?{sharedDeck}:{}), ...(sharedPath(c)?{sharedDeckPath:true}:{}), ...(c.median ? { median: true } : {}), ...(c.name ? { name: c.name } : {}), lanes: c.lanes, ...(laneBands&&{laneBands}), oneway: c.oneway, level: c.level,
     points: p.map(q => [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, r1(q.h)] as const),
     ...(c.leaves ? { leaves: c.leaves, ...(c.exit ? { exit: c.exit } : {}) } : {}), ...(c.joins ? { joins: c.joins } : {}), ...(c.meets ? { meets: c.meets } : {}), ...(c.startsOn ? { startsOn: c.startsOn } : {}), ...(c.endsOn ? { endsOn: c.endsOn } : {}),
     ...(c.kind === 'road' && c.ways.every(w => PLAIN.has(w.cls)) ? { plain: true as const } : {}),

@@ -13,7 +13,7 @@
   "laneSections": [
     {
       "fromM": 28600,
-      "toM": 44560,
+      "toM": 43629,
       "lanes": 4,
       "place": "Burnaby, Grandview to Cape Horn",
       "evidence": "OSM way 1276122679 at Sprott St: 4 through lanes plus an exit lane, HOV lane on the left",
@@ -22,14 +22,15 @@
       ]
     },
     {
-      "fromM": 44560,
-      "toM": 46600,
+      "fromM": 43629,
+      "toM": 48121,
       "lanes": 3,
-      "place": "Port Mann Bridge through lanes",
-      "evidence": "Three through lanes on OSM ways 190721968 and 191165108; two separately mapped collector lanes in each direction complete the five-lane decks (TYLin, Port Mann Bridge project and BC opening announcement)."
+      "place": "Port Mann separated through lanes",
+      "evidence": "Eastbound mapped 3-lane through way 85633591 starts at 49.229105, -122.832972 (projected 43629.42 m); 1310964599 ends at 49.200025, -122.796748 (48121.04 m), followed by 4-lane 674082857. Westbound mapped 3-lane way 287723319 and bridge through ways 190721968 and 191165108. Collector ways are separate and must not be counted as mainline lanes.",
+      "osmWays": [85633591, 1310964599, 674082857, 287723319, 190721968, 191165108]
     },
     {
-      "fromM": 46600,
+      "fromM": 48121,
       "toM": 63450,
       "lanes": 4,
       "place": "Surrey and Langley to 216 Street",
@@ -45,6 +46,21 @@
       "place": "Langley, 216 Street to 264 Street",
       "evidence": "BC government release 2026MOTI0111-001169 (7 December 2026): new HOV lanes open for daytime traffic between 216 and 264 Street, added to the two through lanes each way. The end short of the 264 Street exit lane is modelled"
     }
+  ],
+  "eastLaneTransfers": [
+    {"fromM": 40531.01, "toM": 40606.01, "fromLanes": 4, "toLanes": 5, "connection": "joins", "approachWay": 386101744, "throughWay": 1059354017, "collectorWay": 1101337146, "evidence": "Mapped node 49.23365,-122.873907; one joining lane. Taper length modelled 75m before source join."},
+    {"fromM": 41999.02, "toM": 42110.32, "fromLanes": 5, "toLanes": 3, "connection": "leaves", "approachWay": 1059354019, "throughWay": 194384512, "collectorWay": 1059354021, "evidence": "Mapped five-lane approach way begins 49.23149,-122.85504; splits into 3+2 at 49.231316,-122.853532."},
+    {"fromM": 43007.34, "toM": 43082.34, "fromLanes": 3, "toLanes": 5, "connection": "joins", "approachWay": 194384512, "throughWay": 889380746, "collectorWay": 231268869, "evidence": "Mapped two-lane arrival at 49.229941,-122.840374; taper length modelled 75m before source join."},
+    {"fromM": 43504.26, "toM": 43629.42, "fromLanes": 5, "toLanes": 3, "connection": "leaves", "approachWay": 889380747, "throughWay": 85633591, "collectorWay": 270786056, "evidence": "Mapped five-lane final approach from 49.229295,-122.834663 to 49.229105,-122.832972, then 3+2."},
+    {"fromM": 47941.04, "toM": 48121.04, "fromLanes": 3, "toLanes": 4, "connection": "through", "approachWay": 1310964599, "throughWay": 674082857, "evidence": "Mapped through motorway widens by one lane at 49.200025,-122.796748; ordinary 180m modelled taper."},
+    {"fromM": 48274.11, "toM": 48334.11, "fromLanes": 4, "toLanes": 5, "connection": "joins", "approachWay": 674082857, "throughWay": 674082856, "collectorWay": 191164226, "evidence": "Mapped single collector lane joins at 49.198468,-122.795005; modelled 60m transfer before node."},
+    {"fromM": 48334.11, "toM": 48372.99, "fromLanes": 5, "toLanes": 4, "connection": "leaves", "approachWay": 674082856, "throughWay": 384162727, "collectorWay": 185020536, "evidence": "Short five-lane combined way to 49.198185,-122.794684, where the single median HOV ramp toward 156 Street leaves. Retain the five-lane total only over the shared source way; the exiting lane is on the inside, not a continuation of the outer collector."}
+  ],
+  "westLaneSections": [
+    {"fromM": 43574, "toM": 46637, "lanes": 3, "osmWays": [287723319, 35352650, 191165108], "evidence": "OSM three-lane carriageway: 49.229363, -122.833679 projects 43573.72 m; bridge exit at 49.211082, -122.808338 projects 46636.62 m."},
+    {"fromM": 46637, "toM": 47391, "lanes": 4, "osmWays": [674010703, 674061260, 674061261], "evidence": "Connected source ways consistently have four lanes until 49.205679, -122.801985 (47390.84 m)."},
+    {"fromM": 47391, "toM": 47975, "lanes": 3, "osmWays": [674082858], "evidence": "Three lanes until 49.201219, -122.797641 (47974.99 m)."},
+    {"fromM": 47975, "toM": 48346, "lanes": 4, "osmWays": [475884166], "evidence": "Four lanes and two HOV lanes before the south approach. Subsequent four-lane corridor resumes."}
   ],
   "hovSections": [
     {

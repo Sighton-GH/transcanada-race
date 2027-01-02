@@ -327,7 +327,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     if (prev && i - last < 2 && i + 1 < rows.length && mine(i) && mine(i + 1) && rows.slice(last + 1, i + 1).every(r => plain(rows[last]!, r, rows[i + 1]!))) continue;
     // Each lane owns both of its texture coordinates. A widening shoulder
     // therefore cannot interpolate a different asphalt phase across a lane.
-    const cuts=trials.seams==="now"||link.spec.kind==="rail"||link.spec.kind==="path"?[row.left,row.right]:laneCuts(row,link.spec.lanes),strips:number[]=[];
+    const cuts=trials.seams==="now"||link.spec.kind==="rail"||link.spec.kind==="path"?[row.left,row.right]:laneCuts(row,Math.max(link.spec.lanes,...(link.spec.laneBands??[]).map(b=>b[2])),!!link.spec.laneBands),strips:number[]=[];
     for(let k=1;k<cuts.length;k++){
       const phase=(k-1)*.37;
       for(const o of [cuts[k-1],cuts[k]])
@@ -723,7 +723,7 @@ function bulge(p: P3, q: P3, a: LinkRow, b: LinkRow, t: number): [number, number
 }
 
 function paintLink(route:WorldRoute,link: LinkPlan, mine: (i: number) => boolean, anchor: Readonly<{ x: number; y: number; z: number }>, out: InterchangePaint[]): void {
-  const rows = link.rows, { kind, lanes, oneway } = link.spec;
+  const rows = link.rows, { kind, lanes, oneway, laneBands } = link.spec;
   if (kind === 'rail' || kind === 'path' || link.spec.plain) return;
   /** A line at an offset per row, broken where `show` is false; `dash` gives [paint, period] in metres along the link. */
   const line = (colour: InterchangePaint['colour'], offset: (r: LinkRow) => number, show: (r: LinkRow) => boolean, half = EDGE_HALF_M, dash?: readonly [number, number]) => {
@@ -776,7 +776,7 @@ function paintLink(route:WorldRoute,link: LinkPlan, mine: (i: number) => boolean
       gore(link, end, mine, anchor, out);
     }
     line('yellow', r => r.laneLeft, r => seen(r) && !r.hideLeft && (!r.beside || !!r.median));
-    for (let k = 1; k < lanes; k++) line('white', r => r.laneLeft + LINK_LANE_M * k, r => seen(r) && r.laneRight - r.laneLeft > LINK_LANE_M * lanes - .3, .05, [DASH_M, DASH_PERIOD_M]);
+    for (let k = 1; k < Math.max(lanes,...(laneBands??[]).map(b=>b[2])); k++) line('white', r => r.laneLeft + LINK_LANE_M * k, r => seen(r) && r.laneRight - r.laneLeft > (laneBands?LINK_LANE_M*k+2.9:LINK_LANE_M * lanes - .3), .05, [DASH_M, DASH_PERIOD_M]);
   } else {
     line('white', r => r.laneLeft, r => seen(r) && !r.hideLeft);
     const mid = lanes % 2 ? LINK_LANE_M / 2 : 0;
@@ -804,10 +804,10 @@ function gore(link: LinkPlan, end: { goreM: number; noseM: number; taperM: numbe
   }
 }
 
-export function laneCuts(row:Pick<LinkRow,'left'|'laneLeft'|'laneRight'|'right'>,lanes:number){
+export function laneCuts(row:Pick<LinkRow,'left'|'laneLeft'|'laneRight'|'right'>,lanes:number,variable=false){
   const cuts=[row.left],n=Math.max(1,lanes);
   for(let k=0;k<=n;k++){
-    const o=row.laneLeft+(row.laneRight-row.laneLeft)*k/n;
+    const o=variable?Math.min(row.laneRight,k===n?row.laneRight:row.laneLeft+k*LINK_LANE_M):row.laneLeft+(row.laneRight-row.laneLeft)*k/n;
     cuts.push(Math.max(cuts[k],Math.min(row.right,o)));
   }
   cuts.push(row.right);

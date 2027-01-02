@@ -3,7 +3,8 @@
  * surfaces and their lateral lane geometry change. Off-road poses stay put. */
 import {crossSection} from './carriageway';
 import {westboundAt,westboundProfile} from './westbound';
-import {sharedCollectorRowAt} from './road-links';
+import {collectorRowIn,sharedCollectorRowAt} from './road-links';
+import {portV15Main,portV15Groups} from './port-lanes-v15-history';
 import {HOPE_ROUTE_ID} from './highway-lanes';
 import {PORT_MANN_V11,PORT_MANN_V11_ROWS,type CollectorV11,type PortMannV11Row} from './generated/port-mann-v11-geometry';
 import {ROAD_SURFACE_RISE_M} from './road-surface';
@@ -34,7 +35,7 @@ export function migratePortMannPose(route:WorldRoute,progress:number,position:Ve
  const section=route.sectionAt(progress),r=section.route;if(r.id!==HOPE_ROUTE_ID)return false;
  const hint=progress-section.offsetM;if(hint<PORT_MANN_V11.first-projectionRadius||hint>PORT_MANN_V11.last+projectionRadius)return false;
  const at=route.project(position.x,position.z,progress,projectionRadius),s=at.chainage-section.offsetM,old=archive(s);if(!old)return false;
- const p=r.sample(s),joined=route.sample(at.chainage),[eastWidth,oldWest,westWidth,oldWestY,oldWC,oldEC]=old,d=at.lateral;
+ const p=r.sample(s),joined=route.sample(at.chainage),[eastWidth,oldWest,westWidth,oldWestY,oldWC,oldEC]=old,d=at.lateral,target=portV15Main(s);
  const local=(offset:number,h:number):Vec3=>({x:p.x+Math.cos(p.heading)*offset,z:p.z-Math.sin(p.heading)*offset,y:p.y+h});
  const move=r.frame.transformTo(route.frame),shift=(oldOffset:number,oldHeight:number,newOffset:number,newHeight:number)=>{
   const a=move.point(local(oldOffset,oldHeight)),b=move.point(local(newOffset,newHeight)),dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
@@ -49,16 +50,16 @@ export function migratePortMannPose(route:WorldRoute,progress:number,position:Ve
  const height=position.y-joined.y,above=(v:number)=>height-v>=-.7&&height-v<=4.5;
  const east=crossSection(eastWidth),west=crossSection(westWidth);
  if(d>=east.pavedLeftM-.05&&d<=east.pavedRightM+.05&&above(ROAD_SURFACE_RISE_M))
-  return shift(d,0,laneOffset(d,eastWidth,p.width),0);
+  return shift(d,0,laneOffset(d,eastWidth,target?.[0]??p.width),0);
  const w=westboundProfile(r.id,s,p.width),wAt=westboundAt(r,s);
  if(w&&wAt&&oldWest-d>=west.pavedLeftM-.05&&oldWest-d<=west.pavedRightM+.05&&above(oldWestY)){
-  const offset=laneOffset(oldWest-d,westWidth,w.width);
-  return shift(d,oldWestY,w.centreM-offset,wAt.y-p.y);
+  const offset=laneOffset(oldWest-d,westWidth,target?.[1]??w.width);
+  return shift(d,oldWestY,(target?.[2]??w.centreM)-offset,target?.[3]??wAt.y-p.y);
  }
  for(const [side,c] of [[-1,oldWC],[1,oldEC]] as const){
   if(!c)continue;const [centre,y,left,right,,,tilt]=c,offset=(d-centre)*side;
   if(offset<left-.05||offset>right+.05||!above(y+offset*tilt))continue;
-  const row=sharedCollectorRowAt(r,s,side);if(!row)continue;
+  const row=target?collectorRowIn(r,s,side,portV15Groups(r,14).flatMap(g=>g.links),false):sharedCollectorRowAt(r,s,side);if(!row)continue;
   const newCentre=(row.x-p.x)*Math.cos(p.heading)-(row.z-p.z)*Math.sin(p.heading);
   const newOffset=Math.max(row.left+.05,Math.min(row.right-.05,offset));
   return shift(d,y+offset*tilt,newCentre+side*newOffset,row.y-p.y+row.tilt*newOffset);

@@ -1,6 +1,6 @@
 import {hasRailOverpassGrades,railOverpassRise} from './rail-overpass-grade';
 import {LAKE_LOUISE_ALIGNMENT_FROM_M,LAKE_LOUISE_ROUTE_ID} from './generated/lake-louise-v9-westbound';
-import { applyLaneSurvey } from './lane-survey';
+import { applyLaneSurvey, sourceLaneTransferStations } from './lane-survey';
 import { alignments } from './generated/alignments';
 import {ROGERS_ALIGNMENT_FROM_M,ROGERS_ROUTE_ID} from './generated/rogers-v3-westbound';
 import {YOHO_ALIGNMENT_FROM_M,YOHO_ROUTE_ID} from './generated/yoho-v4-westbound';
@@ -632,7 +632,8 @@ export function easeCorridor(data: RoutePackage,legacy?:PreviousAlignment): Easi
   // lanes only when building the streamed, eased road.
   if (!data.eased) applyLaneSurvey(data);
   const { points, report } = easeLine(data);
-  data.points = points;
+  data.points = !data.eased ? sourceLaneTransferStations(data.id,points) : points;
+  report.added+=data.points.length-points.length;report.stations=data.points.length;
   data.eased = true;
   return report;
 }

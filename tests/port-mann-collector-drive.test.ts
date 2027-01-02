@@ -14,8 +14,12 @@ import { linkPath, model, nearest, pursue } from './support/link-driver';
 const folder = 'assets/geodata/hope-drive/world';
 afterEach(() => vi.unstubAllGlobals());
 
-async function drive(link: LinkPlan, route: WorldRoute, hash: string, terrainHash: string, speedMps: number, chapterIndex: Parameters<typeof WorldStreamingPilot.install>[8], from=46560, to=46900) {
-  const path = linkPath(route, {...link, rows: link.rows.filter(row => row.s >= from && row.s <= to), leaves: undefined, joins: undefined}), start = path[0]!, next = path[4]!;
+async function drive(link: LinkPlan, route: WorldRoute, hash: string, terrainHash: string, speedMps: number, chapterIndex: Parameters<typeof WorldStreamingPilot.install>[8], from=46560, to=46900, keepEnds=false, endSlice?:'leaves'|'joins') {
+  // A loop ramp can cross the same highway chainage more than once. For
+  // actual endpoint drives keep a contiguous piece of its own distance.
+  const lastU=link.rows.at(-1)!.u;
+  const rows=endSlice?link.rows.filter(row=>endSlice==='leaves'?row.u<=320:row.u>=lastU-320):link.rows.filter(row=>row.s>=from&&row.s<=to);
+  const path = linkPath(route, {...link, rows, leaves: keepEnds&&endSlice!=='joins'&&link.leaves&&link.leaves.taperM>=from&&link.leaves.taperM<=to?link.leaves:undefined, joins: keepEnds&&endSlice!=='leaves'&&link.joins&&link.joins.taperM>=from&&link.joins.taperM<=to?link.joins:undefined}), start = path[0]!, next = path[4]!;
   const vehicle = createVehicleState(model, { x: start[0], y: start[1] + model.cogHeightM + .05, z: start[2] });
   vehicle.heading = Math.atan2(next[0] - start[0], next[2] - start[2]);
   const physics = await PhysicsWorld.create(null, null, vehicle);
@@ -94,4 +98,25 @@ it('drives both the north Port Mann collector and Mary Hill Bypass underpass wit
  expect(links.map(l=>l.spec.id).sort()).toEqual(['c376.1','r310']);
  for(const link of links){const result=await drive(link,route,manifest.route.sha256,manifest.terrain!.sha256,14,chapterIndex,44180,44380);
   console.log(link.spec.id,JSON.stringify(result));expect(result.reached).toBe(true);expect(result.worstOff).toBeLessThan(2.5);expect(result.worstHeight).toBeLessThan(.8);expect(result.minWheels).toBeGreaterThanOrEqual(3);}
+},180000);
+
+it('drives actual Port Mann eastbound departure and arrival tapers with the adjacent highway intact',async()=>{
+ const fetcher:typeof fetch=async input=>{const path=String(input);if(!/^\/world\/[a-zA-Z0-9_./-]+$/.test(path)||path.includes('..'))throw Error('Unexpected world URL');return new Response(Uint8Array.from(readFileSync(join(folder,path.slice('/world/'.length)))));};
+ vi.stubGlobal('fetch',fetcher);
+ const {route,manifest,chapterIndex}=await loadWorld(fetcher,'hope-preview'),link=linkPlans(route,43400,48600).find(g=>g.spec.id==='44-45279')!.links.find(l=>l.spec.id==='r310')!;
+ expect(link.leaves).toBeDefined();expect(link.joins).toBeDefined();
+ for(const [from,to] of [[43500,43950],[48050,48505]] as const){
+  const result=await drive(link,route,manifest.route.sha256,manifest.terrain!.sha256,12,chapterIndex,from,to,true);
+  console.log('real collector merge',from,JSON.stringify(result));expect(result.reached).toBe(true);expect(result.worstOff).toBeLessThan(2.5);expect(result.worstHeight).toBeLessThan(.8);expect(result.minWheels).toBeGreaterThanOrEqual(3);
+ }
+},240000);
+
+it.each([['r157','joins',40606],['r330','leaves',42000],['r328','joins',43082],['r323','leaves',48334]] as const)('drives mapped %s %s at the actual transfer instead of a synthetic through-road crop',async(id,which,at)=>{
+ const fetcher:typeof fetch=async input=>{const path=String(input);if(!/^\/world\/[a-zA-Z0-9_./-]+$/.test(path)||path.includes('..'))throw Error('Unexpected world URL');return new Response(Uint8Array.from(readFileSync(join(folder,path.slice('/world/'.length)))));};
+ vi.stubGlobal('fetch',fetcher);
+ const {route,manifest,chapterIndex}=await loadWorld(fetcher,'hope-preview');
+ const link=linkPlans(route,at-1000,at+1000).flatMap(g=>g.links).find(l=>l.spec.id===id)!;
+ expect(link).toBeDefined();expect(link[which]?.sourceCombinedWidthM).toBeGreaterThan(0);
+ const result=await drive(link,route,manifest.route.sha256,manifest.terrain!.sha256,12,chapterIndex,at-350,at+350,true,which);
+ console.log(id,JSON.stringify(result));expect(result.reached).toBe(true);expect(result.worstOff).toBeLessThan(2.5);expect(result.worstHeight).toBeLessThan(.8);expect(result.minWheels).toBeGreaterThanOrEqual(3);
 },180000);
